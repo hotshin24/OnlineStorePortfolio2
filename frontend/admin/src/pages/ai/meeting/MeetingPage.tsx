@@ -51,8 +51,11 @@ function Room({ agent }: { agent: AiAgent }) {
   // 되묻는 회차: 고른 요청을 처음 질문과 함께 다시 보낸다. 고르기만으로는 보내지 않는다
   const waitingFor = told ? readMeeting(run!.answer)?.ask ?? null : null;
   const [choice, setChoice] = useState<{ at?: string; no: string | null; hint: string; near: string[] }>({ no: null, hint: "", near: [] }), now1 = choice.at === turn?.key ? choice : { no: null, hint: "", near: [] };
+  // 회의의 번호를 아직 모르면(앞 회의를 읽지 못함) 보내지 않는다: 그대로 보내면 사람 모르게 새 회의가 된다
+  const lost = !!turn && !c.busy && c.turns.some((t) => t.runNo) && !c.turns.some((t) => t.run?.conversationNo), asks = c.turns.filter((t) => !isAsk(t)).length;
+  const [ending, setEnding] = useState(false);
   const context = !turn ? undefined : waitingFor && now1.no ? { screenCd: "PRICE_REQUEST", targetNo: now1.no } : styleNo ? { screenCd: "STYLE_DETAIL", targetNo: styleNo } : undefined;
-  const v = useMeetingVoice({ busy: c.busy, accepted: !!turn?.runNo, onSend: (t) => { const ok = !!c.ask(t, context); waiting.current = ok && spoke.current; return ok; } });
+  const v = useMeetingVoice({ busy: c.busy, accepted: !!turn?.runNo, onSend: (t) => { const ok = !lost && !!c.ask(t, context); if (ok) setEnding(false); waiting.current = ok && spoke.current; return ok; } });
   const pick = (x: WaitingRequest) => {
     setChoice({ at: turn?.key, no: x.requestNo, hint: TEXT.askPicked(waitingFor!.requests.indexOf(x) + 1, x.styleNm ?? x.styleNo), near: [] });
     v.setDraft(turn!.question);
@@ -76,7 +79,7 @@ function Room({ agent }: { agent: AiAgent }) {
   useEffect(() => {   // 지금 읽는 문장을 화면에서 짚는다
     now.current?.querySelectorAll("[data-say]").forEach((e) => e.toggleAttribute("data-saying", !!saying && (e.textContent ?? "").replace(/\s+/g, " ").trim() === saying));
   }, [saying]);
-  const box = (children?: ReactNode) => <AskBox chosen={!!waitingFor && !!now1.no} v={voice} again={!!turn} busy={c.busy} styleNos={turn ? styleNos : []} styleNo={turn ? styleNo : null} onStyle={(no) => setPicked({ at: turn?.key, no })} onSend={v.send} onRead={told ? () => v.read(now.current, [], true) : undefined}>{children}</AskBox>;
+  const box = (children?: ReactNode) => <AskBox next={asks + 1} lost={lost ? () => c.turns.forEach((t) => t.error && c.retry(t)) : undefined} chosen={!!waitingFor && !!now1.no} v={voice} again={!!turn} busy={c.busy} styleNos={turn ? styleNos : []} styleNo={turn ? styleNo : null} onStyle={(no) => setPicked({ at: turn?.key, no })} onSend={v.send} onRead={told ? () => v.read(now.current, [], true) : undefined}>{children}</AskBox>;
 
   return (
     <div className={stage.room} data-voice={v.state} data-start={!turn || undefined}>
@@ -84,10 +87,14 @@ function Room({ agent }: { agent: AiAgent }) {
         <h1 className={page.title}>{TEXT.title}</h1>
         <div className={page.buttons}>
           {turn && c.busy && turn.runNo && <button type="button" className={page.toolSmall} disabled={turn.canceling} onClick={c.cancel}>{turn.canceling ? "취소하는 중…" : "취소"}</button>}
-          {turn && <button type="button" className={page.toolSmall} disabled={c.busy} onClick={() => { v.stop(); v.discard(); spoke.current = false; c.reset(); }}>{c.busy ? "정리하는 중…" : "새 회의"}</button>}
+          {turn && <button type="button" className={page.toolSmall} disabled={c.busy} aria-expanded={ending} onClick={() => setEnding(!ending)}>{c.busy ? "정리하는 중…" : "새 회의"}</button>}
           <button type="button" className={page.toolSmall} aria-pressed={wide} onClick={() => setWide(!wide)}>{wide ? TEXT.narrow : TEXT.wide}</button>
         </div>
       </div>
+      {turn && ending && !c.busy && (
+        <div className={stage.ending} role="group" aria-label="새 회의 시작 확인"><p>{TEXT.endAsk(asks)}</p>
+          <button type="button" className={page.toolSmall} autoFocus onClick={() => setEnding(false)}>{TEXT.endNo}</button>
+          <button type="button" className={page.search} onClick={() => { v.stop(); v.discard(); spoke.current = false; setEnding(false); setPicked({ no: null }); c.reset(); }}>{TEXT.endYes}</button></div>)}
       {!turn && <p className={form.small} role="note">{TEXT.note}</p>}
       {!turn && (
         <Board idle list={[]} agents={AGENTS} clock={NO_CLOCK} status="" labels={NONE} reads={NONE} basis={[]} unit="개" check={null} done={false} merging={false} voice={v.state} spots={spots}>
@@ -128,6 +135,19 @@ function lastOf(before: AiTurn[]): { round: number; list: Metrics[] } | undefine
   return m ? { round: before.length, list: metricsOf(m.conflicts, m.basis) } : undefined;
 }
 
+/** 그 회차가 다룬 상품 하나. 서버가 정한 대상이 먼저, 없으면 결론의 상품, 아직 답이 없으면 붙여 물은 상품. 여럿이면 말하지 않는다 */
+function aboutOf(t: AiTurn): string | null {
+  const m = readMeeting(t.run?.answer);
+  if (!m) return styleOf(t);
+  const l = m.subjectStyles.length ? m.subjectStyles : [...m.conclusions.keys()];
+  return l.length === 1 ? l[0] : l.length ? null : pickMetrics(m, t.question).first?.styleNo ?? styleOf(t);
+}
+/** 앞 회차와 다른 상품을 보게 되면 한 번 알린다 */
+function Changed({ before, turn }: { before: AiTurn[]; turn: AiTurn }) {
+  const to = aboutOf(turn), from = [...before].reverse().map(aboutOf).find((x) => x) ?? null, a = useStyleCard(from ?? undefined, undefined), b = useStyleCard(to ?? undefined, undefined);
+  return from && to && from !== to ? <p className={form.notice} role="note">{TEXT.changed(a.name ?? from, b.name ?? to)}</p> : null;
+}
+
 /** 지금 회차: 사람의 질문을 크게, 그 아래에 조사와 결론 */
 function Now({ c, turn, label, no, box, ask, list, before, voice }: { label: string; list: ReactNode; c: ReturnType<typeof useAiConversation>; turn: AiTurn; no: number; box: RefObject<HTMLDivElement | null>; ask: ReactNode; before: AiTurn[]; voice: VoiceState }) {
   const run = turn.run, done = isDone(run);
@@ -137,6 +157,7 @@ function Now({ c, turn, label, no, box, ask, list, before, voice }: { label: str
   return (
     <div className={`${styles.body} ${stage.now}`} ref={box}>
       {turn.error && <Asked label={label} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />}
+      {no > 1 && !turn.fresh && <Changed before={before} turn={turn} />}
       {no > 1 && turn.fresh && <p className={form.notice} role="note">{TEXT.fresh}</p>}
       {turn.error && <Fail text={turn.error.status === 403 || turn.error.status === 404 ? TEXT.notFound : sendErrorText(turn.error)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} />}
       {turn.stalled && <Fail text="보고서가 늦어지고 있습니다. 회의가 아직 끝나지 않았습니다." retry={() => c.retry(turn)} action="계속 확인" />}
