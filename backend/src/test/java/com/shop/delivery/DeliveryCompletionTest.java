@@ -93,6 +93,8 @@ class DeliveryCompletionTest {
     @Autowired WarehouseWorkService work;
     @Autowired DeliveryCompletionService completion;
     @Autowired PurchaseConfirmService confirm;
+    @Autowired com.shop.common.code.CodeCache codes;
+    @Autowired com.shop.order.service.OrderQueryService orderQuery;
 
     long maxOrderId;
     long maxShipmentId;
@@ -117,6 +119,18 @@ class DeliveryCompletionTest {
 
     @AfterEach
     void restore() {
+        try {
+            // 이 시험이 만든 모든 주문 상품: 끝 상태면 도달 일시가 그 상태가 된 이력의 시각이고, 아니면 비어 있다 (STB-130)
+            assertThat(jdbc.queryForList("SELECT CONCAT(d.ORDER_ITEM_ID, ' ', d.ORDER_ITEM_STATUS_CD, ' ', COALESCE(d.FINAL_STATUS_REACHED_AT, '-'), ' ', COALESCE(x.AT, '-')) FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID"
+                    + " LEFT JOIN (SELECT ORDER_ITEM_ID, AFTER_STATUS_CD, MAX(STATUS_CHANGED_AT) AS AT FROM ORD_ORDER_ITEM_STATUS_HIST WHERE AFTER_STATUS_CD IN ('PURCHASE_CONFIRMED', 'CANCELED', 'RETURNED')"
+                    + "   AND NOT (BEFORE_STATUS_CD <=> AFTER_STATUS_CD) GROUP BY ORDER_ITEM_ID, AFTER_STATUS_CD) x ON x.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND x.AFTER_STATUS_CD = d.ORDER_ITEM_STATUS_CD"
+                    + " WHERE i.ORDER_ID > ? AND NOT (d.FINAL_STATUS_REACHED_AT <=> x.AT)", String.class, maxOrderId)).isEmpty();
+        } finally {
+            cleanRows();
+        }
+    }
+
+    private void cleanRows() {
         clock.set(NOW);
         String reqs = "SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID > " + maxOrderId;
         String pays = "SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID > " + maxOrderId;
@@ -463,12 +477,13 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("늦게 안 배송 완료: 12-07에 도착한 것을 12-17 02:01에 넣으면 48시간이 1분 모자란 12-19 02:00에는 그대로, 12-20 02:00에 확정한다. 같은 완료를 다시 넣어도 늘지 않는다 (DC-277 B)")
+    @DisplayName("늦게 안 배송 완료: 12-07에 도착한 것을 12-17 02:01에 넣으면 48시간이 1분 모자란 12-19 02:00에는 그대로, 12-20 02:00에 확정한다. 저장한 예정일도 12-20이라 고객 화면에 지난 날이 나오지 않고 매일 검증도 걸리지 않는다. 같은 완료를 다시 넣어도 늘지 않는다 (DC-277 B, STB-126)")
     void autoConfirmWaitsAfterLateNotice() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
         clock.set(LocalDateTime.of(2026, 12, 17, 2, 1));
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(item(s.orderItemId()).get("AUTO_PURCHASE_CONFIRM_DUE_DT")).as("도착 + 8일은 12-15지만 12-17에 알았다").hasToString("2026-12-20");
         int n = itemHist(s.orderItemId()).size();
         clock.set(LocalDateTime.of(2026, 12, 18, 9, 0));
         assertThatThrownBy(() -> deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0))).isInstanceOf(BusinessException.class);
@@ -477,7 +492,6 @@ class DeliveryCompletionTest {
         clock.set(LocalDateTime.of(2026, 12, 19, 2, 0));
         BatchRunRow early = confirm.autoConfirm();
         assertThat(early.batchRunStatusCd).isEqualTo("SUCCEEDED");
-        assertThat(early.resultSummaryJson).contains("waiting_after_late_notice");
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
         assertThat(itemHist(s.orderItemId())).hasSize(n);
 
@@ -487,7 +501,7 @@ class DeliveryCompletionTest {
     }
 
     @Test
-    @DisplayName("잘못 넣은 배송 완료를 되돌렸다가 다시 넣으면 다시 넣은 때부터 48시간을 센다. 꼭 48시간이면 확정한다 (DC-277 B)")
+    @DisplayName("잘못 넣은 배송 완료를 되돌렸다가 다시 넣으면 다시 넣은 때부터 48시간을 센다. 예정일은 48시간이 되는 날의 다음 날이다 (DC-277 B, STB-126)")
     void autoConfirmCountsFromReentry() {
         Shipped s = shipped(1, 1);
         long w = s.waybillIds().getFirst();
@@ -495,13 +509,17 @@ class DeliveryCompletionTest {
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
         clock.set(LocalDateTime.of(2026, 12, 14, 9, 0));
         asWorker(() -> completion.revertDelivered(w, "다른 운송장 번호를 보고 잘못 입력"));
-        clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+        clock.set(LocalDateTime.of(2026, 12, 15, 0, 30));   // 자정~02:00에 넣으면 48시간 뒤의 02:00 배치에는 아직 확정하지 않는다
         deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));   // 배송 완료 일시가 처음과 같아도
+        assertThat(item(s.orderItemId()).get("AUTO_PURCHASE_CONFIRM_DUE_DT")).as("다시 넣은 12-15 00:30 + 48시간 = 12-17, 그 다음 날").hasToString("2026-12-18");
 
         clock.set(LocalDateTime.of(2026, 12, 16, 2, 0));   // 처음 넣은 때(12-07)로 세면 확정되는 날
         confirm.autoConfirm();
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
         clock.set(LocalDateTime.of(2026, 12, 17, 2, 0));
+        confirm.autoConfirm();
+        assertThat(item(s.orderItemId())).as("48시간은 됐지만 예정일 전").containsEntry("ORDER_ITEM_STATUS_CD", "DELIVERED");
+        clock.set(LocalDateTime.of(2026, 12, 18, 2, 0));
         confirm.autoConfirm();
         assertThat(item(s.orderItemId())).containsEntry("ORDER_ITEM_STATUS_CD", "PURCHASE_CONFIRMED");
     }
@@ -524,6 +542,179 @@ class DeliveryCompletionTest {
         assertThat(itemHist(s.orderItemId())).hasSize(n);
         code(() -> ActorContext.runAs(Actor.member(2), () -> confirm.confirmByCustomer(2, s.orderNo(), s.orderItemNo())), ErrorCode.ORDER_NOT_FOUND);
         assertThat(orderStatus(s.orderId())).isEqualTo("COMPLETED");
+    }
+
+    // ---------------------------------------------------------------- 자동 구매 확정 예정일 (OC-396 A, STB-126)
+
+    /** 정책값을 바꾸고 바로 읽게 한다. 시험 끝에 7로 되돌린다 */
+    private void confirmDays(int days) {
+        jdbc.update("UPDATE SYS_CODE SET ATTR1_VAL = ? WHERE CODE_GROUP_CD = 'ORDER_POLICY' AND CODE_CD = 'AUTO_PURCHASE_CONFIRM_DAYS'", String.valueOf(days));
+        codes.reload();
+    }
+
+    private String due(Shipped s) {
+        return jdbc.queryForObject("SELECT CAST(AUTO_PURCHASE_CONFIRM_DUE_DT AS CHAR) FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", String.class, s.orderItemId());
+    }
+
+    private String status(Shipped s) { return (String) item(s.orderItemId()).get("ORDER_ITEM_STATUS_CD"); }
+
+    private java.time.LocalDate seen(Shipped s) { return orderQuery.detail(MEMBER, s.orderNo()).items.getFirst().autoPurchaseConfirmDueDt; }
+
+    @Test
+    @DisplayName("예정일: 14일일 때 받은 고객은 기준이 7일로 줄어도 14일 그대로, 줄인 뒤 받은 고객만 7일. 늘려도 이미 정한 날은 그대로")
+    void dueKeepsPolicyOfDelivery() {
+        try {
+            confirmDays(14);
+            Shipped a = shipped(1, 1);
+            clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+            deliver(a.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+            assertThat(due(a)).isEqualTo("2026-12-22");
+            confirmDays(7);
+            clock.set(NOW);
+            Shipped b = shipped(1, 1);
+            clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+            deliver(b.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+            assertThat(due(b)).isEqualTo("2026-12-15");
+            assertThat(seen(b)).isEqualTo("2026-12-15");
+            confirmDays(30);
+            assertThat(due(b)).isEqualTo("2026-12-15");
+            confirmDays(7);
+            clock.set(LocalDateTime.of(2026, 12, 15, 2, 0));
+            assertThat(confirm.autoConfirm().successCnt).isEqualTo(1);
+            assertThat(status(b)).isEqualTo("PURCHASE_CONFIRMED");
+            assertThat(status(a)).isEqualTo("DELIVERED");
+            assertThat(seen(b)).as("확정된 뒤에는 보이지 않음").isNull();
+            assertThat(due(b)).isEqualTo("2026-12-15");
+            clock.set(LocalDateTime.of(2026, 12, 22, 2, 0));
+            confirm.autoConfirm();
+            assertThat(status(a)).isEqualTo("PURCHASE_CONFIRMED");
+        } finally {
+            confirmDays(7);
+        }
+    }
+
+    @Test
+    @DisplayName("예정일: 배송 완료를 되돌려도 남고, 그사이 기준이 줄어도 다시 완료되면 늦은 날. 되돌린 동안에는 예정일이 지나도 확정하지 않는다")
+    void dueSurvivesRevert() {
+        try {
+            confirmDays(14);
+            Shipped s = shipped(1, 1);
+            long w = s.waybillIds().getFirst();
+            clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+            deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+            asWorker(() -> completion.revertDelivered(w, "다른 운송장"));
+            assertThat(due(s)).isEqualTo("2026-12-22");
+            assertThat(seen(s)).isNull();
+            confirmDays(7);
+            clock.set(LocalDateTime.of(2026, 12, 8, 12, 0));
+            deliver(w, LocalDateTime.of(2026, 12, 8, 9, 0));
+            assertThat(due(s)).as("새로 센 12-16보다 남은 12-22가 늦다").isEqualTo("2026-12-22");
+            asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
+            clock.set(LocalDateTime.of(2026, 12, 23, 2, 0));
+            confirm.autoConfirm();
+            assertThat(status(s)).as("되돌린 동안 예정일이 지남").isEqualTo("SHIPPED");
+            clock.set(LocalDateTime.of(2026, 12, 23, 12, 0));
+            deliver(w, LocalDateTime.of(2026, 12, 8, 9, 0));
+            assertThat(due(s)).as("지난 12-22를 그대로 보이지 않고, 다시 안 12-23 12시부터 48시간이 지난 다음 날").isEqualTo("2026-12-26");
+            asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
+            deliver(w, LocalDateTime.of(2026, 12, 20, 9, 0));
+            assertThat(due(s)).as("새로 센 날이 늦으면 그날").isEqualTo("2026-12-28");
+        } finally {
+            confirmDays(7);
+        }
+    }
+
+    @Test
+    @DisplayName("예정일: 예외 상품을 되돌렸다 다시 완료하면 더 늦은 예외 날짜는 지키고 근거는 정책으로 바뀐다 (OC-398 A)")
+    void exceptionRedelivered() {
+        Shipped s = shipped(1, 1);
+        long w = s.waybillIds().getFirst();
+        clock.set(LocalDateTime.of(2026, 12, 10, 12, 0));
+        deliver(w, LocalDateTime.of(2026, 12, 7, 10, 0));
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = '2027-01-07', AUTO_PURCHASE_CONFIRM_BASIS_CD = 'MAX_PERIOD_EXCEPTION' WHERE ORDER_ITEM_ID = ?", s.orderItemId());
+        asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
+        assertThat(item(s.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "MAX_PERIOD_EXCEPTION");
+        deliver(w, LocalDateTime.of(2026, 12, 10, 9, 0));
+        assertThat(due(s)).isEqualTo("2027-01-07");
+        assertThat(item(s.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "POLICY_AT_DELIVERY");
+        // 보류로 미룬 날이 남으면 근거도 남고, 새로 센 날이 더 늦으면 정책으로 바뀐다 (OC-400 A)
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_BASIS_CD = 'HOLD_EXTENDED' WHERE ORDER_ITEM_ID = ?", s.orderItemId());
+        asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
+        deliver(w, LocalDateTime.of(2026, 12, 9, 9, 0));
+        assertThat(due(s)).isEqualTo("2027-01-07");
+        assertThat(item(s.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "HOLD_EXTENDED");
+        asWorker(() -> completion.revertDelivered(w, "날짜 잘못"));
+        clock.set(LocalDateTime.of(2027, 1, 5, 12, 0));
+        deliver(w, LocalDateTime.of(2027, 1, 5, 9, 0));
+        assertThat(due(s)).isEqualTo("2027-01-13");
+        assertThat(item(s.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "POLICY_AT_DELIVERY");
+    }
+
+    @Test
+    @DisplayName("예정일: 나눠 배송하면 마지막 박스가 도착한 날부터 센다. 배치가 며칠 멈췄다 두 번 돌아도 확정은 한 번")
+    void dueOnSplitAndRerun() {
+        Shipped s = shipped(2, 1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 9, 12, 0));
+        deliver(s.waybillIds().get(0), LocalDateTime.of(2026, 12, 7, 10, 0));
+        assertThat(due(s)).isNull();
+        deliver(s.waybillIds().get(1), LocalDateTime.of(2026, 12, 9, 11, 0));
+        assertThat(due(s)).isEqualTo("2026-12-17");
+        clock.set(LocalDateTime.of(2026, 12, 16, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(s)).isEqualTo("DELIVERED");
+        clock.set(LocalDateTime.of(2026, 12, 20, 2, 0));
+        assertThat(confirm.autoConfirm().successCnt).isEqualTo(1);
+        int n = itemHist(s.orderItemId()).size();
+        clock.set(LocalDateTime.of(2026, 12, 21, 2, 0));
+        assertThat(confirm.autoConfirm().successCnt).isZero();
+        assertThat(itemHist(s.orderItemId())).hasSize(n);
+        assertThat(status(s)).isEqualTo("PURCHASE_CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("예정일: 보류 중인 주문은 날이 지나도 자동 확정하지 않고 고객에게 날짜도 보이지 않는다. 풀리면 다음 실행에서 확정")
+    void heldOrderIsNotConfirmed() {
+        Shipped s = shipped(1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(s.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+        // 보류는 출고 전 상품이 남은 주문에만 걸 수 있다. 일부만 먼저 도착한 주문의 모습을 보류 칸만 채워 만든다
+        jdbc.update("UPDATE ORD_ORDER SET HELD_AT = '2026-12-08 09:00:00', HOLD_REASON_CD = 'CUSTOMER_REQUEST', HOLD_RELEASED_AT = NULL, HOLD_RELEASE_REASON_CD = NULL WHERE ORDER_ID = ?", s.orderId());
+        assertThat(seen(s)).isNull();
+        clock.set(LocalDateTime.of(2026, 12, 20, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(s)).isEqualTo("DELIVERED");
+        jdbc.update("UPDATE ORD_ORDER SET HOLD_RELEASED_AT = '2026-12-20 10:00:00', HOLD_RELEASE_REASON_CD = 'REVIEW_CLEARED' WHERE ORDER_ID = ?", s.orderId());
+        assertThat(seen(s)).isEqualTo("2026-12-15");
+        clock.set(LocalDateTime.of(2026, 12, 21, 2, 0));
+        confirm.autoConfirm();
+        assertThat(status(s)).isEqualTo("PURCHASE_CONFIRMED");
+    }
+
+    @Test
+    @DisplayName("예정일: 기준을 몰라 V47이 예외로 저장한 옛 상품만 배송 완료 + 31일. 보통 상품과 섞인 배치에서 따로 확정되고 근거가 이력에 구분된다 (OC-398 A)")
+    void unknownBasisWaits31Days() {
+        Shipped old = shipped(1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 7, 12, 0));
+        deliver(old.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 7, 10, 0));
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = '2027-01-07', AUTO_PURCHASE_CONFIRM_BASIS_CD = 'MAX_PERIOD_EXCEPTION' WHERE ORDER_ITEM_ID = ?", old.orderItemId());
+        assertThat(seen(old)).isEqualTo("2027-01-07");
+        clock.set(NOW);
+        Shipped normal = shipped(1, 1);
+        clock.set(LocalDateTime.of(2026, 12, 30, 12, 0));
+        deliver(normal.waybillIds().getFirst(), LocalDateTime.of(2026, 12, 29, 10, 0));
+        assertThat(due(normal)).isEqualTo("2027-01-06");
+
+        clock.set(LocalDateTime.of(2027, 1, 6, 2, 0));
+        assertThat(confirm.autoConfirm().successCnt).isEqualTo(1);
+        assertThat(status(normal)).isEqualTo("PURCHASE_CONFIRMED");
+        assertThat(status(old)).as("31일째 전날").isEqualTo("DELIVERED");
+        assertThat(itemHist(normal.orderItemId()).getLast().get("STATUS_CHANGE_REASON_CN")).isNull();
+        clock.set(LocalDateTime.of(2027, 1, 7, 2, 0));
+        assertThat(confirm.autoConfirm().successCnt).isEqualTo(1);
+        assertThat(status(old)).isEqualTo("PURCHASE_CONFIRMED");
+        assertThat(itemHist(old.orderItemId()).getLast()).containsEntry("STATUS_CHANGE_REASON_CN", PurchaseConfirmService.UNKNOWN_BASIS);
+        assertThat(item(old.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "MAX_PERIOD_EXCEPTION");
+        assertThat(item(normal.orderItemId())).containsEntry("AUTO_PURCHASE_CONFIRM_BASIS_CD", "POLICY_AT_DELIVERY");
     }
 
     // ---------------------------------------------------------------- 동시성 (IM-113 A)

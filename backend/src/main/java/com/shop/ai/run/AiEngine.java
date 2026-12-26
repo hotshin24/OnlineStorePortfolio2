@@ -58,6 +58,8 @@ public class AiEngine implements DisposableBean {
     private final AiRunExecutor executor;
     private final AiRunStore store;
     private final AiRunLoop loop;
+    private final AiToolGate gate;
+    private final Map<String, com.shop.ai.tool.AiTool> reads;
     private final AiReview review;
     private final AiMeeting meeting;
     private final AiCallPermits permits;
@@ -75,22 +77,23 @@ public class AiEngine implements DisposableBean {
 
     public AiEngine(AiProperties props, ObjectProvider<AiModelClient> testClient, AiCatalog catalog, AiTestEnvironment testEnv, AiVersionService versions, PolicyValues policies, AiMapper mapper, AdminAuthorization authz,
                     AdminSessionService sessions, MemberGuard members, FieldCipher cipher, PlatformTransactionManager tx, Clock clock, Environment env) {
-        if (props.model().mode() == AiModelSettings.Mode.FAKE && env.acceptsProfiles(Profiles.of("prod"))) throw new IllegalStateException("운영에서는 가짜 AI 모델을 켤 수 없습니다");
+        if (props.model().mode() == AiModelSettings.Mode.FAKE && env.acceptsProfiles(Profiles.of("prod"))) throw new IllegalStateException("운영에서는 테스트 모델을 켤 수 없습니다");
         AiModelClient client = testClient.getIfAvailable(props.model()::open);
         AiEngineLimits limits = AiEngineLimits.initial();
         this.permits = new AiCallPermits(limits, tx);
         this.catalog = catalog;
         this.executor = new AiRunExecutor(limits);
         AiSubjects subjects = new AiSubjects(sessions, members, clock);
-        this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock);
-        this.loop = client == null ? null : new AiRunLoop(client, permits, new AiToolGate(permits, authz, subjects, clock), executor);
+        this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock, props.finderServerText());
+        this.gate = new AiToolGate(permits, authz, subjects, clock);
+        this.loop = client == null ? null : new AiRunLoop(client, permits, gate, executor);
         this.review = new AiReview(store, loop, executor, catalog.review());
         String vendor = client instanceof AnthropicModelClient ? "ANTHROPIC" : "FAKE";
         Map<String, AiDefinition> defs = new java.util.LinkedHashMap<>(client == null ? Map.of() : catalog.definitions(vendor));
         if (client != null && testEnv.open()) defs.put("VIRTUAL_CUSTOMER", catalog.virtualCustomer(vendor));
         this.definitions = java.util.Collections.unmodifiableMap(defs);
         this.versions = versions;
-        this.meeting = new AiMeeting(store, loop, executor, definitions, versions, () -> policies.number(com.shop.common.code.PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY));
+        this.meeting = new AiMeeting(store, loop, gate, reads = catalog.meetingReads(), executor, definitions, versions, () -> policies.number(com.shop.common.code.PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY));
         this.policies = policies;
         log.info("AI 모델 {}", props.model());
     }
@@ -137,6 +140,10 @@ public class AiEngine implements DisposableBean {
 
     AiRunLoop loop() { return loop; }
 
+    AiToolGate gate() { return gate; }
+
+    Map<String, com.shop.ai.tool.AiTool> reads() { return reads; }
+
     AiRunExecutor executor() { return executor; }
 
     /** 단계마다 밖에서 묻는 실행(가상 고객). 끝낼 때까지 만료를 늘리고, 취소하면 canceled가 켜진다 */
@@ -180,7 +187,7 @@ public class AiEngine implements DisposableBean {
                 return;
             }
             if (def.meeting()) {
-                meeting.run(runId, def, (AiSubject.Admin) subject, prompt, canceled::get);
+                meeting.run(runId, def, (AiSubject.Admin) subject, prompt, talk.state() instanceof tools.jackson.databind.JsonNode n && !n.isMissingNode() ? n : null, canceled::get);
                 return;
             }
             AiRunAllowance allowance = new AiRunAllowance(def.caps());

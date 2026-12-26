@@ -13,12 +13,16 @@ export type Scenario = {
   /** 계산 */ projectedQty: number; projectedSalesAmt: number; discountCostAmt: number; salesDiffAmt: number; salesDiffRt: number; stockOutDt: string | null;
 };
 const CHILD_STATUSES = ["ACCEPTED", "RUNNING", "SUCCEEDED", "PARTIALLY_SUCCEEDED", "FAILED", "CANCELED", "NOT_PERMITTED", "NOT_AVAILABLE"] as const;
+/** 하위 도우미가 자료를 읽은 상태 (STB-158). 0건(EMPTY)은 읽은 것이고 실패가 아니다. writing: 조회와 따로, 분석 글을 만들었는지 */
+const READINGS = ["NOT_READ", "FAILED", "EMPTY", "PARTIAL", "COMPLETE"] as const;
+export type MeetingReading = { state: (typeof READINGS)[number] | "UNKNOWN"; writing: "DONE" | "FAILED"; reasons: string[] };
 export type MeetingChild = {
-  agentCd: string; name: string; status: (typeof CHILD_STATUSES)[number]; question: string; failure: string | null; elapsedMs: number | null;
+  agentCd: string; name: string; status: (typeof CHILD_STATUSES)[number]; question: string; failure: string | null; elapsedMs: number | null; /** 회의가 시작한 때부터 이 부분이 시작할 때까지 */ startedMs: number | null; /** 서버가 끝난 부분마다 주는 이름 있는 값. 회의실이 읽는다 */ facts?: unknown; systemCheck?: unknown;
   /** SYS_AI 조회 권한이 없으면 null: 0으로 보이지 않는다 */
   inputTokens: number | null; outputTokens: number | null; costUsd: number | null;
   /** 답 부분(text, tables, checkPoints, sources, fake). readAnswer로 읽는다 */
   answer: { text?: string; tables?: AiTable[]; checkPoints?: string[]; sources?: AiSource[]; fake?: boolean };
+  /** 끝나지 않았거나, 시작하지 않았거나, 이 칸을 주지 않는 서버면 null */ reading: MeetingReading | null;
 };
 
 type Obj = Record<string, unknown>;
@@ -57,6 +61,10 @@ export function readScenarios(raw: unknown): Scenario[] | null {
   return out.includes(null) ? null : (out as Scenario[]);
 }
 
+const reading = (v: unknown): MeetingReading | null => (obj(v) && READINGS.includes(v.state as (typeof READINGS)[number]) && (v.writing === "DONE" || v.writing === "FAILED")
+  ? { state: v.state as MeetingReading["state"], writing: v.writing, reasons: Array.isArray(v.reasons) ? v.reasons.filter(text) : [] }
+  : v === undefined || v === null ? null : { state: "UNKNOWN", writing: "DONE", reasons: [] });   // 칸은 있는데 모르는 값이면 "분석 완료"로 보이지 않게
+
 /** 상태를 모르는 자식이 하나라도 있으면 null: 실패를 빼고 "모두 끝남"으로 보이지 않게 */
 export function readChildren(raw: unknown): MeetingChild[] | null {
   if (!Array.isArray(raw)) return null;
@@ -65,8 +73,9 @@ export function readChildren(raw: unknown): MeetingChild[] | null {
     const n = (v: unknown) => (num(v) && v >= 0 ? v : null);
     return {
       agentCd: c.agentCd, name: c.name, status: c.status as MeetingChild["status"], question: text(c.question) ? c.question : "", failure: text(c.failure) ? c.failure : null,
-      elapsedMs: n(c.elapsedMs), inputTokens: n(c.inputTokens), outputTokens: n(c.outputTokens), costUsd: n(c.costUsd),
+      elapsedMs: n(c.elapsedMs), startedMs: n(c.startedMs), facts: c.facts, systemCheck: c.systemCheck, inputTokens: n(c.inputTokens), outputTokens: n(c.outputTokens), costUsd: n(c.costUsd),
       answer: { text: c.text, tables: c.tables, checkPoints: c.checkPoints, sources: c.sources, fake: c.fake } as MeetingChild["answer"],
+      reading: reading(c.reading),
     };
   });
   return out.includes(null) ? null : (out as MeetingChild[]);

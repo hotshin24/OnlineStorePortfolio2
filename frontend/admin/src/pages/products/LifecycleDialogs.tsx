@@ -17,6 +17,31 @@ import styles from "../../components/ui/Page.module.css";
 // 단종·삭제는 되돌릴 수 없어 품번을 따라 써야 실행 단추가 켜진다 (IM-614 A). 최종 판단은 서버.
 const FORM = "lifecycle-dialog-form";
 
+/** 비슷해 보이는 처리의 차이. 노출 칸 아래에는 HideNote, 판매 상태 창에는 StatusGuide (사용자 답 12-25 12:34 6번, 단종컬러-1 B) */
+export function HideNote() {
+  return (
+    <p className={form.small}>
+      숨김은 고객 화면에서만 내립니다. 새로 담거나 주문할 수 없지만, 이미 주문하고 결제를 기다리는 고객은 결제할 수 있습니다. 결제까지 막으려면 [판매 상태]에서
+      판매 중지를 쓰세요.
+    </p>
+  );
+}
+
+function StatusGuide({ target }: { target: SaleTarget }) {
+  return (
+    <ul className={form.small}>
+      <li>숨김: 화면에서만 내립니다. 결제를 기다리던 주문은 결제할 수 있습니다. 컬러·SKU [편집]의 노출 칸에서 바꿉니다.</li>
+      <li>
+        판매 중지: 새 주문과 결제를 막고, 나중에 재개할 수 있습니다. {target === "style" ? "상품이 고객 화면에서도 사라집니다." : "고객 화면에는 남고 살 수만 없습니다."}
+      </li>
+      <li>
+        단종: 판매를 끝냅니다. 되돌릴 수 없습니다. {target === "style" ? "상품이 고객 화면에서 사라집니다." : target === "color" ? "컬러는 고객 화면에 “판매 종료”로 남고 살 수만 없습니다." : "사이즈는 고객 화면에 남고 살 수만 없습니다."}
+      </li>
+      <li>리콜·안전 문제: 먼저 판매 중지를 하고 사유를 품질 문제나 법적 문제·리콜로 고르세요. 이미 판 상품의 고객 안내와 회수는 이 단추가 하지 않습니다.</li>
+    </ul>
+  );
+}
+
 type Close = { onClose: () => void; onDone: (text: string) => void };
 
 function Problem({ error, text }: { error?: unknown; text?: string | null }) {
@@ -82,6 +107,7 @@ export function SaleStatusDialog({ options: o, target, id, name, styleNo, status
         <p className={styles.lead}>
           {name} · 지금 {label(columnCodes(o, "PRD_STYLE.SALE_STATUS_CD"), status)}
         </p>
+        <StatusGuide target={target} />
         {actions.length > 0 && (
           <SelectField label="바꿀 상태" value={action} onChange={(v) => (setAction(v as SaleAction), setReason(""), setTyped(""))} list={actions} />
         )}

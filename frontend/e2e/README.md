@@ -25,7 +25,7 @@ npm run db:down                 # 정리
 
 - 다른 계정이 같은 `backend` 폴더에서 Gradle을 돌리고 있으면 복사본 폴더를 준다: `E2E_BACKEND_DIR=<복사본>/backend npm run db:up`.
 - 로컬 결과 폴더는 `$TMPDIR/monowave-e2e`다(작업 폴더가 exFAT라 한글 폴더 이름을 지우지 못함). 보고서: `npx playwright show-report $TMPDIR/monowave-e2e/report`.
-- 관리자 2차 인증은 다시 보내기 60초 간격(SY-17 A)이라 전역 준비가 최고 관리자 세션을 `.auth/admin.json`, 김하늘(MD) 세션을 `.auth/md.json`에 저장해 두고, 살아 있으면 다시 쓴다. 테스트 DB를 다시 만들면 두 파일을 지운다.
+- 관리자 2차 인증은 다시 보내기 60초 간격(SY-17 A)이라 전역 준비가 최고 관리자 세션을 `.auth/admin.json`, 김하늘(MD) 세션을 `.auth/md.json`에, 두 번째 최고 관리자이자 할인 한도를 승인하는 이정민의 세션을 `.auth/second.json`에 저장해 두고, 살아 있으면 다시 쓴다. 테스트 DB를 다시 만들면 세 파일을 지운다.
 - 테스트 DB는 알림 결과 조회 대기를 1분으로 바꾼다(계약 서면 교부를 기다리는 출고 테스트가 짧아지게).
 - 회원 쿠키 Secure는 끈다(`SHOP_MEMBER_COOKIE_SECURE=false`): WebKit은 `http://127.0.0.1`의 Secure 쿠키를 받지 않는다.
 

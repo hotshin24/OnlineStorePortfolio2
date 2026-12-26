@@ -4,9 +4,10 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useShell } from "@/components/layout/ShellProvider";
 import { ProductCard } from "@/components/product/ProductCard";
 import form from "@/components/ui/Form.module.css";
-import { AGENT, aiApi, canRetry, failureText, MEASUREMENT_BLOCKED, sendErrorText } from "@/lib/ai";
+import { AGENT, aiApi, canRetry, failureText, MEASUREMENT_BLOCKED, sendErrorText, SIZE_ENABLED } from "@/lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
+import { readImageFeatures } from "@/lib/aiExtras";
 import { readFound } from "@/lib/productSearch";
 import { failureKo, progressKo, sendErrorKo } from "@/lib/voiceText";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
@@ -20,7 +21,7 @@ export type AnswerView = { turn: AiTurn; answer: AiAnswer<ProductCardData>; part
 
 /**
  * intro: 첫 질문 전에 예시 대신 보일 폼. compose: 있으면 대화 대신 이것만 보인다(사진 고르기). render: 그 도우미만의 답.
- * lead: 상품 찾기 모양의 답 맨 위에 붙일 것.
+ * lead: 상품 찾기 모양의 답에서 상품들 맨 앞에 놓을 것 (사진 검색의 고객 사진).
  */
 export function AiConversation({ agentCd, label, placeholder, examples = [], context, intro, compose, render, lead }: {
   agentCd: string; label: string; placeholder: string; examples?: string[]; context?: AiContext;
@@ -84,7 +85,9 @@ export function AiConversation({ agentCd, label, placeholder, examples = [], con
                     partial={partial}
                     active={active}
                     agentCd={agentCd === AGENT.find ? undefined : agentCd}
-                    lead={lead?.(t)}
+                    tile={lead?.(t)}
+                    asked={t.question}
+                    seen={readImageFeatures((t.run?.answer as { imageFeatures?: unknown } | null)?.imageFeatures)}
                     onToken={(value) => (token.current = { turn: t.key, value })}
                     onAsk={(o) => c.ask(o.label, context, { ...follow(), choice: { runNo: t.run!.runNo, optionNo: o.optionNo } })}
                   />
@@ -143,7 +146,7 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
     return (
       <div role="alert" className={form.notice}>
         <p>{numbered ? sendErrorKo(t.error) : sendErrorText(t.error)}</p>
-        <GoToSize styleNo={t.context?.targetNo} label={say("Open Find my size", "Find my size 열기")} />
+        {SIZE_ENABLED && <GoToSize styleNo={t.context?.targetNo} label={say("Open Find my size", "Find my size 열기")} />}
       </div>
     );
   if (t.error) return fail(numbered ? sendErrorKo(t.error) : sendErrorText(t.error));
@@ -175,7 +178,7 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
 function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCardData>; partial: boolean; numbered: boolean }) {
   return (
     <article className={styles.answer} aria-label={numbered ? "AI의 답" : "AI answer"}>
-      <span className={styles.badge}>{numbered ? (a.fake ? "시험 답 (실제 AI 아님)" : "AI의 답") : a.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
+      <span className={styles.badge}>{numbered ? (a.fake ? "테스트 모델 답 (외부 AI를 호출하지 않음)" : "AI의 답") : a.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
       {a.text && <p>{a.text}</p>}
       <AnswerTables answer={a} />
       {a.products.length > 0 && (

@@ -6,8 +6,9 @@
     <select id="countBacklog" resultType="long">
         <choose>
             <!-- 결과 불명 승인: 결과 불명이 된 시각 기준 -->
+            <!-- 담당자가 전액 취소를 확인하고 끝낸 결제는 세지 않는다 (PYC-243 조건부 A) -->
             <when test="item == 'UNKNOWN_APPROVAL'">
-                SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_STATUS_CD = 'UNKNOWN' AND UNKNOWN_OCCURRED_AT &lt; #{before}
+                SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_STATUS_CD = 'UNKNOWN' AND UNKNOWN_OCCURRED_AT &lt; #{before} AND NOT EXISTS (SELECT 1 FROM PAY_PAYMENT_PROCESSING c WHERE c.PAYMENT_ID = PAY_PAYMENT.PAYMENT_ID AND c.PG_RESULT_CODE_RAW_VAL = 'CANCELED_NO_BALANCE' AND c.MANUAL_CHECK_RESOLVED_AT IS NOT NULL)
             </when>
             <!-- 결과 불명 취소: 취소 요청 시각 기준 -->
             <when test="item == 'UNKNOWN_CANCEL'">
@@ -33,7 +34,7 @@
 
     <!-- 결과를 오래 모르는 결제와 취소 (대기-59 A). 결제는 결과 불명이 된 시각, 취소는 요청한 시각 기준 -->
     <select id="unknownCounts" resultType="map">
-        SELECT (SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_STATUS_CD = 'UNKNOWN' AND UNKNOWN_OCCURRED_AT &lt; #{before}) AS PAYMENTS,
+        SELECT (SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_STATUS_CD = 'UNKNOWN' AND UNKNOWN_OCCURRED_AT &lt; #{before} AND NOT EXISTS (SELECT 1 FROM PAY_PAYMENT_PROCESSING c WHERE c.PAYMENT_ID = PAY_PAYMENT.PAYMENT_ID AND c.PG_RESULT_CODE_RAW_VAL = 'CANCELED_NO_BALANCE' AND c.MANUAL_CHECK_RESOLVED_AT IS NOT NULL)) AS PAYMENTS,
                (SELECT COUNT(*) FROM PAY_PAYMENT_REFUND WHERE PAYMENT_REFUND_PROCESS_STATUS_CD = 'UNKNOWN' AND REQUESTED_AT &lt; #{before}) AS CANCELS
     </select>
 

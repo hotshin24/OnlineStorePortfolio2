@@ -1016,6 +1016,8 @@ export interface components {
             productImageUrl?: string;
             /** Format: date-time */
             deliveredAt?: string;
+            /** Format: date */
+            autoPurchaseConfirmDueDt?: string;
             /** Format: date-time */
             purchaseConfirmedAt?: string;
             purchaseConfirmationMethodCd?: string;
@@ -1063,6 +1065,8 @@ export interface components {
             items?: components["schemas"]["Item"][];
             cancelable?: boolean;
             paymentUnconfirmed?: boolean;
+            paymentCanceledNoCharge?: boolean;
+            paymentRetryBlocked?: boolean;
             waybills?: components["schemas"]["Waybill"][];
             refunds?: components["schemas"]["RefundView"][];
         };

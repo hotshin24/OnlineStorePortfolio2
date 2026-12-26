@@ -36,7 +36,7 @@ class DemoAiModelClientTest {
         assertThat(System.nanoTime() - t).isGreaterThan(Duration.ofMillis(440).toNanos());
         assertThat(first.calls()).singleElement().satisfies(c -> assertThat(c.args()).isEqualTo(Map.of("maxPrice", 1000)));
         assertThat(m.call(ask("PRODUCT_FINDER", Message.user("coat"), Message.model(first), Message.tools(List.of(new ToolResult("script-0", false, "{}"))))).text()).isEqualTo("{\"text\":\"ok\"}");
-        assertThat(m.call(ask("SIZE_HELPER", Message.user("coat"))).text()).contains("가짜 모델");
+        assertThat(m.call(ask("SIZE_HELPER", Message.user("coat"))).text()).contains("테스트 모델");
         assertThat(m.call(ask("PRODUCT_FINDER", Message.user("[앞선 질문] coat\n[지금 2026-12-24 10:00 KST]\nhat"))).calls()).isEmpty();
         assertThat(catchThrowableOfType(AiModelException.class, () -> m.call(ask("X", Message.user("hang")))).kind()).isEqualTo(AiModelException.Kind.TIMEOUT);
     }

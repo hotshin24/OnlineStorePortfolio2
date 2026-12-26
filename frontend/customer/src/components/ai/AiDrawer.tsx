@@ -8,7 +8,7 @@ import { aiServiceModes } from "@/config/aiStudio";
 import drawer from "@/components/layout/BagDrawer.module.css";
 import form from "@/components/ui/Form.module.css";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
-import { AGENT, AI_ENABLED, useAgents, VOICE_ENABLED, type AiTab } from "@/lib/ai";
+import { AGENT, AI_ENABLED, SIZE_ENABLED, useAgents, VOICE_ENABLED, type AiTab } from "@/lib/ai";
 import { FindPanel } from "./FindPanel";
 import { SizePanel } from "./SizePanel";
 import { StylistPanel } from "./StylistPanel";
@@ -17,7 +17,7 @@ import styles from "./Ai.module.css";
 
 const TABS = [
   ...(aiServiceModes.find || aiServiceModes.photo ? [{ id: "find", label: "Find products" }] : []),
-  { id: "size", label: "Find my size" },
+  ...(SIZE_ENABLED ? [{ id: "size", label: "Find my size" }] : []),
   { id: "style", label: "Style me" },
   ...(VOICE_ENABLED ? [{ id: "voice", label: "Shop by voice" }] : []),
 ];

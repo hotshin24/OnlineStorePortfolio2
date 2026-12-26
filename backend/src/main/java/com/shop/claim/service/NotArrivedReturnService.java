@@ -50,13 +50,15 @@ public class NotArrivedReturnService {
 
     private final ClaimMapper mapper;
     private final ReturnRequestService returns;
+    private final com.shop.order.service.OrderSummaryWriter orderSummary;
     private final ActionLogWriter actionLog;
     private final JsonMapper json;
     private final Clock clock;
 
-    public NotArrivedReturnService(ClaimMapper mapper, ReturnRequestService returns, ActionLogWriter actionLog, JsonMapper json, Clock clock) {
+    public NotArrivedReturnService(ClaimMapper mapper, ReturnRequestService returns, com.shop.order.service.OrderSummaryWriter orderSummary, ActionLogWriter actionLog, JsonMapper json, Clock clock) {
         this.mapper = mapper;
         this.returns = returns;
+        this.orderSummary = orderSummary;
         this.actionLog = actionLog;
         this.json = json;
         this.clock = clock;
@@ -81,7 +83,10 @@ public class NotArrivedReturnService {
         // 기한 전에도 확인한 내용은 남길 수 있다. 닫는 것만 막는다
         if (why != null && (cause == Cause.CUSTOMER || !"APPROVED".equals(c.claimStatusCd))) throw new BusinessException(ErrorCode.WITHDRAWAL_RETURN_NOT_ALLOWED, why);
         boolean close = cause == Cause.CUSTOMER;
-        if (close) close(c, basis, now, a);
+        if (close) {
+            close(c, basis, now, a);
+            orderSummary.claimChanged(orderId, now);   // 끝난 주문이면 닫은 날로 보존 기산일을 다시 잡는다 (주문 10-9 B)
+        }
         actionLog.writeOnTogether(Long.parseLong(a.id()), "STATUS_CHANGE", "RETURN_NOT_ARRIVED", requestIp,
                 json.writeValueAsString(Map.of("주문번호", orderNo, "반품번호", claimNo, "귀책", cause.name(), "결과", close ? "CLOSED" : "KEPT")), basis, now, "CLM_CLAIM", c.claimId);
         return new Result(close, list(orderId));

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../../lib/session";
 import { errorText } from "../../lib/errors";
-import {
+import { AI_DRAFT_COLUMN,
   approvedBasicEditable, byMe, colorEditable, columnCodes, fetchStyle, fetchStyleOptions, groupCodes, HIST_COLUMN, parseJson, revisionMode, styleEditable,
   type ColorRow, type SaleTarget,
 } from "../../lib/products";
@@ -15,6 +15,7 @@ import { ContentDialog } from "./ContentDialog";
 import { AiCard } from "../../components/ai/AiCard";
 import { AGENT } from "../../lib/ai";
 import { MediaPanel } from "./MediaPanel";
+import { DiscountLimitPanel } from "./DiscountLimitPanel";
 import { PriceTimeline } from "../prices/PriceTimeline";
 import { fetchStylePrices } from "../../lib/prices";
 import { SetComponentDialog } from "./SetComponentDialog";
@@ -481,7 +482,10 @@ export function StyleDetailPage() {
 
       {write && (editable || revising) && (
         <AiCard agentCd={AGENT.PRODUCT_DRAFT} title="AI 상품 설명 초안" context={{ screenCd: "STYLE_DETAIL", targetNo: String(s.STYLE_NO) }}
-          examples={["요약 설명과 검색엔진 문구 초안을 만들어 주세요."]} drafts={{ put: (field, value) => setOpen({ k: "content", draft: { field, value } }), filled: (field) => !!content[field] }} />
+          examples={["요약 설명과 검색엔진 문구 초안을 만들어 주세요."]} drafts={{
+            put: (field, value) => { const column = AI_DRAFT_COLUMN[field]; if (column) setOpen({ k: "content", draft: { field: column, value } }); },
+            filled: (field) => !!content[AI_DRAFT_COLUMN[field] ?? ""],
+          }} />
       )}
       <AiCard agentCd={AGENT.AD_REVIEW} title="AI 표시·광고 점검" context={{ screenCd: "STYLE_DETAIL", targetNo: String(s.STYLE_NO) }} examples={["표시·광고 문구에서 고칠 곳을 찾아 주세요."]} />
 
@@ -594,6 +598,8 @@ export function StyleDetailPage() {
         <h2 id="sec-price-rows">가격 행</h2>
         {prices.error ? <p className={form.alert}>{errorText(prices.error)}</p> : <PriceTimeline options={o} rows={prices.data ?? []} limit={10} />}
       </section>
+
+      <DiscountLimitPanel styleId={Number(s.STYLE_ID)} onDone={(text) => setNotice(text)} />
 
       <MediaPanel options={o} styleId={Number(s.STYLE_ID)} colors={data.colors} media={data.media} canWrite={write && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED"} canApprove={approver}
         me={me?.adminUserId} onDone={(text) => setNotice(text)} />

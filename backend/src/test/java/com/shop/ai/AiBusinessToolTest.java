@@ -444,7 +444,8 @@ class AiBusinessToolTest {
                 .containsEntry("returnAt", "2026-12-20T00:00").containsEntry("overLimit", "예").containsEntry("otherPlannedCnt", 1L);
         // 컬러 특가가 끝나는 12-15에는 상품 전체 특가가 돌고 있어 그 가격으로 돌아간다
         assertThat(r.rows().get(1)).containsEntry("currentPrice", 120_000L).containsEntry("returnPrice", 80_000L).containsEntry("otherPlannedCnt", 0L);
-        assertThat(tool.fields()).doesNotContain("requestedByAdminNm", "approvalComment");
+        assertThat(new PriceTools(prices, styles, codes, CLOCK).all()).allSatisfy(t -> assertThat(t.fields()).as("사람이 적은 글은 모델에도 표에도 가지 않는다").doesNotContain("title", "requestedByAdminNm", "approvalComment"));
+        assertThat(r.toString()).doesNotContain("연말 특가", "비밀", "김하늘");
         assertThat(r.toString()).doesNotContain("김하늘").doesNotContain("비밀");
     }
 

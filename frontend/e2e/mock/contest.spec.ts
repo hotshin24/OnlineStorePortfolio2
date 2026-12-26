@@ -15,9 +15,9 @@ async function open(page: Page, body: object) {
   await page.route(`**/api/admin/ai/contests/${head.id}`, (r) => json(r, { ...head, comparable: true, differ: [], notes: ["실제 AI의 기록이 아님"], customers: four, ...body }));
   await page.goto(`${ADMIN}/ai/contests`);
   await expect(page.getByRole("alert")).toContainText("읽지 못한 대회 기록이 1개");
-  await expect(page.getByRole("row", { name: /r97/ })).toContainText("가짜 모델");
+  await expect(page.getByRole("row", { name: /r97/ })).toContainText("테스트 모델");
   await page.getByRole("link", { name: "r97" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("가짜 모델 · 실제 AI 결과가 아님");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("테스트 모델 · 실제 AI 결과가 아님");
 }
 
 test("나란히: 고객은 번호 차례 그대로이고 순위가 없으며, 시작하지 않은 고객은 실패로 세지 않는다. 행동은 주소에 남는다", async ({ page }) => {
@@ -41,8 +41,8 @@ test("나란히: 고객은 번호 차례 그대로이고 순위가 없으며, �
 });
 
 test("조건이 다르면 나란히 놓지 않고 한 명씩만 보인다", async ({ page }) => {
-  await open(page, { comparable: false, differ: ["가짜 모델과 실제 모델이 섞임"], customers: [customer("P1"), customer("P4", { fake: false, modelNm: "실제", success: true })] });
-  await expect(page.getByText("조건이 서로 달라 나란히 견주지 않습니다: 가짜 모델과 실제 모델이 섞임")).toBeVisible();
+  await open(page, { comparable: false, differ: ["테스트 모델과 실제 모델이 섞임"], customers: [customer("P1"), customer("P4", { fake: false, modelNm: "실제", success: true })] });
+  await expect(page.getByText("조건이 서로 달라 나란히 견주지 않습니다: 테스트 모델과 실제 모델이 섞임")).toBeVisible();
   const t = page.getByRole("table", { name: "고객마다의 결과" });
   await expect(t.getByRole("columnheader")).toHaveText(["항목", "P1 고객 P1"]);
   await page.getByRole("button", { name: "P4 고객 P4" }).click();

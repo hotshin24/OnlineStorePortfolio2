@@ -25,6 +25,7 @@ import java.util.*;
  *   <li>판매 중지: 판매 중 → 판매 중지, 재개: 판매 중지 → 판매 중, 단종: 최초 승인 뒤 판매 준비·판매 중·판매 중지 → 단종(되돌릴 수 없음, PC-27 A).
  *       판매 중지 사유는 구현 상수 코드 5개 + 상세(기타면 필수), 상태 이력의 사유 칸 (IM-266 A, PC-29 B).</li>
  *   <li>단종은 같은 트랜잭션에서 하위 컬러·SKU도 단종(이미 단종이면 그대로, 행마다 상태 이력). 하위 사유는 상위와 같다 (IM-267 A).</li>
+ *   <li>스타일을 단종하면 진행 중 표시 기록도 같은 트랜잭션에서 사유 단종으로 끝낸다 (STB-122).</li>
  *   <li>진행 중 주문·재고 확보는 건드리지 않고 결제 시작 때 다시 막는다 (IM-268 A, PaymentService.start).</li>
  *   <li>출시 전 취소: 최초 승인 전 어느 단계든, 검수 요청 중이면 함께 거두고, 결재 대기 가격 행을 철회한다 (IM-269 A).</li>
  *   <li>승인 전 삭제: 시즌 행 잠금(발번과 같은 순서) → 딸린 행 삭제 → 품번을 SYS_RETIRED_KEY로, 미디어 파일은 커밋 뒤 (IM-270 A~IM-272 A).</li>
@@ -77,7 +78,7 @@ public class StyleLifecycleService {
     @Transactional
     public Result changeStyle(long styleId, Action action, String reasonCd, String reasonDesc) {
         requireAdmin();
-        lock(styleId);
+        DisplayPublisher.Locked locked = lock(styleId);
         Map<String, Object> s = mapper.findStyleStatus(styleId);
         if ("PRE_LAUNCH_CANCELED".equals(s.get("STYLE_STAGE_CD"))) throw conflict("출시 전 취소한 스타일입니다.");
         if (s.get("FIRST_REGISTRATION_APPROVED_AT") == null) throw conflict("최초 승인 전 스타일은 판매 상태를 바꿀 수 없습니다(출시 전 취소·삭제를 쓰세요).");
@@ -96,6 +97,7 @@ public class StyleLifecycleService {
                 }
                 skus.addAll(cascadeSkus(colorId, t, now));
             }
+        if (action == Action.DISCONTINUE) publisher.closeDiscontinued(locked, now);   // 화면에서 사라지므로 표시 기록도 같은 트랜잭션에서 끝낸다 (STB-122)
         return new Result(styleId, t.to, colors, skus);
     }
 
@@ -263,8 +265,10 @@ public class StyleLifecycleService {
 
     // ================================================================ 도우미
 
-    private void lock(long styleId) {
-        if (publisher.lock(styleId) == null) throw notFound("스타일", styleId);
+    private DisplayPublisher.Locked lock(long styleId) {
+        DisplayPublisher.Locked l = publisher.lock(styleId);
+        if (l == null) throw notFound("스타일", styleId);
+        return l;
     }
 
     private static Object normTime(Object v) {

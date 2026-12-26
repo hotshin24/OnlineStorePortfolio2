@@ -56,7 +56,7 @@ class SimulationToolsTest {
     void product() {
         SoldOut l = new SoldOut("S-L", "Black", "L", 452L, LocalDate.of(2028, 3, 20));
         Scenario s = new Scenario(20, 30, new BigDecimal("2.6"), 2_683_200, 103_200, new BigDecimal("4.0"), 670_800, 2_683_200L, new BigDecimal("25.0"), true, null,
-                List.of(new NewPrice("Black", 1_290_000, new BigDecimal("1032000"), new BigDecimal("20.0"), false, true)), l, List.of(l));
+                List.of(new NewPrice("Black", 1_290_000, new BigDecimal("1032000"), new BigDecimal("20.0"), false, true)), l, List.of(l), List.of());
         when(service.product(7, "MW26FWJK102", null, null, List.of(new Assumption(20, 30)), null)).thenReturn(view(new Base(2_580_000, 0, 0, null), List.of(s), "앞으로 들어올 재고는 자료가 없어 넣지 않았습니다."));
         Rows r = run("simulate_product", call("MW26FWJK102를 20% 할인하고 주문이 30% 늘면?", "styleNo", "MW26FWJK102", "discountRt", 20, "qtyChangeRt", 30));
         assertThat(r.rows()).singleElement().satisfies(m -> assertThat(m).containsEntry("projectedSalesAmt", 2_683_200L).containsEntry("salesDiffAmt", 103_200L).containsEntry("discountRt", 20)

@@ -56,7 +56,7 @@ const storage = {
     { table: "INV_STOCK_LEDGER", domain: "STOCK", what: "재고 수불 원장", periodText: "1차에는 지우지 않음", periodValue: null, periodUnit: null, basis: "IC-548 A", jobCd: null, job: null }, { table: "MBR_CONSENT", domain: "MEMBER", what: "탈퇴한 회원의 동의 기록", periodText: "탈퇴부터 5년", periodValue: null, periodUnit: null, basis: "C-305 C", jobCd: "MBR_PII_PURGE", job: { jobNm: "회원 개인정보 파기", schedule: "매일 03:30", stopped: 1 } }],
 };
 
-const res = (block: string, o: object = {}) => ({ block, result: "PASS", passed: true, accelerated: false, commit: "3873aa7b", at: "2026-12-25 08:42", env: "격리 DB, 맥북 한 대", model: "가짜 모델", runs: 3, values: {}, recordedCnt: 1, failedCnt: 0, ...o });
+const res = (block: string, o: object = {}) => ({ block, result: "PASS", passed: true, accelerated: false, commit: "3873aa7b", at: "2026-12-25 08:42", env: "격리 DB, 맥북 한 대", model: "테스트 모델", runs: 3, values: {}, recordedCnt: 1, failedCnt: 0, ...o });
 const tests = { enabled: true, unreadableLineCnt: 0, items: [res("DUPLICATE", { values: { together: 20, orders: 1, payments: 1 }, recordedCnt: 3, failedCnt: 1 }), res("MODEL_ERRORS", { result: "FAIL", values: { calls429: 2, calls529: 2, calls500: 1, callsCut: 1 } }), res("RESTART_TOOL", { values: { kills: 1, closedWithinMin: 5.43, modelCalledAgain: 0 } }), res("RESTART", { accelerated: true, values: { kills: 3 } }), res("RACE", { result: "UNDECIDED" }), res("CANCEL_POOL", { result: "FAIL" })] };
 const PATHS: [string, string, unknown][] = [["ai", "**/api/admin/ops/ai", ai], ["ai/AAAAAAAA-1", "**/api/admin/ops/ai/runs/*", tree], ["system", "**/api/admin/ops/system?*", system], ["integrity", "**/api/admin/ops/integrity", integrity], ["storage", "**/api/admin/ops/storage", storage], ["tests", "**/api/admin/ops/test-results", tests]];
 async function open(page: Page, path: string, over: Record<string, unknown> = {}) {
@@ -120,6 +120,19 @@ test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자�
   await expect(page.locator("details").nth(1).getByRole("table")).toContainText("추정");
   await page.waitForTimeout(2600);
   expect(gets, "끝난 실행은 처음 한 번만 물음").toBe(1);
+});
+
+test("이어 물은 회차: 차례와 지금 보는 실행이 보이고, 하나뿐이거나 옛 서버면 구역이 없다", async ({ page }) => {
+  await open(page, "ai/AAAAAAAA-1");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "이어 물은 회차" })).toHaveCount(0);
+  const v = (tree as { value: { run: { runNo: string } } }).value, turn = (runNo: string, childCnt: number, durationMs: number | null) => ({ runNo, status: durationMs === null ? "RUNNING" : "SUCCEEDED", acceptedAt: "2026-12-24T10:00:00", durationMs, childCnt, fake: true });
+  await page.route("**/api/admin/ops/ai/runs/*", (r) => json(r, { ...(tree as object), value: { ...v, turns: [turn("FIRST-1", 4, 8200), turn(v.run.runNo, 2, null)] } }));
+  await page.reload();
+  const l = page.getByRole("region", { name: "이어 물은 회차" });
+  await expect(l.getByRole("listitem").nth(0)).toContainText(/1회차.*자식 4개/);
+  await expect(l.getByRole("link", { name: "실행 보기" })).toHaveAttribute("href", "/ops-center/ai/FIRST-1");
+  await expect(l.getByRole("listitem").nth(1)).toContainText(/2회차.*끝나지 않음.*지금 보는 실행/);
 });
 
 test("없는 실행 번호는 404 쪽", async ({ page }) => {

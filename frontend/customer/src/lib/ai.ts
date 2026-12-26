@@ -17,6 +17,9 @@ export const AI_ENABLED = process.env.NEXT_PUBLIC_AI_ASSISTANT === "on";
 /** 음성 쇼핑(#9). 화면 태그 트리의 사용자 확인과 3번 연결 전에는 꺼 둔다: 빌드할 때 NEXT_PUBLIC_AI_VOICE=on일 때만 보임 */
 export const VOICE_ENABLED = AI_ENABLED && process.env.NEXT_PUBLIC_AI_VOICE === "on" && !!aiServiceModes.voice;
 
+/** Find my size. 배포 판에서는 꺼 둔다: 빌드할 때 NEXT_PUBLIC_AI_SIZE=on이고 AI Studio에서도 열었을 때만(음성과 같음) 단추와 탭이 보임 */
+export const SIZE_ENABLED = AI_ENABLED && process.env.NEXT_PUBLIC_AI_SIZE === "on" && !!aiServiceModes.size;
+
 export type AiTab = "find" | "size" | "style" | "voice";
 /** 에이전트 코드 [제안: 3번이 정하면 여기만 바꿈] */
 export const AGENT: Record<AiTab, string> = { find: "PRODUCT_FINDER", size: "SIZE_HELPER", style: "STYLIST", voice: "VOICE_SHOPPING" };   // #1, #2, #9 (AI-96 A)
@@ -62,7 +65,7 @@ export const NAME_BLOCKED = "AI_NAME_NOT_SENT";
 
 export function sendErrorText(e: AiError): string {
   if (e.code === NAME_BLOCKED) return "Please leave names out. We didn't send your message to AI. Tell us what you're looking for instead.";
-  if (e.code === MEASUREMENT_BLOCKED) return "Your message looks like it includes a body measurement, so we didn't send it to AI. Compare sizes with Find my size on the product page.";
+  if (e.code === MEASUREMENT_BLOCKED) return "Your message looks like it includes a body measurement, so we didn't send it to AI." + (SIZE_ENABLED ? " Compare sizes with Find my size on the product page." : " Please leave measurements out and check Size & Fit on the product page.");
   if (e.status === 401) return "Your session has ended. Please sign in again.";
   if (e.status === 403 || e.status === 404) return "This answer isn't available.";
   if (e.code === "AI_STATE_CHANGED") return "This search has changed or ended. Ask again to continue.";

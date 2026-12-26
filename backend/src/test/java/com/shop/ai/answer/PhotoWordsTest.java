@@ -1,6 +1,9 @@
 package com.shop.ai.answer;
 
 import com.shop.ai.answer.AiAnswerReader.Rules;
+import com.shop.ai.search.ProductSearch;
+import com.shop.ai.search.SearchState;
+import com.shop.ai.search.SearchState.Kind;
 import com.shop.ai.tool.AiToolGate.Outcome;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,5 +38,21 @@ class PhotoWordsTest {
         AiAnswer unclear = read(true, "null");
         assertThat(unclear.toString()).doesNotContain(MARK);
         assertThat(unclear.products()).isEmpty();
+    }
+
+    private static String line(String type, String color, String category, String... colors) {
+        SearchState s = SearchState.EMPTY;
+        if (category != null) s = s.set(Kind.CATEGORY, List.of(category), true);
+        if (colors.length > 0) s = s.set(Kind.COLOR, List.of(colors), true);
+        return PhotoWords.line(new AiAnswer.ImageFeatures(type, color, null, null), new ProductSearch.Result(s, List.of(), 1, 0, List.of(), true, 0, List.of(), List.of(), Map.of(), List.of(), null, List.of()));
+    }
+
+    @Test
+    @DisplayName("HX-14: 사진에서 읽은 종류나 색과 다른 조건으로 찾았으면 비슷하다고 하지 않는다. 상위나 하위 분류, 읽지 못한 것, 여러 색은 어긋난 것이 아니다")
+    void notSimilar() {
+        for (String l : List.of(line("COAT", "BLACK", "OUTER/COAT", "BLACK"), line("COAT", "BLACK", "OUTER"), line("COAT", "BLACK", "OUTER/COAT/TRENCH"), line("COAT", "BLACK", null), line(null, "BLACK", "BAG/TOTE", "BLACK"), line("COAT", null, "OUTER/COAT", "RED"),
+                line("COAT", "MULTI", "OUTER/COAT", "RED"), line("COAT", "NAVY", "OUTER/COAT", "BLACK", "NAVY"))) assertThat(l).isEqualTo(PhotoWords.SIMILAR);
+        for (String l : List.of(line("HAT", "BLACK", "OUTER/COAT", "BLACK"), line("SNEAKERS", null, "SHOES/BOOTS"), line("COAT", "RED", "OUTER/COAT", "BLACK"))) assertThat(l).isEqualTo(PhotoWords.DIFFERENT).doesNotContain("similar");
+        for (String type : PhotoWords.TYPES) assertThat(line(type, null, "OUTER/NONE")).as(type + "의 분류").isEqualTo(PhotoWords.DIFFERENT);
     }
 }

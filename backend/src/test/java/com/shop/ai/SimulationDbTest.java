@@ -137,6 +137,8 @@ class SimulationDbTest {
         assertThat(s.breakEvenRt()).isEqualByComparingTo("25");
         assertThat(v.sizes()).extracting(SimulationService.SizeRow::soldQty).anyMatch(q -> q > 0);
         // 가격 결재의 사실도 같은 표를 읽는다. 권한이 없는 값은 0이 아니라 비어 있다
+        assertThat(List.of(simulation.factsVisible(1), simulation.factsVisible(7))).containsOnly(true);
+        for (long id : List.of(1L, 7L, 21L)) { SimulationService.Facts x = simulation.facts(id, COAT); assertThat(simulation.factsVisible(id)).as("관리자 " + id).isEqualTo(x.soldQty() != null || x.orderableQty() != null); }
         SimulationService.Facts f = simulation.facts(1, COAT), md = simulation.facts(7, COAT), none = simulation.facts(21, COAT);
         assertThat(f.from()).isEqualTo(LocalDate.of(2026, 11, 6));
         assertThat(f.soldQty()).isEqualTo(v.actual().soldQty()).isEqualTo(md.soldQty());
@@ -180,11 +182,16 @@ class SimulationDbTest {
     void scopes() {
         View all = simulation.product(1, COAT, null, null, ONE, null), md = simulation.product(7, COAT, null, null, ONE, null), other = simulation.product(12, COAT, null, null, ONE, null);
         assertThat(all.actual().discountLimitRt()).isNotNull();
+        // 날마다의 판매: 기간의 날이 빠짐없이 있고 합이 기간의 합과 같다
+        assertThat(all.daily()).hasSize((int) all.days()).extracting(SimulationService.Day::date).isSorted().startsWith(all.from()).endsWith(all.to());
+        assertThat(all.daily().stream().mapToLong(SimulationService.Day::soldQty).sum()).isEqualTo(all.actual().soldQty());
+        assertThat(all.daily().stream().mapToLong(SimulationService.Day::salesAmt).sum()).isEqualTo(all.actual().productSalesAmt());
         assertThat(all.scenarios().getFirst().stockLimitedAmt()).isNotNull();
         for (View v : List.of(md, other)) {
             assertThat(v.actual().orderableQty()).isNull();
             assertThat(v.scenarios().getFirst().stockLimitedAmt()).isNull();
             assertThat(v.scenarios().getFirst().firstSoldOut()).isNull();
+            assertThat(v.scenarios().getFirst().sellOut()).isNotEmpty().allSatisfy(x -> assertThat(List.of(x.qty() == null, x.amt() == null)).containsOnly(true));
             assertThat(v.sizes()).extracting(SimulationService.SizeRow::orderableQty).containsOnlyNulls();
             assertThat(String.join(" ", v.notes())).contains("재고와 소진일은 보이지 않습니다");
             assertThat(v.scenarios().getFirst().projectedAmt()).isEqualTo(all.scenarios().getFirst().projectedAmt());

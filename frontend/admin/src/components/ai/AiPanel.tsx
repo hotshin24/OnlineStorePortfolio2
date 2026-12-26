@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useLocation } from "react-router";
-import { AGENT, agentFor, type AiAgent } from "../../lib/ai";
+import { agentFor, type AiAgent } from "../../lib/ai";
 import { SelectField } from "../ui/DialogParts";
 import { AiConversation } from "./AiConversation";
 import page from "../ui/Page.module.css";
@@ -9,9 +9,9 @@ import styles from "./Ai.module.css";
 const WIDE = "(min-width: 1024px)";
 
 // 어느 화면에서나 여는 관리자 도우미 (IM-1000 A). 넓으면 본문 옆 칸이라 화면을 보며 쓰고, 좁으면 전체 화면 창(뒤 화면 막음, 초점 가둠)
-export function AiPanel({ agents: all, opener, onClose }: { agents: AiAgent[]; opener: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
+/** @param agents 회의실을 뺀 도우미. 하나 이상 */
+export function AiPanel({ agents, opener, onClose }: { agents: AiAgent[]; opener: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const agents = all.filter((a) => a.agentCd !== AGENT.MEETING);   // 회의는 보고서가 넓어 전용 쪽에서 한다
   const path = useLocation().pathname;
   const [agentCd, setAgentCd] = useState(() => agentFor(path, agents)?.agentCd);   // 여는 때의 화면에 맞춘다. 쓰는 중에는 바꾸지 않는다
   const agent = agents.find((a) => a.agentCd === agentCd) ?? agents[0];

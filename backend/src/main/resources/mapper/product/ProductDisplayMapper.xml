@@ -169,10 +169,18 @@
          ORDER BY STYLE_DISPLAY_CONTENT_HIST_ID
     </select>
 
+    <!-- 진행 중 행 전부: 출고 예정일과 SKU 행도 (단종 때 닫기, STB-122) -->
+    <select id="findAllOpenHist" resultType="com.shop.product.domain.DisplaySource$OpenHist">
+        SELECT STYLE_DISPLAY_CONTENT_HIST_ID, STYLE_COLOR_ID, STYLE_DISPLAY_CONTENT_TYPE_CD, CONTENT_JSON, CONTENT_HASH, MEDIA_EVIDENCE_JSON, DISPLAY_START_AT
+          FROM PRD_STYLE_DISPLAY_CONTENT_HIST
+         WHERE STYLE_ID = #{styleId} AND DISPLAY_END_AT IS NULL
+         ORDER BY STYLE_DISPLAY_CONTENT_HIST_ID
+    </select>
+
     <!-- ① 닫기: 종료 일시·사유·최소 보존 일시를 한 문에서 (PC-301 A). 교체면 사유를 ③에서 바꾼다 -->
     <update id="closeHist">
         UPDATE PRD_STYLE_DISPLAY_CONTENT_HIST
-           SET DISPLAY_END_AT = #{at}, DISPLAY_END_REASON_CD = 'UNPUBLISHED', RETAIN_UNTIL_AT = #{retainUntil}, <include refid="setUpdated"/>
+           SET DISPLAY_END_AT = #{at}, DISPLAY_END_REASON_CD = #{reasonCd}, RETAIN_UNTIL_AT = #{retainUntil}, <include refid="setUpdated"/>
          WHERE STYLE_DISPLAY_CONTENT_HIST_ID = #{id} AND DISPLAY_END_AT IS NULL
     </update>
 
@@ -271,13 +279,14 @@
             <!-- ⑤ 공개됐는데 고시 진행 중 버전·출고 예정 고지 시작이 없음 (PC-300 A, PC-304 A) -->
             <when test="rule == 'DISPLAY_MISSING'">
                 SELECT CONCAT('PRD_STYLE:', s.STYLE_ID) AS K FROM PRD_STYLE s
-                 WHERE s.FIRST_DISPLAYED_AT IS NOT NULL
+                 WHERE s.FIRST_DISPLAYED_AT IS NOT NULL AND s.SALE_STATUS_CD &lt;&gt; 'DISCONTINUED'
                    AND NOT EXISTS (SELECT 1 FROM PRD_STYLE_DISPLAY_CONTENT_HIST h WHERE h.STYLE_ID = s.STYLE_ID AND h.STYLE_DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE' AND h.DISPLAY_END_AT IS NULL)
                 UNION ALL
-                SELECT CONCAT('PRD_STYLE_COLOR:', c.STYLE_COLOR_ID) FROM PRD_STYLE_COLOR c
+                SELECT CONCAT('PRD_STYLE_COLOR:', c.STYLE_COLOR_ID) FROM PRD_STYLE_COLOR c JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID AND s.SALE_STATUS_CD &lt;&gt; 'DISCONTINUED'
                  WHERE c.FIRST_DISPLAYED_AT IS NOT NULL AND c.SHIPMENT_EXPECTED_START_DT IS NOT NULL AND c.SHIPMENT_SCHEDULE_DISPLAY_START_AT IS NULL
                 UNION ALL
                 SELECT CONCAT('PRD_SKU:', k.SKU_ID) FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+                  JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID AND s.SALE_STATUS_CD &lt;&gt; 'DISCONTINUED'
                  WHERE c.FIRST_DISPLAYED_AT IS NOT NULL AND k.DISPLAY_YN = 'Y' AND k.SHIPMENT_EXPECTED_START_DT IS NOT NULL AND k.SHIPMENT_SCHEDULE_DISPLAY_START_AT IS NULL
             </when>
             <!-- ⑥ 스타일 전체 연장 복귀 행의 연장 대상·대체 행 모양 (PC-281 A, PC-283 A). 종료를 처음 정한 특가는 대체할 복귀 행이 없으므로 NULL이 맞다 (PC-345 A, IM-324 A).

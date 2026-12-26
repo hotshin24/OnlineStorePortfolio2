@@ -16,6 +16,7 @@ const nextConfig = (phase: string): NextConfig => ({
       NEXT_PUBLIC_AI_ASSISTANT: process.env.NEXT_PUBLIC_AI_ASSISTANT || "off",
       NEXT_PUBLIC_AI_VOICE: process.env.NEXT_PUBLIC_AI_VOICE || "off",
       NEXT_PUBLIC_AI_STUDIO: process.env.NEXT_PUBLIC_AI_STUDIO || "off",
+      NEXT_PUBLIC_AI_SIZE: process.env.NEXT_PUBLIC_AI_SIZE || "off",
     },
   }),
   // 화면 테스트(frontend/e2e)는 다른 폴더에 빌드한다: 같은 앱 폴더의 개발 서버(.next)와 겹치지 않게 (구현 IM-840 A)

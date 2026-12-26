@@ -4,6 +4,7 @@ import com.shop.ai.run.AiRows.Conversation;
 import com.shop.ai.run.AiRows.ModelCall;
 import com.shop.ai.run.AiRows.Run;
 import com.shop.ai.run.AiRows.Spent;
+import com.shop.ai.run.AiRows.StyleUnit;
 import com.shop.ai.run.AiRows.ToolCall;
 import com.shop.ai.run.AiRows.Version;
 import org.apache.ibatis.annotations.Mapper;
@@ -83,6 +84,15 @@ public interface AiMapper {
 
     /** 화면에 보일 자식: 도우미, 상태, 질문, 답, 시각, 그 자식의 모델 호출이 쓴 토큰과 비용(actualCostAmt) */
     List<Run> findChildViews(@Param("parentId") long parentId);
+
+    /** 상품 이름과 대분류: 회의실의 글에서 세는 말을 고르는 데 쓴다 */
+    List<StyleUnit> findStyleUnits(@Param("styleNos") java.util.Collection<String> styleNos);
+
+    /** 이 글에 이름이 그대로 적힌 상품. 긴 이름부터 */
+    List<StyleUnit> findNamedStyles(@Param("text") String text);
+
+    /** 자식마다의 도구 호출: 번호 순. 무엇을 조회했는지 정하는 데 쓴다 (AiReading) */
+    List<ToolCall> findChildCalls(@Param("parentId") long parentId);
 
     /** 만료를 늘린다. 자식 → 부모 순으로 잠근다: 끝맺음(finishParent)과 진행 표시(progress)도 같은 순서라 1분마다의 연장이 끝맺음과 서로 막지 않는다. 한 트랜잭션에서 부른다 */
     default void extend(Collection<Long> ids, LocalDateTime expiresAt) {

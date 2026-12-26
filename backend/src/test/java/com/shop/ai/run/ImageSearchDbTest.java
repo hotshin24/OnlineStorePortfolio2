@@ -166,6 +166,23 @@ class ImageSearchDbTest {
     }
 
     @Test
+    @DisplayName("사진 검색을 닫으면 가짜 모델이어도 목록에 없고 사진을 접수하지 않으며 모델을 부르지 않는다. 다른 고객 도우미는 그대로다")
+    void photoClosed() throws Exception {
+        AiProperties p = (AiProperties) org.springframework.test.util.ReflectionTestUtils.getField(runs, "props");
+        assertThat(runs.agents(me)).extracting(AiRunService.Agent::agentCd).contains(AGENT, "PRODUCT_FINDER");
+        String img = photo(Color.BLACK);
+        int before = model.requests().size();
+        org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", new AiProperties(p.model(), p.applicationVersion(), p.environmentNm(), p.testRecordsDir(), p.spendLimitClearedAt(), p.customerOpen(), p.photoExternalEnabled(), p.finderServerText(), p.hiddenChats(), p.limitNotice(), false));
+        try {
+            assertThat(runs.agents(me)).extracting(AiRunService.Agent::agentCd).contains("PRODUCT_FINDER").doesNotContain(AGENT);
+            assertThatThrownBy(() -> run(null, "Like this", img, true)).isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.AI_UNAVAILABLE));
+            assertThat(model.requests()).hasSize(before);
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", p);
+        }
+    }
+
+    @Test
     @DisplayName("보내기를 확인하지 않은 사진, 깨진 파일, 사진을 받지 않는 도우미는 접수하지 않는다")
     void rejected() throws Exception {
         String img = photo(Color.RED);

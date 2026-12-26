@@ -49,6 +49,22 @@ class DraftFactsTest {
         assertThat(f.toCheck("summaryDesc", "Pair with denim jeans.")).containsExactly("denim");
     }
 
+    @Test
+    @DisplayName("HX-19: 수는 고시의 수와, 혼용률은 소재와 짝으로 견준다. 안감이 100% 큐프로여도 100% 울은 아니다")
+    void numbers() {
+        DraftFacts f = facts("Main: 90% Wool, 10% Polyamide; Lining: 100% Cupro", "대한민국");
+        for (String s : List.of("90% wool with 10% polyamide.", "Lined in 100% cupro.", "A soft wool coat.")) assertThat(f.toCheck("summaryDesc", s)).as(s).isEmpty();
+        for (String s : List.of("100% wool.", "10% wool.", "85% wool.", "Weighs 640 g.", "Drops to 112 cm.", "Was ₩450,000.", "Good to -15°C.")) assertThat(f.toCheck("summaryDesc", s)).as(s).isNotEmpty();
+        assertThat(facts("울 90%, 나일론 10%", "대한민국").toCheck("summaryDesc", "울 90%")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("HX-19: 값, 배송, 재고와 근거를 볼 수 없는 만듦새는 상품 문구에서 확인할 말이다")
+    void notCopy() {
+        for (String s : List.of("Free delivery.", "On sale now.", "Hand-finished edges.", "Woven by artisans.", "As seen on stage.", "Selling fast.", "수제 가방", "무료배송")) assertThat(facts("100% Wool", "대한민국").toCheck("summaryDesc", s)).as(s).isNotEmpty();
+        assertThat(facts("100% Virgin Wool", "대한민국").toCheck("summaryDesc", "Cut from virgin wool.")).isEmpty();
+    }
+
     private static Outcome outcome(Map<String, Object> row) {
         return new Outcome("style_info", null, Map.of(), null, null, null, java.time.LocalDateTime.of(2026, 12, 25, 10, 0), List.of(row), Map.of(), Map.of(), 1, false);
     }

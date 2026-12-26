@@ -69,7 +69,7 @@ test("조건: 예산은 숫자로 고치고, 늘 마지막 토큰을 보내며, 
   const list = art.getByRole("list", { name: "What we looked for" }).getByRole("listitem");
   await expect(list).toHaveCount(3);
   await expect(list.nth(2)).toContainText("Wool (nice to have)");
-  await art.getByRole("button", { name: "Change Up to ₩2,000,000" }).click();
+  await art.getByRole("button", { name: "Edit Up to ₩2,000,000" }).click();
   const box = art.getByLabel("Highest price (₩)");
   await expect(box).toBeFocused();
   await box.fill("cheap");
@@ -92,6 +92,26 @@ test("조건: 예산은 숫자로 고치고, 늘 마지막 토큰을 보내며, 
     { stateToken: "T1", action: "REMOVE", kind: "MATERIAL", value: "WOOL" },
     { stateToken: "T2", action: "SORT", sort: "PRICE_ASC" },
   ]);
+});
+
+// 서버가 무엇을 적용했고 무엇을 못 했는지 (STB-159, 조건철회-1 A). 화면은 고객의 글을 해석하지 않고 서버가 준 것만 적는다
+test("조건의 출처, 뺀 조건, 거르지 못한 것을 보인다. 서버가 주지 않으면 아무것도 덧붙이지 않는다", async ({ page }) => {
+  const beige = { kind: "COLOR", value: "BEIGE", must: true, label: "Beige", source: "MESSAGE" }, odd = { ...wool, source: "GUESS" };
+  const { art } = await open(page, [() => ({ body: { products: [card(1), card(2)], search: search("T1", { conditions: [coat, budget] }), choices: null } })],
+    [answer({ search: search("T0", { conditions: [{ ...coat, source: "PHOTO" }, { ...budget, source: "CHOICE" }, beige, odd], removed: [{ ...wool, source: "CHOICE" }], notApplied: ["Occasion", "Length"] }) })]);
+  const list = art.getByRole("list", { name: "What we looked for" }).getByRole("listitem");
+  await expect(list.nth(0)).toContainText("Type: Coats (from your photo)");
+  await expect(list.nth(1)).toContainText("Price: Up to ₩2,000,000 (your choice)");
+  await expect(list.nth(2)).toContainText("Color: Beige (from your message)");
+  expect((await list.nth(3).innerText()).replace(/\s+/g, " ")).toMatch(/^Wool \(nice to have\)/);   // 모르는 출처는 짐작하지 않는다
+  await expect(art.getByText(/^Removed:/)).toHaveText("Removed: Wool (from your message)");
+  await expect(art.getByRole("note")).toHaveText("We couldn't filter by: Occasion, Length. Please check these yourself.");
+  await expect(art.getByRole("button", { name: "Remove Beige" })).toBeEnabled();
+  expect((await new AxeBuilder({ page }).include("dialog[open]").analyze()).violations.map((x) => x.id)).toEqual([]);
+  expect(await page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
+  await art.getByRole("button", { name: "New In" }).click();
+  await expect(list).toHaveCount(2);
+  for (const x of [/^Removed:/, /couldn't filter by/, /from your|your choice/]) await expect(art.getByText(x)).toHaveCount(0);
 });
 
 test("0건: 필수 조건을 스스로 풀지 않고 무엇이 바뀌는지 적은 단추를 보인다. 누를 때만 보낸다", async ({ page }) => {
@@ -194,7 +214,7 @@ test("담기·색: 서버가 고른 색으로 열리고, 품절 사이즈는 막
   await expect(first.getByText("Please select a size")).toBeVisible();
   await expect(first.getByRole("button", { name: "M", exact: true })).toBeFocused();
   await art.getByRole("button", { name: "Compare these" }).click();
-  await art.getByRole("button", { name: /^Change/ }).click();
+  await art.getByRole("button", { name: /^Edit/ }).click();
   expect(await d.evaluate((e) => Math.max(...[e, ...e.querySelectorAll("*")].filter((x) => getComputedStyle(x).overflowX !== "auto").map((x) => x.scrollWidth - e.clientWidth)))).toBeLessThanOrEqual(0);
   const axe = await new AxeBuilder({ page }).include("dialog[open]").analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);

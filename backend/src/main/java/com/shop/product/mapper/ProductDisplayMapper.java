@@ -48,7 +48,10 @@ public interface ProductDisplayMapper {
 
     List<DisplaySource.OpenHist> findOpenHist(@Param("styleId") long styleId);
 
-    int closeHist(@Param("id") long id, @Param("at") LocalDateTime at, @Param("retainUntil") LocalDateTime retainUntil, @Param("a") DisplayAudit a);
+    /** 출고 예정일과 SKU 행까지 진행 중 행 전부 (STB-122) */
+    List<DisplaySource.OpenHist> findAllOpenHist(@Param("styleId") long styleId);
+
+    int closeHist(@Param("id") long id, @Param("reasonCd") String reasonCd, @Param("at") LocalDateTime at, @Param("retainUntil") LocalDateTime retainUntil, @Param("a") DisplayAudit a);
 
     int markReplaced(@Param("id") long id, @Param("nextId") long nextId, @Param("a") DisplayAudit a);
 

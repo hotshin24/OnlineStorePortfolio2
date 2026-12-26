@@ -7,7 +7,7 @@ import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
 import { aiServiceModes, aiServices, type AiService, type AiServiceId } from "@/config/aiStudio";
-import { SERVICE_AGENT, useAgentList, VOICE_ENABLED } from "@/lib/ai";
+import { SERVICE_AGENT, SIZE_ENABLED, useAgentList, VOICE_ENABLED } from "@/lib/ai";
 import styles from "./AiStudio.module.css";
 
 /** open: 누를 수 있음, wait: 로그인이나 서버 목록을 확인하는 중, closed: 단추 없음 */
@@ -30,7 +30,7 @@ function Live() {
   const wanted = useSearchParams().get("open");
 
   const state = (id: AiServiceId): State => {
-    if (!aiServiceModes[id] || (id === "voice" && !VOICE_ENABLED)) return "closed";
+    if (!aiServiceModes[id] || (id === "voice" && !VOICE_ENABLED) || (id === "size" && !SIZE_ENABLED)) return "closed";
     if (id === "size" || status === "signedOut") return "open";   // 치수 비교는 로그인도 AI도 필요 없다 (사이즈-화면 A)
     if (status !== "signedIn" || agents === undefined) return "wait";
     return agents?.includes(SERVICE_AGENT[id]) ? "open" : "closed";
@@ -70,7 +70,7 @@ function Cards({ state, onStart }: { state: (id: AiServiceId) => State; onStart?
           <Card key={s.id} service={s} state={state(s.id)} onStart={onStart} />
         ))}
       </ul>
-      {Object.values(aiServiceModes).includes("demo") && <p className={styles.demo}>Demo: Test answer (not a real AI).</p>}
+      {Object.values(aiServiceModes).includes("demo") && <p className={styles.demo}>Demo: Test model answers. No external AI is called.</p>}
       <p className={styles.notes}>
         Sign in to use AI services. Comparing measurements works without signing in. AI can make mistakes, so check the product page before you buy. Questions
         and answers are deleted after 30 days. Photos are not stored.

@@ -28,8 +28,21 @@
   margin: 0;
 }
 
-.photo > div,
-.photo > button:first-of-type {
+.cropSide,
+.sendSide {
+  display: grid;
+  gap: var(--sp15);
+  justify-items: start;
+  width: 100%;
+}
+
+.cropSide > *,
+.sendSide > * {
+  max-width: 100%;
+}
+
+.photo > div > div,
+.photo > div > button:first-of-type {
   width: 100%;
 }
 
@@ -60,6 +73,42 @@
   margin: 0;
 }
 
+.lead h3 {
+  margin: var(--sp15) 0 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs15);
+  font-weight: 700;
+}
+
+.lead .gone {
+  display: grid;
+  place-items: center;
+  min-height: 110px;
+  margin: 0;
+  background: var(--c-surface);
+}
+
 .lead small {
   font-size: var(--fs13);
+}
+
+@media (min-width: 1024px) {
+  .photo {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp20) var(--sp40);
+    align-items: start;
+  }
+
+  .photo h3 {
+    grid-column: 1 / -1;
+  }
+
+  /* 상품 사진과 같은 4:5 */
+  .lead img,
+  .lead .gone {
+    width: 100%;
+    max-height: none;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+  }
 }

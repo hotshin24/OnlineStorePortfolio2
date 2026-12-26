@@ -270,6 +270,35 @@ class OpsHttpTest {
         assertThat(today.path("settledUsd").decimalValue()).isEqualByComparingTo("0.002");
     }
 
+    @Test
+    @DisplayName("이어 물은 회차: 같은 대화의 실행이 물은 차례로 나오고, 다른 대화와 대화가 없는 실행은 섞이지 않는다. 질문의 글은 없다")
+    void turns() throws Exception {
+        String root = login(1);
+        long version = jdbc.queryForObject("SELECT MIN(AI_AGENT_VERSION_ID) FROM SYS_AI_AGENT_VERSION", Long.class);
+        for (JsonNode v : get(root, "/api/admin/ai/agent-versions")) send(root, "POST", "/api/admin/ai/agent-versions/" + v.path("aiAgentVersionId").asLong() + "/start", null);
+        List<String> mine = new ArrayList<>();
+        String conversation = null;
+        for (String key : List.of("ops-turn-1", "ops-turn-2", "ops-other-1")) {
+            Map<String, Object> body = new java.util.HashMap<>(Map.of("agentCd", "OPERATIONS_ASSISTANT", "question", QUESTION, "context", Map.of("screenCd", "HOME")));
+            if (key.equals("ops-turn-2")) body.put("conversationNo", conversation);
+            JsonNode a = JSON.readTree(send(root, "POST", "/api/admin/ai/runs", body, "Idempotency-Key", key).body());
+            assertThat(a.path("runNo").asString()).as(a.toString()).isNotBlank();
+            mine.add(a.path("runNo").asString());
+            if (conversation == null) conversation = a.path("conversationNo").asString();
+            for (int i = 0; i < 200 && jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN WHERE RUN_NO = ? AND ENDED_AT IS NULL", Integer.class, mine.getLast()) > 0; i++) Thread.sleep(50);
+        }
+        for (String no : mine.subList(0, 2)) {
+            JsonNode d = get(root, "/api/admin/ops/ai/runs/" + no), t = d.at("/value/turns");
+            assertThat(t.valueStream().map(x -> x.path("runNo").asString()).toList()).as(no).isEqualTo(mine.subList(0, 2));
+            assertThat(t.get(0).path("fake").asBoolean()).isTrue();
+            assertThat(t.get(0).path("childCnt").asInt()).isZero();
+            assertThat(d.toString()).doesNotContain(QUESTION);
+        }
+        assertThat(get(root, "/api/admin/ops/ai/runs/" + mine.get(2)).at("/value/turns")).hasSize(1);
+        insertRun("ops-alone", null, 0, version, "0", "0");
+        assertThat(get(root, "/api/admin/ops/ai/runs/ops-alone").at("/value/turns")).isEmpty();
+    }
+
     private long insertRun(String runNo, Long parent, int childSn, long version, String expected, String actual) {
         jdbc.update("INSERT INTO SYS_AI_RUN (RUN_NO, PARENT_AI_RUN_ID, CHILD_SN, AI_AGENT_VERSION_ID, AI_USER_TYPE_CD, ADMIN_USER_ID, REQUEST_KEY_VAL, AI_RUN_STATUS_CD, ACCEPTED_AT, STARTED_AT, ENDED_AT, EXPIRES_AT, AI_BUDGET_TYPE_CD,"
                 + " EXPECTED_COST_AMT, ACTUAL_COST_AMT, PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY)"

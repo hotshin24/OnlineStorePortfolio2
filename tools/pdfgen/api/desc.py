@@ -179,6 +179,7 @@ _('POST /api/admin/stocks/set-assemblies', '세트 되묶기 (구성품 → 세�
 _('POST /api/admin/stocks/set-conversions/{requestKey}/correction', '세트 풀기·되묶기 정정 (한 번만)')
 _('POST /api/admin/stock-exceptions', '현장 발견 재고 예외 등록 (같은 현재고 확인 중이면 덧붙임)')
 _('POST /api/admin/stock-exceptions/{id}/stocktake-adjustment', '실사 조정: 정상·불량 증감, 기준 초과면 승인자 지정')
+_('POST /api/admin/stock-exceptions/{id}/pick-shortage-close', '피킹 결품을 다시 찾아도 없을 때 조정 완료로 닫기 (재고는 바꾸지 않음)')
 _('POST /api/admin/stock-exceptions/{id}/commitment-correction', '재고 확보 관리자 정정 해제 (대사 차이)')
 _('GET /api/admin/stock-exceptions', '재고 예외 목록')
 _('GET /api/admin/stock-exceptions/{id}', '재고 예외 상세')

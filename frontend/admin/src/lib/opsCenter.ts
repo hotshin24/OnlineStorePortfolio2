@@ -35,7 +35,9 @@ export type ToolCall = { kind: "TOOL"; sn: number; askedBySn: number | null; too
 export type Call = { status: string; failureCd: string | null; startedAt: string; endedAt: string | null; durationMs: number | null } & (ModelCall | ToolCall);
 export type Used = { modelCallCnt: number; toolCallCnt: number; inputTokens: number; outputTokens: number; costUsd: number };
 export type RunNode = OpsRun & { queueMs: number | null; durationMs: number | null; calls: Call[]; times: { permitWaitMs: number; modelMs: number; toolMs: number; openCallCnt: number }; usage: Used };
-export type RunTree = { run: RunNode; children: RunNode[]; total: Used };
+/** 같은 대화에서 물은 차례. 예전 서버의 답에는 없다 */
+export type RunTurn = { runNo: string; status: string; acceptedAt: string; durationMs: number | null; childCnt: number; fake: boolean };
+export type RunTree = { run: RunNode; children: RunNode[]; total: Used; turns?: RunTurn[] };
 
 export type Area = "CUSTOMER" | "ADMIN" | "WEBHOOK" | "AI" | "OPS";
 export type ApiPoint = { requests: number; clientErrors: number; serverErrors: number; p50: number | null; p95: number | null; p99: number | null };

@@ -143,6 +143,8 @@
                                                     WHERE s2.STYLE_NO LIKE CONCAT(#{f.styleNo}, '%'))</if>
     </sql>
 
+    <select id="findStyleNo" resultType="string">SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_ID = #{styleId}</select>
+
     <select id="countRequests" resultType="long">
         SELECT COUNT(*) <include refid="requestFrom"/>
     </select>

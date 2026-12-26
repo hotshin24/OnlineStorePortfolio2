@@ -10,6 +10,8 @@ const shot = (page: Page, name: string) => (process.env.SHOTS ? page.screenshot(
 const card = { styleId: 1, styleNo: "MOCKKN001", styleNm: "Navy Knit", salePriceAmt: 200000, soldOut: false, colorCd: "NV", why: "A navy knit.",
   colors: [{ styleColorId: 1, colorCd: "NV", colorDisplayNm: "Navy", salePriceAmt: 200000, sizes: [{ skuId: 11, sizeCd: "M", salePriceAmt: 200000, purchasable: true, soldOut: false }] }] };
 const search = { conditions: [{ kind: "COLOR", value: "NAVY", must: true, label: "Navy" }], relaxed: [], sort: "MATCH", totalCount: 5, remainingCount: 4, exact: true, stateToken: "T0" };
+// 출처는 서버가 줄 때만 보인다 (사진조건-1 A). 모르는 값은 적지 않는다
+const from = (source: string | undefined) => [{ kind: "CATEGORY", value: "TOP/KNIT", must: true, label: "Knit", source: "PHOTO" }, { kind: "COLOR", value: "BEIGE", must: true, label: "Beige", source: "MESSAGE" }, { kind: "PRICE_BELOW", value: "600000", must: true, label: "Under ₩600,000", source }];
 const found = ok({ text: "Here are similar items.", fake: true, products: [card], search, imageFeatures: { type: "KNIT", color: "NAVY", fit: "REGULAR", pattern: "SOLID" } });
 
 async function open(page: Page, steps = [found], onStart?: Parameters<typeof fakeAi>[3]) {
@@ -72,10 +74,45 @@ test("고른 부분만, 이번에 동의했을 때만 보낸다. 고른 부분�
   await expect(art.getByText("They may not be the item in your photo.")).toBeVisible();
   await expect(art.locator("dl").first()).toContainText("Knit");
   await expect(art.locator("dl").first()).toContainText("Regular (not used to search)");
+  // 고객의 글, 사진에서 읽은 것, 찾은 조건을 함께 보이고 다르면 알린다 (STB-159)
+  await expect(art.getByText("You asked: “Find items like this. under ₩1,000,000”")).toBeVisible();
+  await expect(art.getByText("Seen in your photo: Knit · Navy")).toBeVisible();
+  await expect(art.getByRole("note").filter({ hasText: "not in the filters" })).toContainText("Knit");
   await shot(page, "photo_2_answer");
   expect(await stored(page)).not.toContain(body.image.slice(0, 40));
   expect(await page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
 });
+
+// 960×540은 1920×1080을 200%로 확대한 것과 같은 너비다
+for (const [w, h] of [[1366, 768], [1920, 1080], [960, 540]] as const)
+  test(`사진 검색은 ${w}×${h}에서 넘치지 않고, 상자와 동의와 보내기를 키보드로 한다`, async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium-pc", "너비를 직접 정한다");
+    await page.setViewportSize({ width: w, height: h });
+    const { d } = await open(page);
+    const wide = () => page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return Math.max(b.scrollWidth - b.clientWidth, document.documentElement.scrollWidth - innerWidth); });
+    await pick(page);
+    await d.getByRole("button", { name: "Resize area" }).focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(d.getByRole("img", { name: "This is what will be sent" })).toBeVisible();
+    const tabTo = async (name: string) => {
+      for (let i = 0; i < 40; i++) {
+        if (await page.evaluate((n) => { const e = document.activeElement as HTMLInputElement | null; return `${e?.textContent ?? ""}${[...(e?.labels ?? [])].map((x) => x.textContent).join("")}`.includes(n); }, name)) return;
+        await page.keyboard.press("Tab");
+      }
+      throw new Error(`Tab으로 닿지 않음: ${name}`);
+    };
+    await tabTo("Add a detail");
+    await page.keyboard.type("under ₩1,000,000");
+    await tabTo("I agree to send");
+    await page.keyboard.press("Space");
+    expect(await wide()).toBeLessThanOrEqual(0);
+    await shot(page, `photo_size_${w}_before`);
+    await tabTo("Send and find");
+    await page.keyboard.press("Enter");
+    await expect(d.getByRole("article", { name: "AI answer" }).getByRole("link", { name: "Navy Knit" })).toBeVisible();
+    expect(await wide()).toBeLessThanOrEqual(0);
+    await shot(page, `photo_size_${w}_answer`);
+  });
 
 test("더 보기는 사진 도우미의 것으로 부르고, 이어 묻는 말에는 사진을 다시 보내지 않는다. 새로고침하면 사진이 없다", async ({ page }) => {
   const { d, log } = await open(page);
@@ -144,3 +181,26 @@ test("사진 전체를 고르면 보낼 수 없고, 다시 줄이면 보낼 수 
   await d.getByRole("button", { name: "Send and find" }).click();
   await expect.poll(() => log.starts.length).toBe(1);
 });
+
+for (const [source, price] of [["MESSAGE", "Price: Under ₩600,000 (from your message)"], ["CHOICE", "Price: Under ₩600,000 (your choice)"], ["SUGGESTED", "Price: Under ₩600,000 (suggested)"], [undefined, "Price: Under ₩600,000"], ["MODEL", "Price: Under ₩600,000"]] as const)
+  test(`적용한 조건마다 값과 서버가 준 출처를 보인다: ${source ?? "없음"}`, async ({ page }) => {
+    const { d } = await open(page, [ok({ ...(found.answer as object), search: { ...search, conditions: from(source), removed: source === "MESSAGE" ? [{ kind: "MAX_PRICE", value: "900000", must: true, label: "Up to ₩900,000", source: "CHOICE" }] : [], totalCount: 3, withoutPriceCount: source === "MESSAGE" ? 6 : undefined, notApplied: source === "MESSAGE" ? ["Fit", "Not Black"] : [] } })]);
+    await pick(page);
+    await d.getByRole("button", { name: "Resize area" }).press("ArrowUp");
+    await d.getByRole("checkbox").check();
+    await d.getByRole("button", { name: "Send and find" }).click();
+    const l = d.getByRole("list", { name: "What we looked for" }).getByRole("listitem");
+    await expect(l.nth(0)).toContainText("Type: Knit (from your photo)");
+    await expect(l.nth(1)).toContainText("Color: Beige (from your message)");
+    await expect(l.nth(2).locator("span").first()).toHaveText(price);
+    const narrowed = d.getByText("with your price filter");
+    if (source === "MESSAGE") await expect(narrowed.locator("..")).toContainText(/6.*3/);
+    else await expect(narrowed, "서버가 주지 않으면 줄어든 수를 보이지 않는다").toHaveCount(0);
+    const removed = d.getByText(/^Removed:/);
+    if (source === "MESSAGE") await expect(removed).toHaveText("Removed: Up to ₩900,000 (from your message)");
+    else await expect(removed).toHaveCount(0);
+    const missed = d.getByText(/We couldn't filter by/);
+    if (source === "MESSAGE") await expect(missed).toContainText("We couldn't filter by: Fit, Not Black.");
+    else await expect(missed).toHaveCount(0);
+    await expect(d.getByRole("note").filter({ hasText: "not in the filters" }), "글로 말한 색이 사진과 다른 것은 알리지 않는다").toHaveCount(0);
+  });
