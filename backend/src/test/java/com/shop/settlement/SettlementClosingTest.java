@@ -108,6 +108,41 @@ class SettlementClosingTest {
     }
 
     @Test
+    void withdrawnOrRejectedReopeningCanBeRequestedAgain() throws Exception {
+        preClose(SEP);
+        long version = jdbc.queryForObject("SELECT ROW_VER FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE SETTLEMENT_CLOSING_ID = ?", Long.class, id(SEP));
+        as(STAFF, () -> { service.requestReopening(SEP, STAFF, "누락 확인", version); return null; });
+        var first = service.reopening(SEP);
+        as(STAFF, () -> { service.decideReopening(SEP, first.closingReopeningId, STAFF, first.rowVer, "자료 재확인", true); return null; });
+        assertThat(service.reopening(SEP)).isNull();
+        as(STAFF, () -> { service.requestReopening(SEP, STAFF, "자료 확인 후 요청", version); return null; });
+        var second = service.reopening(SEP);
+        assertThat(second.closingReopeningId).isNotEqualTo(first.closingReopeningId);
+        as(APPROVER, () -> { service.decideReopening(SEP, second.closingReopeningId, APPROVER, second.rowVer, "증빙 부족", false); return null; });
+        assertThat(service.reopening(SEP)).isNull();
+        assertThat(status(SEP)).isEqualTo("PRE_CLOSED");
+        assertThat(jdbc.queryForList("SELECT CLOSING_REOPENING_STATUS_CD FROM SCM_SETTLEMENT_CLOSING_REOPENING WHERE SETTLEMENT_CLOSING_ID = ? ORDER BY REOPENING_SN", String.class, id(SEP)))
+                .containsExactly("WITHDRAWN", "REJECTED");
+    }
+
+    @Test
+    void requestFromServiceThenApproveAndReclose() throws Exception {
+        preClose(SEP);
+        long version = jdbc.queryForObject("SELECT ROW_VER FROM SCM_SETTLEMENT_MONTHLY_CLOSING WHERE SETTLEMENT_CLOSING_ID = ?", Long.class, id(SEP));
+        as(STAFF, () -> { service.requestReopening(SEP, STAFF, "누락 확인", version); return null; });
+        var request = service.reopening(SEP);
+        assertThat(request.closingReopeningStatusCd).isEqualTo("REQUESTED");
+        assertThat(request.requestedByAdminUserId).isEqualTo(STAFF);
+        assertThat(status(SEP)).isEqualTo("PRE_CLOSED");
+        refused(() -> service.approveReopening(SEP, request.closingReopeningId, STAFF, request.rowVer), "요청한 사람");
+        as(APPROVER, () -> { service.approveReopening(SEP, request.closingReopeningId, APPROVER, request.rowVer); return null; });
+        assertThat(status(SEP)).isEqualTo("OPEN");
+        preClose(SEP);
+        assertThat(service.reopening(SEP)).isNull();
+        assertThat(jdbc.queryForObject("SELECT CLOSING_REOPENING_STATUS_CD FROM SCM_SETTLEMENT_CLOSING_REOPENING WHERE CLOSING_REOPENING_ID = ?", String.class, request.closingReopeningId)).isEqualTo("RECLOSED");
+    }
+
+    @Test
     @DisplayName("다시 열기 승인 때 앞 전기 금액을 확인하고 다음 가마감까지 보존한다")
     void reopening() throws Exception {
         preClose(SEP);

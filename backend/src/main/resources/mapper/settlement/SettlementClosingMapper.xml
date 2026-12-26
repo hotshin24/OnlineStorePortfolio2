@@ -31,6 +31,22 @@
                  WHERE j.SETTLEMENT_CLOSING_ID = #{settlementClosingId} GROUP BY j.ACCOUNT_CD) a
     </sql>
 
+    <insert id="requestReopening">
+        INSERT INTO SCM_SETTLEMENT_CLOSING_REOPENING
+            (SETTLEMENT_CLOSING_ID, REOPENING_SN, CLOSING_REOPENING_STATUS_CD, BEFORE_CLOSING_STATUS_CD,
+             BEFORE_CLOSING_VERSION_NO, BEFORE_ACCOUNTING_POLICY_VER, REQUEST_REASON_CN, REQUESTED_BY_ADMIN_USER_ID, REQUESTED_AT,
+             BEFORE_NET_REVENUE_AMT, BEFORE_COST_OF_SALES_AMT, BEFORE_EXPENSE_AMT, BEFORE_DEBIT_TOTAL_AMT,
+             BEFORE_ACCOUNT_AMT_JSON, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT m.SETTLEMENT_CLOSING_ID, n.sn, 'REQUESTED', m.SETTLEMENT_CLOSING_STATUS_CD,
+               m.CLOSING_VERSION_NO, m.ACCOUNTING_POLICY_VER, #{noteCn}, #{adminUserId}, #{at},
+               s.revenue, s.cost, s.expense, s.debitTotal, s.amounts, 'ADMIN', CAST(#{adminUserId} AS CHAR), #{at}
+          FROM SCM_SETTLEMENT_MONTHLY_CLOSING m CROSS JOIN (<include refid="journalTotals"/>) s
+          CROSS JOIN (SELECT COALESCE(MAX(REOPENING_SN), 0) + 1 sn FROM SCM_SETTLEMENT_CLOSING_REOPENING
+                       WHERE SETTLEMENT_CLOSING_ID = #{settlementClosingId}) n
+         WHERE m.SETTLEMENT_CLOSING_ID = #{settlementClosingId} AND m.ROW_VER = #{rowVer}
+           AND m.SETTLEMENT_CLOSING_STATUS_CD IN ('PRE_CLOSED','CLOSED') AND m.HANDED_OVER_AT IS NULL
+    </insert>
+
     <select id="sameJournal" resultType="boolean">
         SELECT r.BEFORE_DEBIT_TOTAL_AMT = s.debitTotal AND r.BEFORE_NET_REVENUE_AMT = s.revenue
            AND r.BEFORE_COST_OF_SALES_AMT = s.cost AND r.BEFORE_EXPENSE_AMT = s.expense
@@ -58,6 +74,12 @@
     <update id="approveReopening">
         UPDATE SCM_SETTLEMENT_CLOSING_REOPENING r SET r.CLOSING_REOPENING_STATUS_CD = 'APPROVED',
                r.DECIDED_BY_ADMIN_USER_ID = #{adminUserId}, r.DECIDED_AT = #{at},
+               <include refid="reopeningAudit"/> AND r.CLOSING_REOPENING_STATUS_CD = 'REQUESTED'
+    </update>
+
+    <update id="decideReopening">
+        UPDATE SCM_SETTLEMENT_CLOSING_REOPENING r SET r.CLOSING_REOPENING_STATUS_CD = #{decisionCd},
+               r.DECIDED_BY_ADMIN_USER_ID = #{adminUserId}, r.DECIDED_AT = #{at}, r.DECISION_REASON_CN = #{noteCn},
                <include refid="reopeningAudit"/> AND r.CLOSING_REOPENING_STATUS_CD = 'REQUESTED'
     </update>
 
