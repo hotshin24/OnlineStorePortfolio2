@@ -10,6 +10,7 @@ import type { ProductCardData } from "@/lib/product";
 import { readImageFeatures } from "@/lib/aiExtras";
 import { readFound } from "@/lib/productSearch";
 import { failureKo, progressKo, sendErrorKo } from "@/lib/voiceText";
+import { voiceAnswerText } from "@/lib/voiceAnswer";
 import { AnswerNotes, AnswerTables } from "./AnswerParts";
 import { FindAnswer } from "./FindAnswer";
 import styles from "./Ai.module.css";
@@ -155,7 +156,8 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
   if (r && isDone(r)) {
     if (r.status === "FAILED") return fail(numbered ? failureKo(r.failure?.code) : failureText(r.failure?.code), say("Ask again", "다시 묻기"));
     if (r.status === "CANCELED") return fail(say("Canceled.", "멈췄어요."), say("Ask again", "다시 묻기"));
-    const answer = readAnswer<ProductCardData>(r.answer);
+    const parsed = readAnswer<ProductCardData>(r.answer);
+    const answer = parsed && numbered ? { ...parsed, text: voiceAnswerText(parsed.text, r.answer) } : parsed;
     const partial = r.status === "PARTIALLY_SUCCEEDED";
     return answer ? (found?.(answer, partial) ?? <Answer answer={answer} numbered={numbered} partial={partial} />) : fail(say("We couldn't read this answer.", "답을 읽지 못했어요."), say("Ask again", "다시 묻기"));
   }

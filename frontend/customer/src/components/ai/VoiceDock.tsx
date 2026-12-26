@@ -14,6 +14,7 @@ import { formatPrice } from "@/lib/format";
 import { productHref, type ProductCardData } from "@/lib/product";
 import { hasLongNumber, isStopWord, listen, micAllowed, micName, readCommand, speak, stopSpeaking, type VoiceError } from "@/lib/voice";
 import { closeDock, markVoiceCheckout, readChosen, setAiFocus, useAiFocus, useDock } from "@/lib/voiceStore";
+import { voiceAnswerText } from "@/lib/voiceAnswer";
 import { MIC_ERRORS } from "@/lib/voiceText";
 import { TurnState } from "./AiConversation";
 import styles from "./VoiceDock.module.css";
@@ -201,7 +202,7 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
       if (fresh && stopped.current !== last.key && last.run?.status !== "CANCELED") {
         if (cardsOf(last).length) readUpTo.current = 1;   // 서버의 답이 첫 상품까지 말한다 (AI-264 A)
         // 바로 담을 때는 "담을게요"가 아니라 담은 결과를 읽는다
-        if (!actions.some((a) => a.type === "ADD_TO_BAG" && !a.needs.length)) read(readAnswer(last.run?.answer)?.text ?? "");
+        if (!actions.some((a) => a.type === "ADD_TO_BAG" && !a.needs.length)) read(voiceAnswerText(readAnswer(last.run?.answer)?.text ?? "", last.run?.answer));
       }
       return perform(actions);
     });
