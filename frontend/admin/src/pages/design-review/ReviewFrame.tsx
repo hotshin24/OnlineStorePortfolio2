@@ -44,7 +44,7 @@ export function ReviewFrame({ screen, q, title, children }: { screen: ScreenCd; 
   const askable = useAgents().some((a) => a.agentCd === AGENT.DESIGN_DOC);
   if (me && !me.superAdmin) return <Forbidden />;
   const state = screens.data?.screens;
-  const off = isApiError(screens.error) && screens.error.status === 404 || state?.[screen] === "OFF";
+  const off = import.meta.env.VITE_DESIGN_REVIEW !== "on" || isApiError(screens.error) && screens.error.status === 404 || state?.[screen] === "OFF";
   if (isApiError(screens.error) && screens.error.status === 403) return <Forbidden />;
   return (
     <>
