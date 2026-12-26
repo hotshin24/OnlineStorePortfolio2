@@ -1,3 +1,4 @@
+import { channelSql, aiSql, grouped, groupedCompare, stockSql, readySql, exceptionSql, trendSql } from './extra.mjs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -36,6 +37,9 @@ export function compare(item,api,db,reason) {
 const rowsOf = x => Array.isArray(x)?x:x?.rows;
 export async function check({api,sql,today,days,allWarehouses=false}) {
   const p=period(today,days), result=[];
+  // 같은 응답을 재사용해 호출 수를 줄이고 항목끼리 API 기준 시각을 맞춘다.
+  const fetchApi=api, cache=new Map();
+  api=path=>{if(!cache.has(path))cache.set(path,Promise.resolve().then(()=>fetchApi(path)));return cache.get(path);};
   async function part(name,work){try{await work();}catch{result.push(compare(name,null,null,'조회 실패. 접속·권한·스키마를 확인하세요'));}}
   await part('경영 통계',async()=>{
     const response=await api(`/api/admin/stats/sales?from=${p.from}&to=${p.to}`), rows=rowsOf(response);
@@ -47,7 +51,7 @@ export async function check({api,sql,today,days,allWarehouses=false}) {
     for(const k of Object.keys(totals)) result.push(compare(`경영/${k}`,amount(totals[k]),db[k]));
     const [approved]=await sql(`SELECT COALESCE(SUM(p.APPROVED_AMT),0) FROM PAY_PAYMENT p JOIN ORD_ORDER o ON o.ORDER_ID=p.ORDER_ID WHERE o.PAYMENT_COMPLETED_AT>='${p.from}' AND o.PAYMENT_COMPLETED_AT<'${p.until}' AND p.APPROVED_AT IS NOT NULL AND p.ABNORMAL_APPROVAL_YN='N' AND ${testExcluded}`);
     result.push(compare('결제/승인액 참고',null,approved,'주문·추가 결제 및 즉시 할인 처리의 통계 PG 금액과의 대응을 확정하지 못해 참고값만 표시'));
-    result.push(compare('경영/상품·분류 순위·시즌 목표',null,null,'상품·분류 변경 시점과 수량·반품 귀속을 포함한 독립 산식 미구현'));
+    for(const [item,reason] of [['오늘 상품 상위 5개','오늘 결제 기준. 취소·반품 수량의 귀속 및 동순위 기준을 화면 설명만으로 확정하지 못함'],['관리 분류별 판매','선택 기간의 할인 전 금액에서 취소·반품을 차감. 상품 분류 변경 시점과 반품 상품 금액의 귀속을 확정하지 못함'],['취소·반품 비율','화면 weekFrom~weekTo와 주문 수량 5개 이상 조건. 원주문일과 완료일 중 분자 귀속 기준 미확정'],['시즌 판매액','선택 기간이 아닌 현재까지 누적. 시즌 변경 이력과 과거 집계 누락 시 null 처리의 원천 복원 기준 미확정']]) result.push(compare(`경영/${item}`,null,null,reason));
     const [missing]=await sql(`WITH RECURSIVE days AS (SELECT DATE('${p.from}') d UNION ALL SELECT d+INTERVAL 1 DAY FROM days WHERE d+INTERVAL 1 DAY<'${p.until}') SELECT COALESCE(GROUP_CONCAT(DATE_FORMAT(d,'%Y-%m-%d') ORDER BY d),'없음') FROM days WHERE NOT EXISTS (SELECT 1 FROM SYS_STAT_DAILY_SALES s WHERE s.SALES_DT=days.d)`);
     result.push(compare('매출 집계 누락일',null,null,`집계 행이 없는 날: ${missing}. 실제 금액 대조 결과와 별도로 확인`));
   });
@@ -58,7 +62,8 @@ export async function check({api,sql,today,days,allWarehouses=false}) {
     const a=stocks.reduce((n,r)=>n+decimal(r.available),0n);
     result.push(compare('재고/판매 가능 합계',amount(a),available,allWarehouses?undefined:'담당 창고 범위와 DB 전체 범위를 맞추지 못함. 전체 창고 권한을 확인한 뒤 NUMBER_ALL_WAREHOUSES=1 사용'));
     result.push(compare('재고/현재고와 원장 합계',physical,ledger,allWarehouses?undefined:'전체 창고 범위 미확인'));
-    result.push(compare('물류/기한·정체·작업 상태',null,null,'업무일·담당 창고·정책 시간의 독립 산식을 이 도구에서 확정하지 못함'));
+    result.push(compare('물류/출고 기한 지남·24시간 안',null,null,'SHIP_DUE_DT는 날짜형. 당일 종료 시각과 미출고 잔량·정책 임박 시간의 판정 기준 미확정. 화면은 sections.dueSoonHours를 표시하므로 24시간으로 단정할 수 없음'));
+    result.push(compare('물류/서로 겹치지 않는 창고 작업 중·출발 대기',null,null,'화면 stages는 출고 요청 수. 여러 요청과 운송장을 묶는 출고 관계에서 일부만 출발 대기일 때 단계 귀속을 확정하지 못함'));
   });
   await part('AI',async()=>{
     const response=await api(`/api/admin/ai/usage?from=${p.from}&to=${p.to}`);
@@ -67,6 +72,56 @@ export async function check({api,sql,today,days,allWarehouses=false}) {
     const c=response?.cost;
     result.push(compare('AI/종료 비용',c?amount(decimal(c.actualUsd)+decimal(c.estimatedUsd)):null,cost,active!=='0'?'진행 중 실행은 호출액과 실행 확정 비용의 기록 시점이 다름':undefined));
     result.push(compare('AI/실제·추정·예약 세부',null,null,'실행 표만으로 호출별 사용량 확정 여부를 재구성할 수 없음'));
+  });
+  await part('경영/채널별 순매출',async()=>{
+    const rows=rowsOf(await api(`/api/admin/stats/sales?from=${p.from}&to=${p.to}`));
+    if(!Array.isArray(rows))throw Error('채널 자료 없음');
+    const totals=new Map();
+    for(const r of rows){if(typeof r.salesChannelCd!=='string')throw Error('채널 없음'); totals.set(r.salesChannelCd,amount(decimal(totals.get(r.salesChannelCd)??0)+decimal(r.netSalesAmt)));}
+    groupedCompare(result,compare,'경영/채널 순매출',totals,await grouped(sql,channelSql(p)));
+  });
+  const scope=allWarehouses?undefined:'담당 창고와 DB 전체 범위 미확인';
+  await part('재고/품절·품절 임박',async()=>{
+    const r=await api('/api/admin/dashboards/inventory'), stocks=r?.sections?.stocks;
+    if(!Array.isArray(stocks))throw Error('재고 권한');
+    const values=await sql(stockSql);
+    for(const [i,key] of ['soldOut','low'].entries()) result.push(compare(`재고/${key}`,amount(stocks.reduce((n,r)=>n+decimal(r[key]),0n)),values[i],scope));
+  });
+  await part('물류/작업 지시 전·작업 중 전체',async()=>{
+    const s=(await api('/api/admin/dashboards/inventory'))?.sections, values=await sql(readySql);
+    result.push(compare('물류/작업 지시 전',s?.stages?.ready??s?.todo?.SHIPMENT_READY,values[0],scope));
+    result.push(compare('물류/창고 작업 중 전체(출발 대기 포함)',s?.todo?.SHIPMENT_WAREHOUSE_WORKING,values[1],scope));
+  });
+  await part('재고/확인 중 예외',async()=>{
+    const s=(await api('/api/admin/dashboards/inventory'))?.sections, [value]=await sql(exceptionSql);
+    result.push(compare('재고/확인 중 예외',s?.todo?.EXCEPTION_CHECKING,value,scope));
+  });
+  await part('물류/최근 14일',async()=>{
+    const r=await api('/api/admin/dashboards/inventory'), s=r?.sections;
+    if(!Array.isArray(s?.trend)||s.trendDays!==undefined&&Number(s.trendDays)!==14)throw Error('14일 자료 없음');
+    const date=r.baseAt?.slice(0,10); period(date,7);
+    const from=new Date(Date.parse(`${date}T00:00:00Z`)-13*86400000).toISOString().slice(0,10);
+    const until=new Date(Date.parse(`${date}T00:00:00Z`)+86400000).toISOString().slice(0,10);
+    for(const [key,delivered] of [['shippedCnt',false],['deliveredCnt',true]]){
+      const db=await grouped(sql,trendSql(from,until,delivered)), rows=s.trend;
+      if(rows.length!==14||new Set(rows.map(x=>x.dt)).size!==14)throw Error('날짜별 자료 부족');
+      for(let i=0;i<14;i++){
+        const day=new Date(Date.parse(`${from}T00:00:00Z`)+i*86400000).toISOString().slice(0,10), row=rows.find(x=>x.dt===day);
+        result.push(compare(`물류/${key}/${day}`,row?.[key],db.get(day)??'0',scope??(day===date?'오늘 진행 중. API와 SQL의 조회 시점 차이가 있어 확정 비교 제외':undefined)));
+      }
+    }
+  });
+  await part('AI/서비스별 실행',async()=>{
+    const r=await api(`/api/admin/ai/usage?from=${p.from}&to=${p.to}`);
+    if(!Array.isArray(r?.agents)||r.agents.some(x=>typeof x.agentCd!=='string')||new Set(r.agents.map(x=>x.agentCd)).size!==r.agents.length)throw Error('서비스 자료 누락 또는 중복');
+    groupedCompare(result,compare,'AI/서비스 실행',new Map(r.agents.map(x=>[x.agentCd,x.runCnt])),await grouped(sql,aiSql(p)));
+  });
+  await part('AI/테스트·실제 모델 호출',async()=>{
+    const r=await api(`/api/admin/ai/usage?from=${p.from}&to=${p.to}`);
+    if(!Array.isArray(r?.models))throw Error('모델 자료 없음');
+    const totals=new Map([['test','0'],['real','0']]);
+    for(const x of r.models){if(typeof x.fake!=='boolean')throw Error('모델 구분 없음');const k=x.fake?'test':'real';totals.set(k,amount(decimal(totals.get(k))+decimal(x.modelCallCnt)));}
+    groupedCompare(result,compare,'AI/모델 호출',totals,await grouped(sql,aiSql(p,true)));
   });
   return result;
 }
