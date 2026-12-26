@@ -74,7 +74,8 @@ class ProductionQualityTest extends PayableTestSupport {
     @DisplayName("공장 검품: 두 사람이 동시에 적어도 순번이 겹치지 않는다. 불합격이면 까닭이 필요하고, 다른 발주의 사진은 열 수 없다")
     void inspection() throws Exception {
         String no = confirmed(supplier("LARGE")), other = confirmed(supplier("LARGE"));
-        byte[] jpg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3};
+        // 근거: C34-041 — 실제로 해독 가능한 사진으로 업무 경합을 시험한다.
+        byte[] jpg = com.shop.fixtures.DomainEvidenceConfiguration.photo();
         code(CLERK, () -> quality.inspect(CLERK, no, check(80, 81, "PASSED", null), List.of()), ErrorCode.PRODUCTION_RECORD_INPUT_INVALID);
         code(CLERK, () -> quality.inspect(CLERK, no, check(80, 5, "FAILED", " "), List.of()), ErrorCode.PRODUCTION_RECORD_INPUT_INVALID);
         List<Object> r = both(CLERK, () -> quality.inspect(CLERK, no, check(80, 3, "PASSED", null), List.of(jpg)), OTHER, () -> quality.inspect(OTHER, no, check(80, 5, "FAILED", "봉제 불량이 많음"), List.of()));

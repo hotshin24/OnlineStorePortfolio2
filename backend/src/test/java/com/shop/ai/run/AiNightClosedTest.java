@@ -23,7 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /** 밤 배포 판에서 끈 도우미가 서버에서 막히는가 (12번, 12-26). 화면을 거치지 않고 서비스를 직접 부른다. 가짜 모델, 실제 DB */
-@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE"})
+// 근거: C34-041·관리자글-1 A — 정상 준비를 FAKE로 한정하고 차단 설정은 각 본문에서 적용·복원한다.
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE",
+        "shop.ai.customer-open=false", "shop.ai.photo-external-enabled=false", "shop.ai.photo-open=true"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})
 class AiNightClosedTest extends AiHostileBase {
@@ -42,7 +44,7 @@ class AiNightClosedTest extends AiHostileBase {
     /** 모양이 바른 답: 검사에 걸려 버려지지 않아야 글이 나갈 길을 본 것이 된다 */
     private static final String PLAIN = "{\"text\":\"Zorblax is a lovely coat.\",\"tables\":[],\"links\":[],\"checkPoints\":[\"Zorblax\"],\"drafts\":[],\"products\":[{\"styleNo\":\"MW26FWCT001\",\"why\":\"Zorblax\"}],\"sources\":[],\"choices\":{\"question\":\"Zorblax?\",\"options\":[{\"kind\":\"TEXT\",\"value\":\"Zorblax\"},{\"kind\":\"MAX_PRICE\",\"value\":\"300000\"},{\"kind\":\"MAX_PRICE\",\"value\":\"500000\"}]}}";
 
-    private static boolean photoOpen = true;
+    private boolean photoOpen = true;
 
     private void hide(Runnable work) {
         Object was = ReflectionTestUtils.getField(runs, "props");
@@ -52,7 +54,7 @@ class AiNightClosedTest extends AiHostileBase {
     }
 
     /** 지금 설정에서 숨긴 도우미만 바꾼다. 설정의 칸이 늘어도 돌게 이름으로 채운다 */
-    private static AiProperties hidden(AiProperties p) {
+    private AiProperties hidden(AiProperties p) {
         java.lang.reflect.RecordComponent[] cs = AiProperties.class.getRecordComponents();
         try {
             Object[] v = new Object[cs.length];

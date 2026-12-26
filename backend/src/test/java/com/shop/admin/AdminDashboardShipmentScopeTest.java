@@ -30,8 +30,10 @@ class AdminDashboardShipmentScopeTest {
                         ? Map.of("SHIPPED", 91L, "DELIVERED", 2L, "CONFIRMED", 3L)
                         : org.mockito.Answers.RETURNS_DEFAULTS.answer(invocation));
         var returns = mock(com.shop.claim.service.ReturnListService.class);
-        when(returns.waitingCount(null)).thenReturn(11L);
-        when(returns.lateCount(null)).thenReturn(3L);
+        // 근거: C34-041 — 목록의 summary 계약으로 같은 대기 11·지연 3 기대값을 제공한다.
+        when(returns.list(any(), eq(1), eq(1))).thenReturn(new com.shop.claim.service.ReturnListService.Page(
+                1, 1, 11L, java.time.LocalDate.of(2026, 12, 27), 7,
+                new com.shop.claim.service.ReturnListService.Summary(11L, 3L, 0L), List.of()));
         when(supply.list(null, 1, 1).overdueCnt()).thenReturn(2);
         when(supply.list(null, 1, 1).dueTodayCnt()).thenReturn(5);
         var service = new AdminDashboardService(respondingMapper, authz, null, supply,
