@@ -1177,7 +1177,7 @@ class AiRunDbTest {
                 assertThat(read).isZero();
                 assertThat(m.get("conflicts")).isEqualTo(List.of());
                 assertThat(m.get("products")).isNull();
-                assertThat(((Map<?, ?>) ((List<?>) m.get("keyLines")).getFirst()).get("text").toString()).startsWith("11월 1일~30일 순매출은 ");
+                assertThat(((Map<?, ?>) ((List<?>) m.get("keyLines")).getFirst()).get("text").toString()).as("물은 기간의 매출. 시험 자료에는 이 달의 매출 집계가 없다").isEqualTo("11월 1일~30일에는 집계된 매출이 없습니다.");
             }
         }
     }
