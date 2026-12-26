@@ -24,6 +24,17 @@ class DemoAiModelClientTest {
     private static Request ask(String agent, Message... m) { return new Request(agent, "fake", "", List.of(m), List.of(), 100, Duration.ofMillis(300), Options.DEFAULT, null); }
 
     @Test
+    void voicePendingColorReplies() {
+        for (String text : List.of("인디고", "네", "미드 블루")) {
+            Reply r = DemoVoiceShopping.call(voice("[담기 대기 상품] ABCD1234\n[앞선 질문] 28 사이즈로 한 벌 담아 줘\n[앞선 답] \n[지금 오늘, 화면 VOICE_PRODUCT ABCD1234]\n" + text), FakeAiModelClient.USAGE);
+            assertThat(r.calls()).as(text).singleElement().satisfies(c -> assertThat(c.name()).isEqualTo("choose_item"));
+        }
+        Reply more = DemoVoiceShopping.call(voice("[고른 담기 상품] ABCD1234\n[지금 오늘, 화면 VOICE_LIST]\n하나 더"), FakeAiModelClient.USAGE);
+        assertThat(more.calls()).singleElement().satisfies(c -> assertThat(c.args()).containsEntry("styleNo", "ABCD1234").containsEntry("qty", 1));
+        assertThat(new com.shop.ai.search.SpokenBag("하나 더").asks()).isTrue();
+    }
+
+    @Test
     @DisplayName("대본: 이번 질문에 든 글로 고르고, 첫 차례는 도구, 다음은 정한 답. 늦은 답과 답하지 않음도 된다. 앞선 질문에 든 글로는 고르지 않고, 맞는 줄이 없으면 기본 답")
     void script(@TempDir Path dir) throws Exception {
         Path f = dir.resolve("script.json");

@@ -412,6 +412,14 @@ public class AiRunService {
             picked = new AiTool.Screen.Sku(sku.styleNo, sku.colorCd, sku.sizeCd);
             selected = AiRunStore.JSON.createObjectNode().put("skuId", sku.skuId).put("styleNo", sku.styleNo).put("label", String.join(", ", sku.styleNo, sku.styleNm, sku.colorDisplayNm, sku.sizeCd));
         }
+        if (def.voice() && picked == null && answer != null && new com.shop.ai.search.SpokenBag(question).more()) {
+            for (JsonNode action : answer.path("actions")) {
+                if (!"ADD_TO_BAG".equals(action.path("type").asString()) || !action.path("needs").isEmpty()) continue;
+                var previous = products.bagSkus(channel, List.of(action.path("skuId").asLong())).stream().findFirst().orElse(null);
+                if (previous != null && (req.context() == null || req.context().targetNo() == null || req.context().targetNo().equals(previous.styleNo)))
+                    picked = new AiTool.Screen.Sku(previous.styleNo, previous.colorCd, previous.sizeCd);
+            }
+        }
         return new Turn(new AiAsked(option == null ? question : option.path("label").asString(""), choice, selected), state, state == null ? "" : states.note(state), picked,
                 answer != null && answer.path("pending").isObject() ? AiRunStore.JSON.treeToValue(answer.path("pending"), BagPick.Pending.class) : null);
     }
@@ -521,6 +529,8 @@ public class AiRunService {
             for (JsonNode p : answer.path("products")) shown.append(n++ == 0 ? "" : ", ").append(n).append(") ").append(p.path("styleNo").asString(""));
             if (n > 0) b.append("[앞선 답에 보인 상품] ").append(shown).append('\n');
         }
+        if (def.voice() && turn.pending() != null) b.append("[담기 대기 상품] ").append(turn.pending().styleNo()).append('\n');
+        if (def.voice() && turn.sku() != null) b.append("[고른 담기 상품] ").append(turn.sku().styleNo()).append('\n');
         b.append("[지금 ").append(NOW.format(now)).append(" KST");
         if (c.screenCd() != null) b.append(", 화면 ").append(c.screenCd());
         if (c.targetNo() != null) b.append(' ').append(c.targetNo());
