@@ -418,7 +418,8 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   await expect(r2.getByText("10:07:30에 조회")).toBeVisible();
   await expect(r1, "1차의 값은 바뀌지 않는다").toContainText("Black의 주문 가능 재고는 3개입니다.");
   await expect(r2).toContainText("승인할지는 관리자가 정합니다. 판단에 필요한 사실을 다시 확인했습니다.");
-  await expect(r2.getByRole("region", { name: "핵심 지표" })).toContainText("안전 재고 제외 · 모든 옵션 45개1차 3개 → 지금 2개");
+  await expect(r2.getByRole("region", { name: "핵심 지표" })).toContainText(/안전 재고 제외 · 모든 옵션 45개.* · 12-25 10:07 조회1차 3개 → 2차 2개/);
+  await expect(r2.getByRole("region", { name: "핵심 지표" }), "끝난 회의의 값을 지금이라고 하지 않는다").not.toContainText("지금");
   await expect(r2, "보고서에도 옛 이름과 세는 말이 없다").not.toContainText(/가격 결재 도우미|운영 도우미|\d장|확인하지 못한 부분/);
   // 대안 셋: 서버의 값만. 결론과 같은 옵션을 크게, 전체를 작게
   const box = page.getByRole("region", { name: /^대안 비교/ }), cards = box.getByRole("listitem");

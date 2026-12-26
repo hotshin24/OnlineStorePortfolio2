@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { faceOf, TEXT } from "../../../config/meetingText";
-import { num } from "../../../lib/format";
+import { num, shortDateTime } from "../../../lib/format";
 import { optionOf, type Meeting, type Metrics, type Ranking } from "../../../lib/meeting";
 import type { StyleFacts } from "./Compare";
 import { Icon } from "./Stage";
@@ -104,14 +104,14 @@ function CheckCells({ c }: { c: NonNullable<Meeting["systemCheck"]> }) {
 }
 
 /** 판매한 수와 남은 수. 둘 다 개수라 같은 자로 잰다 */
-function Pace({ sold, period, left, option, unit }: { sold: number; period: string; left: number; option: { name: string; qty: number }; unit: string }) {
+function Pace({ sold, period, left, at, option, unit }: { /** 남은 수를 조회한 때 */ at: string; sold: number; period: string; left: number; option: { name: string; qty: number }; unit: string }) {
   const max = Math.max(sold, left, 1), bar = (n: number, cls: string) => <i className={cls} style={{ "--w": `${(n / max) * 100}%` } as CSSProperties} />;
   return (
     <li className={`${styles.card} ${styles.wide}`} style={{ order: 1 }}>
       <h3>판매와 재고</h3>
       <dl className={styles.pace} data-late>
         <dt>{period} 판매</dt><dd>{bar(sold, styles.sold)}<b>{num(sold)}{unit}</b></dd>
-        <dt>지금 주문 가능 (모든 옵션)</dt><dd>{bar(left, styles.left)}<b>{num(left)}{unit}</b></dd>
+        <dt>주문 가능 (모든 옵션{at})</dt><dd>{bar(left, styles.left)}<b>{num(left)}{unit}</b></dd>
         <dt>그중 {option.name}</dt><dd>{bar(option.qty, styles.left)}<b>{num(option.qty)}{unit}</b></dd>
       </dl>
     </li>
@@ -124,7 +124,9 @@ const Slot = ({ agentCd, ended }: { agentCd: string; ended: boolean }) => {
   return <li className={styles.slot} style={{ "--ink": f.ink, "--c": f.color, order: 1 } as CSSProperties}><Icon name={f.icon} /><p>{f.target}<small>{ended ? TEXT.slotEnded : TEXT.slot}</small></p></li>;
 };
 
-export function Kpis({ m, facts, check, waiting, rankings, unit, before, spots, move, children }: { m?: Metrics; facts: StyleFacts; rankings: Ranking[]; check: Meeting["systemCheck"]; /** 도는 동안 맡긴 에이전트. 끝나면 빈 목록 */ waiting: { cd: string; ended: boolean }[]; unit: string; before?: Before; spots: RefObject<Map<string, DOMRect>>; move: boolean; children?: ReactNode }) {
+const when = (at: string | null | undefined) => (at ? ` · ${shortDateTime(at)} 조회` : "");
+
+export function Kpis({ m, at, facts, check, waiting, rankings, unit, before, spots, move, children }: { m?: Metrics; /** 끝난 회의의 값을 조회한 때. 회의를 열어 두거나 다시 열어도 그때의 값이라, "지금"이라고 하지 않는다 */ at?: string | null; facts: StyleFacts; rankings: Ranking[]; check: Meeting["systemCheck"]; /** 도는 동안 맡긴 에이전트. 끝나면 빈 목록 */ waiting: { cd: string; ended: boolean }[]; unit: string; before?: Before; spots: RefObject<Map<string, DOMRect>>; move: boolean; children?: ReactNode }) {
   const box = useRef<HTMLElement>(null), seen = useRef(new Set<string>());
   useLayoutEffect(() => {   // 줄에 도착한 수가 카드로 날아온다. 도는 것을 이 화면이 보았을 때, 카드마다 한 번만
     const fresh = [...(box.current?.querySelectorAll<HTMLElement>("[data-fly]") ?? [])].filter((n) => !seen.current.has(n.dataset.fly!));
@@ -139,9 +141,10 @@ export function Kpis({ m, facts, check, waiting, rankings, unit, before, spots, 
       n.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(.6)`, opacity: 0.3 }, { transform: "none", opacity: 1 }], { duration: 650, delay: i * 90, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
     });
   });
-  const was = (now: string | undefined, old: string | undefined, u: string) => (before && now !== undefined && old !== undefined ? (now !== old ? { text: `${before.round}차 ${old}${u} → 지금 ${now}${u}`, changed: true } : { text: `${before.round}차와 같음`, changed: false }) : null);
+  const was = (now: string | undefined, old: string | undefined, u: string) => (before && now !== undefined && old !== undefined ? (now !== old ? { text: `${before.round}차 ${old}${u} → ${before.round + 1}차 ${now}${u}`, changed: true } : { text: `${before.round}차와 같음`, changed: false }) : null);
   const hot = m?.stock ? optionOf(m.stock.what) : "", same = before?.m?.stock && optionOf(before.m.stock.what) === hot ? before.m.stock.qty : undefined;
   const list = m?.options?.whole ? m.options.options : facts.options, total = m?.options?.totalQty ?? facts.total, sold = m?.rank ? Number(m.rank.qty.replace(/,/g, "")) : NaN;
+  const late = !!at && m?.options?.totalQty == null && facts.total !== null && shortDateTime(facts.readAt) !== shortDateTime(at);   // 모든 옵션의 수를 회의가 아니라 이 화면이 따로 읽었음
   const asked = m && rankings.find((x) => x.rows.some((r) => r.styleNo === m.styleNo));
   const pace = !waiting.length && !m?.discount && m?.stock && m.rank && total !== null && Number.isFinite(sold);
   const have: Record<string, unknown> = { PRICE_REVIEW: m?.discount, SALES_ANALYST: m?.rank, OPERATIONS_ASSISTANT: m?.stock, DAILY_CHECK_EXPLAINER: check }, slot = (cd: string) => { const w = waiting.find((x) => x.cd === cd); return w && !have[cd] && <Slot agentCd={cd} ended={w.ended} />; };
@@ -151,14 +154,14 @@ export function Kpis({ m, facts, check, waiting, rankings, unit, before, spots, 
     <section ref={box} className={styles.kpis} aria-label="핵심 지표">
       <ul style={{ "--cols": Math.min(4, Math.max(2, cols)) } as CSSProperties}>
         {slot("PRICE_REVIEW")}
-        {m?.discount && <Card agentCd="PRICE_REVIEW" name={TEXT.discount} value={m.discount} unit="%" sub={TEXT.discountSub} before={was(m.discount, before?.m?.discount, "%")}><Gauge rate={Number(m.discount)} limit={m.limit ?? facts.limit} /></Card>}
+        {m?.discount && <Card agentCd="PRICE_REVIEW" name={TEXT.discount} value={m.discount} unit="%" sub={TEXT.discountSub + when(at)} before={was(m.discount, before?.m?.discount, "%")}><Gauge rate={Number(m.discount)} limit={m.limit ?? facts.limit} /></Card>}
         {slot("SALES_ANALYST")}
         {m?.rank && <Card agentCd="SALES_ANALYST" name={TEXT.rank(m.rank.period)} value={m.rank.rank} unit="위" sub={TEXT.rankSub(m.rank.qty, unit, m.rank.dates)} before={was(m.rank.rank, before?.m?.rank?.rank, "위")}>{facts.daily && <Trend daily={facts.daily} dates={asked} readAt={facts.readAt} />}<RankBars styleNo={m.styleNo} from={rankings} /></Card>}
         {slot("OPERATIONS_ASSISTANT")}
-        {m?.stock && <Card agentCd="OPERATIONS_ASSISTANT" name={TEXT.stockOf(hot)} value={m.stock.qty} unit={unit} sub={TEXT.stockSub(total === null ? null : `${num(total)}${unit}`, / 외 \d+개$/.test(m.stock.what))} before={was(m.stock.qty, same, unit)}>{list && list.some((x) => x.name === hot) && <StockRing options={list} hot={hot} unit={unit} />}</Card>}
+        {m?.stock && <Card agentCd="OPERATIONS_ASSISTANT" name={TEXT.stockOf(hot)} value={m.stock.qty} unit={unit} sub={TEXT.stockSub(total === null ? null : `${num(total)}${unit}${late ? ` (${shortDateTime(facts.readAt)} 조회)` : ""}`, / 외 \d+개$/.test(m.stock.what)) + when(at)} before={was(m.stock.qty, same, unit)}>{list && list.some((x) => x.name === hot) && <StockRing options={list} hot={hot} unit={unit} />}</Card>}
         {slot("DAILY_CHECK_EXPLAINER")}
-        {check && <Card agentCd="DAILY_CHECK_EXPLAINER" name={TEXT.checkName} value={String(check.violatedCnt)} unit="개" sub={check.finished ? "오늘의 매일 검증" : "아직 끝나지 않은 검증이 있음"}><CheckCells c={check} /></Card>}
-        {pace && m?.stock && m.rank && total !== null && <Pace sold={sold} period={m.rank.period.replace(/간$/, "")} left={total} option={{ name: hot, qty: Number(m.stock.qty) }} unit={unit} />}
+        {check && <Card agentCd="DAILY_CHECK_EXPLAINER" name={TEXT.checkName} value={String(check.violatedCnt)} unit="개" sub={(check.finished ? "매일 검증" : "아직 끝나지 않은 검증이 있음") + when(check.readAt ?? at)}><CheckCells c={check} /></Card>}
+        {pace && m?.stock && m.rank && total !== null && <Pace sold={sold} period={m.rank.period.replace(/간$/, "")} left={total} at={when(late ? facts.readAt : at).replace(" · ", ", ")} option={{ name: hot, qty: Number(m.stock.qty) }} unit={unit} />}
         {children}
       </ul>
     </section>
