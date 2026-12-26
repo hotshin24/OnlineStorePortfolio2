@@ -87,7 +87,7 @@ test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 
   // 가격 결재 부분의 표지 (AI-표지 B)와 테스트 모델 표시
   const price = page.getByRole("listitem", { name: "가격 심사 에이전트" });
   await price.getByRole("button", { name: /분석 내용 및 근거$/ }).click();
-  await expect(price.getByRole("article", { name: "AI 답" })).toContainText("시스템 검증 결과 및 AI 분석 참고 정보 · 테스트 모델 답 · 시험용");
+  await expect(price.getByRole("article", { name: "AI 답" })).toContainText("시스템 검증 결과 및 AI 분석 참고 정보 · 테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답");
   // 에이전트가 쓴 글은 접혀 있고, 펼치면 AI가 썼다고 적혀 있다 (STB-154)
   await expect(page.getByText("기한이 지난 주문 상품이 3건입니다.").first()).toBeHidden();
   await page.getByText("에이전트별 답변 2개 · AI 작성").click();
@@ -149,7 +149,7 @@ for (const [name, args, want] of [
     if (name === "재고 3장") await shot(page, "회의실_둘끝남");
     const card = page.getByRole("region", { name: args[0], exact: true });
     await expect(card.getByRole("status")).toHaveText(want);
-    await expect(card).toContainText("테스트 모델 답 · 시험용");
+    await expect(card).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답");
     const kpi = page.getByRole("region", { name: "핵심 지표" });
     if (name === "재고 3장") await expect(kpi).toContainText("7개 판매 · 조회 기간 12월 18일~24일");
     if (name === "지난 기간") await expect(kpi).toContainText("11월 1일~7일 판매 금액 순위");
@@ -338,7 +338,7 @@ test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실�
   await page.getByRole("button", { name: "회의 시작" }).click();
   await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
   const ops = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
-  await expect(ops).toContainText("실행 R1 · 테스트 모델 · 토큰과 비용은 시험용 값");
+  await expect(ops).toContainText("실행 R1 · 테스트 모델 · 외부 AI를 호출하지 않음 · 토큰과 비용은 시험용 값");
   await expect(ops).toContainText("총괄 에이전트 · 13.0초", { timeout: 30_000 });
   await expect(ops).toContainText("모델 호출");
   for (const [, nm] of FOUR) await expect(ops).not.toContainText(`자식 1 · ${nm}`);
@@ -653,7 +653,7 @@ for (const [name, state, more] of [["모두 읽음", "COMPLETE", ""], ["일부�
     await page.getByRole("button", { name: "회의 시작" }).click();
     const box = page.getByRole("region", { name: "조회한 결과" });
     await expect(box.getByRole("listitem")).toHaveText(["매출 분석 에이전트" + keyLines[0].text, "재고·운영 에이전트" + keyLines[1].text]);
-    await expect(box).toContainText("테스트 모델 답 · 시험용");
+    await expect(box).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답");
     if (more) await expect(box).toContainText(more);
     else await expect(box).not.toContainText("정상으로 판정되지");
     await expect(page.getByRole("heading", { name: "종합 분석 미완료" })).toHaveCount(0);

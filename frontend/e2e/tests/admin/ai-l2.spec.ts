@@ -157,7 +157,7 @@ if (ON.length) {
       await page.goto(`${ADMIN}/batches/runs/${id}`);
       await page.getByRole("button", { name: "이 실행 결과를 설명해 주세요." }).click();
       const art = page.getByRole("article", { name: "AI 답" });
-      await expect(art).toContainText("테스트 모델 답 · 시험용", { timeout: 130_000 });
+      await expect(art).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답", { timeout: 130_000 });
       await expect.poll(() => answer).toBeTruthy();
       const tables = readAnswer(answer)!.tables;
       expect(tables.length, "표가 없어 값을 비교하지 못함").toBeGreaterThan(0);
@@ -187,7 +187,7 @@ if (ON.length) {
     await page.getByRole("textbox", { name: "질문" }).fill("오늘 처리할 일을 알려 주세요.");
     await page.getByRole("button", { name: "보내기" }).click();
     const art = page.getByRole("article", { name: "AI 답" });
-    await expect(art).toContainText("테스트 모델 답 · 시험용", { timeout: 130_000 });
+    await expect(art).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답", { timeout: 130_000 });
     // 화면의 표를 그대로 읽어 SQL로 직접 센 값과 비교 (업무 API를 거치지 않음)
     const tables = await art.getByRole("table").evaluateAll((ts) => ts.map((t) => ({ head: [...t.querySelectorAll("thead th")].map((c) => c.textContent ?? ""), rows: [...t.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent ?? "")) })));
     const todo = tables.find((t) => t.head.includes("할 일"))!, due = tables.find((t) => t.head[0]?.startsWith("주문번호"))!;
@@ -225,7 +225,7 @@ if (ON.length) {
     const card = page.locator("section", { has: page.getByRole("heading", { name: "AI 매출 분석" }) }).last();
     await card.getByRole("button", { name: /이 기간 매출/ }).click();
     const art = page.getByRole("article", { name: "AI 답" });
-    await expect(art).toContainText("테스트 모델 답 · 시험용", { timeout: 130_000 });
+    await expect(art).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답", { timeout: 130_000 });
     const tables = await art.getByRole("table").evaluateAll((ts) => ts.map((t) => ({ head: [...t.querySelectorAll("thead th")].map((c) => c.textContent ?? ""), rows: [...t.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent ?? "")) })));
     let compared = 0;
     for (const t of tables) {
@@ -247,7 +247,7 @@ if (ON.length) {
     await page.getByRole("button", { name: "AI 도우미" }).click();
     await page.getByRole("textbox", { name: "질문" }).fill("시간 초과 시험");
     await page.getByRole("button", { name: "보내기" }).click();
-    await expect(page.getByRole("article", { name: "AI 답" })).toContainText("테스트 모델 답 · 시험용", { timeout: 130_000 });
+    await expect(page.getByRole("article", { name: "AI 답" })).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답", { timeout: 130_000 });
     sql("UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='FAILED', FAILURE_REASON_CD='TIMEOUT', ANSWER_ENC=NULL WHERE AI_RUN_ID=(SELECT m FROM (SELECT MAX(AI_RUN_ID) m FROM SYS_AI_RUN) x)");
     await page.reload();
     await page.getByRole("button", { name: "AI 도우미" }).click();

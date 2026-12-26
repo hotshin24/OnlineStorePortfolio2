@@ -257,7 +257,7 @@ function Report({ run }: { run: AiRun }) {
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {name(missing.join(", "))}. {TEXT.notNormal}</p>}
         {unordered && <p className={form.notice} role="note">{TEXT.noOrder}</p>}
-        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "테스트 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(answer.text))}</span></p>
+        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "테스트 모델 답" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(answer.text))}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
         {!found && all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
         <details>

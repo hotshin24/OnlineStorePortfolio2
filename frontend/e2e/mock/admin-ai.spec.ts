@@ -29,7 +29,7 @@ test("진행 단계는 서버 값 그대로, 답은 표·안전한 링크·출�
   await ask(page);
   await expect(page.getByRole("status").filter({ hasText: "재고를 읽는 중… (자료 2번 조회)" })).toBeVisible();
   const answer = page.getByRole("article", { name: "AI 답" });
-  await expect(answer).toContainText("테스트 모델 답 · 시험용");
+  await expect(answer).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답");
   await expect(answer).toContainText("<img src=x");   // 글자로만
   await expect(answer.locator("img")).toHaveCount(0);
   await expect(answer.getByRole("link", { name: "출고 목록" })).toHaveAttribute("href", "/shipments?holdOnly=true");

@@ -10,7 +10,7 @@ import { snapshot, sql } from "../../lib/l2db";
 // 화면의 값은 답이 아니라 DB에서 따로 읽은 값과 견준다. 모든 표를 앞뒤로 비교하므로 한 번에 하나: bash scripts/l2.sh test <도우미,…> tests/admin/ai-l2 …
 const ON = (process.env.AI_L2 ?? "").split(",");
 const SCRIPT = process.env.SHOP_AI_FAKE_SCRIPT ?? "";
-const HUMAN = "최종 판단과 승인은 사람이 합니다.", FAKE = "테스트 모델 답 · 시험용";
+const HUMAN = "최종 판단과 승인은 사람이 합니다.", FAKE = "테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답";
 const WH_STATE = join(dirname(ADMIN_STATE), "wh.json");
 const digits = (s: string | null | undefined) => Number((s ?? "").replace(/[^0-9.-]/g, ""));
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "''");
