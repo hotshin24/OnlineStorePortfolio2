@@ -1,0 +1,44 @@
+재고·물류 대시보드 /dashboards/inventory  태그 트리 (30번, 12-26)
+파일   pages/dashboards/InventoryDashboard.tsx (다시 씀) · Inventory.module.css (배치만)
+권한   INV_STOCK READ 또는 DLV_SHIPMENT READ. 볼 수 없는 구역은 서버가 빼고 화면도 그리지 않음. 담당 창고만
+API    GET /api/admin/dashboards/inventory            처음 한 번, [새로 고침]으로만 다시
+       GET /api/admin/dashboards/inventory?days=7|30  출고의 기간을 바꿀 때만
+새 공용 components/ui/StackBars(창고별 누적 막대) · StageBars(단계 막대)
+받아 쓰는 공용 ColorKpi · Panel(29번) · Treemap, CompareChart(22번) · RankTable · TodoGrid · DashboardFrame
+색     판매 가능 series-1 · 예약 series-4 · 할당 series-3 · 불량 series-2 (이웃한 색의 구분을 검사 도구로 확인, 값은 글자로도 모두 적음)
+
+main > DashboardFrame
+├ div.head > h1 "재고·물류 대시보드" · span 기준 시각 · button "새로 고침"
+├ ul.kpi[aria-label="재고와 출고의 지금"]                         1280px 다섯 칸, 390px 두 칸씩
+│  ├ li > a[/stocks]                     판매 가능 합계 n개 · small 정상 − 예약 − 할당
+│  ├ li > a[/stocks?soldOut=true]        품절 n건 · small 창고마다 따로 셈
+│  ├ li > div                            품절 임박 n건 · small 안전 재고를 빼고 1~5개 (목록에 이 조건이 없어 링크 없음)
+│  ├ li > a[/shipments?overdue=true]     출고 기한 지남 n건      서버가 안 주면 "-"와 "제공하지 않는 서버"
+│  └ li > a[/shipments?dueSoon=true]     출고 기한 임박 n건 · small n시간 안
+├ p.basis  "2026-12-26 14:20에 센 지금의 수입니다. 내가 맡은 창고만 셉니다."
+├ div.grid                                                       1200px부터 3 : 2 두 칸, 그 아래는 한 칸
+│  ├ section "창고별 재고" + a 재고 목록 ›
+│  │  ├ ul[aria-label] > li×창고 > p(a 창고 이름 · small 코드 · b 합계) + div.track[aria-hidden] > span×4 + ul.parts > li×4 (불량은 a[&defective=true])
+│  │  └ p.note  판매 가능의 식 · 불량은 정상 밖
+│  ├ section "출고, 지금 머문 곳" + a 출고 목록 ›
+│  │  ├ ol[aria-label] > li×3 > a  1 작업 지시 전 → 2 창고 작업 중 → 3 출발 대기 (번호 · 이름 · 건수 · 막대)
+│  │  │     오래 기다린 출고가 있으면 3번에 small "이 가운데 24시간 넘게 기다린 것 n건" · 2번과 3번은 같은 목록으로 감
+│  │  └ p.note  지금 머문 건수, 비율이 아님       "퍼널", "전환율"이라는 말을 쓰지 않음
+│  ├ section "무엇이 재고를 차지하나"
+│  │  ├ div[role=group] > button[aria-pressed] 관리 분류 · 브랜드
+│  │  ├ Treemap (누르면 그 분류·브랜드의 재고 목록)
+│  │  └ details "표로 보기" > RankTable 이름 a · 몫 % · 판매 가능
+│  └ section "곧 품절될 상품" + a 적은 순서 목록 ›
+│     ├ ol 상품 a[/stocks/:id] + 컬러 / 사이즈 · 창고 · b "마지막 1개" / "n개 남음" (적을수록 진하게)   6줄, 남은 수량이 적은 순
+│     └ p.note  주문 가능 = 판매 가능 − 안전 재고. 위의 품절 임박과 다를 수 있는 까닭
+├ section "최근 n일 출고·배송 완료"
+│  ├ div[role=group] > button[aria-pressed] 7일 · 14일 · 30일      기간은 여기에만. 재고에는 지난 기록이 없음
+│  ├ CompareChart×2 창고 출발 · 배송 완료, 세로 눈금은 둘이 같음. 오늘은 선으로 잇지 않는 빈 점 "진행 중"   ← → 키로 값 읽기
+│  └ details "날짜마다 보기" > table
+├ section "처리할 일" > TodoGrid 8칸 (누르면 같은 조건의 목록, 0은 흐리게). 위의 카드와 단계에 있는 넷은 되풀이하지 않음
+├ section "재고 현황" > table 창고마다 열 칸 + 합계
+└ section "최근 대사 실행" > table 5줄
+
+처음 읽는 중 Loading · 읽지 못함 p[role=alert] + 다시 시도 · 담당 창고 없음 "담당 창고가 없습니다."
+서버에 없는 자료 "이 서버에서는 제공하지 않는 자료입니다. 0을 뜻하지 않습니다."  (분류별 몫, 부족 순위, 출고 기한 지남)
+나누어 주지 않는 서버의 단계는 둘만 보이고 "출발을 기다리는 건도 들어 있습니다"라고 적음
