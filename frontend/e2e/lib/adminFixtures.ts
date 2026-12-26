@@ -79,3 +79,14 @@ export async function pickOther(box: import("@playwright/test").Locator): Promis
 export const mdAdmin = async (): Promise<Admin> => Admin.open(MD_STATE);
 /** 두 번째 최고 관리자 (이정민) API. 시험 안에서 다른 관리자의 역할을 바꾸지 않는다: 역할을 거두면 서버가 그 계정의 세션을 끝내(IM-208 A) 같은 세션을 쓰는 다른 시험이 401이 된다 */
 export const secondAdmin = async (): Promise<Admin> => Admin.open(SECOND_STATE);
+
+/** 전시 메뉴의 쓰기 권한은 최고 관리자뿐이라, 시험용 역할로 MD에게 한 시간 준다. 거두면 MD의 세션이 끊겨 다른 시험을 깨므로 기간으로 끝낸다 */
+export async function letMdWrite(admin: Admin, menus: string[]) {
+  const ids = (await admin.call<{ adminPermissionId: number; menuCd: string; permissionActionCd: string }[]>("GET", "/api/admin/admin-permissions")).filter((p) => menus.includes(p.menuCd) && p.permissionActionCd !== "APPROVE").map((p) => p.adminPermissionId);
+  expect(ids).toHaveLength(menus.length * 2);
+  const reasonCd = "TEMPORARY_DUTY", cd = `E2E_${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+  const { adminRoleId } = await admin.call<{ adminRoleId: number }>("POST", "/api/admin/admin-roles", { roleCd: cd, roleNm: cd, reasonCd });
+  await admin.call("PUT", `/api/admin/admin-roles/${adminRoleId}/permissions`, { permissionIds: ids, reasonCd });
+  const [md] = await admin.call<{ adminUserId: number }[]>("GET", "/api/admin/admin-users?q=md.kim");
+  await admin.call("POST", `/api/admin/admin-users/${md.adminUserId}/roles`, { adminRoleId, validToAt: new Date(Date.now() + 10 * 3600_000).toISOString().slice(0, 19), reasonCd });
+}

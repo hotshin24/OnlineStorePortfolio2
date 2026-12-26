@@ -13,9 +13,10 @@ import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { date, dateTime, num } from "../../lib/format";
-import { bookedText, checkBooking, countedText, fetchPickup, lineName, pickupItemName, refreshTracking, usePickupAction, type Actions, type PickupBox } from "../../lib/pickups";
+import { bookedText, checkBooking, countedText, fetchPickup, lineName, pickupItemName, refreshTracking, usePickupAction, type PickupBox } from "../../lib/pickups";
 import type { Row } from "../../lib/orders";
 import { can, useMe } from "../../lib/session";
+import { ActionButtons } from "./ActionButtons";
 import { ArrivalDialog, BookDialog, CorrectDialog, CountDialog, DifferenceDialog, ExcessDialog, LossDialog, ReasonDialog, SenderDialog } from "./PickupDialogs";
 import { RegisterAccidentButton } from "../accidents/RegisterAccident";
 import form from "../../components/ui/Form.module.css";
@@ -32,30 +33,6 @@ type Open =
   | { k: "correct" | "difference"; box: number; item: number }
   | { k: "excess"; item: number }
   | null;
-type Act = [name: string, text: string, run: () => void];
-
-/** 서버가 준 처리만 단추로, 막힌 것은 꺼진 단추와 까닭 줄로 */
-function ActionButtons({ id, actions, list, busy }: { id: string; actions: Actions | undefined; list: Act[]; busy?: boolean }) {
-  const known = list.filter(([n]) => actions?.[n] !== undefined);
-  if (known.length === 0) return null;
-  const blocked = known.filter(([n]) => actions![n] !== null);
-  return (
-    <div className={own.acts}>
-      <div className={styles.rowTools}>
-        {known.map(([n, text, run]) => (
-          <button key={n} type="button" className={styles.toolSmall} disabled={actions![n] !== null || busy} aria-describedby={actions![n] !== null ? `${id}-${n}` : undefined} onClick={run}>
-            {text}
-          </button>
-        ))}
-      </div>
-      {blocked.length > 0 && (
-        <ul className={own.why}>
-          {blocked.map(([n, text]) => <li key={n} id={`${id}-${n}`}>{text}: {actions![n]}</li>)}
-        </ul>
-      )}
-    </div>
-  );
-}
 
 export function PickupDetailPage() {
   const { id = "" } = useParams();
@@ -110,12 +87,13 @@ export function PickupDetailPage() {
   // 이력에는 회수 요청의 상태와 택배 접수의 상태가 함께 온다 (접수의 이력이면 PICKUP_ID가 있음)
   const histStatus = (h: Row, v: unknown) => label(h.PICKUP_ID ? PICKUP_STATUS : PICKUP_REQUEST_STATUS, v);
 
+  const withdrawn = (l: PickupBox["lines"][number]) => l.WITHDRAWN_YN === "Y";
   const boxView = (b: PickupBox) => {
     const bid = Number(b.PICKUP_WAYBILL_ID);
     return (
       <article key={bid} id={`box-${bid}`} tabIndex={-1} className={`${own.box} ${wanted === String(bid) ? own.target : ""}`} aria-label={`박스 ${b.TRACKING_NO}`}>
         <h3 className={own.boxTitle}>{String(b.TRACKING_NO)} <span className={table.badge}>{label(PICKUP_WAYBILL_STATUS, b.PICKUP_WAYBILL_STATUS_CD)}</span></h3>
-        <InfoList rows={[["집화", dateTime(b.PICKED_UP_AT)], ["도착 예정일", date(b.EXPECTED_DELIVERY_DT)], ["창고 도착", dateTime(b.DELIVERED_AT)], ["규격", label(BOX_SIZE, b.BOX_SIZE_CD)],
+        <InfoList rows={[["집화", b.PICKED_UP_AT ? dateTime(b.PICKED_UP_AT) : b.DELIVERED_AT || ["IN_TRANSIT", "DELIVERED"].includes(String(b.PICKUP_WAYBILL_STATUS_CD)) ? "집화 시각 모름" : "-"], ["도착 예정일", date(b.EXPECTED_DELIVERY_DT)], ["창고 도착", dateTime(b.DELIVERED_AT)], ["규격", label(BOX_SIZE, b.BOX_SIZE_CD)],
           ...(b.MANUAL_DELIVERY_BASIS_CN ? [["도착 근거", `${b.MANUAL_DELIVERY_BASIS_CN} (${b.MANUAL_DELIVERY_INPUT_BY_ADMIN_USER_NM ?? "담당자"} 입력)`] as [string, ReactNode]] : [])]} />
         {write && (
           <ActionButtons id={`box-${bid}`} actions={b.actions} busy={track.isPending} list={[
@@ -138,6 +116,7 @@ export function PickupDetailPage() {
                   <tr key={item}>
                     <td className={own.item}>
                       {lineName(l, data.items)}
+                      {withdrawn(l) && <span className={table.badgeStrong}>철회한 상품</span>}
                       {write && (
                         <ActionButtons id={`line-${bid}-${item}`} actions={l.actions} list={[
                           ["CORRECT", "센 수량 정정", () => setOpen({ k: "correct", box: bid, item })],
@@ -223,6 +202,7 @@ export function PickupDetailPage() {
             ["원인", label(PICKUP_REASON, r.PICKUP_REASON_CD)],
             ["주문번호", can(me, "ORD_ORDER") ? <Link to={`/orders/${r.ORDER_NO}`}>{String(r.ORDER_NO)}</Link> : String(r.ORDER_NO ?? "-")],
             ["신청 번호", String(r.CLAIM_NO ?? "-")], ["도착 창고", label(WAREHOUSE, String(r.WAREHOUSE_ID))], ["접수 목표일(회사 기준)", date(r.INTERNAL_PICKUP_TARGET_DT)], ["희망 방문일", date(r.DESIRED_PICKUP_DT)],
+            ...(r.PICKUP_DUE_AT ? [["회수 기한", <>{dateTime(r.PICKUP_DUE_AT)} {r.PICKUP_OVERDUE_YN === "Y" && <span className={table.badgeStrong}>회수 기한 지남</span>}</>] as [string, ReactNode]] : []),
             ["첫 박스 도착", dateTime(r.FIRST_BOX_ARRIVED_AT)], ["마지막 박스 도착", dateTime(r.LAST_BOX_ARRIVED_AT)], ["다시 접수", `${num(r.PICKUP_RETRY_CNT)}번`],
           ]} />
           {write && <div><ActionButtons id="request" actions={data.actions} list={[["CANCEL", "회수 취소", () => setOpen({ k: "cancel" })]]} /></div>}
@@ -248,6 +228,7 @@ export function PickupDetailPage() {
                     {pickupItemName(i)}
                     {Number(i.EXCESS_ARRIVED_QTY ?? 0) > 0 && <div className={styles.muted}>요청하지 않은 상품 {num(i.EXCESS_ARRIVED_QTY)}개 (고객 물건){i.EXCESS_HANDLING_CD && ` · ${label(EXCESS_HANDLING, i.EXCESS_HANDLING_CD)}`}</div>}
                     {write && Number(i.EXCESS_ARRIVED_QTY ?? 0) > 0 && <ActionButtons id={`item-${i.PICKUP_REQUEST_ITEM_ID}`} actions={i.actions} list={[["HANDLE_EXCESS", "초과 처리", () => setOpen({ k: "excess", item: Number(i.PICKUP_REQUEST_ITEM_ID) })]]} />}
+                    {i.LOST_CLAIM_ITEM_ID != null && <div><Link to={`/lost-claims/${i.LOST_CLAIM_ITEM_ID}`}>오지 않은 상품 심사</Link></div>}
                   </td>
                   <td className={table.nowrap}>{label(PICKUP_ITEM_STATUS, i.PICKUP_REQUEST_ITEM_STATUS_CD)}</td>
                   {[i.REQUEST_QTY, i.CANCELED_QTY, i.BOOKED_QTY, i.PICKED_UP_QTY, i.ARRIVED_QTY, i.NOT_ARRIVED_QTY, i.EXCESS_ARRIVED_QTY, i.COURIER_LOST_QTY, i.COURIER_DAMAGED_QTY].map((q, n) => <td key={n} className={table.num}>{num(q)}</td>)}
@@ -307,7 +288,7 @@ export function PickupDetailPage() {
       {open?.k === "count" && box && <CountDialog box={box} items={data.items} onClose={close} onDone={done} />}
       {open?.k === "loss" && box && <LossDialog box={box} items={data.items} onClose={close} onDone={done} />}
       {open?.k === "correct" && box && line && <CorrectDialog box={box} line={line} name={lineName(line, data.items)} onClose={close} onDone={done} />}
-      {open?.k === "difference" && box && line && <DifferenceDialog box={box} line={line} name={lineName(line, data.items)} onClose={close} onDone={done} />}
+      {open?.k === "difference" && box && line && <DifferenceDialog box={box} line={line} withdrawn={withdrawn(line)} name={lineName(line, data.items)} onClose={close} onDone={done} />}
       {excess && <ExcessDialog item={excess} onClose={close} onDone={done} />}
     </>
   );

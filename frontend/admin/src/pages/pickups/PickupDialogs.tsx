@@ -2,7 +2,8 @@ import { useState } from "react";
 import { MemoField, SelectField } from "../../components/ui/DialogParts";
 import { FormDialog } from "../../components/ui/FormDialog";
 import { PostcodeDialog } from "../../components/ui/PostcodeDialog";
-import { BOX_SIZE, COUNT_METHOD, DELIVERY_PLACE, EXCESS_HANDLING } from "../../config/codes";
+import { BOX_SIZE, COUNT_METHOD, DELIVERY_PLACE, EXCESS_HANDLING, PICKUP_CANCEL_CHOICE } from "../../config/codes";
+import { isApiError } from "../../lib/api";
 import { num } from "../../lib/format";
 import {
   bookPickup, cancelBooking,
@@ -26,15 +27,21 @@ const Qty = ({ name, value, onChange }: { name: string; value: string; onChange:
 /** 까닭만 받는 처리 넷: 회수 취소, 접수 취소, 접수되지 않음으로 닫기 */
 export function ReasonDialog({ kind, id, rowVersion, onClose, onDone }: Props & { kind: "cancel" | "cancelBooking" | "notBooked"; id: number; rowVersion: number }) {
   const [reason, setReason] = useState("");
+  const [code, setCode] = useState("");
+  const [sure, setSure] = useState(false);
+  const choice = kind === "notBooked" ? null : PICKUP_CANCEL_CHOICE[kind];
   const t = {
-    cancel: { title: "회수 취소", ok: "되돌릴 수 없게 취소", lead: "이 회수를 끝냅니다. 되돌릴 수 없습니다.", done: "회수를 취소했습니다.", run: () => cancelPickupRequest(id, { reasonDesc: reason.trim(), rowVersion }) },
-    cancelBooking: { title: "접수 취소", ok: "접수 취소", lead: "택배사 접수를 취소하고 회수를 접수 대기로 돌립니다.", done: "택배 접수를 취소했습니다.", run: () => cancelBooking(id, reason.trim()) },
+    cancel: { title: "회수 취소", ok: "되돌릴 수 없게 취소", lead: "이 회수를 끝냅니다. 주소나 날짜만 바꾸려면 창을 닫고 [접수 취소]를 쓰세요. 다른 반품과 한 박스로 접수했으면 취소한 상품을 박스에서 빼 달라고 고객에게 알려 주세요.", done: "회수를 취소했습니다.", run: () => cancelPickupRequest(id, { reasonCd: code, reasonDesc: reason.trim(), rowVersion }) },
+    cancelBooking: { title: "접수 취소", ok: "접수 취소", lead: "택배사 접수를 취소하고 회수를 접수 대기로 돌립니다.", done: "택배 접수를 취소했습니다.", run: () => cancelBooking(id, code, reason.trim()) },
     notBooked: { title: "접수되지 않음으로 닫기", ok: "닫기 확정", lead: "택배사에 접수가 없다는 것을 직접 확인했을 때만 쓰세요. 잘못 닫으면 기사가 두 번 갈 수 있습니다.", done: "접수되지 않은 것으로 닫았습니다.", run: () => closeNotBooked(id, reason.trim()) },
   }[kind];
   const m = usePickupAction(t.run, () => onDone(t.done));
   return (
-    <FormDialog id="pickup-reason" title={t.title} okText={t.ok} ok={reason.trim() !== ""} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="pickup-reason" title={t.title} okText={t.ok} ok={reason.trim() !== "" && (!choice || code !== "") && (kind !== "cancel" || sure)} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>{t.lead}</p>
+      {choice && <SelectField label="취소 사유 (필수)" value={code} onChange={setCode} list={choice} empty="고르세요" />}
+      {kind === "cancel" && code === "CUSTOMER_SEND" && <p className={form.small}>반품 신청은 그대로 두고 고객이 직접 보내는 것으로 바뀝니다. 물건이 오면 [반품 확인]으로 받습니다.</p>}
+      {kind === "cancel" && <label className={form.check}><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />이 반품은 택배로 다시 회수할 수 없다는 것을 확인했습니다</label>}
       <MemoField label="까닭 (필수)" value={reason} onChange={setReason} maxLength={TEXT_MAX} />
     </FormDialog>
   );
@@ -119,14 +126,16 @@ export function CorrectDialog({ box, line, name, onClose, onDone }: Props & { bo
   );
 }
 
-export function DifferenceDialog({ box, line, name, onClose, onDone }: Props & { box: PickupBox; line: Acted; name: string }) {
+/** 철회한 상품이면 판단 근거가 꼭 있어야 한다. 서버도 비면 400 (16번) */
+export function DifferenceDialog({ box, line, name, withdrawn, onClose, onDone }: Props & { box: PickupBox; line: Acted; name: string; withdrawn: boolean }) {
+  const [reason, setReason] = useState("");
   const [v, setV] = useState({ lost: "", notPacked: "", other: "" });
   const [lost, notPacked, other] = [qtyOf(v.lost), qtyOf(v.notPacked), qtyOf(v.other)];
   const short = Number(line.SHORTAGE_QTY ?? 0);
   const full = lost !== null && notPacked !== null && other !== null;
   const sum = (lost ?? 0) + (notPacked ?? 0) + (other ?? 0);
   const m = usePickupAction(
-    () => resolveDifference(Number(box.PICKUP_WAYBILL_ID), Number(line.PICKUP_REQUEST_ITEM_ID), { courierLostQty: lost!, notPackedQty: notPacked!, otherBoxQty: other!, rowVersion: Number(line.ROW_VER) }),
+    () => resolveDifference(Number(box.PICKUP_WAYBILL_ID), Number(line.PICKUP_REQUEST_ITEM_ID), { courierLostQty: lost!, notPackedQty: notPacked!, otherBoxQty: other!, reason: reason.trim() || null, rowVersion: Number(line.ROW_VER) }),
     () => onDone("부족한 까닭을 확정했습니다."),
   );
   const cell = (k: keyof typeof v, text: string) => (
@@ -136,7 +145,7 @@ export function DifferenceDialog({ box, line, name, onClose, onDone }: Props & {
     </label>
   );
   return (
-    <FormDialog id="pickup-difference" title="차이 확정" okText="확정" ok={full && sum === short} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <FormDialog id="pickup-difference" title="차이 확정" okText="확정" ok={full && sum === short && (!withdrawn || reason.trim() !== "")} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
       <p className={styles.lead}>{name} · 담기로 {num(line.BOOKED_QTY)}, 센 수량 {num(line.COUNTED_QTY)}, <b>부족 {num(line.SHORTAGE_QTY)}</b></p>
       <div className={own.three}>
         {cell("lost", "택배사 분실")}
@@ -144,6 +153,8 @@ export function DifferenceDialog({ box, line, name, onClose, onDone }: Props & {
         {cell("other", "다른 박스에서 나옴")}
       </div>
       <p className={form.small} role="status">합계 {sum} / 부족 {short}{full && sum !== short && " · 합계가 부족 수량과 같아야 확정할 수 있습니다."}</p>
+      {withdrawn && <p className={form.notice}>고객이 철회한 상품입니다. 박스에 들어 있었는지 회수 기록과 증거를 보고 정하세요.</p>}
+      <MemoField label={withdrawn ? "판단 근거 (필수)" : "판단 근거"} value={reason} onChange={setReason} maxLength={TEXT_MAX} />
       <p className={form.small}>책임을 정하는 일이라 확정한 사람이 기록에 남습니다.</p>
     </FormDialog>
   );
@@ -202,9 +213,12 @@ export function BookDialog({ kind, targetId, items, onClose, onDone }: Omit<Prop
   const valid = boxes.every((b) => list.every((i) => q(b, i) !== null) && list.some((i) => q(b, i)! > 0));
   const over = list.filter((i) => boxes.reduce((s, b) => s + (q(b, i) ?? 0), 0) > Number(i.BOOKABLE_QTY));
   const body = () => boxes.map((b) => ({ boxSizeCd: b.size, lines: list.filter((i) => q(b, i)! > 0).map((i) => ({ pickupRequestItemId: Number(i.PICKUP_REQUEST_ITEM_ID), qty: q(b, i)! })) }));
-  const m = usePickupAction(() => ({ book: bookPickup, resend: resendBooking, check: checkBooking })[kind](targetId, body()), onDone);
+  const [overReason, setOverReason] = useState("");   // 다시 접수할 수 있는 수를 다 쓴 뒤의 까닭 (DC-267 A)
+  const m = usePickupAction(() => (kind === "book" ? bookPickup(targetId, body(), overReason.trim() || undefined) : (kind === "resend" ? resendBooking : checkBooking)(targetId, body())), onDone);
+  const [limited, setLimited] = useState(false);
+  if (!limited && isApiError(m.error) && m.error.code === "PICKUP_RETRY_LIMIT") setLimited(true);
   return (
-    <FormDialog id="pickup-book" title={BOOK_TEXT[kind].title} okText={BOOK_TEXT[kind].ok} ok={list.length > 0 && valid && over.length === 0} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)} wide>
+    <FormDialog id="pickup-book" title={BOOK_TEXT[kind].title} okText={BOOK_TEXT[kind].ok} ok={list.length > 0 && valid && over.length === 0 && (!limited || overReason.trim() !== "")} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)} wide>
       <p className={styles.lead}>{BOOK_TEXT[kind].lead}</p>
       {others.length > 0 && <p className={form.small}>함께 접수한 회수 {others.map((x) => `#${x}`).join(", ")}의 상품도 있습니다. 모두 담아야 합니다.</p>}
       {boxes.map((b, n) => (
@@ -228,6 +242,12 @@ export function BookDialog({ kind, targetId, items, onClose, onDone }: Omit<Prop
       ))}
       <button type="button" className={styles.tool} onClick={() => setBoxes((b) => [...b, { size: "MEDIUM", qty: {} }])}>박스 더하기</button>
       {over.length > 0 && <p className={form.alert} role="alert">{over.map((i) => lineName(i, items)).join(", ")}: 박스에 담은 합계가 접수할 수 있는 수량보다 많습니다.</p>}
+      {limited && (
+        <>
+          <p className={form.notice}>다시 접수할 수 있는 수를 모두 썼습니다. 고객과 방문 날짜를 확인한 뒤 까닭을 적으면 한 번 더 접수합니다.</p>
+          <MemoField label="그래도 접수하는 까닭 (필수)" value={overReason} onChange={setOverReason} maxLength={TEXT_MAX} />
+        </>
+      )}
     </FormDialog>
   );
 }

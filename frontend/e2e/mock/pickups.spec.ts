@@ -275,7 +275,24 @@ test("차이 확정: 세 까닭의 합계가 부족과 같아야 보낸다", asy
   await d.getByRole("textbox", { name: "다른 박스에서 나옴" }).fill("1");
   await ok.click();
   await expect(d).toHaveCount(0);
-  expect(sent[0].body).toEqual({ courierLostQty: 1, notPackedQty: 0, otherBoxQty: 1, rowVersion: 3 });
+  expect(sent[0].body).toEqual({ courierLostQty: 1, notPackedQty: 0, otherBoxQty: 1, reason: null, rowVersion: 3 });
+});
+
+test("차이 확정: 철회한 상품이면 따로 보이고, 판단 근거를 적어야 보낸다", async ({ page }) => {
+  const lines = [line(1, { WITHDRAWN_YN: "Y", COUNTED_QTY: 0, SHORTAGE_QTY: 2, ROW_VER: 3, actions: { RESOLVE: null } }), line(2)];
+  const { sent } = await setup(page, WRITE, () => ({ ...base, items: [item(1, "울 코트")], boxes: [box(71, "600000000001", lines, {})] }));
+  await open(page);
+  await expect(page.getByRole("region", { name: "박스 600000000001 상품" }).getByText("철회한 상품")).toHaveCount(1);
+  await btn(page, "차이 확정").click();
+  const d = dialog(page), ok = d.getByRole("button", { name: "확정", exact: true });
+  await d.getByRole("textbox", { name: "택배사 분실" }).fill("2");
+  await d.getByRole("textbox", { name: "고객 미동봉" }).fill("0");
+  await d.getByRole("textbox", { name: "다른 박스에서 나옴" }).fill("0");
+  await expect(ok).toBeDisabled();
+  await d.getByRole("textbox", { name: "판단 근거 (필수)" }).fill("집화 사진에 상품이 보임");
+  await ok.click();
+  await expect(d).toHaveCount(0);
+  expect(sent[0].body).toMatchObject({ courierLostQty: 2, reason: "집화 사진에 상품이 보임" });
 });
 
 test("접수: 접수할 수 있는 수량을 넘지 못하고, 답이 없으면 다시 접수하지 말라고 한다", async ({ page }) => {
@@ -303,9 +320,38 @@ test("접수: 접수할 수 있는 수량을 넘지 못하고, 답이 없으면 
   expect(sent[0].body).toEqual({ pickupRequestIds: [123], boxes: [one, one] });
 });
 
+test("취소와 재접수 한도: 회수 취소는 사유와 확인을 받고, 한도를 다 쓰면 까닭을 적어야 접수한다", async ({ page }) => {
+  const { sent } = await setup(page, WRITE, () => ({ ...base, boxes: [], pickups: [], items: [item(1, "울 코트", { BOOKABLE_QTY: 1 })], actions: { CANCEL: null, BOOK: null } }));
+  await page.route("**/api/admin/pickups", (r) => {
+    const body = r.request().postDataJSON();
+    sent.push({ method: "POST", path: "book", body });
+    return body.overLimitReason ? json(r, { pickupId: 9, resultPending: false, courierBookingNo: "B1", scheduledVisitDt: "2026-12-28", trackingNos: ["600000000009"] }, 201) : json(r, { code: "PICKUP_RETRY_LIMIT", detail: "다시 접수할 수 있는 수를 모두 썼습니다." }, 409);
+  });
+  await open(page);
+  await btn(page, "택배 접수").click();
+  const d = dialog(page), ok = d.getByRole("button", { name: "접수", exact: true });
+  await ok.click();
+  await expect(ok).toBeDisabled();
+  await d.getByRole("textbox", { name: "그래도 접수하는 까닭 (필수)" }).fill("고객과 날짜를 다시 정함");
+  await ok.click();
+  await expect(d).toHaveCount(0);
+  expect(sent.map((x) => x.body.overLimitReason)).toEqual([undefined, "고객과 날짜를 다시 정함"]);
+  await btn(page, "회수 취소").click();
+  await d.getByRole("textbox", { name: "까닭 (필수)" }).fill("고객 요청");
+  await d.getByRole("combobox", { name: "취소 사유 (필수)" }).click();
+  await page.getByRole("option", { name: "고객이 직접 보내기로 함" }).click();
+  const cancel = d.getByRole("button", { name: "되돌릴 수 없게 취소" });
+  await expect(cancel).toBeDisabled();
+  await d.getByRole("checkbox", { name: /다시 회수할 수 없다는 것을 확인/ }).check();
+  await cancel.click();
+  await expect(d).toHaveCount(0);
+  expect(sent.at(-1)!.body).toMatchObject({ reasonCd: "CUSTOMER_SEND", reasonDesc: "고객 요청" });
+});
+
 test("초과 처리와 도착 입력: 고르고 적어야 보낸다", async ({ page }) => {
   const { sent } = await setup(page, WRITE, () => ({ ...base, boxes: [box(71, "600000000001", [line(1)], { ARRIVAL: null }, { DELIVERED_AT: null, PICKUP_WAYBILL_STATUS_CD: "IN_TRANSIT" })] }));
   await open(page);
+  await expect(page.getByText("집화 시각 모름")).toBeVisible();
   await btn(page, "초과 처리").click();
   const d = dialog(page);
   await expect(d.getByRole("button", { name: "처리", exact: true })).toBeDisabled();
