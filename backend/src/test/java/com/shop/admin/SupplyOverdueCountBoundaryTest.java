@@ -45,7 +45,7 @@ class SupplyOverdueCountBoundaryTest {
                 + " UNION ALL SELECT 8, 'PAID', NULL, 1, 0), "
                 + "DLV_SHIPMENT_REQUEST_ITEM AS (SELECT 2 ORDER_ITEM_ID, 'ORDER' SHIPMENT_REQUEST_REASON_CD, "
                 + partialShipped + " SHIPPED_QTY UNION ALL SELECT 2, 'ORDER', 1"
-                + " UNION ALL SELECT 2, 'RESHIPMENT', 100 UNION ALL SELECT 6, 'ORDER', 2) ";
+                + " UNION ALL SELECT 2, 'ACCIDENT_RESHIPMENT', 100 UNION ALL SELECT 6, 'ORDER', 2) ";
         return jdbc.queryForObject(fixtures + sql, Long.class, today);
     }
 
