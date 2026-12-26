@@ -1,0 +1,105 @@
+# 전체 판(1~4차)의 실제 서버 화면 시험 (1번, 12-26). 검수 사이트와 같은 켜는 값. 크로뮴만, 여덟으로 나눔. main에 넣지 않음
+name: accept
+on:
+  push:
+    branches: ['s1-accept*']
+  workflow_dispatch:
+    inputs:
+      group:
+        description: '빠르게 돌릴 묶음 (파일 목록은 이 묶음 안에서만)'
+        type: choice
+        options: [admin, customer]
+        default: admin
+        required: true
+      files:
+        description: 'tests 기준 파일 경로, 공백 또는 줄바꿈 구분. 예: admin/display.spec.ts admin/contents.spec.ts'
+        type: string
+        required: true
+jobs:
+  t:
+    name: ${{ matrix.p }}-${{ matrix.s }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(github.event_name == 'workflow_dispatch' && (inputs.group == 'admin' && '{"include":[{"p":"admin-chromium","s":"1/1"}]}' || '{"include":[{"p":"customer-pc-chromium","s":"1/1"}]}') || '{"include":[{"p":"customer-pc-chromium","s":"1/3"},{"p":"customer-pc-chromium","s":"2/3"},{"p":"customer-pc-chromium","s":"3/3"},{"p":"admin-chromium","s":"1/5"},{"p":"admin-chromium","s":"2/5"},{"p":"admin-chromium","s":"3/5"},{"p":"admin-chromium","s":"4/5"},{"p":"admin-chromium","s":"5/5"}]}') }}
+    env:
+      CI: 'true'
+      NEXT_PUBLIC_AI_ASSISTANT: 'on'
+      NEXT_PUBLIC_AI_SIZE: 'off'
+      NEXT_PUBLIC_AI_STUDIO: 'find=demo,photo=demo'
+      NEXT_PUBLIC_AI_VOICE: 'off'
+      NEXT_PUBLIC_COUPONS: 'on'
+      NEXT_PUBLIC_DISPLAY_MENU: 'on'
+      NEXT_PUBLIC_EXHIBITIONS: 'on'
+      NEXT_PUBLIC_GUEST_INQUIRY: 'on'
+      NEXT_PUBLIC_HOME_DISPLAY: 'on'
+      NEXT_PUBLIC_INQUIRY: 'on'
+      NEXT_PUBLIC_MEMBER_CART: 'on'
+      NEXT_PUBLIC_NOTICES: 'on'
+      NEXT_PUBLIC_PAIRINGS: 'on'
+      NEXT_PUBLIC_PAYMENT_DISCOUNT: 'on'
+      NEXT_PUBLIC_POINTS: 'on'
+      NEXT_PUBLIC_PRICE_DROP: 'on'
+      NEXT_PUBLIC_PRIVACY_REQUESTS: 'on'
+      NEXT_PUBLIC_PRODUCT_ALERTS: 'on'
+      NEXT_PUBLIC_RECENT: 'on'
+      NEXT_PUBLIC_REVIEWS: 'on'
+      NEXT_PUBLIC_SEARCH: 'on'
+      NEXT_PUBLIC_STORIES: 'on'
+      NEXT_PUBLIC_TASTE: 'on'
+      NEXT_PUBLIC_TASTE_TERMS: '2026-12-01'
+      NEXT_PUBLIC_TRACKING: 'on'
+      NEXT_PUBLIC_WISHLIST: 'on'
+      SHOP_PICKUP_CREATE_ENABLED: 'true'
+      SHOP_POINT_USE_ENABLED: 'true'
+      SHOP_POINT_EARN_ENABLED: 'true'
+      SHOP_EMPLOYEE_DISCOUNT_ENABLED: 'true'
+      SHOP_PAYMENT_METHOD_DISCOUNT_ENABLED: 'true'
+      SHOP_SEARCH_PREVIEW_ENABLED: 'true'
+      SHOP_INVENTORY_CLOSING_ENABLED: 'true'
+      # C-336 조건부 A: 시험 환경 전용 데모 동의 버전
+      SPRING_APPLICATION_JSON: '{"shop":{"member":{"terms-versions":{"EMPLOYEE_RESALE_RESTRICTION":"2026-12-01","PURCHASE_PERSONALIZATION":"2026-12-01"}}}}'
+      SHOP_CLAIM_REASON_CHANGE_NOTICE_ENABLED: 'true'
+      SHOP_MEMBER_PRODUCT_ALERT_SEND_ENABLED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24', cache: npm, cache-dependency-path: 'frontend/*/package-lock.json' }
+      - name: 패키지 설치 (하나라도 실패하면 중단)
+        run: |
+          npm ci --prefix frontend/customer & customer_pid=$!
+          npm ci --prefix frontend/admin & admin_pid=$!
+          npm ci --prefix frontend/e2e & e2e_pid=$!
+          status=0
+          wait "$customer_pid" || status=1
+          wait "$admin_pid" || status=1
+          wait "$e2e_pid" || status=1
+          exit "$status"
+      - name: 전체 읽기 검사와 선택 파일 확인 (서버 준비 전)
+        env:
+          ACCEPT_FILES: ${{ inputs.files }}
+          ACCEPT_GROUP: ${{ inputs.group }}
+        run: |
+          node frontend/e2e/scripts/preflight.mjs
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            node frontend/e2e/scripts/accept-files.mjs --check
+          fi
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend/e2e
+      - name: 선택한 묶음 실행
+        env:
+          ACCEPT_FILES: ${{ inputs.files }}
+          ACCEPT_GROUP: ${{ inputs.group }}
+          ACCEPT_PROJECT: ${{ matrix.p }}
+          ACCEPT_SHARD: ${{ matrix.s }}
+          ACCEPT_EVENT: ${{ github.event_name }}
+        run: node frontend/e2e/scripts/accept-files.mjs
+      - if: always()
+        run: echo "name=$(echo '${{ matrix.p }}-${{ matrix.s }}' | tr / _)" >> $GITHUB_ENV
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'r-${{ env.name }}', path: "frontend/e2e/e2e-result.json\nfrontend/e2e/test-results\nfrontend/e2e/.logs", retention-days: 5 }
