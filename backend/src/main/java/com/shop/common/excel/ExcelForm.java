@@ -78,6 +78,7 @@ public final class ExcelForm {
     public static List<Line> read(byte[] body, List<String> headers, int maxRows) {
         if (body == null || body.length == 0) throw invalid("파일이 비어 있습니다.");
         if (body.length > MAX_BYTES) throw invalid("파일은 5MB까지입니다.");
+        ExcelPreflight.check(body, headers.size(), maxRows);
         DataFormatter fmt = new DataFormatter(Locale.KOREA);
         List<Line> out = new ArrayList<>();
         try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(body))) {

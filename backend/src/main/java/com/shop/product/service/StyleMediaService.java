@@ -12,10 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -106,6 +102,13 @@ public class StyleMediaService {
             StyleAdminRows.Media old = sameStyle(in.replacedStyleMediaId(), styleId, "교체 대상");
             if (old.deletedAt != null) throw invalid("이미 삭제된 파일은 교체할 수 없습니다: " + old.styleMediaId);
         }
+        com.shop.common.upload.UploadContent.Image image = null;
+        var content = new com.shop.common.upload.UploadContent();
+        if ("IMAGE".equals(kind)) {
+            image = content.image(bytes, mime);
+            bytes = image.bytes();
+            if (bytes.length > max) throw invalid("처리한 파일이 허용 크기를 넘습니다.");
+        } else content.video(bytes, mime);
         StyleAdminRows.Media m = new StyleAdminRows.Media();
         m.styleId = styleId;
         m.styleColorId = in.styleColorId();
@@ -119,12 +122,9 @@ public class StyleMediaService {
         m.mimeTypeVal = mime;
         m.fileSizeByteVal = (long) bytes.length;
         m.fileSha256Hash = sha256(bytes);
-        if ("IMAGE".equals(kind)) {
-            int[] px = pixels(bytes);
-            if (px != null) {
-                m.widthPixelVal = px[0];
-                m.heightPixelVal = px[1];
-            }
+        if (image != null) {
+            m.widthPixelVal = image.width();
+            m.heightPixelVal = image.height();
         }
         m.capturedAt = in.capturedAt();
         m.usageValidFromAt = in.usageValidFromAt();
@@ -287,16 +287,6 @@ public class StyleMediaService {
             return MessageDigest.getInstance("SHA-256").digest(b);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
-        }
-    }
-
-    /** 픽셀: ImageIO가 읽는 형식(JPEG·PNG·GIF)만, 못 읽으면 비움 (CK 픽셀 둘 다 NULL 허용) */
-    static int[] pixels(byte[] b) {
-        try {
-            BufferedImage img = ImageIO.read(new ByteArrayInputStream(b));
-            return img == null ? null : new int[]{img.getWidth(), img.getHeight()};
-        } catch (IOException | RuntimeException e) {
-            return null;
         }
     }
 

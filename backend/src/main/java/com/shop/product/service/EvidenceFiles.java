@@ -22,9 +22,11 @@ public class EvidenceFiles {
     private static final Pattern NAME = Pattern.compile("[0-9a-f-]{36}\\.pdf");
 
     private final MediaStorage storage;
+    private final com.shop.common.upload.EvidenceDocumentSanitizer documents;
 
-    public EvidenceFiles(MediaStorage storage) {
+    public EvidenceFiles(MediaStorage storage, com.shop.common.upload.EvidenceDocumentSanitizer documents) {
         this.storage = storage;
+        this.documents = documents;
     }
 
     static String fabric(long fabricId) { return "fabrics/" + fabricId + "/"; }
@@ -35,8 +37,10 @@ public class EvidenceFiles {
         if (file == null || file.isEmpty()) throw bad("파일을 골라 주세요.");
         if (file.getSize() > MAX_BYTES) throw bad("파일은 10MB까지입니다.");
         try {
-            byte[] bytes = file.getBytes();
-            if (!PdfRenderer.isPdf(bytes)) throw bad("PDF 파일만 올릴 수 있습니다.");
+            byte[] bytes;
+            try (var in = file.getInputStream()) { bytes = in.readNBytes(MAX_BYTES + 1); }
+            if (bytes.length > MAX_BYTES || !PdfRenderer.isPdf(bytes)) throw bad("10MB 이하의 PDF 파일만 올릴 수 있습니다.");
+            bytes = documents.sanitize(bytes);
             return storage.put(folder + UUID.randomUUID() + ".pdf", bytes).path();
         } catch (IOException e) {
             throw bad("파일을 읽지 못했습니다. 다시 올려 주세요.");
@@ -51,7 +55,7 @@ public class EvidenceFiles {
 
     byte[] read(String path) {
         try {
-            return storage.read(path);
+            return documents.sanitize(storage.read(path));
         } catch (RuntimeException e) {
             throw new BusinessException(ErrorCode.STYLE_NOT_FOUND, "파일을 찾을 수 없습니다.");
         }

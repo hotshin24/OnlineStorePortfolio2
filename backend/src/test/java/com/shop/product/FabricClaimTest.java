@@ -47,7 +47,25 @@ class FabricClaimTest {
     static final long A = 7, B = 9, COAT = 1, WOOL70 = 1, COTTON = 3, POSTED = 1;
     static final String COAT_NO = "MW26FWCT001";
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
-    static final byte[] PDF = "%PDF-1.4 시험성적서".getBytes(StandardCharsets.UTF_8);
+    static final byte[] PAGE = evidencePage();
+    static final byte[] PDF = evidencePdf();
+
+    private static byte[] evidencePage() {
+        try {
+            var out = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", out);
+            return out.toByteArray();
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+
+    private static byte[] evidencePdf() {
+        var renderer = new com.shop.common.pdf.PdfRenderer("") {
+            @Override public boolean enabled() { return true; }
+            @Override public List<byte[]> render(byte[] body) { return List.of(PAGE); }
+        };
+        return new com.shop.common.upload.EvidenceDocumentSanitizer(renderer, new com.shop.common.photo.PhotoSanitizer())
+                .sanitize("%PDF-1.4".getBytes(StandardCharsets.US_ASCII));
+    }
     static final Checks ALL = new Checks(true, true, true, true);
     static final Slot SHELL = new Slot(null, 1, "SHELL"), LINING = new Slot(null, 1, "LINING");
 
@@ -71,13 +89,17 @@ class FabricClaimTest {
     @Autowired FunctionalClaimJobs jobs;
     @Autowired MediaStorage storage;
     @Autowired MockMvc mvc;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.shop.common.pdf.PdfRenderer evidenceRenderer;
 
     Map<String, List<Map<String, Object>>> kept = new LinkedHashMap<>();
     List<Long> openHist;
     long maxHist, maxStatus, maxLog, maxFabric, maxRun, maxSend;
 
     @BeforeEach
-    void start() {
+    void start() throws Exception {
+        org.mockito.Mockito.when(evidenceRenderer.enabled()).thenReturn(true);
+        org.mockito.Mockito.when(evidenceRenderer.render(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(PAGE));
         for (String t : List.of("PRD_FABRIC", "PRD_STYLE_FABRIC", "PRD_STYLE_FUNCTIONAL_CLAIM")) kept.put(t, jdbc.queryForList("SELECT * FROM " + t));
         openHist = jdbc.queryForList("SELECT STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST WHERE DISPLAY_END_AT IS NULL", Long.class);
         maxHist = max("PRD_STYLE_DISPLAY_CONTENT_HIST", "STYLE_DISPLAY_CONTENT_HIST_ID");
@@ -88,7 +110,7 @@ class FabricClaimTest {
         maxSend = max("SYS_NOTIFICATION_SEND", "NOTIFICATION_SEND_ID");
         storage.delete("claims/1/report.pdf");   // 앞 시험이 두고 간 파일
         storage.put("claims/1/report.pdf", PDF);
-        jdbc.update("UPDATE PRD_STYLE_FUNCTIONAL_CLAIM SET TEST_REPORT_FILE_SHA256_HASH = UNHEX(SHA2(?, 256)) WHERE STYLE_FUNCTIONAL_CLAIM_ID = 1", new String(PDF, StandardCharsets.UTF_8));
+        jdbc.update("UPDATE PRD_STYLE_FUNCTIONAL_CLAIM SET TEST_REPORT_FILE_SHA256_HASH = ? WHERE STYLE_FUNCTIONAL_CLAIM_ID = 1", java.security.MessageDigest.getInstance("SHA-256").digest(PDF));
     }
 
     @AfterEach
