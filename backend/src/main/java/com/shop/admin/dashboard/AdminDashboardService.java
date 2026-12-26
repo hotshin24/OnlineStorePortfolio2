@@ -172,7 +172,10 @@ public class AdminDashboardService {
 
         Map<String, Object> done = new LinkedHashMap<>();
         done.put("PAID", today.get("paidCnt"));
-        done.putAll(nums(mapper.orderDone(c.dayStart(), c.tomorrow())));
+        boolean shipmentRead = c.can("DLV_SHIPMENT");
+        done.putAll(nums(mapper.orderDone(c.dayStart(), c.tomorrow(), shipmentRead,
+                shipmentRead ? c.warehouses(authz) : null)));
+        if (!shipmentRead) done.remove("SHIPPED");
         Map<String, Object> hist = nums(mapper.histToday(c.dayStart(), c.tomorrow()));
         done.put("CUSTOMER_CANCELED", hist.get("customerCanceledCnt"));
         done.put("RETURNED", hist.get("returnedCnt"));

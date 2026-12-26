@@ -16,7 +16,8 @@ public interface AdminDashboardMapper {
     Map<String, Object> orderSales(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
     Map<String, Object> orderOpen(@Param("since") LocalDateTime since);
     Map<String, Object> refundOpen(@Param("since") LocalDateTime since);
-    Map<String, Object> orderDone(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+    Map<String, Object> orderDone(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                  @Param("shipmentRead") boolean shipmentRead, @Param("warehouseIds") List<Long> warehouseIds);
     List<Map<String, Object>> orderTrend(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     // 2. 상품 (담당 브랜드 범위)

@@ -62,7 +62,18 @@
     <!-- 오늘 처리한 일 (주문 상품 상태 이력 두 칸은 histToday 한 번으로) -->
     <select id="orderDone" resultType="java.util.LinkedHashMap">
         SELECT
-          (SELECT COUNT(*) FROM DLV_SHIPMENT WHERE <include refid="anyShipmentStatus"/> AND SHIPPED_AT &gt;= #{from} AND SHIPPED_AT &lt; #{to}) AS SHIPPED,
+          <if test="shipmentRead">
+          (SELECT COUNT(*) FROM DLV_SHIPMENT WHERE <include refid="anyShipmentStatus"/> AND SHIPPED_AT &gt;= #{from} AND SHIPPED_AT &lt; #{to}
+            <if test="warehouseIds != null">
+              <choose>
+                <when test="warehouseIds.isEmpty()">AND 1 = 0</when>
+                <otherwise>AND WAREHOUSE_ID IN
+                  <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+                </otherwise>
+              </choose>
+            </if>
+          ) AS SHIPPED,
+          </if>
           (SELECT COUNT(*) FROM ORD_ORDER_ITEM_DETAIL WHERE <include refid="anyItemStatus"/> AND DELIVERED_AT &gt;= #{from} AND DELIVERED_AT &lt; #{to}) AS DELIVERED,
           (SELECT COUNT(*) FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED'
               AND PURCHASE_CONFIRMED_AT &gt;= #{from} AND PURCHASE_CONFIRMED_AT &lt; #{to}) AS CONFIRMED
