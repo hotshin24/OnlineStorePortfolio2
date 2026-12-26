@@ -1,0 +1,248 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  align-items: center;
+}
+
+.head > div {
+  flex: 1 1 320px;
+}
+
+.enter,
+.line {
+  padding: var(--sp10) var(--sp20);
+  font-size: var(--fs14);
+  font-weight: 700;
+  color: var(--c-ink-1);
+  text-decoration: none;
+  background: var(--c-surface);
+  border: 1px solid var(--c-ink-1);
+  border-radius: var(--sp10);
+}
+
+.enter {
+  color: var(--c-on-hero);
+  background: var(--c-ink-1);
+}
+
+.sum {
+  margin: var(--sp15) 0;
+  font-size: var(--fs15);
+}
+
+.how {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--sp05) var(--sp20);
+  margin: 0;
+  padding: var(--sp15) var(--sp20);
+  font-size: var(--fs13);
+  background: var(--c-surface);
+  border-radius: var(--radius-card);
+}
+
+.how dt {
+  font-weight: 700;
+}
+
+.how dd {
+  margin: 0;
+  color: var(--c-text-sub);
+}
+
+.fake {
+  margin: var(--sp10) 0 var(--sp25);
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.group {
+  margin-bottom: var(--sp30);
+}
+
+.group h2 {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs18);
+}
+
+.group h2 small {
+  font-size: var(--fs13);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.group ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp10);
+  padding: var(--sp20);
+  background: var(--c-surface);
+  border-top: 4px solid var(--c-series-other);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.on {
+  border-top-color: var(--c-ink-3);
+}
+
+.name {
+  display: flex;
+  gap: var(--sp10);
+  align-items: center;
+}
+
+.name svg {
+  flex: none;
+  padding: 8px;
+  width: 42px;
+  height: 42px;
+  color: var(--c-on-hero);
+  background: linear-gradient(135deg, var(--c-ink-5), var(--c-series-1));
+  border-radius: var(--sp10);
+}
+
+.name h3 {
+  margin: 0;
+  font-size: var(--fs16);
+}
+
+.name small {
+  display: block;
+  font-size: var(--fs12);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.states {
+  display: grid;
+  gap: var(--sp05);
+  margin: 0;
+  font-size: var(--fs13);
+}
+
+.states div {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: center;
+}
+
+.states dt {
+  color: var(--c-text-sub);
+}
+
+.states dd {
+  justify-self: start;
+  margin: 0;
+  padding: 2px var(--sp10);
+  border: 1px solid transparent;
+  border-radius: var(--sp15);
+}
+
+/* 색을 빼도 기호, 글, 테두리로 갈린다. 실제 AI의 통과만 꽉 찬 표지다 */
+.run {
+  color: var(--c-on-hero);
+  background: var(--c-ink-3);
+}
+
+.stop {
+  color: var(--c-on-hero);
+  background: var(--c-text-sub);
+}
+
+.states .VERIFIED_REAL {
+  color: var(--c-on-hero);
+  background: var(--c-ink-1);
+}
+
+.states .VERIFIED_TEST {
+  color: var(--c-ink-1);
+  border: 1px dashed var(--c-ink-1);
+}
+
+.states .RECHECK {
+  color: var(--c-ink-4);
+  border-color: var(--c-ink-4);
+}
+
+.states .UNVERIFIED {
+  font-weight: 700;
+  color: var(--c-ink-2);
+  border: 2px solid var(--c-ink-2);
+}
+
+.states .unknown {
+  color: var(--c-text-sub);
+  border: 1px dotted var(--c-text-sub);
+}
+
+.why,
+.inside,
+.place {
+  margin: 0;
+  font-size: var(--fs13);
+}
+
+.inside {
+  padding: var(--sp10);
+  background: var(--c-surface-alt);
+  border-radius: var(--sp10);
+}
+
+.inside b {
+  display: block;
+  color: var(--c-ink-1);
+}
+
+.place {
+  color: var(--c-text-sub);
+}
+
+.detail {
+  font-size: var(--fs13);
+}
+
+.detail summary {
+  cursor: pointer;
+}
+
+.detail dl {
+  margin: var(--sp05) 0 0;
+}
+
+.detail dl div {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+}
+
+.detail dt {
+  color: var(--c-text-sub);
+}
+
+.detail dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.card footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: var(--sp10);
+  font-size: var(--fs13);
+  border-top: 1px solid var(--c-line);
+}
+
+.card footer a {
+  color: var(--c-ink-1);
+}

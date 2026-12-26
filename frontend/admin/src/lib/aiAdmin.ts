@@ -1,4 +1,4 @@
-import { adminCall } from "./api";
+import { adminCall, isApiError } from "./api";
 import type { CodeList } from "../config/codes";
 
 // AI 사용량·비용과 가상 고객 시험 결과 조회.
@@ -55,8 +55,8 @@ export const fetchTestSteps = (runNo: string, customerNo: string) =>
 /** 기록이 가짜 모델의 것인지: 실제 모델 성적·비용으로 읽히지 않게 쪽마다 맨 위에 적는다 */
 export function modelNotice(fakes: boolean[]): string | null {
   if (fakes.length === 0) return null;
-  if (fakes.every(Boolean)) return "모두 가짜 모델의 기록입니다. 요금이 나가지 않았고 실제 AI의 성적이 아닙니다.";
-  return fakes.some(Boolean) ? "실제 모델과 가짜 모델의 기록이 섞여 있습니다. \"가짜 모델\" 표지가 있는 줄은 실제 AI의 성적이 아닙니다." : "실제 모델의 기록입니다.";
+  if (fakes.every(Boolean)) return "모두 테스트 모델의 기록입니다. 청구되는 요금이 없으며 실제 AI의 성능을 나타내지 않습니다.";
+  return fakes.some(Boolean) ? "실제 모델과 테스트 모델의 기록이 함께 있습니다. '테스트 모델' 표지가 있는 실행은 실제 AI의 성능을 나타내지 않습니다." : "실제 모델의 기록입니다.";
 }
 
 /** 달러 소수 4자리. 0보다 크지만 더 작으면 "<$0.0001" */
@@ -66,13 +66,15 @@ export function usd(n: unknown): string {
   return `${n < 0 ? "-" : ""}$${Math.abs(n).toFixed(4)}`;
 }
 
+/** 이름은 운영 회의실의 에이전트 이름과 같다 (AI관제-3 A) */
 export const AI_AGENT: CodeList = [
-  ["OPERATIONS_ASSISTANT", "운영 도우미"], ["DAILY_CHECK_EXPLAINER", "매일 검증 해설"], ["DESIGN_DOC", "설계 문서"], ["SALES_ANALYST", "매출 분석"], ["PRODUCT_FINDER", "상품 찾기 (고객)"],
-  ["SIZE_HELPER", "사이즈 (고객)"], ["PRODUCT_DRAFT", "상품 등록"], ["PRICE_REVIEW", "가격 결재"], ["BUSINESS_SIMULATOR", "할인 시뮬레이터"], ["OPERATIONS_MEETING", "운영 회의실"], ["AD_LABEL_REVIEW", "표시·광고 점검"], ["VIRTUAL_CUSTOMER", "가상 고객 시험"],
+  ["OPERATIONS_MEETING", "HACDS 운영 회의실"], ["PRICE_REVIEW", "가격 심사"], ["SALES_ANALYST", "매출 분석"], ["OPERATIONS_ASSISTANT", "재고·운영"], ["DAILY_CHECK_EXPLAINER", "시스템 검증"],
+  ["AD_LABEL_REVIEW", "표시·광고 점검"], ["BUSINESS_SIMULATOR", "할인 시뮬레이터"], ["PRODUCT_DRAFT", "상품 등록 초안"], ["DESIGN_DOC", "설계 문서"],
+  ["PRODUCT_FINDER", "상품 찾기 (고객)"], ["IMAGE_PRODUCT_FINDER", "사진으로 찾기 (고객)"], ["SIZE_HELPER", "사이즈 (고객)"], ["STYLIST", "스타일리스트 (고객)"], ["VOICE_SHOPPING", "음성 쇼핑 (고객)"], ["VIRTUAL_CUSTOMER", "가상 고객 시험"],
 ];
 export const AI_BUDGET: CodeList = [["TOTAL", "전체"], ["CUSTOMER", "고객"], ["ADMIN", "관리자"], ["TEST", "시험"]];
 export const AI_RUN_STATUS: CodeList = [
-  ["ACCEPTED", "대기"], ["RUNNING", "실행 중"], ["SUCCEEDED", "성공"], ["PARTIALLY_SUCCEEDED", "일부 성공"], ["FAILED", "실패"], ["CANCELED", "취소"],
+  ["ACCEPTED", "대기"], ["RUNNING", "실행 중"], ["SUCCEEDED", "성공"], ["PARTIALLY_SUCCEEDED", "부분 성공"], ["FAILED", "실패"], ["CANCELED", "취소"],
 ];
 export const AI_FAILURE: CodeList = [
   ["MODEL_ERROR", "모델 업체 오류"], ["MODEL_REFUSED", "모델이 답을 거절"], ["ANSWER_CUT", "답이 끊김"], ["TIMEOUT", "시간 초과"], ["SERVER_STOPPED", "서버 중단"], ["CALL_LIMIT", "호출 수 상한"],
@@ -86,3 +88,25 @@ export const TEST_VERDICT: CodeList = [
 export const LIMIT_CAUSE: CodeList = [["NORMAL", "정상 소진"], ["LOOP", "반복 행동"], ["CONTEXT", "컨텍스트 관리 실패"], ["ENVIRONMENT", "환경"]];
 export const DEFECTS = ["INTEGRITY", "FUNCTION"];
 export const TEST_REJECT: CodeList = [["BUDGET", "남은 예산 부족"], ["CUSTOMER_LIMIT", "동시 고객 4명 초과"], ["ENVIRONMENT", "시험 환경이 아님"], ["RUN_CLOSED", "시험 차례가 닫힘"]];
+
+/** 날마다의 집계 (센터-1 A, 18번). runCnt = 성공 + 부분 성공 + 실패 + 취소 + 진행 중. openDt는 아직 집계 중인 날(기간에 오늘이 없으면 null). 자정을 걸친 실행은 접수한 날에 들어가므로 activeCnt가 남은 지난 날의 수도 더 바뀔 수 있다 */
+export type DayCount = { runCnt: number; succeededCnt: number; partialCnt: number; failedCnt: number; canceledCnt: number; activeCnt: number; modelCallCnt: number; retryCnt: number; actualUsd: number; estimatedUsd: number; reservedUsd: number };
+export type Daily = { readAt: string; openDt: string | null; days: { dt: string; real: DayCount; fake: DayCount }[]; total: { real: DayCount; fake: DayCount }; agents: ({ dt: string; fake: boolean; agentCd: string } & DayCount)[] };
+/** 서비스마다의 운영 상태 (7번이 만들 조회). running은 서버가 접수 때 쓰는 판단 그대로, reasons는 받지 않는 까닭 */
+export type ServiceState = { agentCd: string; running: boolean; reasons: string[]; worksInMeeting: boolean; fake: boolean | null };
+/** 독립 검증의 결과 (센터-2 A, 20번의 조회). 테스트 모델의 통과와 실제 AI의 통과는 다른 상태다 */
+export type VerifyState = "VERIFIED_TEST" | "VERIFIED_REAL" | "RECHECK" | "UNVERIFIED";
+export type Verification = {
+  agentCd: string; state: VerifyState; agentVer: string | number | null; commit: string | null; modelNm: string | null; promptVer: string | number | null; fake: boolean | null;
+  result: string | null; verifiedDt: string | null; verifiedBy: string | null; unverifiedItems: string[]; limits: string[]; recheckReason: string | null;
+};
+export type Services = { readAt: string; modelMode: string; services: ServiceState[] };
+/** 없는 조회(404)는 오류가 아니라 "아직 없음"이다. 다른 실패는 그대로 던진다 */
+const orNull = <T,>(p: Promise<T>) => p.catch((e: unknown) => { if (isApiError(e) && e.status === 404) return null; throw e; });
+export const fetchDaily = (from: string, to: string) => orNull(adminCall<Daily>(`/api/admin/ai/usage/daily?${q({ from, to })}`));
+export const fetchVerifications = () => orNull(adminCall<{ readAt: string; items: Verification[] }>("/api/admin/ai/verifications"));
+export const fetchServices = () => orNull(adminCall<Services>("/api/admin/ai/services"));
+export const STOP_REASON: CodeList = [
+  ["MODEL_OFF", "AI 모델 사용 안 함"], ["NOT_REGISTERED", "이 서버에 등록되지 않음"], ["VERSION_NOT_STARTED", "설정 버전 사용 시작 전"], ["VERSION_CHANGED", "설정 변경 후 재시작 필요"], ["HIDDEN", "단독 사용 중지 설정"],
+  ["PHOTO_CLOSED", "사진 접수 중지 설정"], ["PHOTO_NOT_EXTERNAL", "외부 모델로 사진 전송 안 함"], ["CUSTOMER_CLOSED", "고객 공개 전"],
+];

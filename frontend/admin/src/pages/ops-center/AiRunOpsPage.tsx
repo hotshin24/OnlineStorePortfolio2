@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router";
+import { faceOf } from "../../config/meetingText";
+import { OpsLanes } from "../ai/meeting/OpsLanes";
+import { ServiceIcon } from "../../components/ai/ServiceIcon";
 import { AiRunBadge } from "../../components/ai/AiRunBadge";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { Loading } from "../../components/ui/Loading";
@@ -10,18 +13,17 @@ import { AI_AGENT, AI_BUDGET, AI_FAILURE, usd } from "../../lib/aiAdmin";
 import { isApiError } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { num } from "../../lib/format";
-import { clock, fetchOpsRun, gap, ms, notJoined, REJECTION, STOP, type Call, type RunNode, type RunTree } from "../../lib/opsCenter";
+import { clock, fetchOpsRun, gap, ms, notJoined, REJECTION, STOP, type Call, type RunNode } from "../../lib/opsCenter";
 import { Forbidden } from "../MenuPage";
 import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
 import { every, RefreshLine } from "./OpsFrame";
-import styles from "./OpsCenter.module.css";
 
 // 실행 한 건: 부모와 자식이 언제 무엇을 불렀는지. 질문·답의 글, 도구에 넘긴 값, 이용자는 API가 주지 않는다.
 const SECONDS = 2;
-/** 회의에 참여하지 못한 도우미는 실패가 아니라 "참여하지 못함"으로 보인다 */
-const absent = (r: RunNode) => { const why = notJoined(r.failureCd); return why && `참여하지 못함 (${why})`; };
+/** 회의에 참여하지 못한 도우미는 실패가 아니라 "참여하지 않음"으로 보인다 */
+const absent = (r: RunNode) => { const why = notJoined(r.failureCd); return why && `참여하지 않음 (${why})`; };
 const callName = (c: Call) => (c.kind === "MODEL" ? `모델 ${c.turn}차례` : `도구 ${c.toolCd}`);
 
 export function AiRunOpsPage() {
@@ -34,7 +36,7 @@ export function AiRunOpsPage() {
       return v && [v.run, ...v.children].every((r) => r.endedAt) ? false : every(SECONDS, paused)(s);
     },
   });
-  const back = <Link className={page.back} to="/ops-center/ai">← AI 관제</Link>;
+  const back = <Link className={page.back} to="/ops-center/ai">← AI 실행 관제</Link>;
   if (isApiError(q.error) && q.error.status === 403) return <Forbidden />;
   if (isApiError(q.error) && q.error.status === 404) return <StatePage code="404" title="없는 AI 실행입니다" text="번호를 확인하세요. 보관 기간이 지난 기록은 지워집니다." actions={back} />;
   const v = q.data?.value;
@@ -49,7 +51,7 @@ export function AiRunOpsPage() {
         <p className={page.sub}>실행 번호 {run.runNo} · {run.parentRunNo ? <>자식 {run.childSn} (<Link to={`/ops-center/ai/${encodeURIComponent(run.parentRunNo)}`}>부모 실행 보기</Link>)</> : children.length > 0 ? `부모, 자식 ${children.length}개` : "혼자 돈 실행"}</p>
       </div>
       {over ? <p className={page.muted}>끝난 실행이라 다시 묻지 않습니다. 기록을 읽은 때 {clock(readAt)}</p>
-        : <RefreshLine seconds={SECONDS} measured={`기록을 DB에서 읽은 때 ${clock(q.data.readAt)}`} stale={q.data.stale} error={!!q.error} note="도는 동안만 다시 묻습니다" paused={paused} onPause={() => setPaused(!paused)} />}
+        : <RefreshLine seconds={SECONDS} measured={`기록을 DB에서 읽은 때 ${clock(q.data.readAt)}`} stale={q.data.stale} error={!!q.error} note="진행 중에만 다시 묻습니다" paused={paused} onPause={() => setPaused(!paused)} />}
       {(v.turns?.length ?? 0) > 1 && (
         <section className={page.block} aria-labelledby="run-turns">
           <h2 id="run-turns">이어 물은 회차</h2>
@@ -66,7 +68,7 @@ export function AiRunOpsPage() {
       <section className={page.block} aria-labelledby="run-time">
         <h2 id="run-time">시간{children.length > 0 && " (부모)"}</h2>
         <KpiGrid label="시간" items={[
-          { key: "all", label: "전체 실행 시간", value: run.durationMs, format: ms, empty: run.startedAt ? "도는 중" : "시작 안 함", sub: `시작 전 대기 ${ms(run.queueMs)}` },
+          { key: "all", label: "전체 실행 시간", value: run.durationMs, format: ms, empty: run.startedAt ? "진행 중" : "시작 안 함", sub: `시작 전 대기 ${ms(run.queueMs)}` },
           { key: "model", label: "모델 호출 시간", value: run.times.modelMs, format: ms, sub: `${num(run.usage.modelCallCnt)}번` },
           { key: "tool", label: "도구 호출 시간", value: run.times.toolMs, format: ms, sub: `${num(run.usage.toolCallCnt)}번` },
           { key: "wait", label: "허가 대기 시간", value: run.times.permitWaitMs, format: ms, sub: "동시 호출 자리를 기다림" },
@@ -84,7 +86,7 @@ export function AiRunOpsPage() {
       </section>
       <section className={page.block} aria-labelledby="run-line">
         <h2 id="run-line">호출 순서</h2>
-        <RunLanes tree={v} readAt={readAt} />
+        <OpsLanes tree={v} readAt={readAt} labels={new Map()} icon={(cd) => <ServiceIcon name={faceOf(cd, cd).icon} />} />
         {all.map((r, i) => (
           <details key={r.runNo} open={i === 0} className={page.gapTop}>
             <summary>{r === run ? (children.length > 0 ? "부모" : "이 실행") : `자식 ${r.childSn}`} · {label(AI_AGENT, r.agentCd)} · {absent(r) ?? `호출 ${r.calls.length}개 · ${usd(r.usage.costUsd)}`}</summary>
@@ -105,46 +107,6 @@ export function AiRunOpsPage() {
   );
 }
 
-type LaneNames = { run: (r: RunNode) => string; call: (c: Call) => string };
-const OPS_NAMES: LaneNames = { run: (r) => `${r.childSn ? `자식 ${r.childSn} · ` : ""}${label(AI_AGENT, r.agentCd)}`, call: callName };
-
-/** 부모와 자식이 같은 시각 축에서 무엇을 불렀는지. 운영 회의실에서도 같은 것을 펼친다 */
-export function RunLanes({ tree, readAt, names }: { tree: RunTree; readAt: string; names?: LaneNames }) {
-  const { run, children } = tree, all = [run, ...children], from = run.startedAt ?? run.acceptedAt;
-  const span = Math.max(1, ...all.flatMap((r) => [gap(from, r.endedAt ?? readAt), ...r.calls.map((c) => gap(from, c.endedAt ?? readAt))]));
-  return (
-    <>
-      <ul className={styles.legend}>
-        <li><i className={styles.model} />모델</li><li><i className={styles.tool} />도구</li><li><i className={styles.wait} />허가 대기</li><li>가로 전체 {ms(span)}</li>
-      </ul>
-      <div aria-hidden="true">{all.map((r) => <Lane key={r.runNo} r={r} root={r === run} from={from} span={span} readAt={readAt} names={names ?? OPS_NAMES} />)}</div>
-    </>
-  );
-}
-
-function Lane({ r, root, from, span, readAt, names }: { r: RunNode; root: boolean; from: string; span: number; readAt: string; names: LaneNames }) {
-  const pct = (n: number) => `${Math.max(0, Math.min(100, (n / span) * 100))}%`;
-  return (
-    <div className={`${styles.lane} ${root ? "" : styles.child}`}>
-      <p className={styles.laneHead}>{names.run(r)} · {absent(r) ?? (r.durationMs === null ? (r.startedAt ? "도는 중" : "시작 안 함") : ms(r.durationMs))}</p>
-      <ul className={styles.bars}>
-        {r.calls.map((c) => {
-          const at = gap(from, c.startedAt), len = gap(c.startedAt, c.endedAt ?? readAt), wait = c.kind === "MODEL" ? Math.min(c.waitMs, len) : 0;
-          return (
-            <li key={`${c.kind}${c.sn}`}>
-              <span className={styles.barName}>{names.call(c)}</span>
-              <span className={styles.track}>
-                {wait > 0 && <span className={`${styles.bar} ${styles.wait}`} style={{ left: pct(at), width: pct(wait) }} />}
-                <span className={`${styles.bar} ${c.kind === "MODEL" ? styles.model : styles.tool} ${c.endedAt ? "" : styles.open}`} style={{ left: pct(at + wait), width: pct(len - wait) }} />
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
 function result(c: Call): string {
   if (!c.endedAt) return "부르는 중";
   if (c.failureCd) return `${label(AI_FAILURE, c.failureCd)}${c.kind === "MODEL" && c.vendorResult ? ` (${c.vendorResult})` : ""}`;
@@ -162,7 +124,7 @@ function Calls({ r, from }: { r: RunNode; from: string }) {
           {r.calls.map((c) => (
             <tr key={`${c.kind}${c.sn}`}>
               <td>{c.sn}</td>
-              <td>{callName(c)}{c.kind === "MODEL" && c.attempt > 1 && <span className={table.badge}>다시 부름</span>}{c.kind === "TOOL" && <div className={page.muted}>{c.askedBySn !== null && `순서 ${c.askedBySn}의 모델이 부름`}{c.menuCd && ` · 권한 확인 ${c.menuCd}`}</div>}</td>
+              <td>{callName(c)}{c.kind === "MODEL" && c.attempt > 1 && <span className={table.badge}>재시도</span>}{c.kind === "TOOL" && <div className={page.muted}>{c.askedBySn !== null && `순서 ${c.askedBySn}의 모델이 부름`}{c.menuCd && ` · 권한 확인 ${c.menuCd}`}</div>}</td>
               <td className={table.num}>{ms(gap(from, c.startedAt))}</td>
               <td className={table.num}>{c.kind === "MODEL" ? ms(c.waitMs) : "-"}</td>
               <td className={table.num}>{c.durationMs === null ? "부르는 중" : ms(c.kind === "MODEL" ? Math.max(0, c.durationMs - c.waitMs) : c.durationMs)}</td>

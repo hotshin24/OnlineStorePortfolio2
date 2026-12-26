@@ -8,7 +8,7 @@ export function AiRunBadge({ status, failure, fake }: { status: string; failure?
     <>
       <span className={status === "FAILED" ? table.badgeStrong : table.badge}>{label(AI_RUN_STATUS, status)}</span>
       {failure?.code && <span>{label(AI_FAILURE, failure.code)} </span>}
-      {fake && <span className={table.badge}>가짜 모델</span>}
+      {fake && <span className={table.badge}>테스트 모델</span>}
     </>
   );
 }

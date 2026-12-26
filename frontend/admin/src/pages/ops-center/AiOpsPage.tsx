@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { AiRunBadge } from "../../components/ai/AiRunBadge";
+import { BriefLanes } from "../../components/ai/BriefLanes";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { RankTable } from "../../components/ui/RankTable";
 import { label } from "../../config/codes";
 import { AI_AGENT, AI_FAILURE, usd } from "../../lib/aiAdmin";
 import { num, shortDateTime } from "../../lib/format";
-import { clock, fetchOpsAi, gap, ms, notJoined, type OpsRun, type OpsToday } from "../../lib/opsCenter";
+import { clock, fetchOpsAi, fetchOpsRun, gap, ms, notJoined, type OpsRun, type OpsToday } from "../../lib/opsCenter";
 import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -22,12 +23,13 @@ export function AiOpsPage() {
   const q = useQuery({ queryKey: ["ops", "ai"], queryFn: fetchOpsAi, refetchInterval: every(SECONDS, paused) });
   const d = q.data, runs = d?.runs.value;
   return (
-    <OpsFrame q={q}>
+    <OpsFrame q={q} ai>
       {d && (
         <>
           <RefreshLine seconds={SECONDS} asked={clock(d.respondedAt)} measured={`실행 목록을 읽은 때 ${clock(d.runs.readAt)} · 오늘 합계를 읽은 때 ${clock(d.today.readAt)}`} stale={d.runs.stale || d.today.stale} error={!!q.error}
             note="목록은 2초, 합계는 10초까지 같은 값을 함께 씁니다" paused={paused} onPause={() => setPaused(!paused)} />
           {!d.enabled && <p className={form.notice} role="note">AI 모델이 꺼져 있습니다. 새 실행은 받지 않습니다.</p>}
+          {runs && <Meeting runs={[...runs.active, ...runs.ended]} />}
           <section className={page.block} aria-labelledby="ai-now">
             <h2 id="ai-now">지금 (이 서버)</h2>
             <KpiGrid label="지금 쓰는 자리" items={[
@@ -38,7 +40,7 @@ export function AiOpsPage() {
             ]} />
           </section>
           <section className={page.block} aria-labelledby="ai-active">
-            <h2 id="ai-active">실행 중과 대기</h2>
+            <h2 id="ai-active">현재 진행 중인 실행</h2>
             {runs ? <Active runs={runs.active} now={d.runs.readAt ?? d.respondedAt} /> : <Unread />}
           </section>
           <section className={page.block} aria-labelledby="ai-today">
@@ -52,6 +54,24 @@ export function AiOpsPage() {
         </>
       )}
     </OpsFrame>
+  );
+}
+
+/** 첫 화면의 병렬 실행 (AI관제-2 A): 진행 중인 회의, 없으면 최근 24시간의 마지막 회의. 기록이 없으면 그리지 않고 없다고 적는다 */
+function Meeting({ runs }: { runs: OpsRun[] }) {
+  const last = runs.find((r) => r.agentCd === "OPERATIONS_MEETING" && !r.parentRunNo);
+  const q = useQuery({ queryKey: ["ops", "run", last?.runNo], queryFn: () => fetchOpsRun(last!.runNo), enabled: !!last, refetchInterval: (s) => (s.state.data?.value?.run.endedAt ? false : SECONDS * 1000) });
+  const v = q.data?.value;
+  return (
+    <section className={`${page.card} ${page.block}`} aria-labelledby="ai-lanes">
+      <h2 id="ai-lanes">멀티에이전트 실행 현황</h2>
+      {!last ? <p className={page.muted}>최근 24시간 동안 진행된 운영 회의가 없습니다.</p> : v ? (
+        <>
+          <p className={page.muted}>{v.run.endedAt ? "최근 운영 회의" : "진행 중인 운영 회의"} · {clock(v.run.acceptedAt)} 접수 · {v.run.fake ? "테스트 모델" : "실제 모델"} · <Link to={`/ops-center/ai/${encodeURIComponent(last.runNo)}`}>실행 상세 ›</Link></p>
+          <BriefLanes tree={v} readAt={q.data!.readAt ?? v.run.acceptedAt} dense />
+        </>
+      ) : q.isPending ? <p className={page.muted}>불러오는 중…</p> : <Unread />}
+    </section>
   );
 }
 
@@ -91,13 +111,13 @@ function Today({ t }: { t: OpsToday }) {
   return (
     <>
       <KpiGrid label="오늘의 실행과 호출" items={[
-        { key: "ok", label: "성공", value: cnt("SUCCEEDED") }, { key: "part", label: "일부 성공", value: cnt("PARTIALLY_SUCCEEDED") }, { key: "fail", label: "실패", value: cnt("FAILED") }, { key: "cancel", label: "취소", value: cnt("CANCELED") },
+        { key: "ok", label: "성공", value: cnt("SUCCEEDED") }, { key: "part", label: "부분 성공", value: cnt("PARTIALLY_SUCCEEDED") }, { key: "fail", label: "실패", value: cnt("FAILED") }, { key: "cancel", label: "취소", value: cnt("CANCELED") },
         { key: "out-of", label: "회의에 참여하지 못한 도우미", value: t.notJoined.reduce((a, x) => a + x.cnt, 0), sub: t.notJoined.map((x) => `${notJoined(x.failureCd)} ${num(x.cnt)}`).join(", ") || undefined },
         { key: "in", label: "입력 토큰", value: t.calls.inputTokens }, { key: "out", label: "출력 토큰", value: t.calls.outputTokens },
-        { key: "call", label: "모델 호출", value: t.calls.modelCallCnt, sub: `그중 다시 부름 ${num(t.calls.retryCnt)}, 실패 ${num(t.calls.failedCallCnt)}` },
+        { key: "call", label: "모델 호출", value: t.calls.modelCallCnt, sub: `재시도 ${num(t.calls.retryCnt)}, 실패 ${num(t.calls.failedCallCnt)}` },
         { key: "wait", label: "가장 오래 기다린 허가", value: t.calls.maxPermitWaitMs, format: ms, empty: "호출 없음" },
       ]} />
-      {tested > 0 && <p className={form.small}>위 건수에 넣지 않은 가상 고객 시험 {num(tested)}명: 성공 {cnt("SUCCEEDED", true)}, 일부 성공 {cnt("PARTIALLY_SUCCEEDED", true)}, 실패 {cnt("FAILED", true)}, 취소 {cnt("CANCELED", true)}. 토큰과 비용에는 들어 있습니다.</p>}
+      {tested > 0 && <p className={form.small}>위 건수에 넣지 않은 가상 고객 시험 {num(tested)}명: 성공 {cnt("SUCCEEDED", true)}, 부분 성공 {cnt("PARTIALLY_SUCCEEDED", true)}, 실패 {cnt("FAILED", true)}, 취소 {cnt("CANCELED", true)}. 토큰과 비용에는 들어 있습니다.</p>}
       <p className={form.small}>성공은 실행이 끝까지 돌았다는 뜻이고, 답이 맞거나 일을 해냈다는 뜻은 아닙니다. 회의에 참여하지 못한 도우미는 AI를 부르지 않아 성공에도 실패에도 넣지 않습니다. 실행 수는 질문 하나를 1건으로 셉니다. 함께 돈 자식 실행의 호출, 토큰, 비용은 한 번씩만 합계에 들어 있습니다.</p>
       <div className={page.gapTop}>
         <KpiGrid label="오늘의 비용" items={[

@@ -30,6 +30,9 @@ import { HomePage } from "./pages/HomePage";
 import { MenuPage, NotFound } from "./pages/MenuPage";
 import { PageError, RootError } from "./pages/ErrorPage";
 import { DashboardPage } from "./pages/dashboards/DashboardPage";
+import { CenterPage } from "./pages/ai/center/CenterPage";
+import { ServicesPage } from "./pages/ai/center/ServicesPage";
+import { RunsPage } from "./pages/ai/RunsPage";
 import { AiUsagePage } from "./pages/ai/AiUsagePage";
 import { TestRunListPage } from "./pages/ai/TestRunListPage";
 import { TestRunDetailPage } from "./pages/ai/TestRunDetailPage";
@@ -236,13 +239,16 @@ const router = createBrowserRouter([
           { path: "dashboards/:name", element: <DashboardPage /> },
           // 관리자 35 반품 목록 (IM-958 A): 주문 조회 또는 출고 조회
           { path: RETURNS_PAGE.path.slice(1), element: <RequireMenu menu={RETURNS_PAGE.anyOf}><ReturnListPage /></RequireMenu> },
+          { path: "ai", element: <RequireMenu menu={AI_MENU}><CenterPage /></RequireMenu> },
+          { path: "ai/services", element: <RequireMenu menu={AI_MENU}><ServicesPage /></RequireMenu> },
+          { path: "ai/runs", element: <RequireMenu menu={AI_MENU}><RunsPage /></RequireMenu> },
           { path: "ai/usage", element: <RequireMenu menu={AI_MENU}><AiUsagePage /></RequireMenu> },
           { path: "ai/test-runs", element: <RequireMenu menu={AI_MENU}><TestRunListPage /></RequireMenu> },
           { path: "ai/test-runs/:runNo", element: <RequireMenu menu={AI_MENU}><TestRunDetailPage /></RequireMenu> },
           { path: "ai/contests", element: <RequireMenu menu={AI_MENU}><ContestListPage /></RequireMenu> },
           { path: "ai/contests/:contestId", element: <RequireMenu menu={AI_MENU}><ContestPage /></RequireMenu> },
           // 관제센터 (13번): 최고 관리자 역할만. 메뉴 권한으로는 열리지 않고 서버도 역할을 확인한다
-          { path: "ops-center", element: <Navigate to="/ops-center/ai" replace /> },
+          { path: "ops-center", element: <Navigate to="/ops-center/system" replace /> },
           { path: "ops-center/ai", element: <OpsOnly><AiOpsPage /></OpsOnly> },
           { path: "ops-center/ai/:runNo", element: <OpsOnly><AiRunOpsPage /></OpsOnly> },
           { path: "ops-center/system", element: <OpsOnly><SystemOpsPage /></OpsOnly> },

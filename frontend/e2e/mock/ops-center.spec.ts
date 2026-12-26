@@ -69,7 +69,7 @@ test("AI: 자식은 부모 바로 아래, 물은 때와 읽은 때가 따로, �
   await open(page, "ai");
   await expect(page.getByText("서버가 답한 때 20:00:10")).toBeVisible();
   await expect(page.getByText("실행 목록을 읽은 때 20:00:08 · 오늘 합계를 읽은 때 20:00:03")).toBeVisible();
-  const rows = page.locator("section", { has: page.getByRole("heading", { name: "실행 중과 대기" }) }).locator("tbody tr");
+  const rows = page.locator("section", { has: page.getByRole("heading", { name: "현재 진행 중인 실행" }) }).locator("tbody tr");
   await expect(rows.nth(0)).toContainText("AAAAAAAA");
   await expect(rows.nth(1)).toContainText("자식 1 · 부모 AAAAAAAA");
   await expect(rows.nth(1)).toContainText("부모가 예약");
@@ -78,7 +78,7 @@ test("AI: 자식은 부모 바로 아래, 물은 때와 읽은 때가 따로, �
   await expect(today.getByRole("listitem").filter({ hasText: "출력 토큰" })).toContainText("0");
   await expect(today.getByRole("listitem").filter({ hasText: "가장 오래 기다린 허가" })).toContainText("호출 없음");
   await expect(page.getByRole("row", { name: /CCCCCCCC/ })).toContainText("시간 초과");
-  await expect(today.getByRole("listitem").filter({ hasText: "일부 성공" })).toContainText("2");
+  await expect(today.getByRole("listitem").filter({ hasText: "부분 성공" })).toContainText("2");
   await expect(today.getByRole("listitem").filter({ hasText: "회의에 참여하지 못한 도우미" })).toContainText(/3.*권한 없음 2, 쓸 수 있는 설정 없음 1/);
   await expect(today.getByRole("listitem").first()).toContainText("3");
   await expect(page.getByText("가상 고객 시험 4명: 성공 4")).toBeVisible();
@@ -112,7 +112,7 @@ test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자�
   await expect(cost).toContainText("$0.0030");
   await expect(cost).toContainText("추정 포함");
   await expect(page.getByText("부모만: 모델 1번, $0.0010")).toBeVisible();
-  await expect(page.locator("summary").filter({ hasText: "자식 2" })).toContainText("참여하지 못함 (권한 없음)");
+  await expect(page.locator("summary").filter({ hasText: "자식 2" })).toContainText("참여하지 않음 (권한 없음)");
   await expect(page.locator("main")).not.toContainText("NOT_PERMITTED");
   await expect(page.getByRole("row", { name: /orders_count/ })).toContainText("거절: 권한 없음");
   await expect(page.locator("summary"), "부모, 호출한 자식, 참여하지 못한 자식").toHaveCount(3);

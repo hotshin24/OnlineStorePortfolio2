@@ -1,17 +1,13 @@
-import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AiRunBadge } from "../../components/ai/AiRunBadge";
-import { SelectField } from "../../components/ui/DialogParts";
+import { useQuery } from "@tanstack/react-query";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { Loading } from "../../components/ui/Loading";
-import { Pagination } from "../../components/ui/Pagination";
-import { AI_AGENT, AI_BUDGET, AI_FAILURE, AI_RUN_STATUS, fetchAiRuns, fetchAiUsage, modelNotice, usd } from "../../lib/aiAdmin";
+import { AI_AGENT, AI_BUDGET, AI_FAILURE, fetchAiUsage, modelNotice, usd } from "../../lib/aiAdmin";
 import { label } from "../../config/codes";
 import { errorText } from "../../lib/errors";
-import { daysAgo, num, shortDateTime } from "../../lib/format";
+import { daysAgo, num } from "../../lib/format";
 import { useStatQuery } from "../../lib/stats";
 import { StatForm } from "../stats/StatForm";
-import { AiTabs } from "./AiTabs";
+import { RunList, UsageCells, UsageHead } from "./RunList";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
@@ -26,8 +22,7 @@ export function AiUsagePage() {
   const { data: u, error, isFetching } = useQuery({ queryKey: ["aiUsage", from, to], queryFn: () => fetchAiUsage(from, to) });
   return (
     <>
-      <h1 className={styles.title}>AI 사용량·비용</h1>
-      <AiTabs />
+      <h1 className={styles.title}>모델·비용</h1>
       <StatForm keys={KEYS} defaults={defaults} hint="접수한 날 기준" busy={isFetching} />
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
       {!u ? !error && <Loading /> : (
@@ -64,7 +59,7 @@ export function AiUsagePage() {
           <section className={styles.block} aria-labelledby="ai-total">
             <h2 id="ai-total">기간 합계 · {from} ~ {to}</h2>
             <KpiGrid label="실행 수" items={[
-              { key: "total", label: "실행", value: u.runs.totalCnt, unit: "건" }, { key: "ok", label: "성공", value: u.runs.succeededCnt, unit: "건" }, { key: "part", label: "일부 성공", value: u.runs.partialCnt, unit: "건" },
+              { key: "total", label: "실행", value: u.runs.totalCnt, unit: "건" }, { key: "ok", label: "성공", value: u.runs.succeededCnt, unit: "건" }, { key: "part", label: "부분 성공", value: u.runs.partialCnt, unit: "건" },
               { key: "fail", label: "실패", value: u.runs.failedCnt, unit: "건" }, { key: "cancel", label: "취소", value: u.runs.canceledCnt, unit: "건" }, { key: "active", label: "대기·실행 중", value: u.runs.activeCnt, unit: "건" },
             ]} />
             <div className={styles.gapTop}>
@@ -83,7 +78,7 @@ export function AiUsagePage() {
                 <thead><tr><th>모델</th><UsageHead /></tr></thead>
                 <tbody>
                   {u.models.length === 0 && <tr><td colSpan={7} className={table.empty}>모델 호출이 없습니다.</td></tr>}
-                  {u.models.map((m) => <tr key={m.vendorNm + m.modelNm}><td>{m.vendorNm} {m.modelNm}{m.fake && <span className={table.badge}>가짜 모델 · 요금 없음</span>}</td><UsageCells r={m} /></tr>)}
+                  {u.models.map((m) => <tr key={m.vendorNm + m.modelNm}><td>{m.vendorNm} {m.modelNm}{m.fake && <span className={table.badge}>테스트 모델 · 청구 없음</span>}</td><UsageCells r={m} /></tr>)}
                 </tbody>
               </table>
             </div>
@@ -93,7 +88,7 @@ export function AiUsagePage() {
             <h2 id="ai-agent">도우미별</h2>
             <div className={table.wrap}>
               <table className={table.table}>
-                <thead><tr><th>도우미</th><th className={table.num}>실행</th><th className={table.num}>성공 · 일부 · 실패 · 취소</th><UsageHead /></tr></thead>
+                <thead><tr><th>도우미</th><th className={table.num}>실행</th><th className={table.num}>성공 · 부분 · 실패 · 취소</th><UsageHead /></tr></thead>
                 <tbody>
                   {u.agents.length === 0 && <tr><td colSpan={9} className={table.empty}>실행이 없습니다.</td></tr>}
                   {u.agents.map((a) => (
@@ -104,52 +99,9 @@ export function AiUsagePage() {
               </table>
             </div>
           </section>
-          <Runs key={`${from}~${to}`} from={from} to={to} />
+          <RunList key={`${from}~${to}`} from={from} to={to} />
         </>
       )}
     </>
-  );
-}
-
-const UsageHead = () => <><th className={table.num}>모델 호출</th><th className={table.num}>그중 재시도</th><th className={table.num}>입력 토큰</th><th className={table.num}>출력 토큰</th><th className={table.num}>실제 비용</th><th className={table.num}>추정 비용</th></>;
-const UsageCells = ({ r }: { r: { modelCallCnt: number; retryCnt: number; inputTokens: number; outputTokens: number; actualUsd: number; estimatedUsd: number } }) => (
-  <>
-    <td className={table.num}>{num(r.modelCallCnt)}</td><td className={table.num}>{num(r.retryCnt)}</td><td className={table.num}>{num(r.inputTokens)}</td>
-    <td className={table.num}>{num(r.outputTokens)}</td><td className={table.num}>{usd(r.actualUsd)}</td><td className={table.num}>{usd(r.estimatedUsd)}</td>
-  </>
-);
-
-/** 실행 목록: 누가 무엇을 물었는지는 보이지 않는다 (질문·답·이용자 없음) */
-function Runs({ from, to }: { from: string; to: string }) {
-  const [f, setF] = useState({ agentCd: "", status: "", page: 1, size: 50 });
-  const { data, error } = useQuery({ queryKey: ["aiRuns", from, to, f], queryFn: () => fetchAiRuns(from, to, f), placeholderData: keepPreviousData });
-  return (
-    <section className={styles.block} aria-labelledby="ai-runs">
-      <h2 id="ai-runs">실행 {data && `${num(data.totalCnt)}건`}</h2>
-      <div className={styles.filterRow}>
-        <SelectField label="도우미" value={f.agentCd} onChange={(v) => setF({ ...f, agentCd: v, page: 1 })} list={AI_AGENT} empty="전체" />
-        <SelectField label="상태" value={f.status} onChange={(v) => setF({ ...f, status: v, page: 1 })} list={AI_RUN_STATUS} empty="전체" />
-      </div>
-      {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
-      {data && (
-        <>
-          <div className={`${table.wrap} ${styles.gapTop}`}>
-            <table className={table.table}>
-              <thead><tr><th>접수</th><th>도우미</th><th>상태</th><th className={table.num}>도구 호출</th><UsageHead /><th className={table.num}>예약 비용</th></tr></thead>
-              <tbody>
-                {data.items.length === 0 && <tr><td colSpan={11} className={table.empty}>조건에 맞는 실행이 없습니다.</td></tr>}
-                {data.items.map((r) => (
-                  <tr key={r.runNo}>
-                    <td className={table.nowrap}>{shortDateTime(r.acceptedAt)}</td><td className={table.nowrap}>{label(AI_AGENT, r.agentCd)}</td><td><AiRunBadge status={r.status} failure={r.failure} fake={r.fake} /></td>
-                    <td className={table.num}>{num(r.toolCallCnt)}</td><UsageCells r={r} /><td className={table.num}>{usd(r.reservedUsd)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination page={data.page} size={data.size} total={data.totalCnt} onPage={(page) => setF({ ...f, page })} onSize={(size) => setF({ ...f, size, page: 1 })} />
-        </>
-      )}
-    </section>
   );
 }

@@ -38,12 +38,13 @@ export function RefreshLine({ seconds, asked, measured, stale, error, note, paus
   );
 }
 
-export function OpsFrame({ q, children }: { q: { data?: unknown; error: unknown }; children: ReactNode }) {
+/** @param ai AI 실행 관제. AI Control Center의 화면이라 관제센터의 탭을 두지 않는다 (센터-3 A) */
+export function OpsFrame({ q, ai, children }: { q: { data?: unknown; error: unknown }; ai?: boolean; children: ReactNode }) {
   if (q.error && denied(q.error)) return <Forbidden />;
   return (
     <>
-      <h1 className={page.title}>관제센터</h1>
-      <LinkTabs label="관제센터" tabs={[{ to: "/ops-center/ai", text: "AI" }, { to: "/ops-center/system", text: "시스템" }, { to: "/ops-center/integrity", text: "무결성" }, { to: "/ops-center/storage", text: "저장 공간" }, { to: "/ops-center/tests", text: "장애 시험" }]} />
+      <h1 className={page.title}>{ai ? "AI 실행 관제" : "관제센터"}</h1>
+      {!ai && <LinkTabs label="관제센터" tabs={[{ to: "/ops-center/system", text: "시스템" }, { to: "/ops-center/integrity", text: "무결성" }, { to: "/ops-center/storage", text: "저장 공간" }, { to: "/ops-center/tests", text: "장애 시험" }]} />}
       {q.data ? children : q.error ? <p className={form.alert} role="alert">{errorText(q.error)}</p> : <Loading />}
     </>
   );
