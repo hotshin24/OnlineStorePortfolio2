@@ -1,0 +1,63 @@
+/* 대시보드의 흰 카드: 제목, 풀이, 링크와 빈 상태 */
+.card {
+  min-width: 0;
+  padding: var(--sp25);
+  background: var(--c-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.card > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp10);
+  align-items: baseline;
+  margin-bottom: var(--sp15);
+}
+
+.card h2 {
+  margin: 0;
+  font-size: var(--fs18);
+}
+
+.card header small {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.card header a {
+  margin-left: auto;
+  font-size: var(--fs13);
+  color: var(--c-ink-1);
+}
+
+.empty {
+  display: grid;
+  gap: var(--sp15);
+  place-content: center;
+  place-items: center;
+  min-height: 170px;
+  padding: var(--sp20);
+  text-align: center;
+  background: var(--c-surface-alt);
+  border-radius: var(--sp10);
+}
+
+.empty p {
+  max-width: 420px;
+  margin: 0;
+  font-size: var(--fs14);
+  color: var(--c-text-sub);
+}
+
+.note {
+  margin: var(--sp15) 0 0;
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+@media (max-width: 767px) {
+  .card {
+    padding: var(--sp20) var(--sp15);
+  }
+}
