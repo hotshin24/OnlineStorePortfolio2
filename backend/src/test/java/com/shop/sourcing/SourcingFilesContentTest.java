@@ -9,28 +9,36 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 import static org.assertj.core.api.Assertions.*;
-import static org.mockito.Mockito.*;
+
 
 class SourcingFilesContentTest {
+    static class CaptureStorage implements MediaStorage {
+        String path;
+        byte[] body;
+        public Stored put(String path, byte[] bytes) { this.path = path; this.body = bytes; return new Stored(path, null); }
+        public void delete(String path) { throw new AssertionError("예상하지 않은 삭제"); }
+    }
+
     @Test void photoContentPolicy() {
-        MediaStorage storage = mock(MediaStorage.class);
-        SourcingFiles files = new SourcingFiles(storage);
+        CaptureStorage storage = new CaptureStorage();
+        SourcingFiles files = new SourcingFiles(storage, null,
+                new com.shop.common.photo.PhotoSanitizer());
         assertThatThrownBy(() -> files.putPhoto("sourcing/test", new byte[]{(byte)255, (byte)216, (byte)255, 0}))
                 .isInstanceOf(BusinessException.class);
-        verifyNoInteractions(storage);
+        assertThat(storage.body).isNull();
     }
 
     @Test void photoStoredContent() throws Exception {
-        MediaStorage storage = mock(MediaStorage.class);
-        SourcingFiles files = new SourcingFiles(storage);
+        CaptureStorage storage = new CaptureStorage();
+        SourcingFiles files = new SourcingFiles(storage, null,
+                new com.shop.common.photo.PhotoSanitizer());
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB), "png", out);
         byte[] source = Arrays.copyOf(out.toByteArray(), out.size() + 16);
         var stored = files.putPhoto("sourcing/test", source);
-        var bytes = org.mockito.ArgumentCaptor.forClass(byte[].class);
-        verify(storage).put(eq(stored.path()), bytes.capture());
-        assertThat(bytes.getValue()).isNotEqualTo(source);
-        assertThat(ImageIO.read(new java.io.ByteArrayInputStream(bytes.getValue())).getWidth()).isEqualTo(4);
-        assertThat(stored.sha256()).isEqualTo(java.security.MessageDigest.getInstance("SHA-256").digest(bytes.getValue()));
+        assertThat(storage.path).isEqualTo(stored.path());
+        assertThat(storage.body).isNotEqualTo(source);
+        assertThat(ImageIO.read(new java.io.ByteArrayInputStream(storage.body)).getWidth()).isEqualTo(4);
+        assertThat(stored.sha256()).isEqualTo(java.security.MessageDigest.getInstance("SHA-256").digest(storage.body));
     }
 }
