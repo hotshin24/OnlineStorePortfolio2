@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.settlement.SettlementReconMapper">
+    <select id="vendors" resultType="com.shop.settlement.SettlementReconMapper$Vendor">
+        SELECT EXTERNAL_VENDOR_ID, VENDOR_NM FROM SYS_EXTERNAL_VENDOR
+         WHERE VENDOR_TYPE_CD = 'PG' AND USE_YN = 'Y' AND DELETED_AT IS NULL ORDER BY EXTERNAL_VENDOR_ID
+    </select>
+    <sql id="fileWhere"><where>
+        <if test="type != null">f.EXTERNAL_FILE_TYPE_CD = #{type}</if>
+        <if test="status != null">AND f.EXTERNAL_FILE_STATUS_CD = #{status}</if>
+    </where></sql>
+    <select id="countFiles" resultType="long">SELECT COUNT(*) FROM SCM_SETTLEMENT_EXTERNAL_FILE f <include refid="fileWhere"/></select>
+    <select id="files" resultType="com.shop.settlement.SettlementReconMapper$FileRow">
+        SELECT f.EXTERNAL_FILE_ID, f.EXTERNAL_FILE_TYPE_CD, f.EXTERNAL_VENDOR_ID, v.VENDOR_NM, f.PERIOD_START_DT, f.PERIOD_END_DT,
+               f.FILE_SN, f.EXTERNAL_FILE_STATUS_CD, f.FILE_NM, f.LINE_CNT, f.TOTAL_AMT, f.SUPPLY_AMT, f.VAT_AMT,
+               f.TAX_INVOICE_APPROVAL_NO, f.TAX_INVOICE_ISSUED_DT, a.ADMIN_NM UPLOADED_BY_ADMIN_NM, f.RECEIVED_AT, f.LOAD_ERROR_CN
+          FROM SCM_SETTLEMENT_EXTERNAL_FILE f
+          LEFT JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = f.EXTERNAL_VENDOR_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = f.UPLOADED_BY_ADMIN_USER_ID
+        <include refid="fileWhere"/> ORDER BY f.RECEIVED_AT DESC, f.EXTERNAL_FILE_ID DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+    <sql id="runWhere"><where>
+        <if test="kind != null">r.RECONCILIATION_KIND_CD = #{kind}</if>
+        <if test="status != null">AND r.SETTLEMENT_RUN_STATUS_CD = #{status}</if>
+        <if test="from != null">AND r.PERIOD_END_DT &gt;= #{from}</if>
+        <if test="to != null">AND r.PERIOD_START_DT &lt;= #{to}</if>
+    </where></sql>
+    <select id="countRuns" resultType="long">SELECT COUNT(*) FROM SCM_SETTLEMENT_RECONCILIATION_RUN r <include refid="runWhere"/></select>
+    <select id="runs" resultType="com.shop.settlement.SettlementReconMapper$RunRow">
+        SELECT r.SETTLEMENT_RUN_ID, r.RECONCILIATION_KIND_CD, v.VENDOR_NM, r.PERIOD_START_DT, r.PERIOD_END_DT, r.RUN_SN,
+               r.SETTLEMENT_RUN_STATUS_CD, r.OUR_CNT, r.OUR_AMT, r.COUNTERPART_CNT, r.COUNTERPART_AMT, r.DIFFERENCE_CNT,
+               r.DIFFERENCE_AMT, r.STARTED_AT, r.FINISHED_AT, a.ADMIN_NM EXECUTED_BY_ADMIN_NM,
+               EXISTS(SELECT 1 FROM SCM_SETTLEMENT_RECONCILIATION_RUN n
+                       WHERE n.RECONCILIATION_KIND_CD = r.RECONCILIATION_KIND_CD
+                         AND COALESCE(n.EXTERNAL_VENDOR_ID, 0) = COALESCE(r.EXTERNAL_VENDOR_ID, 0)
+                         AND n.PERIOD_START_DT = r.PERIOD_START_DT AND n.PERIOD_END_DT = r.PERIOD_END_DT
+                         AND n.SETTLEMENT_RUN_STATUS_CD = 'COMPLETED' AND n.SETTLEMENT_RUN_ID &gt; r.SETTLEMENT_RUN_ID) SUPERSEDED
+          FROM SCM_SETTLEMENT_RECONCILIATION_RUN r
+          LEFT JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = r.EXTERNAL_VENDOR_ID
+          LEFT JOIN SYS_ADMIN_USER a ON a.ADMIN_USER_ID = r.EXECUTED_BY_ADMIN_USER_ID
+        <include refid="runWhere"/> ORDER BY r.STARTED_AT DESC, r.SETTLEMENT_RUN_ID DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+    <sql id="bankWhere"><where>
+        <if test="direction != null">b.BANK_DIRECTION_CD = #{direction}</if>
+        <if test="match != null">AND b.MATCH_STATUS_CD = #{match}</if>
+        <if test="from != null">AND b.TRANSACTED_AT &gt;= #{from}</if>
+        <if test="next != null">AND b.TRANSACTED_AT &lt; #{next}</if>
+        <if test="unidentified">AND b.BANK_DIRECTION_CD = 'WITHDRAWAL' AND b.MATCH_STATUS_CD IN ('UNMATCHED', 'DIFFERENT') AND EXISTS (SELECT 1 FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE d WHERE d.TARGET_TABLE_NM = 'SCM_SETTLEMENT_BANK_TRANSACTION' AND d.TARGET_ROW_ID = b.BANK_TRANSACTION_ID AND d.DIFFERENCE_TYPE_CD = 'UNIDENTIFIED_WITHDRAWAL' AND d.DIFFERENCE_STATUS_CD IN ('OPEN', 'IN_PROGRESS'))</if>
+    </where></sql>
+    <select id="countBank" resultType="long">SELECT COUNT(*) FROM SCM_SETTLEMENT_BANK_TRANSACTION b <include refid="bankWhere"/></select>
+    <select id="bank" resultType="com.shop.settlement.SettlementReconMapper$BankRow">
+        SELECT b.BANK_TRANSACTION_ID, b.TRANSACTED_AT, b.COMPANY_ACCOUNT_CD, COALESCE(c.CODE_NM, b.COMPANY_ACCOUNT_CD) COMPANY_ACCOUNT_NM,
+               b.BANK_DIRECTION_CD, b.TRANSACTION_AMT, b.COUNTERPART_ACCOUNT_MASKED_VAL, b.TRANSFER_REFERENCE_NO,
+               b.MATCH_STATUS_CD, b.BANK_MATCH_TARGET_CD, b.MATCHED_AT,
+               CASE WHEN b.MATCHED_TABLE_NM = 'SCM_SUPPLIER_PAYMENT' THEN b.TRANSFER_REFERENCE_NO END SUPPLIER_PAYMENT_NO,
+               (b.BANK_DIRECTION_CD = 'WITHDRAWAL' AND b.MATCH_STATUS_CD IN ('UNMATCHED', 'DIFFERENT') AND EXISTS (SELECT 1 FROM SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE d WHERE d.TARGET_TABLE_NM = 'SCM_SETTLEMENT_BANK_TRANSACTION' AND d.TARGET_ROW_ID = b.BANK_TRANSACTION_ID AND d.DIFFERENCE_TYPE_CD = 'UNIDENTIFIED_WITHDRAWAL' AND d.DIFFERENCE_STATUS_CD IN ('OPEN', 'IN_PROGRESS'))) UNIDENTIFIED
+          FROM SCM_SETTLEMENT_BANK_TRANSACTION b
+          LEFT JOIN SYS_CODE c ON c.CODE_GROUP_CD = 'COMPANY_BANK_ACCOUNT' AND c.CODE_CD = b.COMPANY_ACCOUNT_CD
+        <include refid="bankWhere"/> ORDER BY b.TRANSACTED_AT DESC, b.BANK_TRANSACTION_ID DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+</mapper>
