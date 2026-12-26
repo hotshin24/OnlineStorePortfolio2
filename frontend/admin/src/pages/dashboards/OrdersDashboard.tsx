@@ -83,9 +83,17 @@ export function OrdersDashboard() {
                   { key: "next", label: "다음 영업일 · 입고 대기", count: supply.data.upcomingCnt, to: "/orders/supply-deadlines" },
                 ]} /> : <p>{supply.isError ? "공급 기한을 읽지 못했습니다." : "공급 기한을 불러오는 중입니다."}</p>}
               </Section>
-              <Section id="ord-priority" title="처리 우선순위" note="기한 지남 → 오늘 기한 → 보류·환불 → 일반 주문">
-                <p>공급 기한을 먼저 확인한 뒤 아래의 남은 업무를 처리하세요. 개별 기한이 없는 업무에 지연 여부를 붙이지 않습니다.</p>
-              </Section>
+            <Section id="ord-done" title="오늘 처리한 일" note="오늘 0시~지금">
+              <TodoGrid label="오늘 처리한 일" cells={cells([
+                ["PAID", "결제 완료", `/orders?paidFrom=${today}&paidTo=${today}`],
+                ["SHIPPED", "출고 (창고 출발)", undefined],
+                ["DELIVERED", "배송 완료 (주문 상품)", undefined],
+                ["CONFIRMED", "구매 확정 (주문 상품)", undefined],
+                ["CUSTOMER_CANCELED", "고객 취소 (주문 상품)", undefined],
+                ["RETURNED", "청약철회 반품 확인 (주문 상품)", undefined],
+                ["REFUND_COMPLETED", "환불 완료", `/refund-requests?status=COMPLETED&from=${today}&to=${today}`],
+              ], done)} />
+            </Section>
             </div>
             <Section id="ord-todo" title="오늘의 할 일" note={`지금 남은 건 · 주문은 최근 92일(${listFrom}부터)`}>
               <TodoGrid label="오늘의 할 일" cells={cells([
@@ -102,17 +110,7 @@ export function OrdersDashboard() {
                 return priority.indexOf(a.key) - priority.indexOf(b.key);
               })} />
             </Section>
-            <Section id="ord-done" title="오늘 처리한 일" note="오늘 0시~지금">
-              <TodoGrid label="오늘 처리한 일" cells={cells([
-                ["PAID", "결제 완료", `/orders?paidFrom=${today}&paidTo=${today}`],
-                ["SHIPPED", "출고 (창고 출발)", undefined],
-                ["DELIVERED", "배송 완료 (주문 상품)", undefined],
-                ["CONFIRMED", "구매 확정 (주문 상품)", undefined],
-                ["CUSTOMER_CANCELED", "고객 취소 (주문 상품)", undefined],
-                ["RETURNED", "청약철회 반품 확인 (주문 상품)", undefined],
-                ["REFUND_COMPLETED", "환불 완료", `/refund-requests?status=COMPLETED&from=${today}&to=${today}`],
-              ], done)} />
-            </Section>
+
 
           </>
         );
