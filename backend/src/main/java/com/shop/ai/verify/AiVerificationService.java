@@ -38,7 +38,10 @@ public class AiVerificationService {
 
     /** 검증한 기록 한 줄. 모르는 칸은 null */
     record Record(String agentCd, boolean passed, Boolean real, String commit, String sourceHash, String configHash, String agentVer, String modelNm, String promptVer, String verifiedDt, String verifiedBy,
-                  String result, List<String> unverified, List<String> limits) {}
+                  List<String> madeBy, String evidence, String result, List<String> unverified, List<String> limits) {}
+
+    /** 지문에 들지 않는 것. 통과한 기록이 있는 서비스의 제한에 늘 붙인다 */
+    static final List<String> BLIND = List.of("화면 코드의 변경은 재검증 대기에 반영되지 않음", "DB에 저장된 AI 정책값의 변경은 재검증 대기에 반영되지 않음");
 
     private final List<Item> items;
 
@@ -61,7 +64,8 @@ public class AiVerificationService {
             else if (realServer && !r.real) why = "테스트 모델로만 검증됨. 실제 AI 검증 필요";
             s = why != null ? State.RECHECK : r.real ? State.VERIFIED_REAL : State.VERIFIED_TEST;
         }
-        return new Item(r.agentCd, s, r.agentVer, r.commit, r.modelNm, r.promptVer, r.real == null ? null : !r.real, r.result, r.verifiedDt, r.verifiedBy, r.unverified, r.limits, why);
+        return new Item(r.agentCd, s, r.agentVer, r.commit, r.modelNm, r.promptVer, r.real == null ? null : !r.real, r.result, r.verifiedDt, r.verifiedBy, r.unverified,
+                r.passed ? java.util.stream.Stream.concat(r.limits.stream(), BLIND.stream()).toList() : r.limits, why);
     }
 
     /** 서비스마다 지금 설정의 지문: 지시문, 모델, 도구, 한도, 시작 권한과 답에 영향을 주는 서버 설정. 업체는 따로 보므로 넣지 않는다 */
@@ -98,14 +102,23 @@ public class AiVerificationService {
     static Map<String, Record> records() {
         Map<String, Record> m = new LinkedHashMap<>();
         for (String[] c : read("/ai/verification.tsv")) {
-            if (c.length != 14) throw new IllegalStateException("검증 표의 칸이 14개가 아님: " + c[0]);
+            if (c.length != 16) throw new IllegalStateException("검증 표의 칸이 16개가 아님: " + c[0]);
             for (int i = 0; i < c.length; i++) if (c[i].equals("-")) c[i] = null;
             boolean passed = "PASS".equals(c[1]);
             Boolean real = c[2] == null ? null : switch (c[2]) { case "REAL" -> true; case "TEST" -> false; default -> throw new IllegalStateException("TEST나 REAL: " + c[2]); };
-            if (passed && (real == null || c[3] == null || c[4] == null || c[5] == null || c[9] == null || c[10] == null || c[11] == null)) throw new IllegalStateException("통과한 기록에 빈 칸이 있음: " + c[0]);
-            if (m.put(c[0], new Record(c[0], passed, real, c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], list(c[12]), list(c[13]))) != null) throw new IllegalStateException("두 번 적힘: " + c[0]);
+            Record r = new Record(c[0], passed, real, c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11] == null ? List.of() : List.of(c[11].split(",")), c[12], c[13], list(c[14]), list(c[15]));
+            check(r);
+            if (m.put(c[0], r) != null) throw new IllegalStateException("두 번 적힘: " + c[0]);
         }
         return m;
+    }
+
+    /** 통과로 적으려면 판정한 커밋과 시험 번호가 있어야 하고, 만든 사람이 자기 서비스를 판정할 수 없다 */
+    static void check(Record r) {
+        if (!r.passed) return;
+        if (r.real == null || r.commit == null || r.sourceHash == null || r.configHash == null || r.verifiedDt == null || r.verifiedBy == null || r.madeBy.isEmpty() || r.evidence == null || r.result == null)
+            throw new IllegalStateException("통과한 기록에 빈 칸이 있음: " + r.agentCd);
+        if (r.madeBy.contains(r.verifiedBy)) throw new IllegalStateException("만든 사람이 판정함: " + r.agentCd);
     }
 
     private static List<String> list(String s) { return s == null ? List.of() : List.of(s.split("\\|")); }

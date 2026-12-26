@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** AI 서비스의 검증 상태 (센터-2 A). DB 없음 */
 class AiVerificationTest {
@@ -27,8 +28,10 @@ class AiVerificationTest {
 
     private static AiProperties props(boolean finderServerText) { return new AiProperties(null, "t", null, null, null, "true", false, finderServerText, List.of(), null); }
 
-    private static AiVerificationService.Record passed(boolean real) {
-        return new AiVerificationService.Record(M, true, real, "abc", "src", "cfg", null, "m", "p", "2026-12-26", "12번 세션", "통과", List.of("남은 것"), List.of());
+    private static AiVerificationService.Record passed(boolean real) { return passed(real, "12번 세션", "518"); }
+
+    private static AiVerificationService.Record passed(boolean real, String by, String evidence) {
+        return new AiVerificationService.Record(M, true, real, "abc", "src", "cfg", null, "m", "p", "2026-12-26", by, List.of("7번 세션", "11번 세션"), evidence, "통과", List.of("남은 것"), List.of());
     }
 
     @Test @DisplayName("15개 서비스가 한 줄씩 있고, 소스 묶음과 설정을 모두 셀 수 있다")
@@ -62,6 +65,14 @@ class AiVerificationTest {
             assertThat(i.commit()).isEqualTo("abc");
             assertThat(i.unverifiedItems()).containsExactly("남은 것");
         }
+    }
+
+    @Test @DisplayName("만든 사람이 판정했거나 시험 번호가 없는 통과는 받지 않는다. 지문이 알아채지 못하는 것은 제한에 늘 나온다")
+    void whoMayPass() {
+        AiVerificationService.check(passed(false));
+        assertThatThrownBy(() -> AiVerificationService.check(passed(false, "11번 세션", "518"))).hasMessageContaining("만든 사람");
+        assertThatThrownBy(() -> AiVerificationService.check(passed(false, "12번 세션", null))).hasMessageContaining("빈 칸");
+        assertThat(AiVerificationService.item(passed(false), "src", "cfg", false).limits()).containsAll(AiVerificationService.BLIND);
     }
 
     private Map<String, String> after(String path) {
