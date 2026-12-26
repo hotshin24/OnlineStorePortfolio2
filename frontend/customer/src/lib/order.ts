@@ -14,10 +14,12 @@ import type { AutoCancel, BetterPayment, OrderPayCondition, PayCondition, Paymen
 // 회원 주문·결제 API 호출 (고객 07 체크아웃, 구현 IM-490~IM-494). 액세스 토큰은 메모리의 로그인 상태에서 읽는다 (IM-382 A).
 
 // 할인 칸 (2차, 16번 API계약_주문할인.md). 서버에 이 기능이 없으면 칸도 없다
-type Discounts = { promotionDiscountAmt?: number; couponDiscountAmt?: number };
+type Discounts = { promotionDiscountAmt?: number; couponDiscountAmt?: number; pointUsedAmt?: number; depositUsedAmt?: number; employeeDiscountAmt?: number };
 export type Quote = Omit<components["schemas"]["Quote"], "lines"> &
   Discounts & FreebieResponse & {
     lines?: (components["schemas"]["QuoteLine"] & { promotionDiscountAmt?: number; promotionNm?: string | null })[];
+    /** 서버가 정한 잔액·상품 금액·최소 결제액 반영 사용 한도 */
+    maxPointUseAmt?: number;
     /** 결제 수단 할인 (2차). 합계 promotionDiscountAmt에 이미 들어 있다 (상품 줄에는 따로) */
     paymentMethodDiscountAmt?: number;
     paymentMethodDiscountNm?: string | null;
@@ -86,8 +88,8 @@ async function send<T>(path: string, init: RequestInit, key?: string): Promise<T
 
 /** 주문서 금액 미리 보기 (IM-490 A): 저장 없이 주문 생성과 같은 계산 */
 /** postalCode를 주면 배송할 수 있는 지역인지도 본다 (STB-47 A): 아니면 409 DELIVERY_AREA_NOT_SUPPORTED */
-export function quote(lines: OrderLine[], postalCode?: string, coupons: CouponPicks = NO_COUPONS, payment?: PayCondition): Promise<Quote> {
-  return memberCall("/api/members/orders/quote", { method: "POST", body: JSON.stringify({ orderEntryPath: "CART", ...withCoupons(lines, coupons), postalCode, payment }) });
+export function quote(lines: OrderLine[], postalCode?: string, coupons: CouponPicks = NO_COUPONS, payment?: PayCondition, pointUseAmt?: number): Promise<Quote> {
+  return memberCall("/api/members/orders/quote", { method: "POST", body: JSON.stringify({ orderEntryPath: "CART", ...withCoupons(lines, coupons), postalCode, payment, pointUseAmt }) });
 }
 
 /** 주문 생성 (기기 OS도 함께, IM-910 A): 요청 키가 같으면 같은 주문을 돌려준다 (IM-51 A). expectedPaymentAmt는 미리 보기 금액 (IM-50 A) */
@@ -100,13 +102,14 @@ export function createOrder(
   coupons: CouponPicks,
   book: { deliveryAddressId?: number | null; saveAddress?: boolean; makeDefaultAddress?: boolean } = {},
   payment?: PayCondition,
+  pointUseAmt?: number,
 ): Promise<OrderView> {
   return memberCall(
     "/api/members/orders",
     {
       method: "POST",
       // 주소록 (구현 IM-956 A): 고른 배송지 ID(최근 사용 일시), 새 주소 저장·기본으로
-      body: JSON.stringify({ orderEntryPath: "CART", ...withCoupons(lines, coupons), expectedPaymentAmt, address, appliedTermsVer, osCd: currentOs(), ...book, payment }),
+      body: JSON.stringify({ orderEntryPath: "CART", ...withCoupons(lines, coupons), expectedPaymentAmt, address, appliedTermsVer, osCd: currentOs(), ...book, payment, pointUseAmt }),
     },
     key,
   );

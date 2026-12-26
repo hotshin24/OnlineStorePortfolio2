@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
-import { getOrder, getPayment, saleOnly, takePlaced, type OrderView } from "@/lib/order";
+import { getOrder, getPayment, takePlaced, type OrderView } from "@/lib/order";
 import { MISMATCH } from "@/lib/paymentDiscount";
 import { PayNowDialog } from "@/components/payment/PayNowDialog";
 import { CardMismatch } from "@/components/payment/CardMismatch";
@@ -17,7 +17,7 @@ import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
 import styles from "./Checkout.module.css";
-import { MinusRow } from "./MinusRow";
+import { OrderDiscountRows } from "@/components/checkout/OrderDiscountRows";
 import { Loading } from "@/components/ui/Loading";
 
 // 고객 07 주문 완료 (시안 checkoutCompleted.html, 구현 IM-493 A): 주문 상세 API로 그리고,
@@ -120,7 +120,7 @@ export function OrderComplete() {
 
   const paid = isPaid(order);
   const declined = payStatus === "FAILED" || payStatus === "EXPIRED";
-  const shipping = (order.baseDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
+  const shipping = (order.baseDeliveryFeeAmt ?? 0) + (order.remoteAreaDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
   return (
     <div className={`container ${styles.page}`}>
       <h1 className={styles.thanks}>{paid ? "Thank you!" : unresolved ? "We're confirming your payment" : declined ? "Your payment didn't go through" : "Your order is waiting for payment"}</h1>
@@ -202,10 +202,7 @@ export function OrderComplete() {
           <dl className={styles.totals}>
             <dt>Subtotal</dt>
             <dd>{formatPrice(order.productTotalAmt!)}</dd>
-            <MinusRow label="Sale discount" amt={saleOnly(order.promotionDiscountAmt, order.paymentCondition?.discountAmt)} />
-            <MinusRow label="Payment discount" amt={order.paymentCondition?.discountAmt} />
-            <MinusRow label="Member discount" amt={order.gradeDiscountAmt} />
-            <MinusRow label="Coupons" amt={order.couponDiscountAmt} />
+            <OrderDiscountRows amounts={order} paymentDiscount={order.paymentCondition?.discountAmt} />
             <dt className={styles.total}>Total</dt>
             <dd className={styles.total}>{formatPrice(order.paymentAmt!)}</dd>
           </dl>

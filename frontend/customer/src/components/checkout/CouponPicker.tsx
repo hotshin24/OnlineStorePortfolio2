@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DiscountSection } from "./DiscountSection";
 import { benefitText, COUPON_UNUSED, type OrderCoupon } from "@/lib/coupons";
 import type { CouponPicks } from "@/lib/order";
 import { day } from "@/lib/day";
@@ -78,8 +79,7 @@ export function CouponPicker({ coupons, lines, picks, onChange, unused, freeAlre
   const showShipping = shipping.length > 0 && (!freeAlready || picks.delivery != null);
   const none = items.length === 0 && bag.length === 0 && shipping.length === 0;
   return (
-    <section className={styles.discounts} aria-labelledby="co-discount">
-      <h3 id="co-discount">Discounts</h3>
+    <DiscountSection id="co-discount" title="Discounts">
       {none ? (
         <p className={styles.sub}>
           You don&apos;t have any coupons for this order.{" "}
@@ -99,7 +99,7 @@ export function CouponPicker({ coupons, lines, picks, onChange, unused, freeAlre
       <p className={form.srOnly} role="status">
         {status}
       </p>
-    </section>
+    </DiscountSection>
   );
 }
 
