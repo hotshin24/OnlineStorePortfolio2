@@ -81,9 +81,11 @@ public final class MeetingWords {
 
     private static String name(Outcome o) { return com.shop.ai.agent.AiCatalog.TOOL_NAMES.getOrDefault(o.tool(), "자료"); }
 
+    private static LocalDate day(Outcome o) { return o.asOf() == null ? null : o.asOf().toLocalDate(); }
+
     private static String period(Outcome o) {
         LocalDate[] p = Periods.read(o);
-        return p == null ? "조회한 기간에" : Ko.period(p[0], p[1]);
+        return p == null ? "조회한 기간에" : Ko.period(p[0], p[1], day(o));
     }
 
     private static String sales(Outcome o) {
@@ -98,7 +100,7 @@ public final class MeetingWords {
         }
         if (s.get("bestDate") != null && o.rows().size() > 1) {
             LocalDate d = LocalDate.parse(s.get("bestDate").toString());
-            b.append(" 순매출이 가장 높았던 날은 ").append(Ko.period(d, d)).append("(").append(Ko.won(s.get("bestNetSales"))).append(")입니다.");
+            b.append(" 순매출이 가장 높았던 날은 ").append(Ko.period(d, d, day(o))).append("(").append(Ko.won(s.get("bestNetSales"))).append(")입니다.");
         }
         return b.append(today(o)).toString();
     }
