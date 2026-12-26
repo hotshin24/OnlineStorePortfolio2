@@ -24,7 +24,7 @@ public interface AdminDashboardMapper {
     long mediaPending(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
     long scheduledPrices(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now, @Param("until") LocalDateTime until);
     List<Map<String, Object>> productSeasons(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
-    List<Map<String, Object>> lowStockSkus(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
+    List<Map<String, Object>> lowStockSkus(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now, @Param("warehouseIds") List<Long> warehouseIds);
 
     // 3. 고객
     Map<String, Object> memberCounts(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
@@ -55,7 +55,7 @@ public interface AdminDashboardMapper {
 
     // 7. 재고·물류 (warehouseIds NULL = 전체)
     List<Map<String, Object>> stockByWarehouse(@Param("warehouseIds") List<Long> warehouseIds);
-    List<Map<String, Object>> logisticsTrend(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+    List<Map<String, Object>> logisticsTrend(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("warehouseIds") List<Long> warehouseIds);
 
     // 8. 관리자·보안
     Map<String, Object> adminAccounts(@Param("inactiveBefore") LocalDateTime inactiveBefore, @Param("monthFrom") LocalDateTime monthFrom);
