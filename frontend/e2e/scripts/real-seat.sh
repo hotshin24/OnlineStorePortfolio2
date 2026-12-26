@@ -14,6 +14,9 @@ export SEAT_DB="${SEAT_DB:-shop-ai-seat}"   # 맥북의 연습은 shop-ai-seat-d
 [ "$SEAT_DB" = shop-ai-seat ] || [ "$SEAT_DB" = shop-ai-seat-dry ] || { echo "모르는 DB 이름: $SEAT_DB" >&2; exit 2; }
 export E2E_DB_CONTAINER="$SEAT_DB" E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199
 . "$DIR/env.sh"; set +u
+# 14번이 통과시킨 문의 커밋만 여기에 적는다(공백으로 나눔). 비어 있으면 실제 AI는 켜지지 않는다. bde3932c6은 통과가 거두어졌다(STB-166)
+GATE_OK=""
+gate_ok() { local c; for c in $GATE_OK; do (cd "$R" && git cat-file -e "$c^{commit}" 2>/dev/null && git diff --quiet "$c" -- tools/ai_vc) && { echo "통과한 문: $c"; return 0; }; done; return 1; }
 bye() { echo "켜지 않았습니다: $1" >&2; exit 1; }
 listen() { lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null; }
 stop_port() { local p; for p in $(listen "$1"); do kill "$p" 2>/dev/null; done; for _ in $(seq 1 40); do [ -z "$(listen "$1")" ] && return 0; sleep 0.5; done; return 1; }
@@ -66,6 +69,7 @@ case "${1:-}" in
     rm -f "$L/seat.rehearsal"; if [ -n "$REH" ]; then touch "$L/seat.rehearsal"; export VC_DATA="$L/rehearsal-vc"; mkdir -p "$VC_DATA/out"; printf '유료2-자리 %s 0.10 %s 96\n' "$NAME" "${SEAT_DRY_RUNS:-8}" >"$VC_DATA/PAID_OK"; KIND="연습 · 가짜 업체"
     else
       [ "$SEAT_DB" = shop-ai-seat ] || bye "연습용 DB로는 실제 AI를 켜지 않습니다"
+      gate_ok >/dev/null || bye "비용을 세는 문이 아직 확인을 통과하지 못했습니다. 13번이 새 문으로 바꾼 뒤에 켤 수 있습니다"
       [ -t 0 ] || bye "이 명령은 사용자가 터미널에서 직접 실행해야 합니다"
       security find-generic-password -s "$KEY_NAME" >/dev/null 2>&1 || bye "열쇠고리에 $KEY_NAME 이름의 키가 없습니다"
       grep -qxE "유료2 claude-haiku-5-5 0\.40" "$VC_DATA/PAID_OK" 2>/dev/null || bye "허가 줄(유료2)이 없습니다. 1번에 알려 주세요"
@@ -89,6 +93,7 @@ case "${1:-}" in
     [ -f "$L/seat.pids" ] && record after
     stop_port 8199; stop_port 5197; [ -f "$L/admin.pid" ] && stop_port 5199
     docker stop "$SEAT_DB" >/dev/null; rm -f "$L/seat.pids" "$L/admin.pid" "$L/show-hacds.mine"; echo "모두 껐습니다. 더는 돈이 나가지 않습니다. DB($SEAT_DB)와 기록은 남아 있습니다" ;;
+  gate) gate_ok || { echo "통과한 문이 아닙니다: 실제 AI는 켜지지 않습니다"; exit 1; } ;;
   times) python3 - "$L/seat-times.jsonl" <<'P'
 import json, sys, time
 r = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]; prev = None
