@@ -15,6 +15,12 @@ public interface AiUsageMapper {
 
     List<Map<String, Object>> sumByBudget(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
 
+    List<Map<String, Object>> countDaily(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
+
+    List<Map<String, Object>> sumDaily(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
+
+    List<Map<String, Object>> sumDailyReserved(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
+
     Map<String, Object> countRuns(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);
 
     Map<String, Object> sumTokens(@Param("from") LocalDateTime from, @Param("until") LocalDateTime until);

@@ -1,0 +1,358 @@
+.page {
+  display: grid;
+  gap: var(--sp20);
+}
+
+.band {
+  position: relative;
+  overflow: hidden;
+  padding: var(--sp30);
+  color: var(--c-on-hero);
+  background: linear-gradient(120deg, var(--c-hero-from), var(--c-hero-to) 60%, var(--c-ink-5));
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.band::before {
+  content: "";
+  position: absolute;
+  top: -150px;
+  right: -70px;
+  width: 380px;
+  height: 380px;
+  background: rgb(255 255 255 / 7%);
+  border-radius: 50%;
+}
+
+.band > * {
+  position: relative;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.head h1 {
+  margin: 0;
+  font-size: var(--fs32);
+}
+
+.head p {
+  margin: var(--sp05) 0 0;
+  font-size: var(--fs15);
+  color: var(--c-on-hero-sub);
+}
+
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+}
+
+.go a {
+  display: flex;
+  gap: var(--sp10);
+  align-items: center;
+  padding: var(--sp10) var(--sp20);
+  font-size: var(--fs14);
+  font-weight: 700;
+  color: var(--c-on-hero);
+  text-decoration: none;
+  border: 1px solid rgb(255 255 255 / 50%);
+  border-radius: var(--sp10);
+}
+
+.go .primary {
+  color: var(--c-hero-from);
+  background: var(--c-on-hero);
+}
+
+.go svg {
+  width: 20px;
+  height: 20px;
+}
+
+.basis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp20);
+  margin: var(--sp15) 0 0;
+  font-size: var(--fs13);
+  color: var(--c-on-hero-sub);
+}
+
+.basis a {
+  margin-left: auto;
+  color: var(--c-on-hero);
+}
+
+.notice {
+  margin: 0;
+  padding: var(--sp10) var(--sp20);
+  font-size: var(--fs14);
+  background: var(--c-surface);
+  border-left: 4px solid var(--c-ink-5);
+  border-radius: var(--sp05);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: var(--sp20);
+}
+
+/* 도넛 옆에 범례 */
+.split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--sp20);
+  align-items: center;
+}
+
+.live {
+  padding: 2px var(--sp10);
+  color: var(--c-on-hero);
+  background: var(--c-ink-1);
+  border-radius: var(--sp15);
+}
+
+.real,
+.fake {
+  display: inline-block;
+  width: 18px;
+  height: 10px;
+  margin-left: var(--sp05);
+  background: linear-gradient(var(--c-ink-5), var(--c-series-1));
+  border-radius: 3px;
+}
+
+.fake {
+  background: repeating-linear-gradient(135deg, var(--c-series-1) 0 2px, var(--c-surface) 2px 5px);
+}
+
+.start {
+  padding: var(--sp10) var(--sp20);
+  font-size: var(--fs14);
+  font-weight: 700;
+  color: var(--c-on-hero);
+  text-decoration: none;
+  background: var(--c-ink-1);
+  border-radius: var(--sp10);
+}
+
+.legend,
+.costs {
+  display: grid;
+  gap: var(--sp05) var(--sp20);
+  margin: var(--sp15) 0 0;
+  font-size: var(--fs14);
+}
+
+.legend div,
+.costs div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.legend dt,
+.costs dt {
+  display: flex;
+  gap: var(--sp10);
+  align-items: center;
+}
+
+.legend dd,
+.costs dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.legend i,
+.hold {
+  width: 14px;
+  height: 14px;
+  background: var(--tile);
+  border-radius: 4px;
+}
+
+.hold {
+  background: var(--c-series-4);
+}
+
+.k-ok {
+  --tile: var(--c-ink-3);
+}
+
+.legend .k-part {
+  background: repeating-linear-gradient(135deg, var(--c-ink-3) 0 3px, var(--c-surface) 3px 6px);
+}
+
+.k-fail {
+  --tile: var(--c-ink-2);
+}
+
+.k-cancel {
+  --tile: var(--c-series-other);
+}
+
+.k-active {
+  --tile: var(--c-series-1);
+}
+
+.costs {
+  padding-bottom: var(--sp15);
+  border-bottom: 1px solid var(--c-line);
+}
+
+.budgets {
+  display: grid;
+  gap: var(--sp10);
+  margin: var(--sp15) 0 0;
+  padding: 0;
+  font-size: var(--fs13);
+  list-style: none;
+}
+
+.budgets li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px var(--sp10);
+}
+
+.budgets li > span:nth-child(2) {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.budgets small {
+  color: var(--c-text-sub);
+}
+
+.guess {
+  display: block;
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.band > [role="status"] {
+  margin: var(--sp15) 0 0;
+}
+
+.table {
+  margin-top: var(--sp10);
+  font-size: var(--fs13);
+}
+
+.table summary {
+  cursor: pointer;
+}
+
+.people,
+.quality {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people li {
+  padding: var(--sp15);
+  background: var(--c-surface-alt);
+  border-top: 4px solid var(--c);
+  border-radius: var(--sp10);
+}
+
+.people svg {
+  padding: 6px;
+  width: 38px;
+  height: 38px;
+  color: var(--c-on-hero);
+  background: var(--ink);
+  border-radius: 50%;
+}
+
+.people h3 {
+  margin: var(--sp10) 0 var(--sp05);
+  font-size: var(--fs15);
+}
+
+.people p {
+  margin: 0;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.quality div {
+  padding: var(--sp15);
+  background: var(--c-surface-alt);
+  border-radius: var(--sp10);
+}
+
+.quality dt {
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.quality dd {
+  margin: 0;
+  font-size: var(--fs21);
+  font-weight: 700;
+}
+
+@media (min-width: 1200px) {
+  .grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 767px) {
+  .band {
+    padding: var(--sp20) var(--sp15);
+  }
+
+  .basis a {
+    margin-left: 0;
+  }
+
+  .people {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp10);
+  }
+
+  .quality {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp10);
+  }
+
+  .people li {
+    display: grid;
+    grid-template-columns: 38px 1fr;
+    column-gap: var(--sp15);
+    border-top: 0;
+    border-left: 4px solid var(--c);
+  }
+
+  .people svg {
+    grid-row: 1 / 3;
+  }
+
+  .people h3 {
+    margin: 0 0 3px;
+  }
+}

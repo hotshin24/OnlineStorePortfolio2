@@ -1,0 +1,160 @@
+.donut {
+  display: block;
+  width: 100%;
+  max-width: 210px;
+  margin: 0 auto;
+}
+
+.ring,
+.ringBack {
+  fill: none;
+  stroke-width: 20;
+}
+
+.ringBack {
+  stroke: var(--c-surface-alt);
+}
+
+.ok {
+  stroke: var(--c-ink-3);
+}
+
+.part {
+  stroke: url("#ct-part");
+}
+
+.partBack {
+  fill: var(--c-surface);
+}
+
+.partFront {
+  fill: var(--c-ink-3);
+}
+
+.fail {
+  stroke: var(--c-ink-2);
+}
+
+.cancel {
+  stroke: var(--c-series-other);
+}
+
+.active {
+  stroke: var(--c-series-1);
+}
+
+.donutNum,
+.gaugeNum {
+  font-size: var(--fs28);
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--c-text);
+}
+
+.donutSub {
+  font-size: var(--fs12);
+  text-anchor: middle;
+  fill: var(--c-text-sub);
+}
+
+.gauge {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  margin: 0 auto;
+}
+
+.gaugeBack,
+.gaugeHold,
+.gaugeUsed {
+  fill: none;
+  stroke-width: 16;
+}
+
+.gaugeBack {
+  stroke: var(--c-surface-alt);
+}
+
+.gaugeHold {
+  stroke: var(--c-series-4);
+}
+
+.gaugeUsed {
+  stroke: url("#ct-gauge");
+}
+
+.from {
+  stop-color: var(--c-ink-5);
+}
+
+.to {
+  stop-color: var(--c-series-1);
+}
+
+.meter {
+  display: block;
+  overflow: hidden;
+  height: 10px;
+  background: var(--c-surface-alt);
+  border-radius: var(--sp05);
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--c-ink-5), var(--c-series-1));
+  border-radius: inherit;
+}
+
+.trend {
+  display: block;
+  width: 100%;
+}
+
+.grid {
+  stroke: var(--c-line);
+}
+
+.axis,
+.value,
+.today {
+  font-size: var(--fs12);
+  fill: var(--c-text-sub);
+}
+
+.value,
+.today {
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--c-text);
+}
+
+.fakeBack {
+  fill: var(--c-surface);
+}
+
+.fakeFront {
+  fill: var(--c-series-1);
+  opacity: 0.55;
+}
+
+.hit {
+  fill: transparent;
+}
+
+.hot {
+  fill: var(--c-surface-alt);
+}
+
+.counting {
+  fill: none;
+  stroke: var(--c-ink-5);
+  stroke-dasharray: 4 3;
+}
+
+.tip {
+  min-height: 20px;
+  margin: 0;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}

@@ -25,6 +25,7 @@ export type OpsToday = {
   calls: { modelCallCnt: number; retryCnt: number; failedCallCnt: number; inputTokens: number; outputTokens: number; maxPermitWaitMs: number | null };
   limitUsd: number; settledUsd: number; reservedUsd: number; remainingUsd: number;
 };
+// DB의 값이 비면 서버의 답에 그 칸이 아예 없을 수 있다(null이 아니라 undefined). 그래서 이 화면들은 == null로 견준다
 export type OpsAi = {
   respondedAt: string; enabled: boolean;
   engine: { running: number; runningMax: number; modelCalls: number; modelCallsMax: number; dbAccesses: number; dbAccessesMax: number };

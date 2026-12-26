@@ -15,9 +15,9 @@ export function HBarChart({ title, bars, format }: { title: string; bars: HBar[]
           <li key={b.label}>
             <span className={styles.hName} title={b.label}>{b.label}</span>
             <span className={styles.hTrack}>
-              <span className={styles.hBar} style={{ width: `${(Math.max(0, b.value) / max) * 80}%`, background: b.other ? "var(--c-series-other)" : "var(--c-series-1)" }} />
-              <span className={styles.hValue}>{format(b.value)}{b.note ? ` · ${b.note}` : ""}</span>
+              <span className={styles.hBar} style={{ width: `${(Math.max(0, b.value) / max) * 100}%`, background: b.other ? "var(--c-series-other)" : "var(--c-series-1)" }} data-value={b.value} />
             </span>
+            <span className={styles.hValue}>{format(b.value)}{b.note ? ` · ${b.note}` : ""}</span>
           </li>
         ))}
       </ul>

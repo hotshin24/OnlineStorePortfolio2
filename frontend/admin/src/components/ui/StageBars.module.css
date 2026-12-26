@@ -1,0 +1,63 @@
+/* 단계 막대: 번호와 이름, 건수, 가장 많은 단계에 견준 막대 */
+.stages {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stages li > * {
+  display: grid;
+  gap: var(--sp05);
+  padding: var(--sp10);
+  color: var(--c-text);
+  text-decoration: none;
+  border-radius: var(--sp10);
+}
+
+.stages a:hover {
+  background: var(--c-surface-alt);
+}
+
+.name {
+  display: flex;
+  gap: var(--sp10);
+  align-items: center;
+  font-size: var(--fs15);
+}
+
+.name i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: var(--fs12);
+  font-style: normal;
+  color: var(--c-on-hero);
+  background: var(--c-ink-1);
+  border-radius: 50%;
+}
+
+.name b {
+  margin-left: auto;
+  font-size: var(--fs18);
+}
+
+.track {
+  height: 14px;
+  background: var(--c-surface-alt);
+  border-radius: 4px;
+}
+
+.track span {
+  display: block;
+  height: 100%;
+  background: var(--c-series-1);
+  border-radius: 0 4px 4px 0;
+}
+
+.stages small {
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}

@@ -85,6 +85,11 @@ class AiHttpTest {
             assertThat(call(root, get(u + "?from=2026-12-01&to=2026-12-06")).status()).as(u).isEqualTo(200);
             assertThat(call(root, get(u + "?from=2026-12-07&to=2026-12-01")).status()).as(u).isEqualTo(400);
         }
+        assertThat(call(ich, get("/api/admin/ai/services")).status()).isEqualTo(403);
+        JsonNode services = call(root, get("/api/admin/ai/services")).body();
+        assertThat(services.path("services")).hasSize(15);
+        assertThat(services.path("modelMode").asString()).isEqualTo("FAKE");
+        assertThat(services.toString()).as("지시문과 키는 없다").doesNotContain("instruction", "Key", "apiKey");
         JsonNode agents = call(root, get("/api/admin/ai/agents")).body();
         assertThat(agents).hasSize(8);
         assertThat(agents.get(0).path("examples").size()).isPositive();

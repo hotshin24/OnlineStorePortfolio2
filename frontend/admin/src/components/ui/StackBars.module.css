@@ -1,0 +1,77 @@
+/* 누적 가로 막대: 이름과 합계, 막대, 부분마다의 값 */
+.bars {
+  display: grid;
+  gap: var(--sp25);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05);
+  align-items: baseline;
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs15);
+  font-weight: 700;
+}
+
+.head a,
+.parts a {
+  color: var(--c-ink-1);
+}
+
+.head small {
+  font-size: var(--fs12);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.head b {
+  margin-left: auto;
+  font-size: var(--fs18);
+}
+
+.track {
+  display: flex;
+  gap: 2px;
+  height: 26px;
+  background: var(--c-surface-alt);
+  border-radius: 4px;
+}
+
+.track span {
+  min-width: 3px;
+}
+
+.track span:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp20);
+  margin: var(--sp10) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs13);
+}
+
+.parts li {
+  display: flex;
+  gap: var(--sp05);
+  align-items: center;
+}
+
+.parts i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.none {
+  margin: 0;
+  color: var(--c-text-sub);
+}

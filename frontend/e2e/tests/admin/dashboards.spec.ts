@@ -44,13 +44,14 @@ test("애널리틱스: 기간 고르기 7·14·30일은 주소 ?days=", async ({
   await expect(page.getByRole("region", { name: /고객 비교/ })).toContainText("첫 구매자");
 });
 
-test("통계 대시보드: 순매출 추이 탭 4개", async ({ page }) => {
+test("통계 대시보드(경영 통계): 기간 고르기는 주소 ?weeks=, 나머지는 더 보기에", async ({ page }) => {
   await page.goto("/dashboards/stats");
-  await expect(page.getByRole("tab", { name: "일별" })).toHaveAttribute("aria-selected", "true", { timeout: 30_000 });
-  await page.getByRole("tab", { name: "결제 수단별" }).click();
-  await expect(page.getByRole("tabpanel")).toBeVisible();
-  await page.getByRole("tab", { name: "월별" }).click();
-  await expect(page.getByRole("tabpanel")).toContainText("최근 12개월");
+  await expect(page.getByRole("button", { name: "4주", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+  await page.getByRole("button", { name: "1주", exact: true }).click();
+  await expect(page).toHaveURL(/\?weeks=1$/);
+  await expect(page.getByRole("list", { name: "1주 매출 요약" })).toContainText(/원/, { timeout: 30_000 });
+  await page.getByText(/^더 보기: 최근 12주/).click();
+  await expect(page.getByRole("region", { name: "최근 12개월" })).toBeVisible();
 });
 
 test("회원 대시보드: 최근 가입 회원은 열람 사유를 고르면 이름 가린 값으로", async ({ page }) => {

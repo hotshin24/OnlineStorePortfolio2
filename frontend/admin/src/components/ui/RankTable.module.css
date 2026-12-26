@@ -23,3 +23,14 @@ div.full {
   border-radius: 3px;
   background: var(--c-series-1);
 }
+
+/* 순위 표의 링크 (브라우저 기본 파랑이던 것) */
+.rank a {
+  color: var(--c-ink-1);
+}
+
+@media (max-width: 767px) {
+  .barCol {
+    display: none;
+  }
+}
