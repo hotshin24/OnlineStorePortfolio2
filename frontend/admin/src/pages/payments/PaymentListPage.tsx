@@ -9,7 +9,7 @@ import { useColumnWidths } from "../../lib/useColumnWidths";
 import { useSearchForm } from "../../lib/useSearchForm";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import { errorText } from "../../lib/errors";
-import { fetchPayments, PAYMENT_KEYS } from "../../lib/payments";
+import { fetchPayments, paymentEnvironmentName, PAYMENT_KEYS } from "../../lib/payments";
 import { daysAgo, num, shortDateTime } from "../../lib/format";
 import { label, MANUAL_CHECK_REASON, PAYMENT_FAILURE_REASON, PAYMENT_METHOD, PAYMENT_PURPOSE, PAYMENT_STATUS, PAYMENT_DISPLAY_STATUS, PG } from "../../config/codes";
 import { PaymentTabs } from "./PaymentTabs";
@@ -20,7 +20,7 @@ import styles from "../../components/ui/Page.module.css";
 
 // 관리자 03 결제 목록 (설계 관리자_결제_화면.pdf 1쪽 ①~⑩, 구현 IM-560~IM-562). 엑셀 다운로드(⑨)는 개인정보 다운로드 작업 때.
 const COLUMNS: [string, number | null][] = [
-  ["결제번호", 180], ["주문번호", 150], ["차수", 60], ["용도", 80], ["수단 / PG", 130], ["요청", 100], ["승인", 100], ["취소 누계", 100],
+  ["결제번호", 180], ["주문번호", 150], ["차수", 60], ["용도", 80], ["수단 / PG / 환경", 180], ["요청", 100], ["승인", 100], ["취소 누계", 100],
   ["표시 상태", 110], ["승인 일시", 110], ["표시", null],
 ];
 const NUM_COLS = [2, 5, 6, 7];
@@ -163,6 +163,7 @@ export function PaymentListPage() {
                     <td>{label(PAYMENT_PURPOSE, p.PAYMENT_PURPOSE_CD)}</td>
                     <td>
                       {label(PAYMENT_METHOD, p.PAYMENT_METHOD_CD)} / {label(PG, p.PG_CD)}
+                      <div className={styles.muted}>{paymentEnvironmentName(p.PG_ENVIRONMENT_CD)}</div>
                     </td>
                     <td className={table.num}>{num(p.REQUEST_AMT)}</td>
                     <td className={table.num}>{p.PAYMENT_STATUS_CD === "APPROVED" ? num(p.APPROVED_AMT) : "-"}</td>
