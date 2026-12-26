@@ -209,7 +209,12 @@ public class RefundRequestService {
     /** 반품 환불 계산. refundAmt = 상품 몫 − 뺀 면제 배송비 + 돌려주는 처음 배송비. 뒤의 둘은 이 결제의 승인 금액과 이미 걸린 환불 합계 */
     public record WithdrawalQuote(long productRefundAmt, long waivedDeliveryFeeDeductedAmt, long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt,
                                   /* 고객이 부담하는 반품 배송비 (CL-217 A) */ long returnShippingFeeDeductedAmt, /* 함께 되돌리는 적립금. 차감은 결제 금액에서만 한다 */ PointShare points,
-                                  /* 이미 써 버려 거두지 못한 구매 적립. 환불에서 뺀 금액 */ long pointShortageDeductedAmt, int qty) {}
+                                  /* 이미 써 버려 거두지 못한 구매 적립. 환불에서 뺀 금액 */ long pointShortageDeductedAmt, int qty, long freebieUnreturnedDeductedAmt) {
+        public WithdrawalQuote(long productRefundAmt, long waivedDeliveryFeeDeductedAmt, long deliveryFeeRefundedAmt, long refundAmt, long paidAmt, long alreadyRefundedAmt,
+                               long returnShippingFeeDeductedAmt, PointShare points, long pointShortageDeductedAmt, int qty) {
+            this(productRefundAmt, waivedDeliveryFeeDeductedAmt, deliveryFeeRefundedAmt, refundAmt, paidAmt, alreadyRefundedAmt, returnShippingFeeDeductedAmt, points, pointShortageDeductedAmt, qty, 0);
+        }
+    }
 
     /**
      * 고객 철회 반품 환불 (주문 OC-371 A, 구현 IM-392 A). 금액 = 상품 결제 분담액 × 반품 수량 ÷ 주문 수량(버림), 이번 반품으로 주문 상품이 모두 끝나면

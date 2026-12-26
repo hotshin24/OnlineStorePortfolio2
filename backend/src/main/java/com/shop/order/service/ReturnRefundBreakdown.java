@@ -39,7 +39,14 @@ public class ReturnRefundBreakdown {
      * consistent = 뺀 금액과 돌려준 금액이 그 주문의 배송비 규칙으로 설명된다
      */
     public record Line(long orderItemId, int seq, int qty, LocalDateTime confirmedAt, long productRefundAmt, long waivedDeliveryFeeDeductedAmt,
-                       long waivedDeliveryFeeReturnedAmt, long deliveryFeeRefundedAmt, long refundAmt, Long refundRequestId, boolean consistent, long returnShippingFeeDeductedAmt, long pointShortageDeductedAmt) {}
+                       long waivedDeliveryFeeReturnedAmt, long deliveryFeeRefundedAmt, long refundAmt, Long refundRequestId, boolean consistent, long returnShippingFeeDeductedAmt, long pointShortageDeductedAmt, long freebieUnreturnedDeductedAmt) {
+        public Line(long orderItemId, int seq, int qty, LocalDateTime confirmedAt, long productRefundAmt, long waivedDeliveryFeeDeductedAmt,
+                    long waivedDeliveryFeeReturnedAmt, long deliveryFeeRefundedAmt, long refundAmt, Long refundRequestId, boolean consistent,
+                    long returnShippingFeeDeductedAmt, long pointShortageDeductedAmt) {
+            this(orderItemId, seq, qty, confirmedAt, productRefundAmt, waivedDeliveryFeeDeductedAmt, waivedDeliveryFeeReturnedAmt,
+                 deliveryFeeRefundedAmt, refundAmt, refundRequestId, consistent, returnShippingFeeDeductedAmt, pointShortageDeductedAmt, 0);
+        }
+    }
 
     /**
      * 이번 환불을 만들기 직전의 상태. productRefundedAmt = 이 주문 상품에서 이미 돌려준 상품 값(배송비는 뺌).
@@ -78,7 +85,7 @@ public class ReturnRefundBreakdown {
         boolean marked = deducts + fees > 0;
         return out.stream().map(l -> marked && l.waivedDeliveryFeeDeductedAmt() + l.deliveryFeeRefundedAmt() == 0 ? l
                 : new Line(l.orderItemId(), l.seq(), l.qty(), l.confirmedAt(), l.productRefundAmt(), l.waivedDeliveryFeeDeductedAmt(), l.waivedDeliveryFeeReturnedAmt(), l.deliveryFeeRefundedAmt(), l.refundAmt(),
-                        l.refundRequestId(), false, l.returnShippingFeeDeductedAmt(), l.pointShortageDeductedAmt())).toList();
+                        l.refundRequestId(), false, l.returnShippingFeeDeductedAmt(), l.pointShortageDeductedAmt(), l.freebieUnreturnedDeductedAmt())).toList();
     }
 
     private static boolean near(long a, long b) { return Math.abs(a - b) < ROUNDING; }
@@ -122,7 +129,7 @@ public class ReturnRefundBreakdown {
         long returned = canceledItem != null || waivable && deducted > 0 && fees >= deducted ? deducted : 0;
         long extra = fees + items.stream().mapToLong(i -> Math.max(0, i.excess())).sum();
         List<Line> out = returned == 0 ? raw : raw.stream().map(l -> l.waivedDeliveryFeeDeductedAmt() == 0 ? l : new Line(l.orderItemId(), l.seq(), l.qty(), l.confirmedAt(), l.productRefundAmt(),
-                l.waivedDeliveryFeeDeductedAmt(), l.waivedDeliveryFeeDeductedAmt(), l.deliveryFeeRefundedAmt(), l.refundAmt(), l.refundRequestId(), l.consistent(), l.returnShippingFeeDeductedAmt(), l.pointShortageDeductedAmt())).toList();
+                l.waivedDeliveryFeeDeductedAmt(), l.waivedDeliveryFeeDeductedAmt(), l.deliveryFeeRefundedAmt(), l.refundAmt(), l.refundRequestId(), l.consistent(), l.returnShippingFeeDeductedAmt(), l.pointShortageDeductedAmt(), l.freebieUnreturnedDeductedAmt())).toList();
         return new Calc(out, others, waivable, deducted, returned, canceledItem, extra, net, items.stream().mapToLong(i -> num(i.row().get("CANCELED_QTY"))).sum());
     }
 
@@ -170,11 +177,13 @@ public class ReturnRefundBreakdown {
             String own = "WITHDRAW:" + i.id() + ":";
             long returnFee = lost ? 0 : r == null ? num(mapper.findReturnFee(own + num(ret.get("SEQ")))) : num(r.get("RETURN_FEE"));
             long shortage = lost ? 0 : num(mapper.findPointShortage(own + num(ret.get("SEQ"))));
-            long deducted = Math.max(0, gross - returnFee - shortage - refund), fee = Math.max(0, refund - gross + returnFee + shortage);
-            boolean ok = (deducted == 0 || waivable && deducted == Math.min(base, gross)) && returnFee + shortage <= gross
+            String giftKey = lost ? r == null ? null : (String) r.get("REFUND_REQUEST_KEY_VAL") : own + num(ret.get("SEQ"));
+            long gift = giftKey == null ? 0 : num(mapper.findFreebieDeduction(giftKey));
+            long deducted = Math.max(0, gross - returnFee - shortage - gift - refund), fee = Math.max(0, refund - gross + returnFee + shortage + gift);
+            boolean ok = (deducted == 0 || waivable && deducted == Math.min(base, gross)) && returnFee + shortage + gift <= gross
                     && (fee == 0 || fee == net || waivable && (fee == waived || fee == net + waived));
             out.add(new Line(i.id(), (int) num(ret.get("SEQ")), n, when, gross, deducted, 0, fee, refund,
-                    r == null ? null : num(r.get("REFUND_REQUEST_ID")), ok, returnFee, shortage));
+                    r == null ? null : num(r.get("REFUND_REQUEST_ID")), ok, returnFee, shortage, gift));
         }
         return out;
     }

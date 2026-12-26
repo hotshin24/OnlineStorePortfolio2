@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.freebie.FreebieAwardMapper">
+    <select id="findOpen" resultType="com.shop.promotion.domain.PromotionRows$Policy">
+        SELECT p.*, r.FREEBIE_ITEM_ID, r.SUBSTITUTE_FREEBIE_ITEM_ID, r.FREEBIE_QTY,
+               r.NEW_MEMBER_JOIN_DAY_CNT, r.FIRST_PURCHASE_ONLY_YN, r.REJOIN_RESTRICTION_APPLIED_YN, r.EMPLOYEE_EXCLUDED_YN,
+               r.BUDGET_AMT, r.BUDGET_EXHAUSTED_AT
+        FROM PRM_DISCOUNT_POLICY p JOIN PRM_DISCOUNT_POLICY_RULE r USING (DISCOUNT_POLICY_ID)
+        WHERE p.DISCOUNT_POLICY_TYPE_CD = 'FREEBIE' AND p.USE_YN = 'Y' AND p.DELETED_AT IS NULL
+          AND p.POLICY_START_AT &lt;= #{now} AND p.POLICY_END_AT &gt; #{now}
+          AND (p.APPROVAL_REQUIRED_YN = 'N' OR p.APPROVAL_STATUS_CD = 'APPROVED')
+        ORDER BY p.DISCOUNT_POLICY_ID
+    </select>
+    <select id="stockIds" resultType="long">
+        SELECT s.FREEBIE_STOCK_ID FROM INV_FREEBIE_STOCK s JOIN SCM_WAREHOUSE w USING (WAREHOUSE_ID)
+        WHERE s.FREEBIE_ITEM_ID IN <foreach collection="itemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+          AND w.WAREHOUSE_ROLE_CD = 'FULFILLMENT' AND w.CUSTOMER_SHIPMENT_YN = 'Y' AND w.USE_YN = 'Y' AND w.DELETED_AT IS NULL
+        ORDER BY s.FREEBIE_STOCK_ID
+    </select>
+    <insert id="save">
+        INSERT INTO ORD_ORDER_SUPPLEMENT (ORDER_ID, FREEBIE_ITEM_ID, FREEBIE_STOCK_ID, FREEBIE_QTY, FREEBIE_UNIT_VALUE_AMT,
+             PROMOTION_ID, FREEBIE_RESERVATION_STATUS_CD, FREEBIE_RESERVATION_CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderId}, #{freebieItemId}, #{freebieStockId}, #{freebieQty}, #{freebieUnitValueAmt}, #{promotionId}, 'RESERVED', #{at},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        ON DUPLICATE KEY UPDATE FREEBIE_ITEM_ID = VALUES(FREEBIE_ITEM_ID), FREEBIE_STOCK_ID = VALUES(FREEBIE_STOCK_ID),
+             FREEBIE_QTY = VALUES(FREEBIE_QTY), FREEBIE_UNIT_VALUE_AMT = VALUES(FREEBIE_UNIT_VALUE_AMT), PROMOTION_ID = VALUES(PROMOTION_ID),
+             FREEBIE_RESERVATION_STATUS_CD = VALUES(FREEBIE_RESERVATION_STATUS_CD), FREEBIE_RESERVATION_CHANGED_AT = VALUES(FREEBIE_RESERVATION_CHANGED_AT),
+             UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+    </insert>
+</mapper>

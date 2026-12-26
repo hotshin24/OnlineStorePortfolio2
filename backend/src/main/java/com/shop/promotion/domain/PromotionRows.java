@@ -52,6 +52,8 @@ public final class PromotionRows {
         public int issuedQty;
         public Integer perMemberIssueLimitQty;
         public String perMemberLimitPeriodCd;
+        public Long freebieItemId, substituteFreebieItemId;
+        public Integer freebieQty;
         public Long budgetAmt;
         public Long budgetExhaustionBaseAmt;
         public LocalDateTime budgetExhaustedAt;

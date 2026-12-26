@@ -1,0 +1,50 @@
+정책그룹	키	미확인까닭	선언 또는 기준파일 근거
+CLAIM_POLICY	CLAIM_APPROVAL_DUE_BUSINESS_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V220__phase2_policy_values.sql:53
+CLAIM_POLICY	CLAIM_PAYMENT_WAIT_LIMIT_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V220__phase2_policy_values.sql:54
+CLAIM_POLICY	COURIER_LOSS_AUTO_REFUND_MAX_AMT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V334__clm_loss_refund_values.sql:13
+CLAIM_POLICY	COURIER_LOSS_REFUND_DUE_BUSINESS_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V334__clm_loss_refund_values.sql:10
+CLAIM_POLICY	COURIER_LOSS_REPEAT_HOLD_COUNT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V334__clm_loss_refund_values.sql:12
+CLAIM_POLICY	COURIER_LOSS_REPEAT_PERIOD_MONTHS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V334__clm_loss_refund_values.sql:11
+DELIVERY_POLICY	PICKUP_COUNT_DUE_BUSINESS_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:22
+DELIVERY_POLICY	REMOTE_AREA_RECHECK_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:23
+INQUIRY_POLICY	GUEST_PRIVACY_ALTERNATIVE_YN	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V302__clm_guest_privacy_alternative_seed.sql:10
+INQUIRY_POLICY	PRIVACY_OBJECTION_WAIT_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V302__clm_guest_privacy_alternative_seed.sql:8
+INQUIRY_POLICY	PRIVACY_RESULT_VIEW_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V302__clm_guest_privacy_alternative_seed.sql:9
+MEMBER_POLICY	EMPLOYEE_TAX_FREE_LIMIT_AMT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:12
+MEMBER_POLICY	EMPLOYEE_TAX_FREE_RATE	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:11
+MEMBER_POLICY	PROFILE_IMAGE_APPEAL_DUE_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:16
+MEMBER_POLICY	PROFILE_IMAGE_REJECTED_RETENTION_PERIOD	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:18
+MEMBER_POLICY	PROFILE_IMAGE_REVIEW_DUE_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:17
+MEMBER_POLICY	RETURN_ABUSE_MIN_ITEM_COUNT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:15
+MEMBER_POLICY	RETURN_ABUSE_PERIOD_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:14
+PAYMENT_POLICY	TAX_INVOICE_INQUIRY_HOURS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:32
+PROMOTION_POLICY	BUDGET_AGGREGATION_INTERVAL	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V67__prm_mbr_system_values.sql:13
+PROMOTION_POLICY	COUPON_PACK_CATCH_UP_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:38
+PROMOTION_POLICY	DISCOUNT_STAT_CHANGE_RETENTION_PERIOD	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:39
+PROMOTION_POLICY	GRADE_EXCLUSION_DISCOUNT_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V67__prm_mbr_system_values.sql:12
+PROMOTION_POLICY	GRADE_EXCLUSION_RELEASE_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V67__prm_mbr_system_values.sql:11
+PROMOTION_POLICY	STAT_CLOSE_MONTHS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V212__prm_stat_aggregate.sql:9
+PROMOTION_POLICY	STAT_RECALCULATION_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V212__prm_stat_aggregate.sql:8
+REVIEW_POLICY	REVIEW_AGGREGATE_INTERVAL	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V92__prm_review_seed.sql:17
+REVIEW_POLICY	REVIEW_VIDEO_MAX_CNT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V92__prm_review_seed.sql:15
+SETTLEMENT_POLICY	EMPLOYEE_DISCOUNT_VAT_YN	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:49
+SETTLEMENT_POLICY	ESCROW_PAYOUT_DUE_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:45
+SETTLEMENT_POLICY	FREE_SUPPLY_VAT_YN	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:50
+SETTLEMENT_POLICY	LEDGER_RETENTION_PERIOD	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:53
+SETTLEMENT_POLICY	LOCAL_INCOME_TAX_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:52
+SETTLEMENT_POLICY	NOTIFICATION_COUNT_DIFF_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:46
+SETTLEMENT_POLICY	OTHER_POINT_TAXABLE_YN	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:48
+SETTLEMENT_POLICY	PG_FEE_ON_PAYOUT_MONTH_YN	SettlementRules.java:20~25에서 기동 때 JournalPolicy 기준 파일을 읽음; DB 정책값을 읽는 경로가 아님	db/migration/V314__scm_settlement_account_seed.sql:12
+SETTLEMENT_POLICY	RECONCILIATION_RETENTION_PERIOD	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:54
+SETTLEMENT_POLICY	RETURN_REVENUE_ON_REFUND_YN	SettlementRules.java:20~25에서 기동 때 JournalPolicy 기준 파일을 읽음; DB 정책값을 읽는 경로가 아님	db/migration/V325__scm_settlement_refund_policy_seed.sql:8
+SETTLEMENT_POLICY	VAT_ROUND_HALF_UP_YN	SettlementRules.java:20~25에서 기동 때 JournalPolicy 기준 파일을 읽음; DB 정책값을 읽는 경로가 아님	db/migration/V314__scm_settlement_account_seed.sql:11
+SETTLEMENT_POLICY	WITHHOLDING_INCOME_TAX_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:51
+SOURCING_POLICY	LEADTIME_DIFF_ALERT_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:57
+SOURCING_POLICY	STANDARD_CUSTOMS_DUTY_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:56
+SOURCING_POLICY	STANDARD_FREIGHT_COST_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:55
+SOURCING_POLICY	SUPPLIER_CONTACT_RETENTION	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V142__scm_sourcing_check_seed.sql:9
+SYSTEM_POLICY	VERIFICATION_ATTEMPT_LIMIT_GUEST_ORDER_PASSWORD	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V220__phase2_policy_values.sql:49
+SYSTEM_POLICY	VERIFICATION_VALID_PERIOD_GUEST_ORDER_PASSWORD	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V220__phase2_policy_values.sql:46
+WAREHOUSE_POLICY	EMPTY_LOCATION_STOCK_RETENTION_PERIOD	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V313__scm_shelf_seed.sql:15
+WAREHOUSE_POLICY	PACK_WEIGHT_TOLERANCE_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V313__scm_shelf_seed.sql:14
+WAREHOUSE_POLICY	RECEIPT_ACCEPTABLE_DEFECT_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V313__scm_shelf_seed.sql:13

@@ -38,6 +38,8 @@ public interface ReconMapper {
 
     /** ② 판매 상품 현재고 × (예약, 할당): 현재고 칸과 같은 상태 확보의 남은 수량 합계 */
     List<ReconDiff> commitmentDiffs();
+    List<ReconDiff> freebieDiffs();
+    StockExceptionView lockCheckingFreebie(@Param("typeCd") String typeCd, @Param("freebieStockId") long freebieStockId, @Param("bucketCd") String bucketCd);
 
     /** ③ 대상 창고 이동 입고 예정: 확보 수량과 입고 대기 확보의 남은 수량 합계 */
     List<ReconDiff> inboundPlanDiffs(@Param("dt") LocalDate dt);

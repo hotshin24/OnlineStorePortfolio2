@@ -28,5 +28,6 @@ public interface ReturnRefundMapper {
 
     long findReturnFee(@org.apache.ibatis.annotations.Param("refundKey") String refundKey);
 
+    Long findFreebieDeduction(@org.apache.ibatis.annotations.Param("refundKey") String refundKey);
     Long findPointShortage(@org.apache.ibatis.annotations.Param("refundKey") String refundKey);
 }

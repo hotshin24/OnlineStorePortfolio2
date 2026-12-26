@@ -34,6 +34,7 @@ import java.util.*;
  */
 @Service
 public class DispatchVoidService {
+    @org.springframework.beans.factory.annotation.Autowired private com.shop.freebie.FreebieFulfillmentService freebies;
 
     /** 무효 결과. workCanceledRequestIds = 창고 작업까지 취소해 출고 대기로 돌아간 요청 */
     public record VoidResult(long shipmentId, String shipmentStatusCd, List<Long> voidedWaybillIds, List<Long> workCanceledRequestIds) {}
@@ -117,9 +118,12 @@ public class DispatchVoidService {
 
         // 재고: 실물은 정상으로 돌아오고 같은 주문에 다시 할당 (IM-825 A). 재고 행보다 회원 행을 먼저 (뒤의 출고 취소 안내, 구현 IM-971 A)
         work.lockMembersBeforeStock(byOrder);
-        stock.reverse(shipmentId, lines.stream().map(l -> new ReverseLine(l.shipmentWaybillId, l.shipmentRequestId, l.shipmentRequestItemId, l.packedQty,
+        stock.reverse(shipmentId, lines.stream().filter(l -> l.freebieOrderId == null).map(l -> new ReverseLine(l.shipmentWaybillId, l.shipmentRequestId, l.shipmentRequestItemId, l.packedQty,
                 WarehouseWorkService.ledgerReason(l.shipmentRequestReasonCd), l.stockCommitmentId)).toList(), desc, now);
 
+        var giftLines = lines.stream().filter(l -> l.freebieOrderId != null).collect(java.util.stream.Collectors.groupingBy(l -> l.freebieOrderId));
+        giftLines.entrySet().stream().sorted(java.util.Comparator.comparingLong(e -> freebies.stockId(e.getKey())))
+            .forEach(e -> freebies.reverse(e.getKey(), shipmentId, e.getValue().stream().mapToInt(l -> l.packedQty).sum(), now));
         // 요청 상품: 출고 수량을 먼저 줄인 뒤 담은 수량 (출고 ≤ 담은 수량)
         Map<Long, Integer> qtyByItem = new TreeMap<>();
         for (ShipmentLine l : lines) qtyByItem.merge(l.shipmentRequestItemId, l.packedQty, Integer::sum);
@@ -221,7 +225,7 @@ public class DispatchVoidService {
     private void correctOrders(Map<Long, OrderShipmentOrder> byOrder, List<ShipmentLine> lines, String desc, LocalDateTime now) {
         Map<Long, Map<Long, LocalDateTime>> first = new TreeMap<>();
         for (ShipmentLine l : lines)
-            if ("ORDER".equals(l.shipmentRequestReasonCd))
+            if ("ORDER".equals(l.shipmentRequestReasonCd) && l.orderItemId != null)
                 first.computeIfAbsent(l.orderId, k -> new TreeMap<>()).put(l.orderItemId, mapper.findFirstShippedAt(l.orderItemId));
         first.forEach((orderId, m) -> orders.correctShippedAt(byOrder.get(orderId), orders.lockItems(orderId), m, desc, now));
     }
