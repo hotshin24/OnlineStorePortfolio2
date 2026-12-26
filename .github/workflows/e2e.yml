@@ -18,7 +18,7 @@ jobs:
       - run: npx tsc --noEmit -p . || true
         working-directory: frontend/e2e
       - env: { E2E_OUTPUT_DIR: "${{ github.workspace }}/frontend/e2e" }
-        run: bash frontend/e2e/scripts/run.sh -c films.config.ts ${{ inputs.args }}
+        run: bash frontend/e2e/scripts/run.sh -c films.config.ts -g ship
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: films, retention-days: 7, path: frontend/e2e/test-results }

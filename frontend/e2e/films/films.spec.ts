@@ -165,3 +165,22 @@ test("rules: 정상, 결함, 미검증", async ({ browser, admin }) => {
   await p.mouse.wheel(0, -4000); await beat(p, 1500); await f.shot(""); await f.close();
 });
 void choose;
+
+// 어제 들어온 주문(알림이 전달되어 출고할 수 있음)을 내보내는 두 가지. 얼마나 걸리는지 잰다
+for (const all of [true, false]) test(all ? "ship4: 네 단계를 모두" : "ship1: 포장까지 해 둔 것을 출발만", async ({ browser, admin }) => {
+  const c = await Film.open(browser, all ? "ship4_shop" : "ship1_shop", { baseURL: CUSTOMER }), m = await newMember(c.page.request), sku = await buyableSku(c.page.request);
+  const no = await placeOrder(c.page.request, m, sku.skuId, true, 1);
+  await admin.issueContract(no); const req = await admin.requestIdOf(no);
+  const f = await Film.open(browser, all ? "ship4" : "ship1", { baseURL: ADMIN, admin: true }), p = f.page;
+  const step = (n: string) => p.getByRole("region", { name: "출고 작업" }).getByRole("button", { name: n, exact: true }), way = p.getByRole("region", { name: "출고·운송장" });
+  const ok = async (t: string, b: string) => { const d = dialog(p, t); await expect(d).toBeVisible(); await beat(p, 700); await tap(d.getByRole("button", { name: b, exact: true })); await expect(d).toBeHidden(); };
+  const pack = async (show: boolean) => { const hit = async (l: ReturnType<Page["locator"]>) => show ? tap(l) : l.click();
+    await hit(step("작업 지시")); await ok("작업 지시", "작업 지시"); if (show) f.mark("작업 지시"); await hit(step("출고 생성·첫 박스"));
+    const b = dialog(p, "출고 생성 · 첫 박스 송장 발번"); await choose(b.getByRole("combobox", { name: "박스 크기 (실제 쓴 박스)" }), "MEDIUM"); await ok("출고 생성 · 첫 박스 송장 발번", "출고 생성 · 송장 발번"); if (show) f.mark("송장");
+    await hit(way.getByRole("button", { name: "포장 확인" })); await ok("포장 확인", "포장 확인"); if (show) f.mark("포장"); };
+  await p.goto(`/shipments/${req}`); await expect(p.getByRole("heading", { level: 1 })).toContainText("출고 대기");
+  if (!all) { await pack(false); await p.reload(); await expect(step("출발 확정")).toBeVisible(); }
+  f.mark("시작"); await beat(p, 2000); if (all) await pack(true);
+  await tap(step("출발 확정")); await ok("출발 확정", "출발 확정"); await expect(p.getByRole("heading", { level: 1 })).toContainText("출고 완료"); f.mark("출고 완료"); await beat(p, 2500); await f.shot(""); await f.close();
+  await c.page.goto(`/account/orders/${no}`); await expect(c.page.getByText(/tracking|On its way|Shipped/i).first()).toBeVisible(); c.mark("고객 화면"); await beat(c.page, 2500); await c.shot(""); await c.close();
+});
