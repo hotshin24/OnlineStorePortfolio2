@@ -69,6 +69,7 @@ test("창고 이동: 재고 상세에서 등록 → 출발 → 도착 검수 →
   await page.goto(`/stock-transfers?skuNo=${st.SKU_NO}`);
   await page.locator("main table tbody a").first().click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("출발 전");
+  const transferId = new URL(page.url()).pathname.split("/").at(-1)!;
   await page.getByRole("button", { name: "출발", exact: true }).click();
   await ok(page, "출발", "출발 확정");
   await page.getByRole("button", { name: "도착 검수" }).click();
@@ -81,6 +82,13 @@ test("창고 이동: 재고 상세에서 등록 → 출발 → 도착 검수 →
   await c.getByRole("textbox").last().fill("예정 수량 모두 받음").catch(() => undefined);
   await ok(page, "접수 종료", "접수 종료");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("완료");
+  // 근거: inv_content.py 창고 이동(IC-438 B), C34-003 1항 — 이동 1개 출발·양품 입고는 이동별 수량과 원장에 남는다.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("완료");
+  const read = await admin.call<{ transfer: { TRANSFER_SHIPPED_QTY: number; RECEIVED_QTY: number; INSPECTED_NORMAL_QTY: number }; ledgers: { NORMAL_DELTA_QTY: number }[] }>("GET", `/api/admin/stock-transfers/${transferId}`);
+  expect(read.transfer).toMatchObject({ TRANSFER_SHIPPED_QTY: 1, RECEIVED_QTY: 1, INSPECTED_NORMAL_QTY: 1 });
+  expect(read.ledgers.some(x => Number(x.NORMAL_DELTA_QTY) === -1)).toBe(true);
+  expect(read.ledgers.some(x => Number(x.NORMAL_DELTA_QTY) === 1)).toBe(true);
 });
 
 test("세트 풀기 → 되묶기: 처리 목록에 두 줄", async ({ page }) => {
@@ -135,7 +143,7 @@ test("기초 재고 입력 → 목록 → 정정", async ({ page, admin, browser
   await ok(page, "정정", "정정");
 });
 
-test("재고 등급 기준: 목록·상세, Chromium에서만 예약 취소 → 새 버전 발행", async ({ page, browserName }) => {
+test("재고 등급 기준: 목록·상세, Chromium에서만 예약 취소 → 새 버전 발행", async ({ page, browserName, admin }) => {
   await page.goto("/stocks/grade-standards");
   await page.locator("main table tbody tr").first().click();
   await expect(page.getByRole("region", { name: "상세" }).or(page.getByLabel("상세"))).toBeVisible();
@@ -155,7 +163,20 @@ test("재고 등급 기준: 목록·상세, Chromium에서만 예약 취소 → 
   await d.getByLabel("적용 시작일 (오늘 이후)").fill(kst(20));
   await choose(d.getByRole("combobox", { name: "개정 사유" }), { index: 1 });
   await pickOption(d.getByRole("combobox", { name: /요청 관리자/ }), /wh\./);   // 등급 기준 작성 권한은 물류 역할
+  const issued = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/admin/stock-grade-standards");
   await ok(page, "등급 없음 새 버전 발행", "발행");
+  // 근거: inv_content.py IC-315 A·IC-420 A — 미래 적용 버전은 예정 상태로 저장되며 입력한 기본값을 보존한다.
+  const response = await issued;
+  expect(response.ok()).toBe(true);
+  const result = await response.json() as { gradeStandardId: number };
+  const submitted = response.request().postDataJSON() as Record<string, unknown>;
+  const saved = await admin.call<Record<string, unknown>>("GET", `/api/admin/stock-grade-standards/${result.gradeStandardId}`);
+  expect(saved.versionStatus).toBe("SCHEDULED");
+  expect(saved.applyStartDt).toBe(kst(20));
+  for (const key of ["safetyQty", "reorderQty", "storageSafetyQty", "storageReorderQty"])
+    expect(saved[key], key).toBe(submitted[key]);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "상세" })).toContainText(kst(20));
 });
 
 test("불량 전환 2장 → 원장 정정 1장 → 불량 해제 1장", async ({ page, admin, browserName }) => {

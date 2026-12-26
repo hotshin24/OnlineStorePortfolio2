@@ -2,7 +2,14 @@ import { test, expect, choose } from "../../lib/adminFixtures";
 
 test("재고 월 마감: 실제 연월 찾기 → 가마감 취소 → 서버 상태 확인", async ({ page, admin }) => {
   test.setTimeout(90_000);
-  await admin.runJob("INV_CLOSING");
+  // 근거: C34-005 3항 — 당일 중복은 성공이 아니며 정식 재실행 후 완료 결과를 재조회한다.
+  type Run = { batchRunId: number; batchRunStatusCd: string };
+  const readRuns = async () => (await admin.call<{ items: Run[] }>("GET", "/api/admin/batch-runs?jobCd=INV_CLOSING&page=1&size=100")).items;
+  const previous = (await readRuns()).sort((a, b) => b.batchRunId - a.batchRunId)[0];
+  if (previous) await admin.call("POST", `/api/admin/batch-runs/${previous.batchRunId}/rerun`, {});
+  else await admin.call("POST", "/api/admin/batch-jobs/INV_CLOSING/runs", {});
+  await expect.poll(async () => (await readRuns()).filter(x => x.batchRunId > (previous?.batchRunId ?? 0))
+    .sort((a, b) => b.batchRunId - a.batchRunId)[0]?.batchRunStatusCd, { timeout: 30_000 }).toBe("SUCCEEDED");
   const months = await admin.call<{ closingYm: string; monthlyClosingStatusCd: string }[]>("GET", "/api/admin/stock-closings");
   const current = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7).replace("-", "");
   const ordered = [...months].sort((a, b) => a.closingYm.localeCompare(b.closingYm));

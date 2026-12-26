@@ -31,20 +31,34 @@ test("할인 한도: MD 요청 → 다른 관리자 승인 → 재조회, 원래
   const path = `/api/admin/styles/${style.STYLE_ID}/discount-limit`;
   type Limit = { limitRt: number | null; endAt: string | null; effectiveRt: number; history: { id: number; statusCd: string }[] };
   const md = await mdAdmin(), plan = await planAdmin();
+  const before = await admin.call<Limit>("GET", path);
+  let requestedId: number | undefined;
   try {
-    const before = await admin.call<Limit>("GET", path);
     const rt = Math.min(100, before.effectiveRt + 1);
     expect(rt).toBeGreaterThan(before.effectiveRt);
     const pending = await md.call<{ id: number; statusCd: string }>("POST", path, { limitRt: rt, endAt: null, reasonCd: "SEASON_OFF", reasonCn: "한도 실서버 시험", seenLimitRt: before.limitRt, seenEndAt: before.endAt });
+    requestedId = pending.id;
     expect(pending.statusCd).toBe("PENDING");
     expect((await admin.call<Limit>("GET", path)).effectiveRt).toBe(before.effectiveRt);
     await plan.call("POST", `/api/admin/discount-limit-changes/${pending.id}/approve`, { comment: "분리 승인 시험" });
     expect((await admin.call<Limit>("GET", path)).effectiveRt).toBe(rt);
     await page.goto(`/products/styles/${style.STYLE_ID}`);
     await expect(page.locator("main")).toContainText("한도 실서버 시험");
-    const current = await admin.call<Limit>("GET", path);
-    await md.call("POST", path, { limitRt: before.limitRt, endAt: before.endAt, reasonCd: "INPUT_CORRECTION", reasonCn: "시험 전 한도 복원", seenLimitRt: current.limitRt, seenEndAt: current.endAt });
-    expect((await admin.call<Limit>("GET", path)).effectiveRt).toBe(before.effectiveRt);
-    await page.reload(); await expect(page.locator("main")).toContainText("시험 전 한도 복원");
-  } finally { await md.close(); await plan.close(); }
+  } finally {
+    try {
+      // 근거: C34-005 1항 — 가격 결재 권한자로 복원하며, 본문 실패에도 원래 값을 재조회한다.
+      const snapshot = await admin.call<Limit>("GET", path);
+      if (requestedId !== undefined && snapshot.history.some(x => x.id === requestedId && x.statusCd === "PENDING")) {
+        await md.call("POST", `/api/admin/discount-limit-changes/${requestedId}/revoke`, {});
+      }
+      const current = await admin.call<Limit>("GET", path);
+      if (current.limitRt !== before.limitRt || current.endAt !== before.endAt) {
+        await plan.call("POST", path, { limitRt: before.limitRt, endAt: before.endAt, reasonCd: "INPUT_CORRECTION", reasonCn: "시험 전 한도 복원", seenLimitRt: current.limitRt, seenEndAt: current.endAt });
+      }
+      const restored = await admin.call<Limit>("GET", path);
+      expect(restored.limitRt).toBe(before.limitRt);
+      expect(restored.endAt).toBe(before.endAt);
+      expect(restored.effectiveRt).toBe(before.effectiveRt);
+    } finally { await md.close(); await plan.close(); }
+  }
 });

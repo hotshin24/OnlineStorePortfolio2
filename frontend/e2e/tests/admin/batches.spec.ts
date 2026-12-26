@@ -80,6 +80,13 @@ test("알림 템플릿: 새 버전 → 검수 요청 (chromium은 김하늘 버�
     await t.getByRole("button", { name: "사용 시작" }).click();
     await ok(page, /v2 사용 시작$/, "사용 시작");
     await expect(page.getByRole("region", { name: "상세" }).getByRole("heading", { level: 2 }).first()).toContainText("사용 중");
+    // 근거: ntf_content.py 템플릿 버전·검수, C34-003 1항 — 승인·사용 시작은 저장한 템플릿에 남는다.
+    await page.reload();
+    await expect(page.getByRole("region", { name: "상세" }).getByRole("heading", { level: 2 }).first()).toContainText("사용 중");
+    const templates = await admin.call<{ notificationTemplateId: number; templateApprovalStatusCd: string; useStartAt: string | null }[]>("GET", "/api/admin/notification-templates");
+    const saved = templates.find(x => x.notificationTemplateId === demo!.notificationTemplateId);
+    expect(saved?.templateApprovalStatusCd).toBe("APPROVED");
+    expect(saved?.useStartAt).toEqual(expect.any(String));
     return;
   }
   await page.goto("/notifications/templates");
@@ -94,5 +101,7 @@ test("알림 템플릿: 새 버전 → 검수 요청 (chromium은 김하늘 버�
   await ok(page, /새 버전/, "만들기");
   await card(page, "문구").getByRole("button", { name: "검수 요청" }).click();
   await ok(page, /검수 요청$/, "검수 요청");
+  // 근거: ntf_content.py 템플릿 버전·검수 — 작성자는 검수 요청 후에도 스스로 승인할 수 없다.
+  await page.reload();
   await expect(card(page, "문구")).toContainText("내가 쓴 버전이라 승인·반려할 수 없습니다");
 });

@@ -1,5 +1,5 @@
 import { test, expect } from "../../lib/fixtures";
-import { H, login, newMember } from "../../lib/member";
+import { H, newMember } from "../../lib/member";
 import { accountMenu, ready, submitLogin, verifyIdentity } from "../../lib/ui";
 
 // 고객 06 로그인·가입, 09 계정 찾기 (IM-842 C: 쪽과 처리 모두)
@@ -53,11 +53,14 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
   await ready(page);
   await submitLogin(page, m.email, "Wrong9999!");
   await expect(page.getByText("The email address or password is incorrect.", { exact: false })).toBeVisible();
+  const loggedIn = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/login"));
   await submitLogin(page, m.email, m.password);
   const signOut = page.getByRole("button", { name: "Sign out" }).first();
   await expect(signOut).toBeAttached();
   // 근거: 회원 정책 content.py(1-B, 2-A) — 이메일 로그인은 준비한 회원을 가리킨다.
-  const token = await login(page.request, m.email, m.password);
+  const response = await loggedIn;
+  expect(response.ok()).toBe(true);
+  const token = (await response.json()).accessToken as string;
   const me = await page.request.get("/api/members/me", { headers: { ...H, Authorization: `Bearer ${token}` } });
   expect(me.ok()).toBe(true);
   expect((await me.json()).memberNo).toBe(m.memberNo);

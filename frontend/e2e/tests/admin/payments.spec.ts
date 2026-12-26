@@ -24,7 +24,17 @@ test("결제 목록 → 상세: 주문번호로 찾고, 같은 주문의 결제 
 
 test("환불 요청: 고객이 출고 전 취소하면 목록에 생기고 상세에 결제 취소 행", async ({ page, shop }) => {
   const no = await shop.order();
+  const headers = { "X-Sales-Channel": "PC", Authorization: `Bearer ${shop.member.token}` };
+  const read = async () => {
+    const response = await shop.customer.get(`/api/members/orders/${no}`, { headers });
+    expect(response.ok()).toBe(true);
+    return response.json() as Promise<{ paymentAmt: number; refunds: { refundAmt: number }[] }>;
+  };
+  const paid = (await read()).paymentAmt;
+  expect(paid).toBeGreaterThan(0);
   await cancelOrder(shop.customer, shop.member, no);
+  // 근거: ord_content.py OC-370 A, pay_content.py 환불 — 출고 전 전량 취소는 실결제액 전액의 환불 요청을 남긴다.
+  await expect.poll(async () => (await read()).refunds.reduce((n, x) => n + x.refundAmt, 0)).toBe(paid);
   await page.goto("/refund-requests");
   await page.getByRole("textbox", { name: "주문번호" }).fill(no);
   await page.getByRole("button", { name: "검색" }).click();
@@ -35,6 +45,8 @@ test("환불 요청: 고객이 출고 전 취소하면 목록에 생기고 상�
     await row.getByRole("link", { name: /^#\d+$/ }).click();
     await expect(page).toHaveURL(/\/refund-requests\/\d+/, { timeout: 2000 });
   }).toPass({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 2, name: "결제 취소 행" })).toBeVisible();
+  await page.reload();
   await expect(page.getByRole("heading", { level: 2, name: "결제 취소 행" })).toBeVisible();
   await expect(page.getByRole("region", { name: "요청·근거" })).toContainText(`CANCEL:`);   // 고객 취소 키 CANCEL:{주문 ID}:{결제 ID}
 });

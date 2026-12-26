@@ -90,7 +90,7 @@ test("주문 상세: 배송 완료된 상품 구매 확정과 운송장", async 
   const order = await detail.json();
   expect(order.items).toHaveLength(1);
   expect(order.items[0].orderItemStatusCd).toBe("PURCHASE_CONFIRMED");
-  expect(order.items[0].purchaseConfirmedAt).not.toBeNull();
+  expect(order.items[0].purchaseConfirmedAt).toEqual(expect.any(String));
   expect(order.items[0].purchaseConfirmationMethodCd).toBe("CUSTOMER");
 });
 

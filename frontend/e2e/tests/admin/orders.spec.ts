@@ -98,8 +98,16 @@ test("고객 청약철회 반품 확인: 배송 완료 상품을 반품, 환불 
 });
 
 test("공급 기한 탭: 요약 3칸과 막힌 이유 거르기", async ({ page }) => {
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/orders/supply-deadlines" && r.request().method() === "GET");
   await page.goto("/orders/supply-deadlines");
   await expect(page.getByRole("region", { name: "공급 기한 요약" })).toContainText("기한 지남");
+  const api = await response;
+  expect(api.ok()).toBe(true);
+  const data = await api.json() as { overdueCnt: number; dueTodayCnt: number; upcomingCnt: number };
+  // 근거: C34-003 4항 — 공급 기한 요약 세 칸은 같은 API의 기한별 건수와 일치한다.
+  const summary = page.getByRole("region", { name: "공급 기한 요약" });
+  for (const [label, value] of [["기한 지남", data.overdueCnt], ["오늘 기한", data.dueTodayCnt], ["다음 영업일 (재고 입고 대기)", data.upcomingCnt]] as const)
+    await expect(summary.getByRole("listitem").filter({ hasText: label }).locator("strong")).toHaveText(value.toLocaleString("ko-KR"));
   const filters = page.getByRole("group", { name: "막힌 이유로 거르기" });
   await expect(filters.getByRole("button", { name: /^전체/ })).toHaveAttribute("aria-pressed", "true");
   // 건수가 있는 막힌 이유 하나로 거름 (건수 0인 이유는 막혀 있음)

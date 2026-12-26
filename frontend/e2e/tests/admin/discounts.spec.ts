@@ -127,9 +127,15 @@ test("캠페인: 등록 → 할인 묶기 → 빼기 → 확정 → 취소", asy
   await dialog(page, "할인 묶기").getByRole("button", { name: "묶기", exact: true }).click();
   await expect(detail.getByText(policyName)).toBeVisible();
   await expect(detail.getByText("1,000,000원").first()).toBeVisible();
+  // 근거: prm_content.py 캠페인, C34-003 1항 — 묶인 정책과 예산을 다시 읽어 확인한다.
+  await page.reload();
+  await expect(detail.getByText(policyName)).toBeVisible();
+  await expect(detail.getByText("1,000,000원").first()).toBeVisible();
   await shot(page, "캠페인");
   await detail.getByRole("button", { name: `${policyName} 빼기` }).click();
   await dialog(page, "캠페인에서 빼기").getByRole("button", { name: "빼기", exact: true }).click();
+  await expect(detail.getByText(policyName)).toHaveCount(0);
+  await page.reload();
   await expect(detail.getByText(policyName)).toHaveCount(0);
   await detail.getByRole("button", { name: "확정", exact: true }).click();
   await dialog(page, "캠페인 확정").getByRole("button", { name: "확정", exact: true }).click();
@@ -138,6 +144,10 @@ test("캠페인: 등록 → 할인 묶기 → 빼기 → 확정 → 취소", asy
   await dialog(page, "캠페인 취소").getByRole("textbox", { name: /^까닭/ }).fill("화면 시험");
   await dialog(page, "캠페인 취소").getByRole("button", { name: "취소하기", exact: true }).click();
   await expect(page.getByText("취소했습니다.", { exact: true })).toBeVisible();
+  const campaignNo = new URL(page.url()).searchParams.get("no");
+  expect(campaignNo).toBeTruthy();
+  const canceled = await admin.call<{ campaign: { campaignStatusCd: string } }>("GET", `/api/admin/campaigns/${campaignNo}`);
+  expect(canceled.campaign.campaignStatusCd).toBe("CANCELED");
 });
 
 test("쿠폰팩: 등록한 사람은 구성을 확인하지 못하고 다른 관리자가 확인한 뒤에만 켜진다", async ({ page, browser, baseURL, admin }) => {
@@ -188,7 +198,7 @@ test("쿠폰팩: 등록한 사람은 구성을 확인하지 못하고 다른 관
   expect(started.pack.useYn).toBe("Y");
   expect(started.items).toHaveLength(1);
   expect(started.items[0].discountPolicyNo).toBe(no);
-  expect(started.items[0].verifiedAt).not.toBeNull();
+  expect(started.items[0].verifiedAt).toEqual(expect.any(String));
   await page.reload();
   await expect(detail.getByRole("button", { name: "사용 중지", exact: true })).toBeVisible();
   await shot(page, "쿠폰팩");
