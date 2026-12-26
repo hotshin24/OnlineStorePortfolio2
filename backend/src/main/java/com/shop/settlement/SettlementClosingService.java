@@ -62,6 +62,7 @@ public class SettlementClosingService {
         LocalDate next = ym.plusMonths(1).atDay(1);
         if (LocalDate.now(clock).isBefore(next)) throw state("그 달이 끝난 뒤에 가마감할 수 있습니다.");
         if (before != null && "OPEN".equals(before.settlementClosingStatusCd)) throw state("앞 달(" + before.closingYm + ")을 먼저 가마감하세요.");
+        if (all.stream().anyMatch(x -> x.closingYm.compareTo(m.closingYm) > 0 && !"OPEN".equals(x.settlementClosingStatusCd))) throw state("뒤의 달부터 열어야 합니다.");
         UnbookedRefund u = mapper.findUnbookedMissingRefunds(m.closingYm, next);
         if (u.cnt > 0) throw state("받지 못한 상품을 환불했는데 매출에서 빼지 않은 주문 상품이 " + u.cnt + "건, " + String.format("%,d", u.amt) + "원 있습니다. 이 환불을 적는 방법이 정해진 뒤에 가마감할 수 있습니다.");
         Reopening request = mapper.lockReopening(m.settlementClosingId);
