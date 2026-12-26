@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.shop.freebie.FreebieFulfillmentMapper">
+    <select id="giftPacked" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri WHERE ri.FREEBIE_ORDER_ID = #{orderId}
+            AND ri.REQUEST_QTY > ri.SHIPPED_QTY + ri.CANCELED_QTY + ri.OUT_OF_STOCK_QTY AND ri.PACKED_TOTAL_QTY > 0)
+    </select>
     <select id="giftWorkStarted" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST r JOIN DLV_SHIPMENT_REQUEST_ITEM ri USING (SHIPMENT_REQUEST_ID)
             WHERE ri.FREEBIE_ORDER_ID = #{orderId} AND ri.REQUEST_QTY > ri.SHIPPED_QTY + ri.CANCELED_QTY + ri.OUT_OF_STOCK_QTY
@@ -20,13 +24,17 @@
         SELECT r.SHIPMENT_REQUEST_ID, r.ROW_VER + 1, 'STATUS_CHANGED', r.SHIPMENT_REQUEST_STATUS_CD,
             'CANCELED', 'ORDER_CANCELED', #{now}, 0, 0, #{w.createdByTypeCd}, #{w.createdBy}, #{w.createdAt}
         FROM DLV_SHIPMENT_REQUEST r WHERE r.ORDER_ID = #{orderId} AND r.SHIPMENT_REQUEST_REASON_CD = 'FREEBIE_FOLLOW_UP'
-            AND r.SHIPMENT_REQUEST_STATUS_CD IN ('READY', 'WAITING_STOCK')
+            AND r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED')
+            AND NOT EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri WHERE ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+                AND (ri.SHIPPED_QTY > 0 OR ri.REQUEST_QTY > ri.SHIPPED_QTY + ri.CANCELED_QTY + ri.OUT_OF_STOCK_QTY))
     </insert>
     <update id="cancelGiftRequests">
         UPDATE DLV_SHIPMENT_REQUEST r SET r.SHIPMENT_REQUEST_STATUS_CD = 'CANCELED', r.STATUS_CHANGED_AT = #{now}, r.CANCELED_AT = #{now},
             r.SHIPMENT_REQUEST_CANCEL_REASON_CD = 'ORDER_CANCELED', r.ROW_VER = r.ROW_VER + 1,
             r.UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, r.UPDATED_BY = #{w.updatedBy}, r.UPDATED_AT = #{w.updatedAt}
-        WHERE r.ORDER_ID = #{orderId} AND r.SHIPMENT_REQUEST_REASON_CD = 'FREEBIE_FOLLOW_UP' AND r.SHIPMENT_REQUEST_STATUS_CD IN ('READY', 'WAITING_STOCK')
+        WHERE r.ORDER_ID = #{orderId} AND r.SHIPMENT_REQUEST_REASON_CD = 'FREEBIE_FOLLOW_UP' AND r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('SHIPPED', 'CANCELED')
+            AND NOT EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri WHERE ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+                AND (ri.SHIPPED_QTY > 0 OR ri.REQUEST_QTY > ri.SHIPPED_QTY + ri.CANCELED_QTY + ri.OUT_OF_STOCK_QTY))
     </update>
     <select id="manualPackRequired" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_REQUEST_ITEM ri USING (SHIPMENT_REQUEST_ITEM_ID)

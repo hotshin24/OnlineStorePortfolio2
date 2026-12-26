@@ -97,6 +97,8 @@ public class RevenueService {
         Map<Long, Item> items = mapper.findItems(orderId).stream().collect(Collectors.toMap(i -> i.orderItemId, i -> i));
         Book book = new Book(o, mapper.findLines(orderId), items, notice);
         LocalDateTime start = first.atDay(1).atStartOfDay();
+        if (mapper.hasUndetailedRefund(orderId, start))
+            throw new UnclearException("판매 후 환불 상세가 없거나 금액 표현 승인을 기다리는 환불이 있음: 주문 " + orderId);
         for (Event e : events(orderId, items, book, start)) {
             Item it = items.get(e.orderItemId);
             if (it == null) throw new UnclearException("주문 상품이 없음: " + e.orderItemId);
@@ -350,7 +352,7 @@ public class RevenueService {
     /** 돌려준 처음 배송비. 되돌릴 배송비 줄에서 기본, 도서산간 순으로 뺀다 */
     private void refundFee(Book b, Event e, long amt) {
         long left = amt;
-        for (Line f : b.liveFees()) {
+        for (Line f : b.refundableFees()) {
             long take = Math.min(left, b.feeLeft(f));
             if (take > 0) fee(b, "FEE_REFUND:" + f.revenueLedgerId + ":" + e.detail.refundRequestId, "DELIVERY_FEE", f.feeTypeCd, -take, e, f, e.detail);
             left -= Math.max(take, 0);
@@ -488,7 +490,12 @@ public class RevenueService {
 
         /** 되돌리지 않은 첫 배송비 줄. 환불로 줄어든 배송비는 살아 있는 것으로 본다. 다시 넣지 않기 위해서다 */
         List<Line> liveFees() {
-            return lines.stream().filter(l -> "DELIVERY_FEE".equals(l.revenueEventCd) && l.originalRevenueLedgerId == null && !"WAIVED_REBILL".equals(l.feeTypeCd))
+            return refundableFees().stream().filter(l -> !"WAIVED_REBILL".equals(l.feeTypeCd)).toList();
+        }
+
+        /** 환불은 무료배송 조건이 깨져 다시 받은 배송비도 원래 행을 가리켜 되돌린다 (배송비-3 A). */
+        List<Line> refundableFees() {
+            return lines.stream().filter(l -> "DELIVERY_FEE".equals(l.revenueEventCd) && l.originalRevenueLedgerId == null)
                     .filter(l -> lines.stream().noneMatch(r -> r.ledgerKeyVal.startsWith("REVERSE_FEE:" + l.revenueLedgerId + ":"))).toList();
         }
 

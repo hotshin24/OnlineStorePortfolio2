@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.payment.mapper.PostSaleRefundDetailMapper">
+    <select id="findBasis" resultType="com.shop.payment.service.PostSaleRefundDetails$Basis">
+        SELECT i.ORDER_ID, i.UNIT_PRICE_AMT, i.ORDER_QTY, d.CANCELED_QTY + d.RETURNED_QTY ENDED_QTY,
+               d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT + d.ITEM_CART_COUPON_DISCOUNT_AMT COUPON_AMT,
+               d.ITEM_PROMOTION_DISCOUNT_AMT + d.ITEM_PAYMENT_METHOD_DISCOUNT_AMT
+                   + d.ITEM_GRADE_DISCOUNT_AMT + d.ITEM_EMPLOYEE_DISCOUNT_AMT OTHER_AMT
+          FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+         WHERE i.ORDER_ITEM_ID = #{itemId}
+    </select>
+    <select id="findClaim" resultType="com.shop.payment.service.PostSaleRefundDetails$ClaimBasis">
+        SELECT COALESCE(CONFIRMED_REASON_CD, CUSTOMER_REASON_CD) REASON_CD, INSPECTED_BY_ADMIN_USER_ID ADMIN_ID
+          FROM CLM_CLAIM_ITEM WHERE CLAIM_ITEM_ID = #{claimId} AND ORDER_ITEM_ID = #{itemId}
+    </select>
+    <select id="exists" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM CLM_POST_SALE_REFUND_DETAIL WHERE REFUND_PROCESS_KEY_VAL = #{key})
+    </select>
+    <select id="remoteFee" resultType="long">
+        SELECT COALESCE(SUM(CAST(JSON_UNQUOTE(JSON_EXTRACT(STATUS_CHANGE_DETAIL_DESC, '$.remoteFee')) AS SIGNED)), 0)
+          FROM CLM_CLAIM_STATUS_HIST
+         WHERE STATUS_CHANGE_REASON_CD = 'REFUND_REQUESTED' AND JSON_VALID(STATUS_CHANGE_DETAIL_DESC)
+           AND JSON_UNQUOTE(JSON_EXTRACT(STATUS_CHANGE_DETAIL_DESC, '$.refund')) = #{key}
+    </select>
+    <insert id="insert">
+        INSERT INTO CLM_POST_SALE_REFUND_DETAIL
+            (REFUND_PROCESS_KEY_VAL, CORRECTION_SN, REFUND_PROCESS_TYPE_CD, ORDER_ITEM_ID, CLAIM_ITEM_ID,
+             RETURN_SN, SOURCE_SHIPMENT_WAYBILL_ID, SOURCE_SHIPMENT_REQUEST_ITEM_ID, REFUNDED_QTY,
+             GROSS_SALES_AMT, COUPON_DISCOUNT_AMT, OTHER_DISCOUNT_AMT, POINT_RESTORE_AMT, DEPOSIT_RESTORE_AMT,
+             ROUNDING_DIFF_AMT, ITEM_REFUND_AMT, WAIVED_DELIVERY_FEE_DEDUCTION_AMT, RETURN_DELIVERY_FEE_DEDUCTION_AMT,
+             REMOTE_AREA_FEE_DEDUCTION_AMT, POINT_SHORTAGE_DEDUCTION_AMT, ORIGINAL_DELIVERY_FEE_REFUND_AMT,
+             PAYMENT_REFUND_AMT, REFUND_REQUEST_ID, ARRIVED_DT, REFUND_CONFIRMED_AT, CONFIRMED_BY_ADMIN_USER_ID,
+             CONFIRMED_REASON_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{key}, 0, #{type}, #{orderItemId}, #{claimItemId}, #{seq}, #{waybillId}, #{requestItemId}, #{qty},
+                #{gross}, #{coupon}, #{other}, #{points}, 0, #{rounding}, #{item}, #{waived}, #{returnFee},
+                #{remoteFee}, #{shortage}, #{originalFee}, #{payment}, #{refundId}, #{arrived}, #{confirmed}, #{adminId},
+                #{reason}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+</mapper>
