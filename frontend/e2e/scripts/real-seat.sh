@@ -63,7 +63,7 @@ case "${1:-}" in
     REH=; FIRST=; [ "${2:-}" = --rehearsal ] && REH=1; [ "${2:-}" = --first ] && FIRST=--first
     [ -f "$JAR" ] && [ -f "$HTML" ] && [ -n "$(listen 5199)" ] || bye "준비가 끝나지 않았습니다 (real-seat.sh ready)"
     for p in 8398 8397 5197; do [ -z "$(listen $p)" ] || bye "$p 자리를 다른 프로그램이 쓰고 있습니다"; done
-    rm -f "$L/seat.rehearsal"; if [ -n "$REH" ]; then touch "$L/seat.rehearsal"; export VC_DATA="$L/rehearsal-vc"; mkdir -p "$VC_DATA/out"; printf '유료2-자리 %s 0.10 8 96\n' "$NAME" >"$VC_DATA/PAID_OK"; KIND="연습 · 가짜 업체"
+    rm -f "$L/seat.rehearsal"; if [ -n "$REH" ]; then touch "$L/seat.rehearsal"; export VC_DATA="$L/rehearsal-vc"; mkdir -p "$VC_DATA/out"; printf '유료2-자리 %s 0.10 %s 96\n' "$NAME" "${SEAT_DRY_RUNS:-8}" >"$VC_DATA/PAID_OK"; KIND="연습 · 가짜 업체"
     else
       [ "$SEAT_DB" = shop-ai-seat ] || bye "연습용 DB로는 실제 AI를 켜지 않습니다"
       [ -t 0 ] || bye "이 명령은 사용자가 터미널에서 직접 실행해야 합니다"
