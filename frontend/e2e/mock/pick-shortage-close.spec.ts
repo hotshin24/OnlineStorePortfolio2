@@ -37,6 +37,8 @@ test("못 찾은 결품: 찾아본 곳과 까닭을 적어야 닫고, 두 번 �
   await d.getByLabel(/^확인한 위치/).fill(" A-01-02 , A-01-03,A-01-02, ");
   await expect(save).toBeDisabled();
   await d.getByLabel(/^어떻게 찾아봤고/).fill("두 번 찾아도 없음");
+  // 누른 자리에 창의 [취소]가 놓이면 색이 0.35초 동안 바뀐다. 다 바뀐 뒤의 대비를 잰다
+  await page.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished.catch(() => {}))));
   expect((await new AxeBuilder({ page }).include("dialog").analyze()).violations).toEqual([]);
   await save.dblclick();
   await expect(page.getByRole("status").filter({ hasText: "못 찾은 결품 2장을 닫았습니다. 재고는 바뀌지 않았습니다." })).toBeVisible();
