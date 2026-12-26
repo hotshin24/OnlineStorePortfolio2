@@ -36,7 +36,7 @@ export function ReviewPage() {
               <td>공개 <Cnt n={a.publicCaseCnt} /> · 비공개 <Cnt n={a.hiddenCaseCnt} /></td>
               <td>{pct(a.recallPct)}{a.targetRecallPct !== null && <span className={page.muted}> (목표 {a.targetRecallPct}% 이상)</span>}</td>
               <td>{pct(a.falsePct)}{a.targetFalsePct !== null && <span className={page.muted}> (목표 {a.targetFalsePct}% 이하)</span>}</td>
-              <td>{a.foundBy === "RULE" ? "쓰지 않음" : a.fakeModel === null ? "미검증" : `${a.fakeModel ? "가짜 모델" : "실제 모델"}${a.modelNm ? ` ${a.modelNm}` : ""}`}</td><td>{a.measuredAt ? shortDateTime(a.measuredAt) : "-"}</td>
+              <td>{a.foundBy === "RULE" ? "쓰지 않음" : a.fakeModel === null ? "미검증" : `${a.fakeModel ? "테스트 모델" : "실제 모델"}${a.modelNm ? ` ${a.modelNm}` : ""}`}</td><td>{a.measuredAt ? shortDateTime(a.measuredAt) : "-"}</td>
             </tr>)}
           </ReviewTable>
         </section>

@@ -29,7 +29,7 @@ const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 export function OutfitAnswer({ view: v, start, choices }: { view: AnswerView; start: Outfit | null; choices: ChoiceSet | null }) {
   return (
     <article className={ai.answer} aria-label="AI answer">
-      <span className={ai.badge}>{v.answer.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
+      <span className={ai.badge}>{v.answer.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
       {v.answer.text && <p>{v.answer.text}</p>}
       {start && <OutfitBox view={v} start={start} />}
       {choices && <Choices set={choices} now={[]} off={!v.active} onChoose={(o) => v.ask(o.label, { choice: { runNo: v.turn.run!.runNo, optionNo: o.optionNo } })} />}

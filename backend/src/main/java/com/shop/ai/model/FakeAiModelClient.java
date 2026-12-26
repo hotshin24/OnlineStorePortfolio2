@@ -49,6 +49,6 @@ public class FakeAiModelClient implements AiModelClient {
         requests.add(r);
         Queue<Step> q = steps.get(r.agent());
         Step s = q == null ? null : q.poll();
-        return s != null ? s.reply(r) : new Reply("(가짜 모델의 답)", List.of(), Stop.END, USAGE, "fake", "fake");
+        return s != null ? s.reply(r) : new Reply("(테스트 모델의 답)", List.of(), Stop.END, USAGE, "fake", "fake");
     }
 }

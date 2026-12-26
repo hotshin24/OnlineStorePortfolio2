@@ -6,7 +6,7 @@ import { sql } from "../../lib/l2db";
 import { answer, crossScripts, day, material } from "../../lib/stageData";
 import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
 
-// 발표 시연 (11번): 가격 결재 검토, 운영 회의실, 관제의 나무. 실제 서버와 DB, 가짜 모델. 유료 호출 없음
+// 발표 시연 (11번): 가격 결재 검토, 운영 회의실, 관제의 나무. 실제 서버와 DB, 테스트 모델. 유료 호출 없음
 if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   test.use({ viewport: STAGE, deviceScaleFactor: 1, video: { mode: "on", size: STAGE } });
   test.describe.configure({ mode: "default", timeout: 300_000 });

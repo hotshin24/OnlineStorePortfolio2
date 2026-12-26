@@ -5,7 +5,7 @@ export const ADMIN = `http://127.0.0.1:${process.env.MOCK_PORT_ADMIN ?? 5198}`;
 export const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 type Run = Record<string, unknown> & { status: string };
-/** 가짜 AI 실행: steps를 조회할 때마다 하나씩 돌려주고 마지막 것을 되풀이한다. starts에 접수 요청(키·본문)이 쌓인다 */
+/** 테스트 모델 실행: steps를 조회할 때마다 하나씩 돌려주고 마지막 것을 되풀이한다. starts에 접수 요청(키·본문)이 쌓인다 */
 export async function fakeAi(page: Page, base: "admin" | "members", steps: Run[], onStart?: (n: number, route: Route) => Promise<boolean>) {
   const log = { starts: [] as { key: string; body: Record<string, unknown> }[], gets: 0, cancels: 0 };
   let canceled = false;

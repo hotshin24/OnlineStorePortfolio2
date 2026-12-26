@@ -61,7 +61,7 @@ public class DemoAiModelClient implements AiModelClient {
             return new Reply(JSON.writeValueAsString(Map.of("looks", List.of(Map.of("line", "A", "kind", row.has("word") ? "EVIDENCE" : row.has("item") ? "FILL" : "PRICE")))), List.of(), Stop.END, usage, "demo", "demo");
         }
         if (has(r, "picks")) return new Reply(JSON.writeValueAsString(Map.of("picks", List.of(), "tables", tables.stream().map(t -> Map.of("ref", t.get("ref"), "columns", t.get("columns"), "rows", t.get("rows"))).toList())), List.of(), Stop.END, usage, "demo", "demo");
-        String text = tables.isEmpty() ? "가짜 모델의 답입니다. 보여 줄 자료가 없습니다." : "가짜 모델의 답입니다. 아래 표는 실제로 조회한 자료입니다.";
+        String text = tables.isEmpty() ? "테스트 모델의 답입니다. 보여 줄 자료가 없습니다." : "테스트 모델의 답입니다. 아래 표는 실제로 조회한 자료입니다.";
         return new Reply(JSON.writeValueAsString(Map.of("text", text, "tables", tables)), List.of(), Stop.END, usage, "demo", "demo");
     }
 
@@ -83,6 +83,6 @@ public class DemoAiModelClient implements AiModelClient {
 
     private static Map<String, Object> action(String input) {
         List<String> ids = input.lines().filter(l -> l.startsWith("- ") && l.contains(": ")).map(l -> l.substring(2, l.indexOf(": "))).toList();
-        return Map.of("action", input.startsWith("Step 1 ") || input.startsWith("Step 2 ") ? ids.isEmpty() ? "done" : ids.getFirst() : "done", "reason", "가짜 모델");
+        return Map.of("action", input.startsWith("Step 1 ") || input.startsWith("Step 2 ") ? ids.isEmpty() ? "done" : ids.getFirst() : "done", "reason", "테스트 모델");
     }
 }

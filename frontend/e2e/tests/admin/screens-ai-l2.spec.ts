@@ -6,23 +6,23 @@ import { expect, test } from "../../lib/adminFixtures";
 import { ADMIN, ADMIN_PASSWORD, ADMIN_STATE, BACKEND } from "../../lib/env";
 import { snapshot, sql } from "../../lib/l2db";
 
-// 관리자 AI 화면의 실제 서버 시험 (30번): 진짜 백엔드와 DB, 가짜 모델 (유료 호출 없음). ai-l2.spec.ts가 보는 실행의 흐름은 다시 보지 않는다.
+// 관리자 AI 화면의 실제 서버 시험 (30번): 진짜 백엔드와 DB, 테스트 모델 (유료 호출 없음). ai-l2.spec.ts가 보는 실행의 흐름은 다시 보지 않는다.
 // 화면의 값은 답이 아니라 DB에서 따로 읽은 값과 견준다. 모든 표를 앞뒤로 비교하므로 한 번에 하나: bash scripts/l2.sh test <도우미,…> tests/admin/ai-l2 …
 const ON = (process.env.AI_L2 ?? "").split(",");
 const SCRIPT = process.env.SHOP_AI_FAKE_SCRIPT ?? "";
-const HUMAN = "최종 판단과 승인은 사람이 합니다.", FAKE = "가짜 모델 답 · 시험용";
+const HUMAN = "최종 판단과 승인은 사람이 합니다.", FAKE = "테스트 모델 답 · 시험용";
 const WH_STATE = join(dirname(ADMIN_STATE), "wh.json");
 const digits = (s: string | null | undefined) => Number((s ?? "").replace(/[^0-9.-]/g, ""));
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "''");
 
-/** 가짜 모델의 대본 맨 앞에 한 줄을 둔다. 서버가 부를 때마다 파일을 다시 읽는다. 시험이 끝나면 되돌린다 */
+/** 테스트 모델의 대본 맨 앞에 한 줄을 둔다. 서버가 부를 때마다 파일을 다시 읽는다. 시험이 끝나면 되돌린다 */
 let original: string | undefined;
 function script(agent: string, tools: object[], reply: object | string) {
   const now = readFileSync(SCRIPT, "utf8");   // 한 시험이 여러 줄을 넣으면 쌓인다
   original ??= now;
   writeFileSync(SCRIPT, JSON.stringify([{ agent, tools, reply }, ...JSON.parse(now)]));
 }
-const answer = (o: object) => ({ text: "가짜 모델의 답입니다.", tables: [], links: [], checkPoints: [], drafts: [], sources: [], products: [], ...o });
+const answer = (o: object) => ({ text: "테스트 모델의 답입니다.", tables: [], links: [], checkPoints: [], drafts: [], sources: [], products: [], ...o });
 
 const read = (t: Locator) => t.evaluate((x) => ({ head: [...x.querySelectorAll("thead th")].map((c) => c.textContent ?? ""), rows: [...x.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent ?? "")) }));
 const card = (page: Page, title: string) => page.locator("section", { has: page.getByRole("heading", { name: new RegExp(`^${title}`) }) }).last();
@@ -64,7 +64,7 @@ if (ON.some((x) => ["PRODUCT_DRAFT", "AD_LABEL_REVIEW", "PRICE_REVIEW", "SALES_A
     const all = (await (await root.get(BACKEND + "/api/admin/ai/agent-versions")).json()) as { aiAgentVersionId: number; agentCd: string; status: string; modelVendorCd: string }[];
     for (const cd of ON.filter((x) => x && !["RECORDS", "TEST_RUNS"].includes(x))) {
       const v = all.filter((x) => x.agentCd === cd).sort((a, b) => b.aiAgentVersionId - a.aiAgentVersionId)[0];
-      expect(v?.modelVendorCd, `${cd}: 가짜 모델 설정이 아님`).toBe("FAKE");
+      expect(v?.modelVendorCd, `${cd}: 테스트 모델 설정이 아님`).toBe("FAKE");
       if (v.status !== "IN_USE") expect((await root.post(`${BACKEND}/api/admin/ai/agent-versions/${v.aiAgentVersionId}/start`, { headers: { "X-CSRF-Token": csrf } })).ok()).toBe(true);
     }
     await root.dispose();
@@ -280,7 +280,7 @@ if (["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK
     const all = JSON.parse(readFileSync(SCRIPT, "utf8")) as object[];
     writeFileSync(SCRIPT, JSON.stringify([{ ...all[0], contains }, ...all.slice(1)]));
   };
-  // 가짜 모델은 이번 질문의 글만 견준다. 모으기의 글에만 [부분별 답]이 있고 나누기는 그 나머지다. 대본은 앞의 것이 먼저라 모으기를 나중에 넣는다
+  // 테스트 모델은 이번 질문의 글만 견준다. 모으기의 글에만 [부분별 답]이 있고 나누기는 그 나머지다. 대본은 앞의 것이 먼저라 모으기를 나중에 넣는다
   const plan = (...agents: string[]) => chief("", { parts: agents.map((agent) => ({ agent, question: "맡은 자료를 정리해 주세요." })) });
   const member = (page: Page, name: string) => page.getByRole("listitem", { name, exact: true });
   async function meet(page: Page): Promise<Locator> {

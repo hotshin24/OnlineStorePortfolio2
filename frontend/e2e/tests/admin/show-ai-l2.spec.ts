@@ -7,7 +7,7 @@ import { sql } from "../../lib/l2db";
 import { signedIn } from "../../lib/member";
 import { crossScripts, material } from "../../lib/stageData";
 
-// 브라우저에서 직접 보기 위한 준비 (scripts/show.sh ready). 시험이 아니다. 가짜 모델의 답을 대본에 남겨 두고, 볼 주소와 붙여 넣을 글을 적는다
+// 브라우저에서 직접 보기 위한 준비 (scripts/show.sh ready). 시험이 아니다. 테스트 모델의 답을 대본에 남겨 두고, 볼 주소와 붙여 넣을 글을 적는다
 if ((process.env.AI_L2 ?? "").includes("SHOW"))
   test("띄워 보기 준비", async ({ admin, browser }) => {
     test.setTimeout(240_000);

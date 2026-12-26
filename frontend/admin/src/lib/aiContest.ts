@@ -2,7 +2,7 @@ import { adminCall } from "./api";
 import type { TestStep } from "./aiAdmin";
 
 // AI 쇼핑 대회 (켜기-대회 A, 화면 승인 12-25 12:13). 미리 돌린 결과를 읽기만 한다. 순위와 점수를 만들지 않는다.
-export type ContestHead = { id: string; contestNo: string | null; openedAt: string | null; closedAt: string | null; modelNm: string | null; commit: string | null; environmentNm: string | null; /** 한 명이라도 가짜 모델이면 true */ fake: boolean };
+export type ContestHead = { id: string; contestNo: string | null; openedAt: string | null; closedAt: string | null; modelNm: string | null; commit: string | null; environmentNm: string | null; /** 한 명이라도 테스트 모델이면 true */ fake: boolean };
 export type ContestRow = ContestHead & { customerCnt: number; successCnt: number; costUsd: number | null };
 export type ContestCustomer = {
   personaCd: string; personaNm: string; goalNm: string; keyboardOnly?: boolean; fake?: boolean; modelNm?: string | null;

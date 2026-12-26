@@ -7,7 +7,7 @@ import { ADMIN, ADMIN_PASSWORD, ADMIN_STATE, BACKEND, MD_STATE } from "../../lib
 import { expect, test } from "../../lib/adminFixtures";
 import { snapshot, sql } from "../../lib/l2db";
 
-// AI L2 연결 시험: 실제 백엔드 + 가짜 모델 (비용 0). AI_L2에 적은 에이전트만 등록한다: 백엔드 API가 없는 동안 "건너뜀"이 통과처럼 보이지 않게.
+// AI L2 연결 시험: 실제 백엔드 + 테스트 모델 (비용 0). AI_L2에 적은 에이전트만 등록한다: 백엔드 API가 없는 동안 "건너뜀"이 통과처럼 보이지 않게.
 //   AI_L2=OPERATIONS_ASSISTANT,DAILY_CHECK_EXPLAINER SHOP_AI_MODEL_MODE=FAKE … npx playwright test ai-l2 --project admin-chromium
 // 업무 데이터 전후 비교는 모든 표의 CHECKSUM이라 다른 시험과 함께 돌리지 않는다: --workers=1
 // 사용량·시험 결과 API([임시 계약])가 나오면 AI_L2에 RECORDS를 더한다. 실제 모델로 바뀌면 fake 확인에서 멈춘다 (A1 승인 전 유료 호출 금지).
@@ -52,13 +52,13 @@ async function finish(ctx: APIRequestContext, runNo: string): Promise<Run> {
 
 const ON = (process.env.AI_L2 ?? "").split(",").filter(Boolean);
 if (ON.length) {
-  // 설정 버전은 등록만 되어 있고 최고 관리자가 사용을 시작해야 도우미가 열린다. 가짜 모델 버전이 아니면 시작하지 않는다
+  // 설정 버전은 등록만 되어 있고 최고 관리자가 사용을 시작해야 도우미가 열린다. 테스트 모델 버전이 아니면 시작하지 않는다
   test.beforeAll(async () => {
     const root = await request.newContext({ storageState: ADMIN_STATE });
     const all = (await (await send(root, "GET", "/api/admin/ai/agent-versions")).json()) as { aiAgentVersionId: number; agentCd: string; status: string; modelVendorCd: string }[];
     for (const cd of ON.filter((x) => !["RECORDS", "TEST_RUNS"].includes(x))) {
       const mine = all.filter((v) => v.agentCd === cd).sort((a, b) => b.aiAgentVersionId - a.aiAgentVersionId);
-      expect(mine[0]?.modelVendorCd, `${cd}: 가짜 모델 설정이 아님`).toBe("FAKE");
+      expect(mine[0]?.modelVendorCd, `${cd}: 테스트 모델 설정이 아님`).toBe("FAKE");
       if (mine[0].status !== "IN_USE") expect((await send(root, "POST", `/api/admin/ai/agent-versions/${mine[0].aiAgentVersionId}/start`)).ok()).toBe(true);
     }
     await root.dispose();
@@ -67,7 +67,7 @@ if (ON.length) {
   test.describe.configure({ mode: "default", timeout: 180_000 });   // 차례로 (한 사람은 한 번에 한 실행, AI-83-2 B). 하나가 실패해도 나머지는 돈다
 
   for (const [agentCd, question, context] of AGENTS.filter(([cd]) => ON.includes(cd)))
-    test(`L2 ${agentCd} "${question.slice(0, 12)}…": 가짜 모델로 끝나고 업무 데이터는 그대로`, async () => {
+    test(`L2 ${agentCd} "${question.slice(0, 12)}…": 테스트 모델로 끝나고 업무 데이터는 그대로`, async () => {
       const ctx = await request.newContext({ storageState: ADMIN_STATE });
       const before = snapshot();
       const key = uid(), body = { agentCd, question, context };
@@ -157,7 +157,7 @@ if (ON.length) {
       await page.goto(`${ADMIN}/batches/runs/${id}`);
       await page.getByRole("button", { name: "이 실행 결과를 설명해 주세요." }).click();
       const art = page.getByRole("article", { name: "AI 답" });
-      await expect(art).toContainText("가짜 모델 답 · 시험용", { timeout: 130_000 });
+      await expect(art).toContainText("테스트 모델 답 · 시험용", { timeout: 130_000 });
       await expect.poll(() => answer).toBeTruthy();
       const tables = readAnswer(answer)!.tables;
       expect(tables.length, "표가 없어 값을 비교하지 못함").toBeGreaterThan(0);
@@ -187,7 +187,7 @@ if (ON.length) {
     await page.getByRole("textbox", { name: "질문" }).fill("오늘 처리할 일을 알려 주세요.");
     await page.getByRole("button", { name: "보내기" }).click();
     const art = page.getByRole("article", { name: "AI 답" });
-    await expect(art).toContainText("가짜 모델 답 · 시험용", { timeout: 130_000 });
+    await expect(art).toContainText("테스트 모델 답 · 시험용", { timeout: 130_000 });
     // 화면의 표를 그대로 읽어 SQL로 직접 센 값과 비교 (업무 API를 거치지 않음)
     const tables = await art.getByRole("table").evaluateAll((ts) => ts.map((t) => ({ head: [...t.querySelectorAll("thead th")].map((c) => c.textContent ?? ""), rows: [...t.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent ?? "")) })));
     const todo = tables.find((t) => t.head.includes("할 일"))!, due = tables.find((t) => t.head[0]?.startsWith("주문번호"))!;
@@ -211,7 +211,7 @@ if (ON.length) {
     const calls = sql(`SELECT v.AI_AGENT_CD, COUNT(*), COUNT(m.RETRY_OF_AI_MODEL_CALL_ID), SUM(m.INPUT_TOKEN_CNT+m.CACHE_READ_TOKEN_CNT+m.CACHE_WRITE_TOKEN_CNT), SUM(m.OUTPUT_TOKEN_CNT) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r USING (AI_RUN_ID) JOIN SYS_AI_RUN o ON o.AI_RUN_ID = IF(r.CHILD_SN > 0 AND r.EXPECTED_COST_AMT = 0, r.PARENT_AI_RUN_ID, r.AI_RUN_ID) JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = o.AI_AGENT_VERSION_ID WHERE ${OWN} GROUP BY 1`);
     const runs = sql(`SELECT v.AI_AGENT_CD, COUNT(*), CONCAT_WS(' · ', SUM(o.AI_RUN_STATUS_CD='SUCCEEDED'), SUM(o.AI_RUN_STATUS_CD='PARTIALLY_SUCCEEDED'), SUM(o.AI_RUN_STATUS_CD='FAILED'), SUM(o.AI_RUN_STATUS_CD='CANCELED')) FROM SYS_AI_RUN o JOIN SYS_AI_AGENT_VERSION v USING (AI_AGENT_VERSION_ID) WHERE ${OWN} GROUP BY 1`);
     expect(shown).toEqual(runs.map(([cd, n, by]) => [n, by, ...(calls.find((c) => c[0] === cd)?.slice(1) ?? ["0", "0", "0", "0"])]).sort());
-    await expect(page.getByRole("note")).toContainText("모두 가짜 모델의 기록");
+    await expect(page.getByRole("note")).toContainText("모두 테스트 모델의 기록");
   });
 
   if (ON.includes("SALES_ANALYST")) test("L2 화면 값 = DB 값: 매출 분석 카드의 날짜별 순매출", async ({ page }) => {
@@ -225,7 +225,7 @@ if (ON.length) {
     const card = page.locator("section", { has: page.getByRole("heading", { name: "AI 매출 분석" }) }).last();
     await card.getByRole("button", { name: /이 기간 매출/ }).click();
     const art = page.getByRole("article", { name: "AI 답" });
-    await expect(art).toContainText("가짜 모델 답 · 시험용", { timeout: 130_000 });
+    await expect(art).toContainText("테스트 모델 답 · 시험용", { timeout: 130_000 });
     const tables = await art.getByRole("table").evaluateAll((ts) => ts.map((t) => ({ head: [...t.querySelectorAll("thead th")].map((c) => c.textContent ?? ""), rows: [...t.querySelectorAll("tbody tr")].map((r) => [...r.children].map((c) => c.textContent ?? "")) })));
     let compared = 0;
     for (const t of tables) {
@@ -242,12 +242,12 @@ if (ON.length) {
   });
 
   if (ON.includes("OPERATIONS_ASSISTANT")) test("L2 화면: 시간 초과로 끝난 실행의 안내와 다시 묻기", async ({ page }) => {
-    // 가짜 모델은 0.4초 만에 답해 진짜 시간 초과를 만들 수 없다(엔진의 시간 초과는 3번·5번 시험 몫). 끝난 실행의 행을 바꿔 API → 화면만 본다
+    // 테스트 모델은 0.4초 만에 답해 진짜 시간 초과를 만들 수 없다(엔진의 시간 초과는 3번·5번 시험 몫). 끝난 실행의 행을 바꿔 API → 화면만 본다
     await page.goto(ADMIN);
     await page.getByRole("button", { name: "AI 도우미" }).click();
     await page.getByRole("textbox", { name: "질문" }).fill("시간 초과 시험");
     await page.getByRole("button", { name: "보내기" }).click();
-    await expect(page.getByRole("article", { name: "AI 답" })).toContainText("가짜 모델 답 · 시험용", { timeout: 130_000 });
+    await expect(page.getByRole("article", { name: "AI 답" })).toContainText("테스트 모델 답 · 시험용", { timeout: 130_000 });
     sql("UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD='FAILED', FAILURE_REASON_CD='TIMEOUT', ANSWER_ENC=NULL WHERE AI_RUN_ID=(SELECT m FROM (SELECT MAX(AI_RUN_ID) m FROM SYS_AI_RUN) x)");
     await page.reload();
     await page.getByRole("button", { name: "AI 도우미" }).click();
