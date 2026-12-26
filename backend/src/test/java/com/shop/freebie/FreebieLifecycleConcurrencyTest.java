@@ -50,8 +50,15 @@ class FreebieLifecycleConcurrencyTest {
             default -> c;
         }).toList());
         String unique = UUID.randomUUID().toString().replace("-", "");
-        jdbc.update("INSERT INTO ORD_ORDER (" + names + ") SELECT " + values + " FROM ORD_ORDER ORDER BY ORDER_ID LIMIT 1", "20261226-" + unique.substring(0,6).toUpperCase(Locale.ROOT), "C33-" + unique);
+        jdbc.update("INSERT INTO ORD_ORDER (" + names + ") SELECT " + values + " FROM ORD_ORDER ORDER BY ORDER_ID LIMIT 1", "20261226-" + orderSuffix(), "C33-" + unique);
         return jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_REQUEST_KEY_VAL = ?", Long.class, "C33-" + unique);
+    }
+    // 근거: ord_content.py 주문번호 OC-59 A — 0/O/1/I/L을 제외한 31개 문자 여섯 자리.
+    private String orderSuffix() {
+        String alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+        StringBuilder suffix = new StringBuilder(6);
+        for (int i = 0; i < 6; i++) suffix.append(alphabet.charAt(ThreadLocalRandom.current().nextInt(alphabet.length())));
+        return suffix.toString();
     }
     private void lock(long order) { jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_ID = ? FOR UPDATE", Long.class, order); }
     private boolean reserve(long stock, long item, long order) {
@@ -73,12 +80,14 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(recon.freebieDiffs().stream().filter(d -> Objects.equals(d.freebieStockId, stock)).toList())
             .hasSize(1).allSatisfy(d -> assertThat(d.firstBookQty).isEqualTo(d.firstComparedQty));
     }
+    // 근거: inv_content.py IC-383 A — 증정 가능 수량 이상으로 예약하지 않는다.
     @Test void twoOrdersCompeteForLastUnit() throws Exception {
         var f = fixture(1, false); long second = cloneOrder();
         var result = race(() -> tx.execute(s -> { lock(f.order); return reserve(f.stock, f.item, f.order); }),
                           () -> tx.execute(s -> { lock(second); return reserve(f.stock, f.item, second); }));
         assertThat(result.stream().filter(Boolean.TRUE::equals).count()).isEqualTo(1); balanced(f.stock);
     }
+    // 근거: inv_content.py IC-395 A — 출고 때 정상·예약을 함께 한 번 줄인다.
     @Test void sameDispatchTwicePostsOneLedger() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         Callable<Object> ship = () -> tx.execute(s -> { lock(f.order); lifecycle.ship(f.order, f.warehouse, 770001, 770002, 1, now); return true; });
@@ -87,6 +96,7 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_FREEBIE_LEDGER WHERE FREEBIE_STOCK_ID = ? AND FREEBIE_LEDGER_REASON_CD = 'ORDER_SHIPMENT'", Integer.class, f.stock)).isEqualTo(1);
         balanced(f.stock);
     }
+    // 근거: inv_content.py IC-395 A·IC-501 A — 취소·출고는 직렬 처리하고 예약을 한 번 소진한다.
     @Test void cancelAndDispatchSerializeAndNeverConsumeReleasedStock() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         race(() -> tx.execute(s -> { lock(f.order); lifecycle.release(f.order, now); return true; }),
@@ -95,6 +105,7 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(status(f.order)).isIn("RELEASED", "SHIPPED"); balanced(f.stock);
         assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = ?", Integer.class, f.stock)).isZero();
     }
+    // 근거: dlv_content.py DC-227 A — 후속 발송은 FREEBIE:{주문 ID}:{순번} 요청 키를 쓴다.
     @Test void twoFollowUpRequestsCreateOnlyOneRequestAndLine() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock); String key = "FREEBIE:" + f.order + ":1";
         Callable<Object> follow = () -> tx.execute(s -> { lock(f.order); mapper.insertFollowUp(f.order, key, now, new Audited() {}); lifecycle.attach(f.order, mapper.followUpId(key)); return true; });
@@ -102,6 +113,7 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_KEY_VAL = ?", Integer.class, key)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST_ITEM WHERE FREEBIE_ORDER_ID = ?", Integer.class, f.order)).isEqualTo(1);
     }
+    // 근거: inv_content.py IC-395 A — 취소는 기존 사은품 예약을 해제한다.
     @Test void repeatedCancellationLeavesZeroReservationAndNoReconDifference() {
         var f = fixture(1, true); var now = LocalDateTime.now(clock);
         tx.executeWithoutResult(s -> { lock(f.order); lifecycle.release(f.order, now); lifecycle.release(f.order, now); });
