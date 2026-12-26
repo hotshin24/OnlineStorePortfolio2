@@ -20,6 +20,8 @@ public interface PurchasePointMapper {
         public long expectedAmt;
         public int orderQty;
         public int endedQty;
+        /** 끝난 수량 가운데 고객이 받지 못한 것(취소)과 회수 중 잃어버린 것. 거두지 못해도 환불에서 빼지 않는다 */
+        public int exemptQty;
         public Long ledgerId;
         public long grantedAmt;
 

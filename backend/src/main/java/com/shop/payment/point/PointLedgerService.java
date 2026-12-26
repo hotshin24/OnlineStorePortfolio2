@@ -396,6 +396,7 @@ public class PointLedgerService {
         String key = "CLAWBACK:" + pointLedgerId + ":" + cause;
         PointLedgerRow done = mapper.findByKey(key);
         if (done != null) {
+            if ("CANCELED".equals(done.pointLedgerStatusCd)) return new Clawback(null, 0, -done.pointAmt);   // 처음에 한 푼도 거두지 못하고 끝난 요청 (D23-66)
             long asked = collectable(a, dueTotalAmt, deductedFromRefundAmt, done.pointLedgerId);
             return new Clawback(done.pointLedgerId, -done.pointAmt, Math.max(0, asked + done.pointAmt));
         }
@@ -406,7 +407,20 @@ public class PointLedgerService {
         lots.addAll(0, own);   // 나머지 순서(기한이 이른 것부터)는 그대로
         List<Deduction> ds = want == 0 ? List.of() : take(lots, want);
         long got = ds.stream().mapToLong(Deduction::deductedAmt).sum();
-        if (got == 0) return new Clawback(null, 0, want);
+        if (want == 0) return new Clawback(null, 0, 0);
+        if (got == 0) {
+            // 거둔 것이 없어도 이 요청이 끝났다는 줄을 남긴다. 뒤에 적립금이 생긴 다음 같은 요청이 다시 와도 거두지 않게 한다 (D23-66).
+            // 취소 상태라 잔액, 거둔 금액, 통계에 들어가지 않고 고객 내역에도 나오지 않는다. 금액은 그때 거두려던 금액, 적립 건은 키에 있다
+            PointLedgerRow none = row(owner, key, "ACCRUAL_CANCEL", "CANCELED", -want);
+            none.canceledAt = now();
+            none.transactionDesc = "적립 회수: 거둘 적립금 없음";
+            none.orderId = a.orderId;
+            none.orderItemId = a.orderItemId;
+            none.claimId = claimId;
+            none.refundRequestId = refundRequestId;
+            insert(none);
+            return new Clawback(null, 0, want);
+        }
         PointLedgerRow r = row(owner, key, "ACCRUAL_CLAWBACK", "CONFIRMED", -got);
         r.originalPointLedgerId = pointLedgerId;
         r.transactionDesc = "적립 회수";

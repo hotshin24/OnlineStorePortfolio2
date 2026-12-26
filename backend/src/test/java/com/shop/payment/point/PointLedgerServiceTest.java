@@ -209,6 +209,24 @@ class PointLedgerServiceTest {
     }
 
     @Test
+    @DisplayName("한 푼도 거두지 못한 요청도 끝난 요청이다: 적립금이 생긴 뒤 같은 요청이 와도, 넷이 함께 와도 거두지 않고 처음 결과를 준다. 고객 내역과 거둔 합계에는 없고, 다른 요청은 전처럼 거둔다 (D23-66)")
+    void nothingTakenIsDone() throws Exception {
+        long a = grant("A", "OTHER", 500, NEXT_YEAR);
+        run(() -> { points.reserveUse(m, ORDER, 500); points.confirmUse(ORDER); });
+        int shown = ledger.findHistory(m, null, null, 50).size();
+        assertThat(claw(a, "DELETED", 500)).isEqualTo(new Clawback(null, 0, 500));
+        assertThat(ledger.findHistory(m, null, null, 50)).as("고객 내역에는 없다").hasSize(shown);
+        long b = grant("B", "OTHER", 1_000, NEXT_YEAR);
+        assertThat(claw(a, "DELETED", 500)).isEqualTo(new Clawback(null, 0, 500));
+        for (Object r : together(4, k -> points.clawbackTo(a, "DELETED", 500, 0, null, null))) assertThat(r).isEqualTo(new Clawback(null, 0, 500));
+        assertThat(left(b)).isEqualTo(1_000);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = ?", Integer.class, "CLAWBACK:" + a + ":DELETED")).isOne();
+        assertThat(points.previewClawbackTo(a, 500, 0, 0)).as("거둔 것으로 세지 않는다").isEqualTo(new Clawback(null, 500, 0));
+        assertThat(claw(a, "OTHER_CAUSE", 500).takenAmt()).isEqualTo(500);
+        assertThat(left(b)).isEqualTo(500);
+    }
+
+    @Test
     @DisplayName("PYC-256 B의 표 7줄: 받음, 씀, 사라짐, 남음마다 거두는 금액. 소멸 작업 전과 뒤가 같고 미리 본 것과 같으며, 사라진 금액은 모자란 금액이 아니다")
     void clawbackTable() {
         //            받음    씀   사라짐  합계   거둠

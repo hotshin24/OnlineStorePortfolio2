@@ -89,7 +89,7 @@
     <select id="findHistory" resultType="com.shop.payment.point.PointLedgerMapper$HistoryLine">
         SELECT l.POINT_LEDGER_ID, l.POINT_TRANSACTION_TYPE_CD, l.POINT_ACCRUAL_REASON_CD, l.POINT_LEDGER_STATUS_CD, l.POINT_AMT, l.TRANSACTION_DESC, o.ORDER_NO, l.EXPIRES_DT, l.CREATED_AT
           FROM PAY_POINT_LEDGER l LEFT JOIN ORD_ORDER o ON o.ORDER_ID = l.ORDER_ID
-         WHERE l.MEMBER_ID = #{memberId}<if test="before != null"> AND l.POINT_LEDGER_ID &lt; #{before}</if>
+         WHERE l.MEMBER_ID = #{memberId} AND NOT (l.POINT_TRANSACTION_TYPE_CD = 'ACCRUAL_CANCEL' AND l.POINT_LEDGER_STATUS_CD = 'CANCELED')<if test="before != null"> AND l.POINT_LEDGER_ID &lt; #{before}</if>
         <choose>
             <when test="group == 'USED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('USE', 'USE_CANCEL', 'RETURN_SHIPPING_FEE_DEDUCTION')</when>
             <when test="group == 'EXPIRED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('EXPIRATION', 'WITHDRAWAL_FORFEITURE')</when>
