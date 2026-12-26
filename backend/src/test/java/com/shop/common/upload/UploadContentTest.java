@@ -51,15 +51,26 @@ class UploadContentTest {
         assertThatThrownBy(() -> content.video(new byte[16], "video/mp4")).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> content.video(new byte[16], "video/webm")).isInstanceOf(BusinessException.class);
     }
-    @Test void videoProcessingAvailability() {
-        var bytes = java.nio.ByteBuffer.allocate(44)
-                .putInt(24).put("ftyp".getBytes(java.nio.charset.StandardCharsets.US_ASCII))
-                .put("isom".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(0)
-                .put("isommp42".getBytes(java.nio.charset.StandardCharsets.US_ASCII))
-                .putInt(9).put("moov".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).put((byte)0)
-                .putInt(11).put("mdat".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).put(new byte[3]).array();
-        assertThatThrownBy(() -> new UploadContent().video(bytes, "video/mp4"))
-                .isInstanceOf(BusinessException.class);
+    @Test void videoProcessingAvailability() throws Exception {
+        acceptedVideo("sample.mp4", "video/mp4");
+        acceptedVideo("sample.mov", "video/quicktime");
+        acceptedVideo("sample.webm", "video/webm");
+    }
+    @Test void mp4VideoAccepted() throws Exception {
+        acceptedVideo("sample.mp4", "video/mp4");
+    }
+    @Test void movVideoAccepted() throws Exception {
+        acceptedVideo("sample.mov", "video/quicktime");
+    }
+    @Test void webmVideoAccepted() throws Exception {
+        acceptedVideo("sample.webm", "video/webm");
+    }
+    private static void acceptedVideo(String name, String mime) throws Exception {
+        try (var input = UploadContentTest.class.getResourceAsStream("/upload-video/" + name)) {
+            assertThat(input).isNotNull();
+            byte[] bytes = input.readAllBytes();
+            assertThatCode(() -> new UploadContent().video(bytes, mime)).doesNotThrowAnyException();
+        }
     }
     @Test void documentAvailability() throws Exception {
         var renderer = mock(PdfRenderer.class);
