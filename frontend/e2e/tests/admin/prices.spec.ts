@@ -77,9 +77,15 @@ test("결재: 한도를 올린 뒤 MD가 특별 할인 요청 → 최고 관리�
     await dialog(page, "가격 변경 반려").getByRole("textbox", { name: "반려 의견 (필수)" }).fill("할인 폭이 너무 큽니다 (화면 테스트)");
     await ok(page, "가격 변경 반려", "반려");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("반려");
+    // 근거: prd_content.py 가격 변경 결재, C34-003 1항 — 반려 결재 결과를 재조회한다.
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("반려");
   } else {
     await sec.getByRole("button", { name: "승인", exact: true }).click();
     await ok(page, "가격 변경 승인", "승인");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("승인");
+    // 근거: prd_content.py 가격 변경 결재, C34-003 1항 — 철회하기 전에 저장된 승인 결과를 재조회한다.
+    await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("승인");
     // 결재 뒤 철회해 다음 실행이 같은 스타일에서 겹치지 않게
     await page.getByRole("region", { name: "철회" }).getByRole("button", { name: "요청 전체 철회" }).click();
