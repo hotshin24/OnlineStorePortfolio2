@@ -15,7 +15,7 @@ export function PaymentTabs() {
       tabs={[
         ...(can(me, "PAY_PAYMENT") ? [
           { to: "/payments", text: "결제" },
-          { to: "/payment-environment", text: "결제 환경·웹훅 한도" },
+          { to: "/payment-environment", text: "결제 환경·웹훅" },
           { to: "/refund-requests", text: "환불 요청" },
           { to: "/payment-exceptions", text: "예외 처리함", count: open },
           { to: "/payment-webhooks", text: "웹훅 검토", count: wh.data?.length },

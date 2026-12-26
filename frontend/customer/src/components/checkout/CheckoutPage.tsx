@@ -30,6 +30,8 @@ import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import form from "@/components/ui/Form.module.css";
 import { cameByVoice, markVoiceCheckout } from "@/lib/voiceStore";
 import { OrderReview } from "./OrderReview";
+import { TossCheckout } from "@/components/payment/TossCheckout";
+import { paymentPg } from "@/lib/toss";
 import { PaymentDialog, type PendingPayment } from "@/components/payment/PaymentDialog";
 import { AddressFields, EMPTY_ADDRESS, addressOk as draftOk, draftFrom, needsCode as draftNeedsCode, type AddressDraft } from "@/components/address/AddressFields";
 import { getAddress, listAddresses, type AddressItem } from "@/lib/addresses";
@@ -76,7 +78,7 @@ type CheckoutProps = {
   onTossPay?: (target: CheckoutPaymentTarget) => Promise<void>;
 };
 
-export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: CheckoutProps = {}) {
+function CheckoutContent({ paymentMode = "FAKE", tossWidget, onTossPay }: CheckoutProps = {}) {
   const router = useRouter();
   const session = useSession();
   const { openAuth } = useShell();
@@ -311,6 +313,7 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
     const paid = choice && q.paymentMethodDiscountAmt ? choice : undefined;
     const sig = JSON.stringify([lines, addr, q.paymentAmt, picks, paid, pointUseAmt]);
     try {
+      if (await paymentPg() !== paymentMode) throw new Error("Payment environment changed; reload checkout");
       if (pending.current?.sig !== sig) pending.current = { sig, orderNo: "", key: newKey() };
       if (!pending.current.orderNo) {
         const o = await createOrder(pending.current.key, lines, q.paymentAmt!, addr, q.appliedTermsVer!, picks, {
@@ -323,6 +326,7 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
         setHeld({ orderNo: o.orderNo!, ids: pickedIds(picks) });
       }
       if (paymentMode === "TOSS_TEST") {
+        rememberPlaced(pending.current.orderNo, lines.map((line) => line.skuId));
         await onTossPay!({ orderNo: pending.current.orderNo, amount: q.paymentAmt!, orderName: skus?.[lines[0]?.skuId]?.styleNm ?? "Order" });
         return;
       }
@@ -618,4 +622,9 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
       />}
     </div>
   );
+}
+
+export function CheckoutPage(props: CheckoutProps = {}) {
+  if (props.paymentMode) return <CheckoutContent {...props} />;
+  return <TossCheckout render={(paymentProps) => <CheckoutContent {...paymentProps} />} />;
 }
