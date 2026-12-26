@@ -12,12 +12,12 @@ const OLD = {
   stocks: [wh(1, "ICH01", "이천 출고 센터", [8200, 310, 490, 45, 12, 38, 20, 27]), wh(2, "BSN01", "부산 보관 센터", [2600, 0, 60, 5, 0, 11, 9, 6])],
   todo: { EXCEPTION_CHECKING: 4, TRANSFER_OVERDUE: 1, TRANSFER_PLANNED: 2, TRANSFER_LOSS_PENDING: 0, SHIPMENT_READY: 18, SHIPMENT_WAREHOUSE_WORKING: 31, DISPATCH_STALLED: 3, CANCEL_STALLED: 0, MISSING_OPEN: 1, DUE_SOON: 6, CUTOFF_MISSED: 2 },
   stallHours: { dispatch: 24, cancel: 4 }, dueSoonHours: 24, shipCutoff: { time: "14:00", passed: true, shipmentWorkDay: true }, trend: trend(14),
-  recon: [{ reconciliationRunId: 9, typeCd: "INTERNAL_RECON_COMMITMENT", reconciliationDt: "2026-12-25", statusCd: "COMPLETED", outcomeCd: "MATCHED", differenceCnt: 0, newExceptionCnt: 0, startedAt: "2026-12-26T01:00:00" }],
+  recon: [{ reconciliationRunId: 9, typeCd: "INTERNAL_RECONCILIATION_COMMITMENT", reconciliationDt: "2026-12-25", statusCd: "COMPLETED", outcomeCd: "MATCHED", differenceCnt: 0, newExceptionCnt: 0, startedAt: "2026-12-26T01:00:00" }],
 };
 const share = (l: [string, string, number][]) => l.map(([key, name, available]) => ({ key, name, available, skuCnt: 10 }));
 const FULL = { ...OLD, trendDays: 14, todo: { ...OLD.todo, OVERDUE: 5 }, stages: { ready: 18, working: 22, awaitingDispatch: 9 }, shortageCnt: 27,
   stockShare: { byCategory: share([["OUTER", "아우터", 5200], ["TOP", "상의", 3300], ["BOTTOM", "하의", 2300], ["DRESS", "원피스", 0]]), byBrand: share([["1", "MONOWAVE", 7800], ["2", "MONOWAVE STUDIO", 3000]]) },
-  shortage: [{ stockId: 51, warehouseNm: "이천 출고 센터", styleNo: "MW26FWCT101", styleNm: "Wool Coat", colorNm: "Black", sizeCd: "M", orderable: 1, available: 3, safety: 2 }, { stockId: 52, warehouseNm: "이천 출고 센터", styleNo: "MW26FWKN102", styleNm: "Cable Knit", colorNm: "Ivory", sizeCd: "L", orderable: 4, available: 6, safety: 2 }] };
+  shortage: ["Wool Coat", "Cable Knit", "Loafer Bag", "Straight Jeans", "Argyle Jumper", "Puffer Jacket", "Satin Dress", "Leather Boots", "Polo Shirt", "Pleated Skirt"].map((styleNm, i) => ({ stockId: 51 + i, warehouseNm: i % 4 === 3 ? "부산 보관 센터" : "이천 출고 센터", styleNo: `MW26FW${100 + i}`, styleNm, colorNm: "Black", sizeCd: "M", orderable: 1 + Math.floor(i / 2), available: 3 + i, safety: 2 })) };
 
 async function open(page: Page, sections: object, perms = PERMS) {
   const asked: string[] = [];
@@ -53,6 +53,7 @@ test("모든 자료가 있을 때: 숫자가 응답과 같고, 누르면 같은 
   const stages = page.getByRole("list", { name: "출고 단계마다 머문 건수" }).getByRole("listitem");
   await expect(stages).toHaveText([/작업 지시 전18건/, /창고 작업 중22건/, /출발 대기9건/]);
   await expect(page.getByRole("main")).not.toContainText(/퍼널|전환율/);
+  await expect(page.getByRole("list", { name: "재고·물류 처리할 일" })).toContainText("창고 작업 중 (출발 대기 포함)31");   // 22 + 9
   await expect(panel(page, "무엇이 재고를 차지하나").getByRole("link", { name: "아우터" })).toHaveAttribute("href", "/stocks?category=OUTER");
   await expect(panel(page, "무엇이 재고를 차지하나")).toContainText("48.1%");
   await expect(page.getByText("팔 수 있는 재고가 없는 1개는 그림에 없습니다.")).toBeVisible();

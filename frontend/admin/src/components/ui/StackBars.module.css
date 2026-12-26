@@ -17,6 +17,11 @@
   font-weight: 700;
 }
 
+.head a,
+.parts a {
+  color: var(--c-ink-1);
+}
+
 .head small {
   font-size: var(--fs12);
   font-weight: 400;

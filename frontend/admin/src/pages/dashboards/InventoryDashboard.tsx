@@ -42,7 +42,7 @@ function Body({ data }: { data: Dashboard }) {
   const count = (k: string) => (k in todo ? n(todo[k]) : undefined);
   const cells: TodoCell[] = ([
     ["SHIPMENT_READY", "작업 지시 전 출고 요청", "/shipments?status=READY&openOnly=true"],
-    ["SHIPMENT_WAREHOUSE_WORKING", "창고 작업 중", "/shipments?status=WAREHOUSE_WORKING&openOnly=true"],
+    ["SHIPMENT_WAREHOUSE_WORKING", sections.stages ? "창고 작업 중 (출발 대기 포함)" : "창고 작업 중", "/shipments?status=WAREHOUSE_WORKING&openOnly=true"],
     ["CUTOFF_MISSED", `당일 출고 마감 넘김${cutoff ? ` (${cutoff.time})` : ""}`, "/shipments?cutoffMissed=true"],
     ["OVERDUE", "출고 기한 지남", "/shipments?overdue=true"],
     ["DUE_SOON", `출고 기한 임박${soon === undefined ? "" : ` (${n(soon)}시간)`}`, "/shipments?dueSoon=true"],
@@ -70,7 +70,7 @@ function Body({ data }: { data: Dashboard }) {
   ];
   return (
     <>
-      <ColorKpi label="재고와 출고의 지금" items={kpis} />
+      <div className={s.kpis}><ColorKpi label="재고와 출고의 지금" items={kpis} /></div>
       <p className={s.basis}>{data.baseAt.replace("T", " ").slice(0, 16)}에 센 지금의 수입니다. 내가 맡은 창고만 셉니다.</p>
       <div className={s.grid}>
         {stocks && (
@@ -93,7 +93,7 @@ function Body({ data }: { data: Dashboard }) {
       </Panel>
       {stocks && (
         <Panel title="재고 현황" sub="창고마다의 모든 수량" to="/stocks" link="재고 목록">
-          <div className={table.wrap} tabIndex={0} role="group" aria-label="창고마다의 모든 수량">
+          <div className={`${table.wrap} ${s.links}`} tabIndex={0} role="group" aria-label="창고마다의 모든 수량">
             <table className={table.table}>
               <thead>
                 <tr><th>창고</th><th className={table.num}>정상</th><th className={table.num}>판매 가능</th><th className={table.num}>예약</th>
@@ -134,7 +134,7 @@ function Body({ data }: { data: Dashboard }) {
       )}
       {recon && (
         <Panel title="최근 대사 실행" sub="최근 30일, 5건까지" to="/stock-recon-runs" link="대사 실행">
-          <div className={table.wrap} tabIndex={0} role="group" aria-label="최근 대사 실행 표">
+          <div className={`${table.wrap} ${s.links}`} tabIndex={0} role="group" aria-label="최근 대사 실행 표">
             <table className={table.table}>
               <thead><tr><th>실행 일시</th><th>대사 유형</th><th>기준일</th><th>결과</th><th className={table.num}>차이</th><th className={table.num}>새 예외</th></tr></thead>
               <tbody>
@@ -166,12 +166,12 @@ function Stages({ stages, todo, hours }: { stages?: Row; todo: Row; hours?: Row 
   const list: Stage[] = [
     { key: "ready", name: "작업 지시 전", count: n(stages ? stages.ready : todo.SHIPMENT_READY), to: "/shipments?status=READY&openOnly=true" },
     { key: "working", name: "창고 작업 중", count: n(stages ? stages.working : todo.SHIPMENT_WAREHOUSE_WORKING), to: working, note: stages ? undefined : "출발을 기다리는 건도 들어 있습니다" },
-    ...(stages ? [{ key: "await", name: "출발 대기", count: n(stages.awaitingDispatch), to: stalled > 0 ? "/shipments?dispatchStalled=true" : working, note: stalled > 0 ? `${n(hours?.dispatch)}시간 넘게 기다린 출고 ${num(stalled)}건 보기` : undefined }] : []),
+    ...(stages ? [{ key: "await", name: "출발 대기", count: n(stages.awaitingDispatch), to: working, note: stalled > 0 ? `이 가운데 ${n(hours?.dispatch)}시간 넘게 기다린 것 ${num(stalled)}건` : undefined }] : []),
   ];
   return (
     <Panel title="출고, 지금 머문 곳" sub="출고 요청 수" to="/shipments?openOnly=true" link="출고 목록">
       <StageBars label="출고 단계마다 머문 건수" stages={list} />
-      <PanelNote>지금 그 단계에 있는 건수입니다. 단계 사이의 비율이 아닙니다.{stages && " 작업 중과 출발 대기는 출고 목록에서 같은 상태로 보입니다."}</PanelNote>
+      <PanelNote>지금 그 단계에 있는 건수입니다. 단계 사이의 비율이 아닙니다.{stages && " 작업 중과 출발 대기는 출고 목록에 함께 나옵니다."}</PanelNote>
     </Panel>
   );
 }
@@ -210,8 +210,8 @@ function Shortage({ list, total, low }: { list: unknown; total: unknown; low: nu
   return (
     <Panel title="곧 품절될 상품" sub={list === undefined ? undefined : `적은 순서로 ${num(items.length)}건${n(total) > items.length ? ` (모두 ${num(n(total))}건)` : ""}`} to="/stocks?saleStatus=ON_SALE&sort=ORDERABLE" link="적은 순서 목록">
       {list === undefined ? <PanelEmpty>{NONE}</PanelEmpty> : (
-        <RankTable label="곧 품절될 상품" valueLabel="주문 가능" format={(v) => `${num(v)}개`} max={5} empty="지금 주문 가능 수량이 1~5개인 판매 중 상품이 없습니다." extraLabel="창고"
-          rows={items.map((r) => ({ key: String(r.stockId), name: String(r.styleNm), sub: `${r.styleNo} · ${r.colorNm} / ${r.sizeCd}`, to: `/stocks/${r.stockId}`, value: n(r.orderable), extra: String(r.warehouseNm) }))} />
+        <RankTable label="곧 품절될 상품" valueLabel="주문 가능" format={(v) => `${num(v)}개`} max={5} empty="지금 주문 가능 수량이 1~5개인 판매 중 상품이 없습니다."
+          rows={items.map((r) => ({ key: String(r.stockId), name: String(r.styleNm), sub: `${r.colorNm} / ${r.sizeCd} · ${r.warehouseNm}`, to: `/stocks/${r.stockId}`, value: n(r.orderable) }))} />
       )}
       <PanelNote>주문 가능 = 판매 가능 − 안전 재고. 여기는 판매 중인 상품만이라, 판매 중이 아닌 것도 세는 위의 품절 임박 {num(low)}건과 다를 수 있습니다.</PanelNote>
     </Panel>
@@ -238,7 +238,7 @@ function Trend({ first }: { first: Dashboard }) {
             series={[{ name: "창고 출발 (출고)", values: list.map((r) => n(r.shippedCnt)) }, { name: "배송 완료 (운송장)", values: list.map((r) => n(r.deliveredCnt)) }]} />
           <details className={s.gapTop}>
             <summary>날짜마다 보기</summary>
-            <div className={table.wrap} tabIndex={0} role="group" aria-label="날짜마다의 출고와 배송 완료">
+            <div className={`${table.wrap} ${s.links}`} tabIndex={0} role="group" aria-label="날짜마다의 출고와 배송 완료">
               <table className={table.table}>
                 <thead><tr><th scope="col">날짜</th><th scope="col" className={table.num}>창고 출발</th><th scope="col" className={table.num}>배송 완료</th></tr></thead>
                 <tbody>{[...list].reverse().map((r, i) => <tr key={String(r.dt)}><th scope="row" className={table.nowrap}>{String(r.dt)}{i === 0 && " (오늘)"}</th><td className={table.num}>{num(n(r.shippedCnt))}</td><td className={table.num}>{num(n(r.deliveredCnt))}</td></tr>)}</tbody>
