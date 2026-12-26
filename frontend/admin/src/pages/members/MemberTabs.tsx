@@ -7,6 +7,7 @@ export function MemberTabs({ manualCnt }: { manualCnt?: number }) {
   return (
     <LinkTabs label="회원 메뉴" tabs={[
       ...(can(me, "MBR_MEMBER") ? [{ to: "/members", text: "회원 목록" }, { to: "/members/manual-grades", text: "수동 등급", count: manualCnt }] : []),
+      ...(can(me, "MBR_TAG") ? [{ to: "/members/tags", text: "회원 태그" }] : []),
       ...(can(me, "MBR_SANCTION") ? [{ to: "/members/sanctions", text: "회원 제재" }] : []),
     ]} />
   );
