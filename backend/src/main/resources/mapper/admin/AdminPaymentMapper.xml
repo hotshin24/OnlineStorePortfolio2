@@ -136,13 +136,13 @@
          WHERE c.REFUND_REQUEST_ID = #{refundRequestId} ORDER BY c.PAYMENT_REFUND_ID
     </select>
 
-    <!-- 예외 처리함 결제 행 탭: 열린 예외(완료 일시 NULL)는 함수 인덱스 IX_PAY_PAYMENT_PROCESSING_MANUAL_CHECK_OPEN (PYC-18 A) -->
+    <!-- 예외 처리함 결제 행 탭: 수동 확인 대상·미해결 우선·갱신 시각 인덱스(V350). 재확인 UNKNOWN 조건도 유지한다. -->
     <select id="findPaymentExceptions" resultType="java.util.LinkedHashMap">
         SELECT p.PAYMENT_ID, p.PAYMENT_NO, o.ORDER_NO, p.PAYMENT_STATUS_CD, p.REQUEST_AMT, p.APPROVED_AMT, p.UNKNOWN_OCCURRED_AT, p.INQUIRY_CNT,
                pr.MANUAL_CHECK_REASON_CD, pr.RESULT_CONFIRM_REASON_CN, pr.MANUAL_CHECK_RESOLVED_AT, pr.MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID,
                pr.PG_PAYMENT_STATUS_RAW_VAL, pr.PG_RESULT_CODE_RAW_VAL, pr.CREATED_AT AS RAISED_BASE_AT, pr.UPDATED_AT
-          FROM PAY_PAYMENT_PROCESSING pr
-          JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID
+          FROM PAY_PAYMENT_PROCESSING pr FORCE INDEX (IX_PAY_PAYMENT_PROCESSING_MANUAL_CHECK_ORDER)
+          STRAIGHT_JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID
           JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
          WHERE pr.MANUAL_CHECK_REQUIRED_YN = 'Y'
            <!-- 전에 "확정 없이 완료"로 닫혔지만 아직 승인됐는지 모르는 결제도 미처리다 (STB-105) -->
