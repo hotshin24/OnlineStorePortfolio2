@@ -35,10 +35,31 @@ test("홈 탭: 오늘의 할 일 칸 → 목록, 현황 탭 전환, 메뉴 탭 �
 });
 
 test("매출 통계: 날짜는 최신이 위, 머리칸을 누르면 오래된 순 (IM-935 B)", async ({ page }) => {
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/stats/sales" && r.request().method() === "GET");
   await page.goto("/stats/sales");
   await page.getByRole("button", { name: "조회" }).click();
   const dates = page.locator("main table tbody tr td:first-child").filter({ hasText: /^\d{4}-\d{2}-\d{2}/ });
   await expect(dates.first()).toBeVisible();
+  const api = await response;
+  expect(api.ok()).toBe(true);
+  const raw = await api.json() as { rows: Record<string, unknown>[] } | Record<string, unknown>[];
+  const rows = Array.isArray(raw) ? raw : raw.rows;
+  expect(rows.length).toBeGreaterThan(0);
+  // 근거: stat_content.py ST-6 A·ST-9 A·ST-14 A, C34-003 4항 — 채널 전체는 날짜별 합계를 보여 준다.
+  const daily = new Map<string, { paid: number; net: number; count: number }>();
+  for (const r of rows) {
+    const date = String(r.salesDt), t = daily.get(date) ?? { paid: 0, net: 0, count: 0 };
+    t.paid += Number(r.paidAmt); t.net += Number(r.netSalesAmt); t.count += Number(r.paidOrderCnt);
+    daily.set(date, t);
+  }
+  for (const [date, total] of daily) {
+    const row = page.locator("main table tbody tr").filter({ has: page.locator("td:first-child", { hasText: date }) });
+    await expect(row).toHaveCount(1);
+    const cells = row.locator("td");
+    await expect(cells.nth(2)).toHaveText(total.count.toLocaleString("ko-KR"));
+    await expect(cells.nth(6)).toHaveText(`${total.paid.toLocaleString("ko-KR")}원`);
+    await expect(cells.nth(8)).toHaveText(`${total.net.toLocaleString("ko-KR")}원`);
+  }
   const first = (await dates.allInnerTexts()).map((s) => s.slice(0, 10));
   expect(first).toEqual([...first].sort().reverse());
   await page.getByRole("button", { name: /일자, 최신 순/ }).click();
