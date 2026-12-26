@@ -206,3 +206,21 @@
     display: none;
   }
 }
+
+/* 재로그인을 브라우저 최상위에 표시하고 뒤의 처리 내용을 가린다. */
+.relogin {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: var(--sp20);
+  box-sizing: border-box;
+  border: 0;
+  overflow: auto;
+  background: var(--c-bg);
+  color: var(--c-text);
+}
+.relogin::backdrop { background: var(--c-bg); }

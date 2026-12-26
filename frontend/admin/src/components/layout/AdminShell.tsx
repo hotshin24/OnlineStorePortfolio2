@@ -33,9 +33,10 @@ export function AdminShell() {
 
   const [expired, setExpired] = useState(false);
   const resumeFocus = useRef<HTMLElement | null>(null);
-  const loginRegion = useRef<HTMLDivElement>(null);
+  const loginRegion = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (expired) {
+      if (loginRegion.current && !loginRegion.current.open) loginRegion.current.showModal();
       (loginRegion.current?.querySelector<HTMLElement>("input:not([disabled])") ?? loginRegion.current)?.focus();
     } else if (resumeFocus.current) {
       if (resumeFocus.current.isConnected) resumeFocus.current.focus();
@@ -121,17 +122,17 @@ export function AdminShell() {
 
   return (
     <>
-    {expired && <div ref={loginRegion} tabIndex={-1} role="dialog" aria-modal="true" aria-label="다시 로그인" onKeyDown={(event) => {
+    {expired && <dialog ref={loginRegion} onCancel={(event) => event.preventDefault()} className={styles.relogin} tabIndex={-1} role="dialog" aria-modal="true" aria-label="다시 로그인" onKeyDown={(event) => {
       if (event.key !== "Tab") return;
       const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input:not([disabled]), button:not([disabled]), a[href], select:not([disabled]), textarea:not([disabled])")].filter(e => e.getClientRects().length > 0);
       const first = controls[0], last = controls.at(-1);
       if (!first) { event.preventDefault(); return; }
       if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) { event.preventDefault(); last?.focus(); }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    }} style={{ position: "fixed", inset: 0, zIndex: 10000, overflow: "auto", background: "white" }}>
+    }}>
       <p>로그인이 만료되었습니다. 같은 계정으로 로그인하면 작성 중인 내용을 이어 쓸 수 있습니다. 다른 계정으로 로그인하면 작성 중인 내용은 버립니다.</p>
       <LoginPage onAuthenticated={authenticated} />
-    </div>}
+    </dialog>}
     <div inert={expired} className={`${styles.shell} ${aiOpen && helpers.length > 0 ? styles.withAi : ""}`}>
       <header className={styles.top}>
         <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(!menuOpen)}>

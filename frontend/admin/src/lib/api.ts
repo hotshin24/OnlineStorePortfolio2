@@ -1,3 +1,4 @@
+import { forgetAccessReasonOwner } from "./accessReason";
 // 관리자 API 호출 한 곳 (관리자 01, 구현 IM-538 A~IM-543 A).
 // 세션은 HttpOnly 쿠키 SHOP_ADMIN_SESSION(경로 /api/admin), 쓰기 요청은 쿠키 SHOP_ADMIN_CSRF 값을 머리글 X-CSRF-Token으로 (이중 제출, IM-123 A).
 // 오류는 ApiError로 던진다. 세션 만료(401)는 lib/queryClient가 로그인 쪽으로 보낸다 (IM-543 A).
@@ -17,6 +18,7 @@ function csrfToken(): string | null {
 }
 
 export function adminCall<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (path === "/api/admin/auth/logout") forgetAccessReasonOwner();
   return once(path, init, () => send<T>(path, init));
 }
 
@@ -33,6 +35,7 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
     },
   });
   if (!res.ok) {
+    if (res.status === 401) window.dispatchEvent(new Event("admin-session-expired"));
     let body: { code?: string; detail?: string } & Record<string, unknown> = {};
     try {
       body = await res.json();
