@@ -90,7 +90,9 @@ test("알림 발송 조회: 주문한 회원의 발송 → 펼침", async ({ pag
 // 근거: ntf_content.py NT-10 A·NT-58 A — 새 버전은 타 관리자 승인 뒤 시작하며 이전 버전 종료와 같은 시각이다.
 test("알림 템플릿: 새 버전 → 타 관리자 승인 → 사용 시작 → 버전 재조회", async ({ page, admin, browserName }) => {
   type Template = { notificationTemplateId: number; notificationTypeCd: string; notificationChannelCd: string; templateVer: number; templateApprovalStatusCd: string; useStartAt: string | null; useEndAt: string | null; updatedAt: string | null; bodyCn: string };
-  const all = await admin.call<Template[]>("GET", "/api/admin/notification-templates");
+  // 근거: ntf_content.py NT-10 A·NT-58 A, C34-028 — 1차 화면에서 편집하는 청약 수신 통지의 이메일 버전을 사용한다.
+  const all = (await admin.call<Template[]>("GET", "/api/admin/notification-templates"))
+    .filter(t => ["ORD_ORDER_RECEIPT", "ORD_CONTRACT_DOCUMENT", "DLV_SHIPPED"].includes(t.notificationTypeCd) && t.notificationChannelCd === "EMAIL");
   const groups = [...new Set(all.map(t => `${t.notificationTypeCd}:${t.notificationChannelCd}`))].sort();
   const owned = (t: Template) => groups.indexOf(`${t.notificationTypeCd}:${t.notificationChannelCd}`) % 3 === browserNo(browserName);
   const current = all.filter(t => owned(t) && t.useStartAt && !t.useEndAt && !all.some(x => x.notificationTypeCd === t.notificationTypeCd && x.notificationChannelCd === t.notificationChannelCd && ["DRAFT", "IN_REVIEW"].includes(x.templateApprovalStatusCd)))[0];
