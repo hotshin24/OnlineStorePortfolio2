@@ -414,6 +414,9 @@ public final class Stated {
             if (m.find()) out.add(name.equals("Material detail") ? "Material detail" : name);
         });
         for (Kind k : List.of(Kind.COLOR, Kind.MATERIAL, Kind.SIZE)) for (String v : in(k, clean)) if (doubted(k, v) && !now.values(k).contains(v)) out.add(SearchAnswer.label(k, v, categories));
+        if (Pattern.compile("더\\s*(?:싼|싸(?:게|고|면)|저렴)|\\b(?:cheaper|less expensive|lower[- ]priced)\\b").matcher(t).find()
+                && values(Kind.MAX_PRICE).isEmpty() && values(Kind.PRICE_BELOW).isEmpty())
+            out.add("Lower price (comparison price unknown)");
         if (UNISEX.matcher(t).find()) out.add("Unisex");
         if (values(Kind.SIZE).isEmpty() && OTHER_SIZE.matcher(t).find()) out.add("Size");
         return out.stream().distinct().toList();
