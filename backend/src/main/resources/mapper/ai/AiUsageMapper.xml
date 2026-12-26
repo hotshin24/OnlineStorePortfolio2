@@ -41,12 +41,12 @@
         SELECT <include refid="dayKey"/>, <include refid="counts"/> FROM <include refid="owners"/> WHERE <include refid="ownerWhere"/> GROUP BY dt, fake, agentCd ORDER BY dt, fake, agentCd
     </select>
 
-    <!-- calls와 같은 호출을 센다(내 호출 + 비용을 내가 맡은 자식의 호출). 기간의 실행에서 시작해 색인으로 호출을 찾으므로 오래된 호출을 모두 읽지 않는다. 자식이 드물면 실행 전체를 먼저 훑는 계획이 골라져 순서를 정해 둔다 -->
+    <!-- calls와 같은 호출을 센다(내 호출 + 비용을 내가 맡은 자식의 호출). 기간의 실행에서 시작해 색인으로 호출을 찾으므로 오래된 호출을 모두 읽지 않는다. 자식이 드물면 통계만 보고 실행 전체를 훑는 계획이 골라져 순서와 색인을 정해 둔다 -->
     <select id="sumDaily" resultType="java.util.LinkedHashMap">
         SELECT q.dt, q.fake, q.agentCd, <include refid="usage"/>
           FROM (SELECT <include refid="dayKey"/>, o.AI_RUN_ID AS runId FROM <include refid="owners"/> WHERE <include refid="ownerWhere"/>
                 UNION ALL
-                SELECT /*+ JOIN_ORDER(o, r) */ <include refid="dayKey"/>, r.AI_RUN_ID AS runId FROM <include refid="owners"/> JOIN SYS_AI_RUN r ON r.PARENT_AI_RUN_ID = o.AI_RUN_ID AND r.EXPECTED_COST_AMT = 0 WHERE <include refid="ownerWhere"/>) q
+                SELECT <include refid="dayKey"/>, r.AI_RUN_ID AS runId FROM <include refid="owners"/> STRAIGHT_JOIN SYS_AI_RUN r FORCE INDEX (UK_SYS_AI_RUN_PARENT_AI_RUN_ID_CHILD_SN) ON r.PARENT_AI_RUN_ID = o.AI_RUN_ID AND r.EXPECTED_COST_AMT = 0 WHERE <include refid="ownerWhere"/>) q
           JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = q.runId
          GROUP BY q.dt, q.fake, q.agentCd
     </select>
