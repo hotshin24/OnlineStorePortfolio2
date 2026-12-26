@@ -250,8 +250,16 @@ class AdminAccountTest {
 
         // 첫 로그인: 임시 비밀번호 → 2차 인증 → 비밀번호 변경 → 사용
         Login l = fullLogin("md.lee", temp, phone);
-        mvc.perform(l.with(post("/api/admin/auth/password")).contentType(MediaType.APPLICATION_JSON)
-                .content(json("currentPassword", temp, "newPassword", NEW_PW))).andExpect(status().isNoContent());
+        MvcResult changedPassword = mvc.perform(l.with(post("/api/admin/auth/password")).contentType(MediaType.APPLICATION_JSON)
+                .content(json("currentPassword", temp, "newPassword", NEW_PW))).andExpect(status().isNoContent()).andReturn();
+        // 비밀번호 변경은 이전 세션을 종료하고 새 쿠키를 발급한다. 이후 역할 회수는 새 세션으로 확인한다.
+        mvc.perform(l.with(get("/api/admin/me"))).andExpect(status().isUnauthorized());
+        l = new Login(changedPassword.getResponse().getCookie("SHOP_ADMIN_SESSION"), l.csrf());
+        assertThat(l.session()).isNotNull();
+        mvc.perform(l.with(get("/api/admin/me"))).andExpect(status().isOk());
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_SESSION WHERE ADMIN_USER_ID = ? AND ENDED_AT IS NULL", id)).isEqualTo(1);
+        long endedAfterPassword = count("SELECT COUNT(*) FROM SYS_ADMIN_SESSION WHERE ADMIN_USER_ID = ? AND SESSION_END_REASON_CD = 'FORCED_TERMINATION'", id);
+        assertThat(endedAfterPassword).isEqualTo(1);
         assertThat(user(id).get("ADMIN_USER_STATUS_CD")).isEqualTo("ACTIVE");
 
         // 본인 대상 금지 (IM-204 A)
@@ -276,7 +284,9 @@ class AdminAccountTest {
         // 역할 회수: 세션이 끊긴다 (IM-208 A)
         Changed rv = as1(() -> accounts.revokeRole(1, id, g.id(), "DUTY_CHANGED", r("DUTY_CHANGED")));
         assertThat(rv.endedSessionCnt()).isEqualTo(1);
-        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_SESSION WHERE ADMIN_USER_ID = ? AND SESSION_END_REASON_CD = 'FORCED_TERMINATION'", id)).isEqualTo(1);
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_SESSION WHERE ADMIN_USER_ID = ? AND SESSION_END_REASON_CD = 'FORCED_TERMINATION'", id))
+                .isEqualTo(endedAfterPassword + rv.endedSessionCnt());
+        assertThat(count("SELECT COUNT(*) FROM SYS_ADMIN_SESSION WHERE ADMIN_USER_ID = ? AND ENDED_AT IS NULL", id)).isZero();
         mvc.perform(l.with(get("/api/admin/me"))).andExpect(status().isUnauthorized());
         assertThat(code(() -> as1(() -> accounts.revokeRole(1, id, g.id(), "DUTY_CHANGED", r("DUTY_CHANGED"))))).isEqualTo(ErrorCode.ADMIN_GRANT_CONFLICT);
         as1(() -> accounts.revokeScope(1, id, sg.id(), "OTHER", new Reason("OTHER", "마감 지원 끝")));
