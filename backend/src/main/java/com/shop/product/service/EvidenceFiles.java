@@ -61,6 +61,19 @@ public class EvidenceFiles {
         }
     }
 
+    /** 저장된 바이트의 지문. 화면에 내보내기 위한 재처리 결과와 구분한다. */
+    byte[] fingerprint(String path) {
+        try {
+            byte[] stored = storage.read(path);
+            documents.sanitize(stored);
+            return java.security.MessageDigest.getInstance("SHA-256").digest(stored);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        } catch (RuntimeException e) {
+            throw new BusinessException(ErrorCode.STYLE_NOT_FOUND, "파일을 찾을 수 없습니다.");
+        }
+    }
+
     private static BusinessException bad(String message) {
         return new BusinessException(ErrorCode.STYLE_INPUT_INVALID, message);
     }

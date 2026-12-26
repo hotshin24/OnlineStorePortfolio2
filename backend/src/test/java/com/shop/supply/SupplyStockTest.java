@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** 운영자재 품목, 현재고, 원장, 포장재 하루 차감 (4차) */
 @SpringBootTest
 @ActiveProfiles("testdata")
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, com.shop.EvidencePdfTestConfiguration.class})
 class SupplyStockTest {
 
     static final long ICH = 1, BSN = 2;
@@ -158,7 +158,7 @@ class SupplyStockTest {
     @DisplayName("폐기: 요청과 승인은 다른 사람, 폐기 확인서 PDF 필수, 재고보다 많이는 안 됨. 처분 작업·원장·현재고가 함께 바뀌고, 둘이 같은 장부로 폐기하면 하나만, 선반 재고를 켠 창고는 막음")
     void disposal() throws Exception {
         long s = stock(started("LABEL", null), 40);
-        byte[] pdf = "%PDF-1.4 test".getBytes();
+        byte[] pdf = com.shop.EvidencePdfTestConfiguration.document();
         code(() -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "젖음", null), pdf), ErrorCode.STOCK_APPROVAL_REQUIRED);
         code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "젖음", 1L), pdf)), ErrorCode.STOCK_SELF_APPROVAL);
         code(() -> as(1, () -> disposals.dispose(s, new SupplyDisposalService.Disposal(40, 10, "젖음", 21L), "사진".getBytes())), ErrorCode.INVALID_REQUEST);

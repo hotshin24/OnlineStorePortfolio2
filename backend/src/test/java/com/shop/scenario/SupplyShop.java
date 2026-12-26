@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 abstract class SupplyShop extends PickupShop {
 
     static final String BUYER = MD, CLERK = APPROVER, BOSS = ROOT;
-    static final byte[] PDF = "%PDF-1.4 test".getBytes(StandardCharsets.US_ASCII);
+    static final byte[] PDF = com.shop.EvidencePdfTestConfiguration.document();
     /** 미리 정해 둔 합성 계좌. 실제 은행의 계좌가 아니다 */
     static final String DEMO_ACCOUNT = "00000000101234";
 
