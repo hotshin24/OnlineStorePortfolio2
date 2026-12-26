@@ -93,6 +93,31 @@ class C33077MigrationTest {
         }
     }
 
+    // 근거: inv_content.py 2-3 C — 모든 현재고의 예약·할당을 상태별 남은 확보 합계(없으면 0)와 견준다.
+    @Test
+    void commitmentAggregationKeepsStocksWithoutCommitmentsAndBothBuckets() throws Exception {
+        jdbc.execute("CREATE TABLE C34046_STOCK (STOCK_ID BIGINT PRIMARY KEY, RESERVED_QTY BIGINT, ALLOCATED_QTY BIGINT)");
+        try {
+            jdbc.execute("CREATE TABLE C34046_COMMITMENT (STOCK_ID BIGINT, STOCK_COMMITMENT_STATUS_CD VARCHAR(40), REMAINING_COMMITTED_QTY BIGINT)");
+            try {
+                jdbc.execute("INSERT INTO C34046_STOCK VALUES (1, 5, 7), (2, 1, 2), (1000000001, 0, 0)");
+                jdbc.execute("INSERT INTO C34046_COMMITMENT VALUES (1, 'RESERVED', 2), (1, 'RESERVED', 3), (1, 'ALLOCATED', 7), (1, 'CLOSED', 90), (2, 'INBOUND_PENDING', 40)");
+                String xml = new ClassPathResource("mapper/inventory/ReconMapper.xml").getContentAsString(StandardCharsets.UTF_8);
+                String query = xml.substring(xml.indexOf("<select id=\"commitmentDiffs\""));
+                query = query.substring(query.indexOf('>') + 1, query.indexOf("</select>"))
+                        .replace("INV_STOCK_COMMITMENT", "C34046_COMMITMENT").replace("INV_STOCK", "C34046_STOCK");
+                assertThat(jdbc.query(query, (rs, row) -> rs.getLong("stockId") + ":" + rs.getString("bucketCd")
+                        + ":" + rs.getLong("firstBookQty") + ":" + rs.getLong("firstComparedQty")))
+                        .containsExactly("1:RESERVED:5:5", "1:ALLOCATED:7:7", "2:RESERVED:1:0", "2:ALLOCATED:2:0",
+                                "1000000001:RESERVED:0:0", "1000000001:ALLOCATED:0:0");
+            } finally {
+                jdbc.execute("DROP TABLE C34046_COMMITMENT");
+            }
+        } finally {
+            jdbc.execute("DROP TABLE C34046_STOCK");
+        }
+    }
+
     @Test
     void databaseLocksAreIndependentAndNamesFitMysqlLimit() throws Exception {
         var matcher = Pattern.compile("GET_LOCK\\((CONCAT\\(.*?\\)), 0\\)").matcher(sql("V346__batch_database_named_lock.sql"));
