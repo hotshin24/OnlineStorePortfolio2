@@ -1,3 +1,4 @@
+import { RatioGauge } from "../../../components/ui/RatioGauge";
 import { useState } from "react";
 import { useChartWidth } from "../../../components/ui/useChartWidth";
 import { num } from "../../../lib/format";
@@ -28,17 +29,7 @@ export function StatusDonut({ parts, total }: { parts: Part[]; total: number }) 
 
 /** 하루 한도의 반원 게이지. 쓴 금액(실제와 추정)과 예약을 나눠 그린다 */
 export function CostGauge({ used, reserved, limit }: { used: number; reserved: number; limit: number }) {
-  const r = 70, half = Math.PI * r, of = (n: number) => (limit > 0 ? Math.max(0, Math.min(1, n / limit)) : 0), a = of(used), b = of(used + reserved), arc = `M 20 90 A ${r} ${r} 0 0 1 160 90`;
-  const pct = limit > 0 ? `${(((used + reserved) / limit) * 100).toFixed(1)}%` : "-";
-  return (
-    <svg className={styles.gauge} viewBox="0 0 180 104" role="img" aria-label={`오늘 하루 한도 ${usd(limit)} 가운데 ${pct} 사용. 실제와 추정 ${usd(used)}, 예약 ${usd(reserved)}`}>
-      <defs><linearGradient id="ct-gauge" x1="0" x2="1" y1="0" y2="0"><stop offset="0" className={styles.from} /><stop offset="1" className={styles.to} /></linearGradient></defs>
-      <path d={arc} className={styles.gaugeBack} />
-      {b > a && <path d={arc} className={styles.gaugeHold} strokeDasharray={`${b * half} ${half}`} />}
-      {a > 0 && <path d={arc} className={styles.gaugeUsed} strokeDasharray={`${a * half} ${half}`} />}
-      <text x="90" y="76" className={styles.gaugeNum}>{pct}</text><text x="90" y="96" className={styles.donutSub}>오늘 한도 사용률</text>
-    </svg>
-  );
+  return <RatioGauge used={used} reserved={reserved} limit={limit} label="오늘 한도 사용률" description={`한도 ${usd(limit)}, 실제와 추정 ${usd(used)}, 예약 ${usd(reserved)}`} />;
 }
 
 export const Meter = ({ value, max, label }: { value: number; max: number; label: string }) => (

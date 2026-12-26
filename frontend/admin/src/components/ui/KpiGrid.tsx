@@ -1,3 +1,4 @@
+import { ColorKpi, type ColorKpiItem } from "./ColorKpi";
 import { Link } from "react-router";
 import styles from "./KpiGrid.module.css";
 
@@ -6,7 +7,12 @@ import styles from "./KpiGrid.module.css";
 export type Kpi = { key: string; label: string; value: number | null; unit?: string; format?: (n: number) => string;
   delta?: number | null; deltaFormat?: (n: number) => string; deltaLabel?: string; sub?: string; to?: string; empty?: string; help?: string };
 
-export function KpiGrid({ items, label }: { items: Kpi[]; label: string }) {
+export function KpiGrid({ items, label, colored = false }: { items: Kpi[]; label: string; colored?: boolean }) {
+  if (colored) {
+    const colors: ColorKpiItem["color"][] = ["purple", "blue", "green", "orange", "amber", "gray"];
+    return <ColorKpi label={label} items={items.map((k, i) => ({ key: k.key, name: k.label, value: k.value ?? undefined, unit: k.unit, format: k.format, to: k.to, color: colors[i % colors.length],
+      sub: [k.value === null ? k.empty : undefined, k.delta == null ? undefined : `${k.delta > 0 ? "증가" : k.delta < 0 ? "감소" : "같음"} ${(k.deltaFormat ?? ((v: number) => v.toLocaleString("ko-KR")))(Math.abs(k.delta))} ${k.deltaLabel ?? ""}`, k.sub, k.help].filter(Boolean).join(" · ") }))} />;
+  }
   return (
     <ul className={styles.kpis} aria-label={label}>
       {items.map((k) => {
