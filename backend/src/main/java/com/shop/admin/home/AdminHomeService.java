@@ -79,7 +79,7 @@ public class AdminHomeService {
         Paging one = new Paging(1, 1);
         if (perms.contains("ORD_ORDER:READ")) {
             c.put("PAYMENT_PENDING", queries.orders(new OrderSearch(null, null, "PAYMENT_PENDING", null, null, null, null), one).totalCnt());
-            c.put("SUPPLY_OVERDUE", (long) supply.list(null, 1, 1).overdueCnt());
+            c.put("SUPPLY_OVERDUE", mapper.countSupplyOverdue(today));
             c.put("ORDER_SHIPPED", queries.orders(new OrderSearch(null, null, "SHIPPED", null, null, null, null), one).totalCnt());
         }
         // 반품 도착 대기 (IM-958 A): 주문 조회면 전부, 출고 조회만이면 담당 창고에서 나간 상품만 (반품 목록과 같은 범위)

@@ -220,6 +220,11 @@
             WHERE MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED') AND TEST_ACCOUNT_YN = 'N') AS totalCnt
     </select>
 
+    <select id="consentMemberTotal" resultType="long">
+        SELECT COUNT(*) FROM MBR_MEMBER
+         WHERE MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED') AND TEST_ACCOUNT_YN = 'N'
+    </select>
+
     <!-- 최근 가입 회원 10명: 이름은 서비스가 가린 값으로 바꿔 돌려준다 -->
     <select id="recentMembers" resultType="java.util.LinkedHashMap">
         SELECT m.MEMBER_ID AS memberId, m.MEMBER_NO AS memberNo, m.MEMBER_NM AS memberNm, m.CREATED_AT AS joinedAt,
@@ -255,33 +260,43 @@
          GROUP BY DATE(CREATED_AT), NOTIFICATION_CHANNEL_CD
     </select>
 
-    <!-- 회원별 기간 끝/시작 직전 마지막 의사를 비교한다. 같은 시각은 CONSENT_ID 큰 행 우선.
+    <!-- 기간 끝의 최신 선택은 한 번 정렬하고, 기간 시작 직전 전체 이력의 두 번째 정렬은 없앤다.
+         시작 직전 값은 기간 안에 바뀐 회원만 조회한다.
+         회원별 기간 끝/시작 직전 마지막 의사를 비교한다. 같은 시각은 CONSENT_ID 큰 행 우선.
          todayAgreed/Revoked는 이벤트 수가 아닌 N→Y/Y→N 인원. 최초 N·반복 동의는 감소/증가가 아니다.
          현재 유효 회원(테스트 제외)을 양쪽에 동일 적용하므로 탈퇴·상태 변화는 동의 철회로 세지 않는다. -->
     <select id="consents" resultType="java.util.LinkedHashMap">
-        WITH eligible AS (
+        WITH bounds AS (
+            SELECT CAST(#{to} AS DATETIME(6)) AS toAt, CAST(#{from} AS DATETIME(6)) AS fromAt
+        ), eligible AS (
             SELECT c.MEMBER_ID, c.CONSENT_ITEM_CD, c.AGREED_YN, c.CONSENT_CHANGED_AT, c.CONSENT_ID
               FROM MBR_CONSENT c
               JOIN MBR_MEMBER m ON m.MEMBER_ID = c.MEMBER_ID
              WHERE m.MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED')
                AND m.TEST_ACCOUNT_YN = 'N'
                AND c.CONSENT_ITEM_CD IN ('ADVERTISING_SMS', 'ADVERTISING_EMAIL', 'NIGHT_ADVERTISING')
-               AND c.CONSENT_CHANGED_AT &lt; #{to}
+               AND c.CONSENT_CHANGED_AT &lt; (SELECT toAt FROM bounds)
         ), latestChoice AS (
             SELECT c.*, ROW_NUMBER() OVER (PARTITION BY c.MEMBER_ID, c.CONSENT_ITEM_CD
                        ORDER BY c.CONSENT_CHANGED_AT DESC, c.CONSENT_ID DESC) AS rn
               FROM eligible c
         ), previousChoice AS (
-            SELECT c.*, ROW_NUMBER() OVER (PARTITION BY c.MEMBER_ID, c.CONSENT_ITEM_CD
-                       ORDER BY c.CONSENT_CHANGED_AT DESC, c.CONSENT_ID DESC) AS rn
-              FROM eligible c WHERE c.CONSENT_CHANGED_AT &lt; #{from}
+            SELECT e.MEMBER_ID, e.CONSENT_ITEM_CD,
+                   CASE WHEN e.CONSENT_CHANGED_AT &lt; (SELECT fromAt FROM bounds)
+                        THEN e.AGREED_YN
+                        ELSE (SELECT p.AGREED_YN FROM MBR_CONSENT p
+                               WHERE p.MEMBER_ID = e.MEMBER_ID AND p.CONSENT_ITEM_CD = e.CONSENT_ITEM_CD
+                                 AND p.CONSENT_CHANGED_AT &lt; (SELECT fromAt FROM bounds)
+                               ORDER BY p.CONSENT_CHANGED_AT DESC, p.CONSENT_ID DESC LIMIT 1)
+                   END AS AGREED_YN
+              FROM latestChoice e WHERE e.rn = 1
         ), totals AS (
             SELECT e.CONSENT_ITEM_CD AS itemCd, SUM(e.AGREED_YN = 'Y') AS agreedCnt,
                    SUM(e.AGREED_YN = 'Y' AND COALESCE(p.AGREED_YN, 'N') = 'N') AS todayAgreedCnt,
                    SUM(e.AGREED_YN = 'N' AND COALESCE(p.AGREED_YN, 'N') = 'Y') AS todayRevokedCnt
               FROM latestChoice e
               LEFT JOIN previousChoice p ON p.MEMBER_ID = e.MEMBER_ID
-               AND p.CONSENT_ITEM_CD = e.CONSENT_ITEM_CD AND p.rn = 1
+               AND p.CONSENT_ITEM_CD = e.CONSENT_ITEM_CD
              WHERE e.rn = 1 GROUP BY e.CONSENT_ITEM_CD
         )
         SELECT codes.itemCd, COALESCE(t.agreedCnt, 0) AS agreedCnt,

@@ -3,6 +3,21 @@
 <!-- 관리자 홈 숫자 (관리자 29, 구현 IM-938~IM-942). 건수와 코드만, 이름·연락처·회원번호는 고르지 않는다 -->
 <mapper namespace="com.shop.admin.home.AdminHomeMapper">
 
+    <!-- 기한이 오늘보다 앞이면 목록의 추가 조건(오늘까지 또는 입고 대기)은 항상 참이다.
+         사유·최신 출고 요청·상품 표시값은 건수에 필요 없다. 출고 합계는 목록과 동일하게 재발송 제외. -->
+    <select id="countSupplyOverdue" resultType="long">
+        SELECT COUNT(*)
+          FROM ORD_ORDER_ITEM_DETAIL d
+          JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+          JOIN ORD_ORDER_DETAIL od ON od.ORDER_ID = o.ORDER_ID
+         WHERE d.ORDER_ITEM_STATUS_CD IN ('PAID', 'SHIPMENT_REQUESTED', 'SHIPPED')
+           AND d.SUPPLY_ACTION_DUE_DT &lt; #{today}
+           AND d.ORDER_QTY - d.CANCELED_QTY &gt;
+               (SELECT COALESCE(SUM(x.SHIPPED_QTY), 0) FROM DLV_SHIPMENT_REQUEST_ITEM x
+                 WHERE x.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND x.SHIPMENT_REQUEST_REASON_CD = 'ORDER')
+    </select>
+
     <select id="countRefundsDue" resultType="long">
         SELECT COUNT(*) FROM PAY_REFUND_REQUEST r
          WHERE r.REFUND_DUE_DT &lt;= #{dueBy} AND r.REFUND_REQUEST_STATUS_CD &lt;&gt; 'COMPLETED'
