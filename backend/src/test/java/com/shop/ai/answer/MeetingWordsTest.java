@@ -79,6 +79,19 @@ class MeetingWordsTest {
         assertThat(MeetingWords.key(new AiAnswer.SystemCheck(false, 9, 7, 0, 2, "2026-12-26T09:00"))).isEqualTo("오늘의 검사 작업 9개 가운데 7개가 끝났고, 찾은 위반은 0건입니다. 확인하지 못한 검사가 2개 있습니다.");
     }
 
+    @Test
+    @DisplayName("조회한 해의 날짜가 아니면 해를 붙인다. 올해는 붙이지 않고, 해를 넘는 기간은 지금처럼 둘 다 붙인다 (HX-52)")
+    void years() {
+        Function<String[], String> at = d -> key(out("sales_stat", row("netSales", 10, "orderCnt", 1), row("from", d[0], "to", d[1]), 1, List.of(row("date", d[0]))));
+        assertThat(at.apply(new String[]{"2025-12-25", "2025-12-25"})).startsWith("2025년 12월 25일 순매출은 10원");
+        assertThat(at.apply(new String[]{"2025-12-19", "2025-12-25"})).startsWith("2025년 12월 19일~25일 순매출은");
+        assertThat(at.apply(new String[]{"2025-11-30", "2025-12-02"})).startsWith("2025년 11월 30일~12월 2일 순매출은");
+        assertThat(at.apply(new String[]{"2026-12-25", "2026-12-25"})).startsWith("12월 25일 순매출은");
+        assertThat(at.apply(new String[]{"2025-12-25", "2026-01-03"})).startsWith("2025년 12월 25일~2026년 1월 3일 순매출은");
+        assertThat(text(out("sales_stat", row("netSales", 10, "orderCnt", 1, "bestDate", "2025-12-24", "bestNetSales", 9), row("from", "2025-12-19", "to", "2025-12-25"), 2, List.of(row("date", "2025-12-24"), row("date", "2025-12-25")))))
+                .contains("가장 높았던 날은 2025년 12월 24일(9원)");
+    }
+
     private static String key(Outcome... o) { return MeetingWords.key(List.of(o), GOODS); }
 
     @Test
