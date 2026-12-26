@@ -124,22 +124,21 @@ public class ProductSearch {
                 withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories(channel), List.of(), withoutPrice(read, used), List.of());
     }
 
-    /** 코디의 제외 조건. 원천은 한 번만 읽고 기존 색 묶음의 대표 값과 동률 차례는 그대로 계산한다. */
+    /** 코디의 기존 후보 계산 순서를 유지한다. STB-162의 단일 조회 최적화는 선호 완화 동등성을 위해 철회했다. */
     public List<Hit> candidates(SearchState asked, Collection<String> refusedColors, Collection<String> refusedMaterials) {
-        Read read = read(SalesChannel.PC, asked);
-        List<ProductCard> allowed = read.cards().stream().filter(p -> {
-            SearchText text = read.texts().get(p.styleId);
-            return text == null || refusedMaterials.stream().noneMatch(m -> Materials.find(text.materials(), m) != null);
-        }).toList();
-        Read filtered = new Read(allowed, read.families(), read.texts(), read.cut(), read.channel());
-        List<Hit> all = match(filtered, asked, true);
+        List<Hit> all = search(asked, false, false, Integer.MAX_VALUE).hits();
+        for (String material : refusedMaterials) {
+            SearchState withMaterial = asked.remove(Kind.MATERIAL, null).set(Kind.MATERIAL, List.of(material), true);
+            Set<String> with = new HashSet<>(search(withMaterial, false, false, Integer.MAX_VALUE).hits().stream().map(Hit::styleNo).toList());
+            all = all.stream().filter(h -> !with.contains(h.styleNo())).toList();
+        }
         if (refusedColors.isEmpty() || asked.has(Kind.COLOR)) return all;
         List<String> rest = COLOR_FAMILIES.stream().filter(c -> !refusedColors.contains(c)).toList();
         Set<String> kept = new HashSet<>(all.stream().map(Hit::styleNo).toList());
         Map<String, Hit> out = new LinkedHashMap<>();
         for (int i = 0; i < rest.size(); i += SearchState.MAX_VALUES) {
             SearchState colors = asked.set(Kind.COLOR, rest.subList(i, Math.min(rest.size(), i + SearchState.MAX_VALUES)), true);
-            match(filtered, colors, true).stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a));
+            search(colors, false, false, Integer.MAX_VALUE).hits().stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a));
         }
         return out.values().stream().sorted(Comparator.comparing(Hit::price)).toList();
     }

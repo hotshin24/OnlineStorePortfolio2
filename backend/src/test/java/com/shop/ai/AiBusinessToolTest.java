@@ -68,7 +68,9 @@ class AiBusinessToolTest {
         StatService coverage = new StatService(mapper, new StatProperties(366, 366, 92, 500), null, null, null, CLOCK);
         when(stats.salesCoverage(any(), any())).thenAnswer(a -> coverage.salesCoverage(a.getArgument(0), a.getArgument(1)));
         when(stats.productCoverage(any(), any())).thenReturn(new StatService.Coverage(List.of(), null));
-        when(stats.memberCoverage(any(), any())).thenReturn(new StatService.Coverage(List.of(), null));
+        when(mapper.memberDates(any(), any())).thenAnswer(a -> stats.members(a.getArgument(0), a.getArgument(1), null).stream()
+                .map(r -> (LocalDate) r.get("statDt")).distinct().map(d -> Map.<String, Object>of("STAT_DT", d, "CREATED_DT", d.plusDays(1))).toList());
+        when(stats.memberCoverage(any(), any())).thenAnswer(a -> coverage.memberCoverage(a.getArgument(0), a.getArgument(1)));
     }
 
     private static final AiTool.Brands BRAND_1 = new AiTool.Brands(false, List.of(1L));
@@ -228,7 +230,8 @@ class AiBusinessToolTest {
         when(stats.sales(day("2026-12-03"), day("2026-12-05"), "APP")).thenReturn(List.of(sale("2026-12-03", "APP", -30_000, 0, 30_000)));
         Rows app = run(stat(500), "sales_stat", "from", day("2026-12-03"), "channel", "APP");
         assertThat(app.summary()).containsEntry("netSales", -30_000L).doesNotContainKeys("bestDate", "bestNetSales", "channels");
-        assertThat(cond(app).get("note").toString()).contains("집계된 자료가 없는 날이 있다");
+        assertThat(cond(app)).doesNotContainKey("coverageNote");
+        assertThat(cond(app).get("missingDates")).isEqualTo(List.of());
     }
 
     @Test
@@ -264,7 +267,8 @@ class AiBusinessToolTest {
         Rows r = run(stat(500), "member_stat", "from", day("2026-12-03"));
         assertThat(r.rows()).containsExactly(row("date", "2026-12-03", "joinCnt", 5L, "withdrawnCnt", 1L), row("date", "2026-12-05", "joinCnt", 4L, "withdrawnCnt", 0L));
         assertThat(r.summary()).containsEntry("joinCnt", 9L).containsEntry("withdrawnCnt", 1L);
-        assertThat(cond(r).get("note").toString()).contains("집계된 자료가 없는 날이 있다").doesNotContain("오늘");
+        assertThat(cond(r).get("coverageNote")).isEqualTo("이 기간 가운데 1일은 집계가 없어 빠졌습니다");
+        assertThat(cond(r).get("note").toString()).doesNotContain("오늘");
         assertThat(cond(run(stat(500), "member_stat", "from", day("2026-12-06"))).get("note").toString()).contains("마지막 날은 오늘");
     }
 

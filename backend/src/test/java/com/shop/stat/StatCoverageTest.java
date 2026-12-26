@@ -78,12 +78,36 @@ class StatCoverageTest {
     }
 
     @Test
-    void todayIsLiveAndYesterdayStillNeedsAStoredRow() {
+    void recalculatedYesterdayMatchesReturnedSalesAndAllowsComparison() {
+        LocalDate yesterday = TODAY.minusDays(1), before = TODAY.minusDays(2);
+        when(mapper.calcSales(eq(yesterday), eq(yesterday), any())).thenReturn(List.of(sale(yesterday, 10_000L)));
+        when(mapper.salesDates(before, before)).thenReturn(List.of(before));
+        when(mapper.findSales(before, before)).thenReturn(List.of(sale(before, 5_000L)));
+        var report = new AdminStatController(stats).sales(yesterday, yesterday, null);
+        assertThat(report.rows()).singleElement().satisfies(r -> assertThat(r).containsEntry("netSalesAmt", 10_000L).containsEntry("live", true));
+        assertThat(report.coverage().missingDates()).isEmpty();
+        assertThat(report.coverage().liveDate()).isNull();
+        AiTool.Rows r = new StatTools(stats, props, mock(CodeCache.class), CLOCK).all().stream().filter(t -> t.name().equals("sales_stat")).findFirst().orElseThrow()
+                .query().run(new AiTool.Call(null, Map.of("from", yesterday, "to", yesterday, "compare", "Y"), null, null));
+        assertThat(r.summary()).containsEntry("netSales", 10_000L).containsEntry("previousNetSales", 5_000L).containsEntry("netSalesDiffRt", new java.math.BigDecimal("100.0"));
+        assertThat(r.conditions()).doesNotContainKeys("coverageNote", "previousNote");
+        assertThat(stats.salesCoverage(yesterday, TODAY).missingDates()).isEmpty();
+        assertThat(stats.salesCoverage(yesterday, TODAY).liveDate()).isEqualTo(TODAY);
+    }
+
+    @Test
+    void recalculatedYesterdayIsAlsoCoveredForMembersAndProducts() {
         LocalDate yesterday = TODAY.minusDays(1);
-        when(mapper.salesDates(yesterday, yesterday)).thenReturn(List.of());
-        var coverage = stats.salesCoverage(yesterday, TODAY);
-        assertThat(coverage.missingDates()).containsExactly(yesterday);
-        assertThat(coverage.liveDate()).isEqualTo(TODAY);
+        assertThat(stats.memberCoverage(yesterday, yesterday).missingDates()).isEmpty();
+        assertThat(stats.productCoverage(yesterday, yesterday).missingDates()).isEmpty();
+        assertThat(stats.unconfirmedProductDays(yesterday, yesterday)).isZero();
+    }
+
+    @Test
+    void absentYesterdayRemainsMissingAfterBatchSuccess() {
+        LocalDate yesterday = TODAY.minusDays(1);
+        when(mapper.aggregated(StatService.JOB_STAT, yesterday)).thenReturn(true);
+        assertThat(stats.salesCoverage(yesterday, yesterday).missingDates()).containsExactly(yesterday);
     }
 
     @Test

@@ -42,7 +42,17 @@ class OutfitSearchEquivalenceTest {
                 cards.add(card);
             }
         }
-        @Override public Page list(SalesChannel channel, String category, Gender gender, Sort sort, String cursor, int size) { reads++; return new Page(cards, null, null); }
+        @Override public Page list(SalesChannel channel, String category, Gender gender, Sort sort, String cursor, int size) {
+            reads++;
+            if (!"BOTTOM".equals(category)) return new Page(cards, null, null);
+            return new Page(cards.stream().map(c -> {
+                ProductCard copy = new ProductCard();
+                copy.styleId = c.styleId + 1000;
+                copy.styleNo = copy.styleNm = c.styleNo.replace("TOP", "BOTTOM");
+                copy.colors.addAll(c.colors);
+                return copy;
+            }).toList(), null, null);
+        }
         @Override public List<com.shop.product.domain.CategoryNode> categories(SalesChannel ch) { return List.of(); }
         @Override public Map<String, String> colorFamilies() { Map<String, String> m = new LinkedHashMap<>(); COLORS.forEach(c -> m.put(c, c)); return m; }
         @Override public List<SearchText> searchTexts(List<Long> ids) { return ids.stream().map(id -> new SearchText(id, id % 3 == 0 ? "Main: 100% Cotton; Lining: 100% Wool" : id % 3 == 1 ? "100% Cotton" : "100% Wool", "plain")).toList(); }
@@ -71,18 +81,68 @@ class OutfitSearchEquivalenceTest {
     }
 
     @Test
-    void singleReadKeepsEveryCandidateAndItsOrder() {
+    void softPreferenceUsesTheOriginalSearchRelaxation() {
+        Shelf shelf = new Shelf();
+        shelf.cards.subList(1, shelf.cards.size()).clear();
+        for (ProductCard card : shelf.cards) card.colors.forEach(c -> {
+            c.colorCd = "RED";
+            c.sizes.forEach(z -> { z.purchasable = true; z.salePriceAmt = BigDecimal.valueOf(30_000); });
+        });
+        ProductSearch search = new ProductSearch(shelf);
+        SearchState asked = SearchState.EMPTY.set(Kind.CATEGORY, List.of("TOP"), true).set(Kind.COLOR, List.of("BLUE"), false).sort(SearchState.Sort.PRICE_ASC);
+        assertThat(search.candidates(asked, List.of(), List.of())).containsExactlyElementsOf(search.search(asked, false, false, Integer.MAX_VALUE).hits());
+        assertThat(search.candidates(asked, List.of(), List.of())).singleElement().satisfies(h -> assertThat(h.price()).isEqualByComparingTo("30000"));
+    }
+
+    @Test
+    void rejectionHappensAfterTheOriginalPreferenceSelection() {
+        Shelf shelf = new Shelf();
+        for (ProductCard card : shelf.cards) card.colors.forEach(c -> c.colorCd = card.styleId % 3 == 2 ? "BLUE" : "RED");
+        ProductSearch search = new ProductSearch(shelf);
+        SearchState asked = SearchState.EMPTY.set(Kind.CATEGORY, List.of("TOP"), true).set(Kind.COLOR, List.of("BLUE"), false).sort(SearchState.Sort.PRICE_ASC);
+        assertThat(search.search(asked, false, false, Integer.MAX_VALUE).hits()).isNotEmpty();
+        assertThat(search.candidates(asked, List.of(), List.of("WOOL"))).isEmpty();
+    }
+
+    @Test
+    void fallbackAndRejectedEmptyCandidatesKeepTheWholeToolStateAndNotices() {
+        for (boolean rejectWool : List.of(false, true)) {
+            Shelf shelf = new Shelf();
+            shelf.cards.forEach(card -> card.colors.forEach(c -> c.colorCd = rejectWool && card.styleId % 3 == 2 ? "BLUE" : "RED"));
+            ProductSearch search = new ProductSearch(shelf);
+            Outfits previous = new Outfits(shelf, search) {
+                @Override List<Hit> candidates(OutfitState state, String part, boolean soft, List<String> colors, List<String> materials) {
+                    return before(this, state, part, soft);
+                }
+            };
+            OutfitState state = OutfitState.EMPTY.parts(List.of("TOP", "BOTTOM")).gender("MALE")
+                    .wants(List.of(new OutfitState.Want("TOP", Kind.COLOR, "BLUE", false)))
+                    .refused(rejectWool ? List.of("TOP:MATERIAL=WOOL") : List.of());
+            var expected = new OutfitTools(shelf, previous).sets().query().run(new com.shop.ai.tool.AiTool.Call(null, Map.of(), null, null, new com.shop.ai.tool.AiTool.Talk("", state)));
+            var actual = new OutfitTools(shelf, new Outfits(shelf, search)).sets().query().run(new com.shop.ai.tool.AiTool.Call(null, Map.of(), null, null, new com.shop.ai.tool.AiTool.Talk("", state)));
+            assertThat(actual.rows()).isEqualTo(expected.rows());
+            assertThat(actual.summary()).isEqualTo(expected.summary());
+            assertThat(actual.conditions()).isEqualTo(expected.conditions());
+            assertThat(actual.state()).isEqualTo(expected.state());
+            if (!rejectWool) assertThat(actual.summary()).containsKey("relaxed");
+        }
+    }
+
+    @Test
+    void originalSearchKeepsEveryCandidateAndItsOrder() {
         Shelf shelf = new Shelf();
         Outfits outfits = new Outfits(shelf, new ProductSearch(shelf));
         for (List<String> refused : List.of(List.<String>of(), List.of("COLOR=BLACK"), List.of("COLOR=WHITE", "MATERIAL=WOOL"), List.of("TOP:COLOR=NAVY", "TOP:MATERIAL=COTTON"), COLORS.stream().map(c -> "COLOR=" + c).toList())) {
             for (List<OutfitState.Want> wants : List.of(List.<OutfitState.Want>of(), List.of(new OutfitState.Want("TOP", Kind.COLOR, "BLUE", true)), List.of(new OutfitState.Want("TOP", Kind.SIZE, "M", true)), List.of(new OutfitState.Want("TOP", Kind.MATERIAL, "COTTON", false)))) {
                 for (boolean soft : List.of(true, false)) {
                     OutfitState state = OutfitState.EMPTY.parts(List.of("TOP", "BOTTOM")).wants(wants).refused(refused);
+                    shelf.reads = 0;
                     List<Hit> expected = before(outfits, state, "TOP", soft);
+                    int originalReads = shelf.reads;
                     shelf.reads = 0;
                     List<Hit> actual = outfits.candidates(state, "TOP", soft, COLORS.stream().filter(c -> state.refuses("TOP", Kind.COLOR, c)).toList(), Arrays.stream(com.shop.ai.search.Materials.names().split("\\|")).filter(m -> state.refuses("TOP", Kind.MATERIAL, m)).toList());
                     assertThat(actual).as("%s %s soft=%s", refused, wants, soft).containsExactlyElementsOf(expected);
-                    assertThat(shelf.reads).isEqualTo(1);
+                    assertThat(shelf.reads).isEqualTo(originalReads);
                 }
             }
         }

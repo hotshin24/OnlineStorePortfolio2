@@ -108,7 +108,7 @@ public class StatService {
         List<Map<String, Object>> dates = from.isAfter(end) ? List.of() : mapper.memberDates(from, end).stream().map(StatService::camel).toList();
         List<LateDate> late = dates.stream().map(r -> new LateDate((LocalDate) r.get("statDt"), (LocalDate) r.get("createdDt")))
                 .filter(d -> d.createdDt() != null && d.createdDt().isAfter(d.statDt().plusDays(1))).sorted(Comparator.comparing(LateDate::statDt)).toList();
-        return new Report(rows, coverage(from, to, dates.stream().map(r -> (LocalDate) r.get("statDt")).toList()), late);
+        return new Report(rows, coverage(from, to, dates.stream().map(r -> (LocalDate) r.get("statDt")).toList(), JOB_STAT), late);
     }
 
     @Transactional
@@ -120,7 +120,7 @@ public class StatService {
     public Coverage salesCoverage(LocalDate from, LocalDate to) {
         period(from, to, props.maxSalesDays());
         LocalDate end = storedEnd(to);
-        return coverage(from, to, from.isAfter(end) ? List.of() : mapper.salesDates(from, end));
+        return coverage(from, to, from.isAfter(end) ? List.of() : mapper.salesDates(from, end), JOB_STAT);
     }
 
     @Transactional(readOnly = true)
@@ -128,21 +128,26 @@ public class StatService {
         period(from, to, props.maxMemberDays());
         LocalDate end = storedEnd(to);
         List<LocalDate> dates = from.isAfter(end) ? List.of() : mapper.memberDates(from, end).stream().map(StatService::camel).map(r -> (LocalDate) r.get("statDt")).toList();
-        return coverage(from, to, dates);
+        return coverage(from, to, dates, JOB_STAT);
     }
 
     @Transactional(readOnly = true)
     public Coverage productCoverage(LocalDate from, LocalDate to) {
         period(from, to, props.maxProductDays());
         LocalDate end = storedEnd(to);
-        return coverage(from, to, from.isAfter(end) ? List.of() : mapper.productDates(from, end));
+        return coverage(from, to, from.isAfter(end) ? List.of() : mapper.productDates(from, end), JOB_PRD);
     }
 
     private LocalDate storedEnd(LocalDate to) { return to.isBefore(LocalDate.now(clock)) ? to : LocalDate.now(clock).minusDays(1); }
 
-    /** 빠진 날짜를 세는 유일한 곳. 채널 필터 전의 저장 행만으로 어제까지 판단하며 오늘은 별도로 알린다. */
-    private Coverage coverage(LocalDate from, LocalDate to, Collection<LocalDate> present) {
-        return new Coverage(missingDates(from, storedEnd(to), present), to.equals(LocalDate.now(clock)) ? to : null);
+    /** 저장 행과 같은 liveFrom 규칙으로 재계산해 응답에 붙이는 날짜를 합친다. liveDate는 계약대로 오늘만 알린다. */
+    private Coverage coverage(LocalDate from, LocalDate to, Collection<LocalDate> present, String jobCd) {
+        Set<LocalDate> included = new HashSet<>(present);
+        LocalDate recalculatedFrom = liveFrom(jobCd, new Period(from, to));
+        LocalDate end = storedEnd(to);
+        if (recalculatedFrom != null && !recalculatedFrom.isAfter(end))
+            recalculatedFrom.datesUntil(end.plusDays(1)).forEach(included::add);
+        return new Coverage(missingDates(from, end, included), to.equals(LocalDate.now(clock)) ? to : null);
     }
 
     private static List<LocalDate> missingDates(LocalDate from, LocalDate end, Collection<LocalDate> present) {
@@ -156,7 +161,7 @@ public class StatService {
      */
     @Transactional(readOnly = true)
     public int unconfirmedProductDays(LocalDate from, LocalDate to) {
-        return missingDates(from, to, mapper.confirmedProductDates(from, to)).size();
+        return coverage(from, to, mapper.confirmedProductDates(from, storedEnd(to)), JOB_PRD).missingDates().size();
     }
 
     /**
