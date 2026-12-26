@@ -1,6 +1,9 @@
 package com.shop.payment.api;
 
 import com.shop.common.web.BodyLimit;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.ErrorCode;
+import com.shop.payment.mapper.PgSettingMapper;
 import com.shop.payment.service.PgWebhookService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
@@ -28,9 +31,11 @@ public class PgWebhookController {
     private static final int MAX_BYTES = 256 * 1024;
 
     private final PgWebhookService service;
+    private final PgSettingMapper vendors;
 
-    public PgWebhookController(PgWebhookService service) {
+    public PgWebhookController(PgWebhookService service, PgSettingMapper vendors) {
         this.service = service;
+        this.vendors = vendors;
     }
 
     @PostMapping("/{pgCd}")
@@ -39,6 +44,8 @@ public class PgWebhookController {
                                         @RequestHeader(value = "tosspayments-webhook-transmission-id", required = false) String transmissionId,
                                         @RequestHeader(value = "tosspayments-webhook-transmission-retried-count", required = false) Integer retried,
                                         HttpServletRequest http) {
+        if (pgCd == null || !vendors.existsPgVendor(pgCd))
+            throw new BusinessException(ErrorCode.PG_WEBHOOK_INVALID, "수신 가능한 PG 업체가 아닙니다.");
         service.receive(pgCd, body, new PgWebhookService.Transmission(transmissionId, retried, http.getRemoteAddr()));
         return ResponseEntity.ok().build();
     }
