@@ -230,6 +230,7 @@ function Trend({ first }: { first: Dashboard }) {
   const picks = first.sections.trendDays !== undefined, base = n(first.sections.trendDays) || 14, [days, setDays] = useState(base);
   const other = useQuery({ queryKey: ["dashboard", "inventory", days], queryFn: () => fetchDashboard("inventory", days), enabled: days !== base, staleTime: 60_000, refetchOnWindowFocus: false });
   const list = rows((days === base ? first : other.data)?.sections.trend);
+  const top = Math.max(0, ...list.flatMap((r) => [n(r.shippedCnt), n(r.deliveredCnt)]));   // 두 그래프의 눈금을 같게
   const clock = (days === base ? first : other.data ?? first).baseAt.slice(11, 16);
   return (
     <Panel title={`최근 ${days}일 출고·배송 완료`} sub="오늘은 아직 다 세지 않은 수입니다">
@@ -244,7 +245,7 @@ function Trend({ first }: { first: Dashboard }) {
             {([["창고 출발", "shippedCnt", "출고"], ["배송 완료", "deliveredCnt", "운송장"]] as const).map(([name, k, unit]) => (
               <div key={k}>
                 <h3>{name} <small>{unit} 수</small></h3>
-                <CompareChart title={`최근 ${days}일 ${name}`} name={name} format={(v) => `${num(v)}건`} tick={(v) => num(v)}
+                <CompareChart title={`최근 ${days}일 ${name}`} name={name} format={(v) => `${num(v)}건`} tick={(v) => num(v)} atLeast={top}
                   points={list.slice(0, -1).map((r) => ({ label: String(r.dt).slice(5), name: String(r.dt), value: n(r[k]) }))}
                   open={{ label: "오늘", value: n(list.at(-1)?.[k]), note: `${clock}까지, 진행 중` }} />
               </div>
