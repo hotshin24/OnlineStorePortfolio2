@@ -1,10 +1,11 @@
+import { evidencePdf } from "../../evidence";
 import { randomUUID } from "node:crypto";
 import { pickStyle } from "../../lib/admin";
 import { expect, mdAdmin, test, dialog, choose } from "../../lib/adminFixtures";
 
 const day = (n = 0) => new Date(Date.now() + 9 * 3600_000 + n * 86400_000).toISOString().slice(0, 10);
 const at = (n = 0) => new Date(Date.now() + 9 * 3600_000 + n * 86400_000).toISOString().slice(0, 19);
-const pdf = { name: "proof.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") };
+const pdf = { name: "proof.pdf", mimeType: "application/pdf", buffer: evidencePdf() };
 type Order = { purchaseOrderNo: string; rowVer: number };
 type Shipment = { cargoShipmentId: number; updatedAt: string | null; stageCd: string; items: { cargoShipmentItemId: number }[] };
 

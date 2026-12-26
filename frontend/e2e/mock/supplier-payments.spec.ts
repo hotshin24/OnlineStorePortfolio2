@@ -1,3 +1,4 @@
+import { evidencePdf } from "../evidence";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { ADMIN, adminSession, json } from "./lib";
@@ -158,7 +159,7 @@ test("외화: 한 지급에 한 통화만 담고, 나간 원화를 적어야 완
   await expect(page.getByText("DEMOUS33 ***0001, SAIGON, 계좌 2, 버전 1")).toBeVisible();
   await page.getByRole("button", { name: "나갔습니다" }).click();
   const d = dialog(page, "은행에서 나갔음"), go = d.getByRole("button", { name: "지급 완료로 적기" });
-  await d.locator("input[type=file]").setInputFiles({ name: "bank.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await d.locator("input[type=file]").setInputFiles({ name: "bank.pdf", mimeType: "application/pdf", buffer: evidencePdf() });
   await d.getByRole("checkbox").check();
   await expect(go).toBeDisabled();
   await d.getByLabel("은행에서 실제로 나간 원화 (필수)").fill("3890000");
@@ -198,7 +199,7 @@ test("송금: 번호는 시작한 사람에게만, 완료는 은행 PDF와 확�
   await expect(d).toContainText("정재무님이 2026-12-25 10:00에 송금을 시작했습니다.");
   await d.getByRole("checkbox").check();
   await expect(go).toBeDisabled();
-  await d.locator("input[type=file]").setInputFiles({ name: "bank.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await d.locator("input[type=file]").setInputFiles({ name: "bank.pdf", mimeType: "application/pdf", buffer: evidencePdf() });
   await go.dblclick();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("지급 완료 (사람이 확인함)");
   expect(sent).toBe(1);
@@ -245,7 +246,7 @@ test("목록과 원장: 기한 경고, 협력사별 금액, 발주 줄마다의 
 
 // 돌려받은 돈과 서로 지움 (WC-446 A, WC-452 A, IM-1600 A)
 const BACK = ledger(4, { purchaseLedgerEventCd: "SUPPLIER_REFUND", ledgerQty: 0, krwAmt: 114000, bankReceivedAmt: 125400, companyAccountCd: "OPERATING", counterpartLast4: "1234", deliveryKey: null, receiptNo: null, legalDueDt: null, payableQty: 0 });
-const PDF = { name: "bank.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") };
+const PDF = { name: "bank.pdf", mimeType: "application/pdf", buffer: evidencePdf() };
 test("돌려받은 돈: 남은 돈보다 많으면 막고, 은행 증빙이 있어야 적으며, 두 번 눌러도 한 번", async ({ page }) => {
   await base(page, WRITER, [CUT]);
   await page.route("**/api/admin/purchase-ledger/payable?*", (r) => json(r, { ...payable([CUT]), amounts: [{ currencyCd: "KRW", payableAmt: 0, uninspectedAmt: 0, refundableAmt: 114000 }] }));

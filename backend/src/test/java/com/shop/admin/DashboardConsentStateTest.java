@@ -16,7 +16,12 @@ class DashboardConsentStateTest {
         }
         return config.getMappedStatement("com.shop.admin.dashboard.AdminDashboardMapper.consents")
                 .getBoundSql(Map.of("from", LocalDateTime.of(2026, 12, 26, 0, 0),
-                        "to", LocalDateTime.of(2026, 12, 27, 0, 0))).getSql().replaceAll("\\s+", " ").trim();
+                        "to", LocalDateTime.of(2026, 12, 27, 0, 0))).getSql().trim();
+    }
+
+    @Test
+    void sqlLineCommentEndsBeforeChangedKeysSelect() throws Exception {
+        assertThat(sql()).containsPattern("--[^\\r\\n]*\\R\\s*SELECT DISTINCT c\\.MEMBER_ID");
     }
 
     @Test

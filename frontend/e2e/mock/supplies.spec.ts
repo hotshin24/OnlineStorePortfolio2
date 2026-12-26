@@ -1,3 +1,4 @@
+import { evidencePdf } from "../evidence";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { ADMIN, adminSession, json } from "./lib";
@@ -97,7 +98,7 @@ test("실사와 폐기: 승인하는 사람은 요청한 사람을 골라야 하
   await d.getByLabel("까닭 (필수)").fill("찢어짐");
   await choose(page, /요청 관리자/, /이창고/);
   await expect(ok).toBeDisabled();   // 확인서가 없다
-  await d.getByLabel(/폐기 확인서/).setInputFiles({ name: "waste.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 demo") });
+  await d.getByLabel(/폐기 확인서/).setInputFiles({ name: "waste.pdf", mimeType: "application/pdf", buffer: evidencePdf() });
   await clean(page);
   await ok.click();
   await expect(page.getByText("DP261225-0001로 폐기했습니다. 남은 수량 35")).toBeVisible();

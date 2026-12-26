@@ -72,7 +72,7 @@ public class StatService {
             out.put("sales", Map.of("today", salesCard(rows, today), "yesterday", salesCard(rows, today.minusDays(1))));
         }
         if (perms.contains("SYS_STAT_MEMBER:READ")) {
-            List<Map<String, Object>> rows = memberRows(p, null);
+            List<Map<String, Object>> rows = memberJoinRows(p);
             out.put("members", Map.of("today", joinCard(rows, today), "yesterday", joinCard(rows, today.minusDays(1))));
         }
         return out;
@@ -299,6 +299,15 @@ public class StatService {
         for (Map<String, Object> r : mapper.findSales(p.from(), liveFrom == null ? p.to() : liveFrom.minusDays(1))) out.add(row(r, false));
         if (liveFrom != null) for (Map<String, Object> r : mapper.calcSales(liveFrom, p.to(), now())) out.add(row(r, true));
         return out.stream().filter(m -> channel == null || channel.equals(m.get("salesChannelCd"))).toList();
+    }
+
+    /** 요약에는 가입 수만 필요하다. 무거운 전체 회원 계산을 현황과 중복 호출하지 않는다. */
+    private List<Map<String, Object>> memberJoinRows(Period p) {
+        LocalDate liveFrom = liveFrom(JOB_STAT, p);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : mapper.findMemberJoins(p.from(), liveFrom == null ? p.to() : liveFrom.minusDays(1))) out.add(row(r, false));
+        if (liveFrom != null) for (Map<String, Object> r : mapper.calcMemberJoins(liveFrom, p.to(), now())) out.add(row(r, true));
+        return out;
     }
 
     private List<Map<String, Object>> memberRows(Period p, String channel) {

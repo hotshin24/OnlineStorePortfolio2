@@ -1,3 +1,4 @@
+import { evidencePdf } from "../evidence";
 import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { ADMIN, adminSession, json } from "./lib";
@@ -10,7 +11,7 @@ const vr = (status: string, actions: Record<string, string | null> = {}, over: R
   deductionAmt: 114000, agreedDeductionAmt: null, subcontractActAppliedYn: "Y", processedByAdminNm: "김생산", createdAt: "2026-12-21T10:00:00", rowVer: 2, faultCd: "SUPPLIER", returnReasonCn: "올 풀림", supplierAgreedAt: "2026-12-21T11:00:00",
   disposal: [], ledgers: [], statusHistory: [{ changedAt: "2026-12-21T10:00:00", afterStatusCd: "DRAFT", adminNm: "김생산" }], actions, ...over,
 });
-const pdf = { name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") };
+const pdf = { name: "a.pdf", mimeType: "application/pdf", buffer: evidencePdf() };
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name });
 const pick = async (page: Page, name: string, option: string) => { await page.getByRole("combobox", { name }).click(); await page.getByRole("option", { name: option, exact: true }).click(); };
 const clean = async (page: Page) => {

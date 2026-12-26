@@ -25,6 +25,11 @@ public interface StatMapper {
 
     List<Map<String, Object>> findMembers(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** 홈 가입 카드: 저장 행은 그대로, 실시간은 V15의 가입 사건만 같은 조건으로 합산한다. */
+    List<Map<String, Object>> findMemberJoins(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    List<Map<String, Object>> calcMemberJoins(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("until") LocalDateTime until);
+
     /** CALL SYS_STAT_MEMBER_CALC(from, to, until, 1) */
     List<Map<String, Object>> calcMembers(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("until") LocalDateTime until);
 

@@ -1,3 +1,4 @@
+import { evidencePhoto } from "../evidence";
 import { seedAccessReason } from "../lib/accessReason.mjs";
 import { expect, test } from "@playwright/test";
 import { ADMIN, adminSession, fakeAi, json, ok, running } from "./lib";
@@ -439,7 +440,7 @@ test("사진 올리기를 빠르게 두 번 눌러도 한 장만 올라간다", 
   await page.goto(`${ADMIN}/products/styles/1`);
   await page.getByRole("button", { name: "올리기" }).first().click();
   const d = page.getByRole("dialog", { name: "이미지·영상 올리기" });
-  await d.locator("input[type=file]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from("x") });
+  await d.locator("input[type=file]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: evidencePhoto() });
   await d.getByLabel("관리 제목 (필수)").fill("정면");
   await d.getByRole("button", { name: "올리기", exact: true }).evaluate((b: HTMLButtonElement) => (b.click(), b.click()));
   await expect(d).toBeHidden();

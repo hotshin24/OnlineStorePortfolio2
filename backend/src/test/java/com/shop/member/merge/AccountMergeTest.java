@@ -46,7 +46,8 @@ class AccountMergeTest {
     static final AtomicLong SEQ = new AtomicLong(System.nanoTime() % 1_000_000 * 1000);
 
     /** 가짜 서류. 실제 서류나 번호는 시험에 쓰지 않는다 */
-    static final byte[] PAPER = "%PDF-1.4 fake paper for tests".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    // 근거: C34-050 — 정상 증빙 준비는 머리글뿐인 가짜 대신 쪽·본문·교차 참조가 있는 공용 PDF를 쓴다.
+    static final byte[] PAPER = com.shop.EvidencePdfTestConfiguration.document();
 
     @org.junit.jupiter.api.io.TempDir static java.nio.file.Path papers;
 

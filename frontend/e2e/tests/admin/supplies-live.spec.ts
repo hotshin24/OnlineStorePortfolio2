@@ -1,9 +1,10 @@
+import { evidencePdf } from "../../evidence";
 import { type Page } from "@playwright/test";
 import { choose, dialog, expect, test } from "../../lib/adminFixtures";
 
 
 // 운영자재를 실제 서버로 잇는다 (30번): 품목 등록 → 창고에 놓기 → 구매 예정과 나눠 받기 → 실사 → 부산으로 보내고 일부 분실 → 폐기. 마지막에 화면, 재고 칸, 원장 합계가 같은지 관리자 API로 따로 읽는다.
-const PDF = { name: "waste.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") };
+const PDF = { name: "waste.pdf", mimeType: "application/pdf", buffer: evidencePdf() };
 const kst = (days = 0, length = 10) => new Date(Date.now() + 9 * 3_600_000 + days * 86_400_000).toISOString().slice(0, length);
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const said = (page: Page, text: string | RegExp) => expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();

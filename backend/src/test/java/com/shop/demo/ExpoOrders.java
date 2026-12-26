@@ -86,7 +86,7 @@ public final class ExpoOrders {
                                     if (i % workers != lane) continue;
                                     Entry e = entries.get(i);
                                     try {
-                                        run(scenario, transaction, members, e, channels[channelIndex(e.sequence(), dayCount(e), weights)], pool, lane, workers);
+                                        run(scenario, transaction, ctx.getBean(com.shop.order.service.OrderNotices.class), members, e, channels[channelIndex(e.sequence(), dayCount(e), weights)], pool, lane, workers);
                                         done.incrementAndGet();
                                         synchronized (completed) {
                                             nextOffset.set(checkpoint(completed, offset, i));
@@ -224,7 +224,16 @@ public final class ExpoOrders {
         }
     }
 
-    static void run(DemoOrders.Scenario s, TransactionTemplate tx, List<Long> members, Entry e, SalesChannel channel, List<Product> pool, int lane, int workers) {
+    /** 결제했는데 알림 행이 없으면 같은 서비스로 다시 요청한다. 지워진 옛 주문의 알림 키가 남아 처음 요청이 건너뛰어진 경우를 되살린다 (12-27 첫 50건). */
+    static void notices(DemoOrders.Scenario s, TransactionTemplate tx, com.shop.order.service.OrderNotices notices, DemoOrders.Order o) {
+        if (s.jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", Integer.class, "ORD_CONTRACT_DOCUMENT:" + o.orderId) > 0) return;
+        var r = s.jdbc.queryForMap("SELECT ORDER_NO, MEMBER_ID, REPRESENTATIVE_PRODUCT_NM, PAYMENT_AMT FROM ORD_ORDER WHERE ORDER_ID = ?", o.orderId);
+        long memberId = ((Number) r.get("MEMBER_ID")).longValue();
+        ActorContext.runAs(Actor.member(memberId), () -> tx.executeWithoutResult(t -> notices.requestPaidNotices(o.orderId, (String) r.get("ORDER_NO"), memberId,
+                (String) r.get("REPRESENTATIVE_PRODUCT_NM"), ((Number) r.get("PAYMENT_AMT")).longValue())));
+    }
+
+    static void run(DemoOrders.Scenario s, TransactionTemplate tx, com.shop.order.service.OrderNotices notices, List<Long> members, Entry e, SalesChannel channel, List<Product> pool, int lane, int workers) {
         var at = orderedAt(e);
         s.clock.set(at);
         var existing = s.jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_REQUEST_KEY_VAL = ?", Long.class, e.key());
@@ -260,6 +269,7 @@ public final class ExpoOrders {
             if (itemStatus(s, o).equals(e.outcome()) && s.jdbc.queryForObject(
                     "SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ? AND REFUND_REQUEST_STATUS_CD <> 'COMPLETED'",
                     Integer.class, id) == 0) {
+                notices(s, tx, notices, o);
                 System.out.println("EXPO_SKIP key=" + e.key());
                 return;
             }
@@ -271,6 +281,7 @@ public final class ExpoOrders {
                 s.payments.confirm(o.member.id(), payment, new PaymentConfirmRequest(e.key() + "_pg", amount));
             });
         }
+        notices(s, tx, notices, o);
         if (e.outcome().equals("CANCELED")) {
             if (!itemStatus(s, o).equals("CANCELED")) s.cancel(o);
         } else if (!itemStatus(s, o).equals("RETURNED")) {

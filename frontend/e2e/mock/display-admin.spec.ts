@@ -1,3 +1,4 @@
+import { evidencePhoto } from "../evidence";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, adminSession, json } from "./lib";
@@ -178,7 +179,7 @@ test("만들기: 상품을 찾아 넣고, 품번을 한 번에 넣고, 순서를
 test("이미지: 한쪽만 올리면 저장할 수 없다", async ({ page }) => {
   const { sent } = await setup(page);
   await go(page, "/exhibitions/7/edit");
-  const file = { name: "a.jpg", mimeType: "image/jpeg", buffer: Buffer.from("x") };
+  const file = { name: "a.png", mimeType: "image/png", buffer: evidencePhoto() };
   await page.getByLabel("대표 PC", { exact: true }).setInputFiles(file);
   await expect(btn(page, "대표 PC 빼기")).toBeVisible();
   await expect(btn(page, "저장")).toBeDisabled();
