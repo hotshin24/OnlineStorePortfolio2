@@ -2,6 +2,7 @@
 
 import { confirmPayment, getPayment, memberCall } from "./order";
 import type { PayMethod } from "./payment";
+import type { TossPaymentWindow } from "./tossWindow";
 
 export const TEST_PAYMENT_NOTICE = "TEST PAYMENT · No real money will be charged";
 export type TossSelection = { method?: string; card?: { easyPay?: string }; code?: string };
@@ -14,12 +15,17 @@ export type TossWidgets = {
   renderAgreement(options: { selector: string }): Promise<AgreementWidget>;
   requestPayment(options: { orderId: string; orderName: string; successUrl: string; failUrl: string; windowTarget: "self" }): Promise<void>;
 };
-declare global { interface Window { TossPayments?: (key: string) => { widgets(options: { customerKey: string }): TossWidgets } } }
+declare global { interface Window { TossPayments?: (key: string) => { widgets(options: { customerKey: string }): TossWidgets; payment(options: { customerKey: string }): TossPaymentWindow } } }
 
+export type PaymentConfig = { pg: "FAKE" } | { pg: "TOSS_TEST"; clientKey: string };
+export async function paymentConfig(): Promise<PaymentConfig> {
+  const value = await memberCall<{ pg: string; clientKey?: string }>("/api/members/payments/pg-config");
+  if (value.pg === "FAKE") return { pg: "FAKE" };
+  if (value.pg !== "TOSS_TEST" || !/^test_(?:gck|ck)_/.test(value.clientKey ?? "") || value.clientKey!.toLowerCase().includes("live")) throw new Error("Test payment configuration is unavailable");
+  return { pg: "TOSS_TEST", clientKey: value.clientKey! };
+}
 export async function paymentPg(): Promise<"FAKE" | "TOSS_TEST"> {
-  const value = await memberCall<{ pg: string }>("/api/members/payments/pg-config");
-  if (value.pg !== "FAKE" && value.pg !== "TOSS_TEST") throw new Error("Unknown payment environment");
-  return value.pg;
+  return (await paymentConfig()).pg;
 }
 
 let sdk: Promise<void> | undefined;

@@ -8,9 +8,9 @@ import { loadToss, saveTossAttempt, TEST_PAYMENT_NOTICE, tossMethod, type Agreem
 
 export type TossTarget = { orderNo: string; amount: number; orderName: string };
 export type TossWidgetHandle = { pay(target: TossTarget): Promise<void> };
-type Props = { amount: number | null; onReady(amount: number | null): void; ref: Ref<TossWidgetHandle>; onUnresolved(orderNo: string, paymentNo: string): void };
+type Props = { clientKey: string; amount: number | null; onReady(amount: number | null): void; ref: Ref<TossWidgetHandle>; onUnresolved(orderNo: string, paymentNo: string): void };
 
-export function TossWidget({ amount, onReady, ref, onUnresolved }: Props) {
+export function TossWidget({ clientKey, amount, onReady, ref, onUnresolved }: Props) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const sdk = useRef<TossWidgets | null>(null);
@@ -21,18 +21,20 @@ export function TossWidget({ amount, onReady, ref, onUnresolved }: Props) {
 
   useEffect(() => {
     let alive = true;
+    // SDK 재초기화 때 이전 약관 동의와 준비 상태를 즉시 무효화한다.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setReady(false); onReady(null); setError(null);
     if (amount === null) return;
+    const requestedAmount = amount;
     let disposeMethods: MethodWidget | undefined;
     let disposeAgreement: AgreementWidget | undefined;
     async function setup() {
-      const clientKey = process.env.NEXT_PUBLIC_TOSS_CLIENT_KEY ?? "";
       if (!clientKey.startsWith("test_gck_") || clientKey.toLowerCase().includes("live")) throw new Error("Test key required");
       await loadToss();
       if (!alive) return;
       const widgets = window.TossPayments!(clientKey).widgets({ customerKey: crypto.randomUUID() });
       sdk.current = widgets;
-      await widgets.setAmount({ currency: "KRW", value: amount });
+      await widgets.setAmount({ currency: "KRW", value: requestedAmount });
       if (!alive) return;
       disposeMethods = await widgets.renderPaymentMethods({ selector: "#toss-methods" });
       if (!alive) { await disposeMethods.destroy(); return; }
@@ -45,7 +47,7 @@ export function TossWidget({ amount, onReady, ref, onUnresolved }: Props) {
     }
     void setup().catch(() => { if (alive) setError("Test payment is unavailable. Check the test configuration or try again later."); });
     return () => { alive = false; onReady(null); methods.current = null; sdk.current = null; void disposeMethods?.destroy().catch(() => {}); void disposeAgreement?.destroy().catch(() => {}); };
-  }, [amount, onReady]);
+  }, [clientKey, amount, onReady]);
 
   async function pay(target: TossTarget) {
     if (!ready || amount === null || target.amount !== amount || lock.current || !methods.current || !sdk.current) throw new Error("Payment widget is not ready");
@@ -69,8 +71,11 @@ export function TossWidget({ amount, onReady, ref, onUnresolved }: Props) {
     } catch (e) {
       if (memberEpoch() !== epoch.current) { setReady(false); onReady(null); return; }
       if (paymentNo && (e as { code?: string }).code === USER_CANCEL_CODE) {
-        await failPayment(paymentNo, USER_CANCEL_CODE, "Customer canceled test payment").catch(() => null);
-        setReady(false); onReady(null);
+        try {
+          await failPayment(paymentNo, USER_CANCEL_CODE, "Customer canceled test payment");
+          key.current = null;
+          setError("Payment canceled. You can try again.");
+        } catch { onUnresolved(target.orderNo, paymentNo); }
       } else if (paymentNo) onUnresolved(target.orderNo, paymentNo);
       else setError("We couldn't start the payment. Please check your order and try again.");
     } finally { lock.current = false; }

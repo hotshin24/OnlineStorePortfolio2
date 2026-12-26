@@ -4,16 +4,17 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { currentMember, useSession } from "@/components/layout/session";
-import { failPayment } from "@/lib/order";
+import { failPayment, getPayment } from "@/lib/order";
 import { completeHref, USER_CANCEL_CODE } from "@/lib/payment";
 import { approveTossOnce, readTossAttempt, TEST_PAYMENT_NOTICE } from "@/lib/toss";
+import { retryCheckoutHref } from "@/lib/tossWindow";
 import form from "@/components/ui/Form.module.css";
 
 export function TossReturn({ success }: { success: boolean }) {
   const params = useSearchParams();
   const router = useRouter();
   const session = useSession();
-  const [message, setMessage] = useState("Checking your test payment…");
+  const [message, setMessage] = useState("Waiting for server approval. Please do not pay again…");
   useEffect(() => {
     if (session.status !== "signedIn") return;
     let alive = true;
@@ -39,7 +40,16 @@ export function TossReturn({ success }: { success: boolean }) {
       } catch {
         // Uncertain results continue with server reads on the existing completion page.
       }
-      if (alive && isCurrent()) router.replace(completeHref(attempt.orderNo, attempt.paymentNo));
+      if (!alive || !isCurrent()) return;
+      if (!success) {
+        // Only allow retry after the server confirms a terminal failed attempt.
+        const view = await getPayment(attempt.paymentNo).catch(() => null);
+        if (!alive || !isCurrent()) return;
+        if (view?.paymentStatusCd === "FAILED" || view?.paymentStatusCd === "EXPIRED") {
+          router.replace(retryCheckoutHref(attempt.orderNo)); return;
+        }
+      }
+      router.replace(completeHref(attempt.orderNo, attempt.paymentNo));
     }
     void finish();
     return () => { alive = false; };

@@ -16,7 +16,7 @@
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp60);
+  gap: var(--sp30);
 }
 
 @media (min-width: 1024px) {
@@ -29,7 +29,7 @@
 .main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp60);
+  gap: var(--sp30);
 }
 
 .panel { min-width: 0; padding-top: var(--sp25); border-top: 1px solid var(--c-line); }
@@ -41,7 +41,7 @@
 .payDock { margin-top: var(--sp25); }
 @media (min-width: 1024px) { .summary { position: sticky; top: var(--sp30); } }
 @media (max-width: 1023px) {
-  .page { padding-bottom: calc(var(--sp150) + env(safe-area-inset-bottom, 0px)); }
+  .page { padding-bottom: calc(180px + env(safe-area-inset-bottom, 0px)); }
   .title { font-size: var(--fs29); }
   .payDock { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; padding: var(--sp15) var(--container-pad) calc(var(--sp15) + env(safe-area-inset-bottom, 0px)); background: var(--c-bg); border-top: 1px solid var(--c-line); }
   .payDock .small { margin: 0 0 var(--sp10); }
@@ -63,7 +63,7 @@
 
 .panelHead h2 {
   margin: 0;
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
   font-size: var(--fs24);
   font-weight: 500;
 }
@@ -326,3 +326,8 @@
   .dockTotal strong { font-size: var(--fs20); }
   .dockHint { display: none; }
 }
+
+.miniItems { list-style: none; padding: 0; margin: 0 0 var(--sp20); display: grid; gap: var(--sp15); }
+.miniItems li { display: flex; align-items: center; gap: var(--sp15); font-size: var(--fs14); }
+.miniItems img { object-fit: cover; flex-shrink: 0; }
+.miniItems small { display: block; color: var(--c-text-sub); margin-top: var(--sp05); }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useSyncExternalStore, useEffect, useRef, useState } from "react";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { getOrder, startPayment, type PaymentView } from "@/lib/order";
@@ -14,20 +14,32 @@ import form from "@/components/ui/Form.module.css";
 import { CardMismatch } from "./CardMismatch";
 import { TossPaymentDialog, type TossTarget } from "./TossPaymentDialog";
 import { paymentPg } from "@/lib/toss";
+import { isSafari, tossUnavailable } from "@/lib/tossWindow";
 import { PaymentDialog, type PendingPayment } from "./PaymentDialog";
 
 // 결제 대기 주문 다시 결제 (구현 IM-516 A): 결제 수단을 고르고 → 결제 시작 API(주문번호로) → 체크아웃과 같은 데모 PG 창.
 // 결제 창을 닫아도 주문은 결제 대기로 남아 결제 기한까지 다시 할 수 있다.
+const subscribeBrowser = () => () => {};
+const browserSafari = () => isSafari(navigator.userAgent);
+
 export type PayTarget = { orderNo: string; amount: number };
 
 type Props = { target: PayTarget | null; onClose: () => void; onPaid: (orderNo: string) => void };
 
 export function PayNowDialog({ target, onClose, onPaid }: Props) {
   const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pg, setPg] = useState<"FAKE" | "TOSS_TEST" | null>(null);
+  const safari = useSyncExternalStore(subscribeBrowser, browserSafari, () => false);
+  useEffect(() => {
+    let alive = true;
+    void paymentPg().then((value) => { if (alive) setPg(value); }).catch(() => { if (alive) setError("Payment configuration is unavailable. Close and try again."); });
+    return () => { alive = false; };
+  }, []);
+  const unavailable = (code: string) => pg === "TOSS_TEST" ? tossUnavailable(code, safari) : null;
   const [toss, setToss] = useState<TossTarget | null>(null);
   const [method, setMethod] = useState("CARD");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [payment, setPayment] = useState<PendingPayment | null>(null);
   const startKey = useRef<StartKey>(null); // 결제 시작 요청 키 (STB-37)
   // 결제 수단 할인을 받은 주문은 그 수단으로만 낸다 (M6). 취소를 기다리는 앞 결제가 있으면 그것부터 (M5)
@@ -53,14 +65,15 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
   const condition = known ? (terms?.condition ?? null) : null;
 
   async function start() {
-    if (!target) return;
+    if (!target || !pg || busy) return;
+    if (unavailable(method)) { setError(unavailable(method)); return; }
     const pay = PAY_METHODS.find((m) => m.code === method)!;
     setBusy(true);
     setError(null);
     try {
       if (await paymentPg() === "TOSS_TEST") {
         const order = await getOrder(target.orderNo);
-        setToss({ orderNo: target.orderNo, amount: target.amount, orderName: order.items?.[0]?.styleNm || "MONOWAVE products" });
+        setToss({ orderNo: target.orderNo, amount: target.amount, orderName: order.items?.[0]?.styleNm || "MONOWAVE products", method: pay });
         return;
       }
       startKey.current = startKeyFor(startKey.current, target.orderNo, pay.code);
@@ -110,7 +123,7 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
         confirmLabel={target ? `Continue to pay ${formatPrice(target.amount)}` : "Continue"}
         busy={busy}
         error={error}
-        confirmDisabled={!known || !!mismatch}
+        confirmDisabled={!pg || !known || !!mismatch || !!unavailable(method)}
         onConfirm={start}
         onClose={close}
       >
@@ -125,8 +138,8 @@ export function PayNowDialog({ target, onClose, onPaid }: Props) {
           <legend className={form.legend}>Payment method</legend>
           {PAY_METHODS.map((m) => (
             <label key={m.code} className={form.check}>
-              <input type="radio" name="paynow" value={m.code} checked={method === m.code} disabled={!!condition && !fits(condition, m)} onChange={() => setMethod(m.code)} />
-              {m.label}
+              <input type="radio" name="paynow" value={m.code} checked={method === m.code} disabled={!!unavailable(m.code) || (!!condition && !fits(condition, m))} onChange={() => setMethod(m.code)} />
+              {m.label}{unavailable(m.code) && <small> · {unavailable(m.code)}</small>}
             </label>
           ))}
         </fieldset>
