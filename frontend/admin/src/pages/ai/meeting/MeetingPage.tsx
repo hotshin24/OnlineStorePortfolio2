@@ -129,11 +129,10 @@ function startOf(turns: AiTurn[]): number {
 const isAsk = (t: AiTurn) => !!readMeeting(t.run?.answer)?.ask;
 
 /** 앞 회차에서 이 상품의 가격 요청을 찾은 것. 어느 요청의 어느 옵션인지만 쓰고, 재고와 요청의 상태는 비교할 때 다시 읽는다 */
-type Prior = Metrics & { /** 그 할인율을 조회한 때 */ discountAt: string | null };
-function priorOf(before: AiTurn[], no: string | null | undefined): Prior | undefined {
+function priorOf(before: AiTurn[], no: string | null | undefined): Metrics | undefined {
   for (const t of no ? [...before].reverse() : []) {
-    const found = readMeeting(t.run?.answer), m = pickMetrics(found, no!).first;
-    if (m?.styleNo === no && m!.discount && m!.requestNo) return { styleNo: no!, pairs: [], discount: m!.discount, requestNo: m!.requestNo, stock: m!.stock, discountAt: readTime(found) };
+    const m = pickMetrics(readMeeting(t.run?.answer), no!).first;
+    if (m?.styleNo === no && m!.discount && m!.requestNo) return { styleNo: no!, pairs: [], discount: m!.discount, requestNo: m!.requestNo, stock: m!.stock };
   }
 }
 
@@ -187,7 +186,7 @@ const Fail = ({ text, retry, action = "다시 시도" }: { text: string; retry?:
 );
 
 /** 도는 동안에는 시각 축과 에이전트, 끝나면 종합 카드가 맨 위에. 같은 자리에서 이 실행의 관제를 펼친다 */
-function Stage({ run, runNo, question, done, again, prior, before, voice, asked }: { asked: ReactNode; run?: AiRun; runNo?: string; question?: string; done: boolean; again: boolean; prior?: Prior; before?: { round: number; list: Metrics[] }; voice: VoiceState }) {
+function Stage({ run, runNo, question, done, again, prior, before, voice, asked }: { asked: ReactNode; run?: AiRun; runNo?: string; question?: string; done: boolean; again: boolean; prior?: Metrics; before?: { round: number; list: Metrics[] }; voice: VoiceState }) {
   const clock = useClock(run, runNo), l = childrenOf(run), spots = useRef(new Map<string, DOMRect>()), top = useRef<HTMLDivElement>(null);
   const [ops, setOps] = useState(false), [live, setLive] = useState(false);
   if (run && !done && !live) setLive(true);   // 끝나는 것을 이 화면이 보았을 때만 모이는 움직임을 한다
@@ -229,7 +228,7 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
             : <div className={stage.pending} data-merging={merging || undefined}><h2>종합 결과</h2>{ok && !l.length && readAnswer(run!.answer)?.text && <p data-say>{readAnswer(run!.answer)!.text}</p>}{started.length > 0 && !done && <p><b>{over.length}</b> / {started.length} 도착</p>}<p>{ok && !l.length ? "이번에는 에이전트를 부르지 않았습니다." : done ? "종합한 결과가 없습니다." : merging ? "총괄 에이전트가 결과를 모으고 있습니다." : "에이전트의 결과가 도착하면 이곳에 모입니다."}</p></div>}
       </Board>
       <Kpis m={first} facts={facts} rankings={found?.rankings ?? []} check={(came("DAILY_CHECK_EXPLAINER") && found?.systemCheck) || null} waiting={done ? [] : started.map((c) => ({ cd: c.agentCd, ended: isEnded(c) }))} unit={card.unit} before={before && { round: before.round, m: before.list.find((x) => x.styleNo === first?.styleNo) }} spots={spots} move={live}>
-        {pair && <Compare key={pair.styleNo} m={pair} carried={first?.discount ? undefined : { at: prior!.discountAt }} unit={card.unit} start={again && came("PRICE_REVIEW") && !came("SALES_ANALYST")} />}
+        {pair && <Compare key={pair.styleNo} m={pair} unit={card.unit} start={again && came("PRICE_REVIEW") && !came("SALES_ANALYST")} />}
       </Kpis>
       {ops && <OpsInline clock={clock} runNo={runNo!} labels={labels} />}
       {clock.allowed && runNo && <div className={page.buttons}><button type="button" className={page.toolSmall} aria-expanded={ops} onClick={() => setOps(!ops)}>{ops ? TEXT.opsClose : TEXT.ops}</button></div>}
