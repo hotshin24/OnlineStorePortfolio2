@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
 import { HBarChart } from "../../components/ui/HBarChart";
-import { KpiGrid } from "../../components/ui/KpiGrid";
+import { KpiGrid, type Kpi } from "../../components/ui/KpiGrid";
 import { LineChart } from "../../components/ui/LineChart";
 import { BATCH_RUN_STATUS, label } from "../../config/codes";
 import { num, shortDateTime } from "../../lib/format";
@@ -65,8 +65,8 @@ export function StorageOpsPage() {
             { key: 'db', label: 'DB 논리 크기', value: d.database.total?.totalBytes ?? null, format: bytes },
             ...(d.outside.disks ?? []).filter((x) => x.available).map((x) => ({ key: x.code, label: `${label(DISK, x.code)} 여유`, value: x.freeBytes, format: bytes })),
           ]} />
-          <Trend d={d} />
           <Alarms d={d} />
+          <Trend d={d} />
           <Disks d={d} />
           <Collect d={d} />
           <VirtualDisks d={d} />
@@ -200,9 +200,9 @@ function Sizes({ d }: { d: OpsStorage }) {
     <>
       <section className={page.block} aria-labelledby="st-domain">
         <h2 id="st-domain">도메인별 크기</h2>
-        <KpiGrid colored label="DB 전체 크기" items={[["total", "전체", total.totalBytes], ["data", "데이터", total.dataBytes], ["index", "인덱스", total.indexBytes], ["free", "파일 안의 빈 곳", total.freeBytes]].map(([key, name, v]) => ({ key: key as string, label: name as string, value: v as number, format: bytes }))
-          .concat([{ key: "cnt", label: "표", value: total.tableCnt ?? 0, format: (n) => `${num(n)}개` }])} />
-        <DonutChart title="DB 데이터·인덱스 구성비" totalLabel="논리 크기" format={bytes} parts={[{ label: "데이터", value: total.dataBytes }, { label: "인덱스", value: total.indexBytes }]} />
+        <KpiGrid colored label="DB 전체 크기" items={[["total", "전체", total.totalBytes], ["data", "데이터", total.dataBytes], ["index", "인덱스", total.indexBytes], ["free", "파일 안의 빈 곳", total.freeBytes]].map(([key, name, v]) => ({ key: key as string, label: name as string, color: (key === "data" ? "blue" : key === "index" ? "orange" : key === "free" ? "gray" : "purple") as Kpi["color"], value: v as number, format: bytes }))
+          .concat([{ key: "cnt", label: "표", color: "green" as Kpi["color"], value: total.tableCnt ?? 0, format: (n) => `${num(n)}개` }])} />
+        <DonutChart title="DB 데이터·인덱스 구성비" totalLabel="논리 크기" format={bytes} parts={[{ label: "데이터", color: "var(--c-ink-1)", value: total.dataBytes }, { label: "인덱스", color: "var(--c-ink-2)", value: total.indexBytes }]} />
         <p className={form.small}>파일 안의 빈 곳은 별도 수치이며 데이터·인덱스 합에 더하지 않습니다.</p>
         <HBarChart title="도메인마다 전체 크기" bars={domains.map((x) => ({ label: label(STORAGE_DOMAIN, x.domain), value: x.totalBytes }))} format={bytes} />
         <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="도메인별 크기" tabIndex={0}>
@@ -286,7 +286,8 @@ function Trend({ d }: { d: OpsStorage }) {
       <h2 id="st-trend">늘어난 양</h2>
       {d.history == null ? <p>{d.enabled ? "하루 기록을 아직 읽지 못했습니다." : "읽기가 꺼져 있어 값이 없습니다."}</p> : h.length === 0 ? <p>하루 기록이 아직 없습니다. 매일 06:40에 하나씩 쌓입니다.</p> : (
         <>
-          {days.length > 0 && <LineChart height={300} title="하루마다 DB 크기 (논리 크기)" labels={days.map((s) => s.slice(5))} format={bytes} empty="기록 없음"
+          {days.length === 1 && <p>하루 기록 {days[0]} · DB 논리 크기 {at(days[0]) ? bytes(at(days[0])!.totalBytes) : "기록 없음"}. 기록 시각은 응답에 없어 확인할 수 없습니다. 현재 크기는 위 요약의 DB 조회 시각 기준입니다.</p>}
+          {days.length > 1 && <LineChart height={300} title="하루마다 DB 크기 (논리 크기)" labels={days.map((s) => s.slice(5))} format={bytes} empty="기록 없음"
             series={[{ name: "전체", values: days.map((s) => at(s)?.totalBytes ?? null) }, ...big.map((k) => ({ name: label(STORAGE_DOMAIN, k), values: days.map((s) => at(s)?.domains[k] ?? null) }))]} />}
           <DiskTrend d={d} />
           <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="하루마다 크기" tabIndex={0}>

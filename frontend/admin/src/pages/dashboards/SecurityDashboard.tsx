@@ -51,7 +51,7 @@ export function SecurityDashboard() {
               <Section id="sec-today" title="오늘 보안" note="오늘 0시~지금 · 개인정보 접속 기록" link={<Link to="/pii-access-logs">접속 기록 ›</Link>}>
                 <KpiGrid showTable={false} colored label="오늘 개인정보 처리" items={[
                   { key: "f", label: "로그인 실패", value: n(t.loginFailure), unit: "건", to: log("resultCd=FAILED"), help: "로그인·2차 인증 실패" },
-                  { key: "o", label: "업무 시간 밖 조회", value: n(t.offHours), unit: "건", help: "법정 영업일이 아니거나 08:00~20:00 밖의 개인정보 처리" },
+                  { key: "o", label: "업무 시간 밖 개인정보 처리", value: n(t.offHours), unit: "건", help: "법정 영업일이 아니거나 08:00~20:00 밖의 개인정보 처리" },
                   { key: "d", label: "개인정보 다운로드", value: n(t.download), unit: "건", to: log("accessTypeCd=DOWNLOAD") },
                   { key: "u", label: "가림 해제", value: n(t.unmask), unit: "건", to: log("accessTypeCd=UNMASK") },
                 ]} />
@@ -60,7 +60,7 @@ export function SecurityDashboard() {
 
             {t && <SecurityHours today={today} baseAt={data.baseAt} />}
               {trend && (
-                <Section id="sec-trend" title="최근 14일 로그인 실패·개인정보 조회">
+                <Section id="sec-trend" title="최근 14일 로그인 실패·개인정보 조회" note="대량 조회는 BULK_VIEW 유형의 성공 기록입니다. 업무 시간 밖 개인정보 처리는 성공한 개인정보 처리 6개 유형 중 휴일 또는 08:00~20:00 밖 기록으로, 서로 다른 지표입니다.">
                   <HistoryTrend title="로그인 실패·개인정보 조회" rows={trend} today={today} fields={[["loginFailureCnt", "로그인 실패"], ["bulkViewCnt", "대량 조회"], ["downloadUnmaskCnt", "다운로드·가림 해제"]]} format={v => `${num(v)}건`} />
                   <details><summary>표로 보기</summary><div className={`${table.wrap} ${d.gapTop}`}>
                     <table className={table.table}>

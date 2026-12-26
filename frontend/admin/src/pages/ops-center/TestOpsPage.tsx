@@ -80,7 +80,7 @@ function Body({ d }: { d: NonNullable<Awaited<ReturnType<typeof fetchOpsTests>>>
       <p>장애를 일부러 낸 시험용 DB에서 쟀고 운영 규모가 아닙니다. 지금 상태는 시스템과 무결성 탭에서 봅니다.</p>
     </div>
   );
-  if (!d.enabled) return <>{note}<p className={form.notice} role="note">이 서버는 시험 기록을 읽지 않게 되어 있습니다. 시험을 하지 않았다는 뜻도, 통과했다는 뜻도 아닙니다.</p><p><Link to="/ops-center/system">현재 시스템 상태 보기</Link> · <Link to="/ops-center/integrity">마지막 무결성 검증 보기</Link></p></>;
+  if (!d.enabled) return <section className={styles.record} aria-label="시험 기록 비활성 상태"><h2>시험 기록 읽기 꺼짐</h2><p className={form.notice} role="note">이 서버는 시험 기록을 읽지 않게 되어 있습니다. 시험을 하지 않았다는 뜻도, 통과했다는 뜻도 아닙니다.</p><p><Link to="/ops-center/system">현재 시스템 상태 보기</Link> · <Link to="/ops-center/integrity">마지막 무결성 검증 보기</Link></p><p>미리 잰 장애 시험의 기록을 보여 주는 화면입니다. 현재 상태는 위 링크에서 확인하세요.</p></section>;
   // 실제 시간으로 잰 것만 F의 판정에 쓴다. 앞당겨 잰 것은 줄로만 보인다
   const faults = FAULTS.map(([no, what, need]) => {
     const rows = d.items.filter((r) => need.includes(r.block)), real = rows.filter((r) => !r.accelerated);

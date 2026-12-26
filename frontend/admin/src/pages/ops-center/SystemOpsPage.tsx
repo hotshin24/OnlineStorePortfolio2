@@ -81,11 +81,11 @@ export function SystemOpsPage() {
               </section>
             </>
           )}
-                {n && <div className={`${page.grid2} ${styles.gauges}`}>
+                {n && <details><summary>현재 자원 사용률 게이지 보기</summary><div className={`${page.grid2} ${styles.gauges}`}>
                   {n.processCpuPct !== null && <RatioGauge used={n.processCpuPct} limit={100} label="서버 CPU 사용률" description={`${one(n.processCpuPct)}%`} />}
                   {n.heapUsedMb !== null && d.heapMaxMb !== null && <RatioGauge used={n.heapUsedMb} limit={d.heapMaxMb} label="힙 메모리(Heap) 사용률" description={`${num(n.heapUsedMb)} / ${num(d.heapMaxMb)} MB`} />}
                   {n.dbActive !== null && d.db.max !== null && <RatioGauge used={n.dbActive} limit={d.db.max} label="DB 연결 사용률" description={`${num(n.dbActive)} / ${num(d.db.max)}개`} />}
-                </div>}
+                </div></details>}
           {n && <KpiGrid colored label="시스템 보조 지표" items={[
             { key: 'systemCpu', label: `컴퓨터 전체 CPU (${d.cpuCount}개)`, value: n.systemCpuPct, unit: '%', format: one, empty: CANT },
             { key: 'gc', label: '메모리 정리(GC)', value: n.gcCount, unit: '번', sub: n.gcMs === null ? undefined : `멈춘 시간 ${one(n.gcMs)}ms` },

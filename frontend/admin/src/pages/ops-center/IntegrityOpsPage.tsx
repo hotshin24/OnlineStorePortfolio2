@@ -66,8 +66,8 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
           { key: "unverified", color: "amber", label: "미검증", value: sum("unverifiedCnt"), unit: "개", sub: "실패·오래된 결과·아직 돌지 않음" },
           { key: "candidate", color: "gray", label: "미구현 후보", value: sum("notBuiltCnt"), unit: "개", sub: "검증 대상 규칙 수에서 제외" },
         ]} />
-        <div className={styles.primary}><h3>도메인별 검증 상태</h3><StackBars label="도메인별 검증 상태" unit="개" empty="검증 도메인 자료 없음" bars={v.domains.map((x) => ({ key: x.domain, name: label(DOMAIN, x.domain), parts: [
-          { name: '통과', value: x.normalCnt }, { name: '위반', value: x.defectCnt }, { name: '정상 예외', value: x.knownExceptionCnt }, { name: '미검증', value: x.unverifiedCnt },
+        <div className={styles.primary}><h3>도메인별 검증 상태</h3><StackBars label="도메인별 검증 상태" unit="개" empty="검증 도메인 자료 없음" bars={[...v.domains].sort((a, b) => b.defectCnt - a.defectCnt).map((x) => ({ key: x.domain, name: label(DOMAIN, x.domain), parts: [
+          { name: '통과', color: 'var(--c-ink-3)', value: x.normalCnt }, { name: '위반', color: 'var(--c-ink-2)', value: x.defectCnt }, { name: '정상 예외', color: 'var(--c-ink-1)', value: x.knownExceptionCnt }, { name: '미검증', color: 'var(--c-ink-4)', value: x.unverifiedCnt },
         ] }))} /></div>
         <details><summary>전체 구성비 보기</summary>{built > 0 ? <DonutChart title="정해 둔 규칙의 결과 구성비" totalLabel="규칙" format={(v) => `${num(v)}개`} parts={[
           { label: "통과", color: "var(--c-ink-3)", value: sum("normalCnt") }, { label: "위반", color: "var(--c-ink-2)", value: sum("defectCnt") },

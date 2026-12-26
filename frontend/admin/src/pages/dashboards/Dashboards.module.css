@@ -302,7 +302,7 @@
 @media (max-width: 767px) { .bi > ul, .bi > section > ul, .bi > section > div > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .primarySnapshot { min-height: 300px; display: grid; align-items: center; }
-@media (min-width: 1024px) { .memberStatus > ul { grid-template-columns: repeat(7, minmax(0, 1fr)); } .memberStatus > ul > li, .memberStatus > ul > li:nth-child(n + 5) { grid-column: auto; } }
+
 
 .runningValues { display:flex; flex-wrap:wrap; gap:12px 24px; padding:16px; border-left:3px dotted var(--c-series-1); background:var(--c-surface); }
 .runningValues strong { color:var(--c-series-1); }
@@ -319,4 +319,6 @@
 .snapshotFacts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--sp05) var(--sp10); padding: var(--sp10) 0; border-top: 1px solid var(--c-line); }
 .snapshotFacts dt { color: var(--c-text-sub); font-size: var(--fs13); }
 .snapshotFacts dd { margin: 0; font-weight: 500; }
-@media (min-width: 1024px) { .filledInsights { align-items: stretch; } }
+@media (min-width: 1024px) { .filledInsights { align-items: start; } }
+
+.consentKpis > ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
