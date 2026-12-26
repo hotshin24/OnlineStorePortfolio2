@@ -22,7 +22,7 @@ class MigrationTest {
     @Test
     @DisplayName("마이그레이션 26개가 모두 적용되고 시드 행이 들어간다")
     void appliesAllMigrations() {
-        assertThat(flyway.info().applied()).hasSize(219);   // 상품평 V90~V94. 배송 사고 기준 행 V57, 회수 목표일 설명 V58. 할인·쿠폰·제재 V60~V67. 소셜 재시도 1시간마다 V35. 배송 2차 V50~V53, 10년 삭제 V55.  V34 정리 작업 2개가 한 테이블이 실패해도 계속함 (STB-86).  V33 AI 기록 30일 뒤 회원 연결 끊기.  V32 배송 제한 지역 우편번호 (구현 IM-993).  V29~V31 AI 공통코드·시드·보관 정리.  V28 AI 공통 테이블 5개 (AI-94 A).  V27 클레임 공통코드 시드 (2026-12-20 차수-20, 클레임 CL-107 A).   // V26 1차 정리 작업 6개 (구현 IM-607 A·IM-608 A), V18~V25 공통코드 시드 (구현 IM-567 A), V17 주문 정리 (IM-458 A·IM-459 A), V14 배치 이벤트 프로시저 (IM-209 A), V15 통계·상품 판매 일 집계 프로시저 (IM-216 A), V16 비주문 출고 정리 (IM-326 A)
+        assertThat(flyway.info().applied()).hasSize(229);   // 상품평 V90~V94. 배송 사고 기준 행 V57, 회수 목표일 설명 V58. 할인·쿠폰·제재 V60~V67. 소셜 재시도 1시간마다 V35. 배송 2차 V50~V53, 10년 삭제 V55.  V34 정리 작업 2개가 한 테이블이 실패해도 계속함 (STB-86).  V33 AI 기록 30일 뒤 회원 연결 끊기.  V32 배송 제한 지역 우편번호 (구현 IM-993).  V29~V31 AI 공통코드·시드·보관 정리.  V28 AI 공통 테이블 5개 (AI-94 A).  V27 클레임 공통코드 시드 (2026-12-20 차수-20, 클레임 CL-107 A).   // V26 1차 정리 작업 6개 (구현 IM-607 A·IM-608 A), V18~V25 공통코드 시드 (구현 IM-567 A), V17 주문 정리 (IM-458 A·IM-459 A), V14 배치 이벤트 프로시저 (IM-209 A), V15 통계·상품 판매 일 집계 프로시저 (IM-216 A), V16 비주문 출고 정리 (IM-326 A)
         assertThat(flyway.info().pending()).isEmpty();
         // 하루에 여러 번 도는 작업이 "기준 일자당 한 번만"이면 첫 실행 말고는 모두 건너뛴다. 하루 한 번 이하인 작업은 반대로 켜져 있어야 한다
         assertThat(jdbc.queryForList("SELECT JOB_CD FROM SYS_BATCH_JOB WHERE (ONCE_PER_BASE_DATE_YN = 'Y') <> (COALESCE(EXPECTED_INTERVAL_MINUTE_CNT, 0) >= 1440)", String.class)).isEmpty();
