@@ -17,6 +17,19 @@ export function most(body) {
   let images = 0; const text = JSON.stringify(body, (k, v) => v?.type === "base64" && typeof v.data === "string" ? (images++, { type: "base64" }) : v), tokens = Buffer.byteLength(text) + images * 5000 + 1000, rate = tokens > 100000 ? 5 : 1;
   return (tokens * PRICE.write + (Number.isInteger(body.max_tokens) && body.max_tokens > 0 ? body.max_tokens : 64000) * PRICE.out) * rate / 1e6;
 }
+/**
+ * 금액의 최대를 셀 수 있는 글인가. 우리 서버가 보내는 모양만 넘긴다: 업체 쪽 도구(web_search 등), 문서와 주소로 주는 사진, 오래 두는 캐시, 빠른 처리처럼 따로 요금이 붙거나 most가 모르는 것은 보내지 않는다 (32번이 찾음)
+ * @return 처음 걸린 것의 이름. 없으면 null
+ */
+const TOP = new Set(["model", "max_tokens", "system", "messages", "tools", "thinking", "output_config"]), TOOL = new Set(["type", "name", "description", "input_schema", "strict"]), BLOCK = new Set(["text", "image", "tool_use", "tool_result", "thinking", "redacted_thinking"]);
+export function strange(b) {
+  const key = Object.keys(b).find((k) => !TOP.has(k)); if (key) return key; if (typeof b.system !== "string" && b.system !== undefined) return "system"; if (!Array.isArray(b.messages) || !b.messages.length) return "messages"; if (b.tools !== undefined && !Array.isArray(b.tools)) return "tools";
+  for (const t of b.tools ?? []) if (!t || typeof t !== "object" || (t.type ?? "custom") !== "custom" || !t.input_schema || Object.keys(t).some((k) => !TOOL.has(k))) return "tools: " + (t?.type ?? "모르는 칸");
+  if (b.thinking !== undefined && !["disabled", "adaptive"].includes(b.thinking?.type)) return "thinking";
+  const blocks = (list) => { for (const x of list) { if (!BLOCK.has(x?.type)) return x?.type ?? "모르는 조각"; if (x.cache_control) return "cache_control"; if (x.type === "image" && x.source?.type !== "base64") return "image: " + x.source?.type; if (Array.isArray(x.content)) { const y = blocks(x.content); if (y) return y; } } return null; };
+  for (const m of b.messages) { if (!["user", "assistant"].includes(m?.role)) return "role"; if (typeof m.content === "string") continue; if (!Array.isArray(m.content)) return "content"; const y = blocks(m.content); if (y) return y; }
+  return null;
+}
 /** 자리의 상한은 허가 기록(PAID_OK)의 줄에서만 읽는다: "유료2-자리 <이름> <금액> <실행> <호출>". 명령에서 늘릴 수 없다 */
 export function seatOf(text, name) {
   const l = text.split("\n").map((x) => x.trim().split(/\s+/)).filter((x) => x[0] === "유료2-자리" && x[1] === name); if (l.length !== 1) throw new Error(`자리 ${name}의 허가 줄이 ${l.length}개`);
@@ -66,9 +79,9 @@ export function paid(status, j) {
   if (status !== 200 || !n("input_tokens", true) || !n("output_tokens", true) || !n("cache_read_input_tokens") || !n("cache_creation_input_tokens")) return null;
   return cost(u) * ((u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)) > 100000 ? 5 : 1);
 }
-/** 한 실행의 첫 호출이면 그 글의 모양. 서버는 첫 호출에 메시지를 하나만 보낸다. 이어지는 호출이면 null */
+/** 한 실행의 첫 호출이면 그 글의 모양. 이어지는 호출이면 null: 서버는 도구 결과를 돌려줄 때만 메시지를 더하고, 사람의 글은 언제나 첫 메시지의 글이라 도구 결과가 될 수 없다 */
 const PART = /\n맡은 부분만 답한다\. 자료는 한 번에 모두 조회한다\.$/, MEETING_MS = 5 * 60e3;
-const stageOf = (b) => { const c = b?.messages, x = c?.[0]?.content, text = typeof x === "string" ? x : Array.isArray(x) ? x.filter((p) => p?.type === "text").map((p) => p.text).join("\n") : ""; return Array.isArray(c) && c.length > 1 ? null : text.startsWith("[단계: 나누기]") ? "나누기" : text.startsWith("[단계: 모으기]") ? "모으기" : PART.test(text) ? "부분" : "질문"; };
+const stageOf = (b) => { const c = b?.messages, x = c?.[0]?.content, text = typeof x === "string" ? x : Array.isArray(x) ? x.filter((p) => p?.type === "text").map((p) => p.text).join("\n") : ""; const back = c?.at?.(-1); return c?.length > 1 && back.role === "user" && Array.isArray(back.content) && back.content.length > 0 && back.content.every((p) => p?.type === "tool_result") ? null : text.startsWith("[단계: 나누기]") ? "나누기" : text.startsWith("[단계: 모으기]") ? "모으기" : PART.test(text) ? "부분" : "질문"; };
 /**
  * 새 질문으로 세는가. 글의 모양은 사람의 질문으로도 만들 수 있어 모양만 믿지 않는다(14번이 찾음): 회의 안의 호출은 앞서 센 나누기 하나마다 부분 넷과 모으기 하나까지만 인정하고,
  * 모으기가 지나갔거나 5분이 넘은 회의의 남은 몫은 쓸 수 없다. 넘으면 새 질문으로 센다. 끊겨서 다시 부른 것도 하나로 더 셀 수 있다(적게 세지 않으려고)
@@ -101,6 +114,7 @@ export function door(mode, upstream, file, kind, seat = null, key = null, begin 
       if (!t.closed && !t.book.same()) t.closed = LOST;   // 도는 도중 없어지거나 줄거나 바뀜. 파일에 적지 않는다: 켤 때 다시 막힌다
       if (t.closed) return no(/^(개인정보|모델)/.test(t.closed) ? 400 : 402, t.closed);
       if (body?.model !== MODEL) return stop(`모델이 다름 ${body?.model}`, 400);
+      const odd = strange(body); if (odd) return no(400, "금액을 셀 수 없는 글: " + odd);   // 나가지 않았으므로 문은 닫지 않는다
       const p = personal(body); if (p.length) return stop("개인정보 모양: " + p.join(", "), 400, { body: "적지 않음" });
       const max = most(body), stage = stageOf(body), run = begins(body, t.calls), all = sum(t), over = (used, cap) => used + max > cap + 1e-9 ? `다음 호출의 최대 $${max.toFixed(4)}까지 더하면 $${cap}를 넘을 수 있음 (쓴 것과 기다리는 것의 최대 $${used.toFixed(4)})` : null;
       // 402는 업체의 지출 한도와 같은 답이라, 서버가 "요금 없음"으로 적고 새 질문을 받지 않는다. 화면의 말은 서버의 limit-notice다

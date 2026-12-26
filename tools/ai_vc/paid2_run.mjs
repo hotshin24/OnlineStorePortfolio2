@@ -11,7 +11,7 @@
 // 방식: 없음 = 가짜 모델 서버 / --rehearsal = 유료 방식 그대로, 업체 대신 가짜(paid2_gate.mjs stub) / --paid = 유료(PAID_OK에 "유료2 claude-haiku-5-5 0.40" 한 줄, 1번이 씀)
 // 자료(저장소 밖): <VC_DATA>/paid2_data.json {"price":"PCR-…","photo1":"파일.jpg","photo2":"파일.jpg","asked":[{"q":"…","follows":false}, …]}. asked는 12번의 질문, 적힌 차례대로 묻는다
 // 기록: <VC_DATA>/out/paid2_<방식>.jsonl. 질문과 답의 글, 키, 개인정보는 적지 않는다(실행 번호로 화면에서 본다). 키는 서버만 가진다
-import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { randomUUID } from "node:crypto";
+import net from "node:net"; import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { randomUUID } from "node:crypto";
 const D = process.env.VC_DATA || path.join(os.homedir(), "OnlineStorePortfolio2-data/2026-12-24_ai_scenarios/vc"), EPS = 1e-9;
 export const LIMIT = { runs: 35, calls: 400, usd: 0.4 }, MODEL = "claude-haiku-5-5";
 /** 질문 하나의 최악. 서버의 실행 상한과 같다: 금액은 시작할 때 서버의 값과 견주고, 호출 수는 답마다 넘지 않았는지 본다 */
@@ -105,6 +105,8 @@ async function main([cmd, ...rest]) {
   const door = async () => { if (!paid) return null; const h = await fetch("http://127.0.0.1:8398/health").then((r) => r.json()).catch(() => null); if (h?.mode !== (real ? "real" : "stub") || h.batch !== "유료2") throw new Error("문(paid2_gate.mjs)이 켜져 있지 않거나 방식이 다름"); const l = path.join(D, `out/paid2_sent_${h.kind}.jsonl`); return { ...h, models: [...new Set(fs.existsSync(l) ? fs.readFileSync(l, "utf8").split("\n").filter(Boolean).map((x) => JSON.parse(x).model).filter(Boolean) : [])] }; };
   const show = (s) => { for (const x of read()) if (x.state === "DONE") console.log(x.rejected ? `${x.id} 받지 않음 ${x.rejected}` : `${x.id} ${x.status} ${x.runNo} ${x.model} 자식 ${x.children} 호출 ${x.calls}(재시도 ${x.retries}) 입력 ${x.inputTokens} 출력 ${x.outputTokens} $${x.usd} ${x.ms}ms${x.cut?.length ? " 끊김 " + x.cut : ""}`); const u = s.used; console.log(`쓴 것: 실행 ${u.runs}/${LIMIT.runs} (자식 ${u.children}), 호출 ${u.calls}/${LIMIT.calls}, $${u.usd.toFixed(6)}/$${LIMIT.usd}`); console.log(s.stop ? `멈춤: ${s.stop}${s.all ? " (모든 유료 시험을 멈춤)" : s.need ? ` [${s.need}]` : ""}` : `다음 ${s.next.id}`); };
   if (cmd === "plan") { let t = add([]); for (const s of all) { t = { runs: t.runs + 1, calls: t.calls + worst(s).calls, usd: t.usd + worst(s).usd }; console.log(`${s.id}\t${s.agent}\t${t.runs} / ${t.calls} / $${t.usd.toFixed(4)}${s.stop ? "\t여기서 멈춤" : ""}${s.stage ? "\t무대" : ""}`); } return console.log(over(t) ?? "모두 최악이어도 세 한도 안"); }
+  // 실행기는 한 번에 하나만: 둘이 함께 돌면 같은 질문을 다른 요청 키로 두 번 보낼 수 있다 (32번이 찾음). 포트가 자물쇠라 꺼지면 저절로 풀린다
+  if (cmd !== "status") await new Promise((ok, no) => { const l = net.createServer().once("error", () => no(new Error("다른 paid2_run.mjs가 도는 중"))); l.listen(Number(process.env.PAID2_LOCK ?? 8396), "127.0.0.1", () => { l.unref(); ok(); }); });
   const gate = await door(), now = () => decide(all, read(), { paid, stage, gate });
   if (cmd === "status") return show(now());
   if (cmd === "confirm") { const s = now(); if (s.need !== "confirm" || !args[0]) throw new Error("확인할 곳에서 멈춰 있고, 본 것을 적어야 함"); append({ state: "CONFIRMED", id: read().filter((x) => x.state === "DONE").at(-1).id, memo: args.join(" ") }); return show(now()); }
