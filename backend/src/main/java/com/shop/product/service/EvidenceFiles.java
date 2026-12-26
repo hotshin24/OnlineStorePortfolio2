@@ -55,7 +55,7 @@ public class EvidenceFiles {
 
     byte[] read(String path) {
         try {
-            return storage.read(path);
+            return documents.sanitize(storage.read(path));
         } catch (RuntimeException e) {
             throw new BusinessException(ErrorCode.STYLE_NOT_FOUND, "파일을 찾을 수 없습니다.");
         }

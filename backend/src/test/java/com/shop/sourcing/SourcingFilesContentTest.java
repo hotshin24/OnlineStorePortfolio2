@@ -19,6 +19,17 @@ class SourcingFilesContentTest {
         public void delete(String path) { throw new AssertionError("예상하지 않은 삭제"); }
     }
 
+    @Test void storedDocumentReadPolicy() {
+        var storage = org.mockito.Mockito.mock(MediaStorage.class);
+        var documents = org.mockito.Mockito.mock(com.shop.common.upload.EvidenceDocumentSanitizer.class);
+        byte[] source = {37, 80, 68, 70, 45, 1}, clean = {37, 80, 68, 70, 45, 2};
+        org.mockito.Mockito.when(storage.read("sourcing/test/file.pdf")).thenReturn(source);
+        org.mockito.Mockito.when(documents.sanitize(source)).thenReturn(clean);
+        var files = new SourcingFiles(storage, documents, new com.shop.common.photo.PhotoSanitizer());
+        assertThat(files.read("sourcing/test/file.pdf")).isEqualTo(clean);
+        org.mockito.Mockito.verify(storage, org.mockito.Mockito.never()).put(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+    }
+
     @Test void photoContentPolicy() {
         CaptureStorage storage = new CaptureStorage();
         SourcingFiles files = new SourcingFiles(storage, null,

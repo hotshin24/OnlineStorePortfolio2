@@ -71,6 +71,14 @@ public class SourcingFiles {
     }
 
     public byte[] read(String path) {
-        return storage.read(path);
+        byte[] body = storage.read(path);
+        if (body == null || body.length == 0 || body.length > MAX)
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "증빙 파일을 안전하게 처리할 수 없습니다.");
+        if (body != null && com.shop.common.pdf.PdfRenderer.isPdf(body)) return documents.sanitize(body);
+        try {
+            return photos.sanitize(body).jpeg();
+        } catch (com.shop.common.photo.PhotoException e) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "증빙 파일을 안전하게 처리할 수 없습니다.");
+        }
     }
 }

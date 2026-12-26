@@ -13,6 +13,7 @@ import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 
 final class ExcelPreflight {
     private static final int ENTRY_BYTES = 8 * 1024 * 1024, TOTAL_BYTES = 32 * 1024 * 1024;
+    private static final int RESOURCE_ROWS = 100_000, RESOURCE_CELLS = 200_000;
     private ExcelPreflight() {}
 
     static void check(byte[] body, int columns, int rows) {
@@ -55,12 +56,12 @@ final class ExcelPreflight {
                             @Override public void startElement(String uri, String local, String q, Attributes a) {
                                 if (++elements > 250_000) throw invalid();
                                 if (sheet && "row".equals(local)) {
-                                    if (++rowCount > (long) rows + 1) throw invalid();
+                                    if (++rowCount > RESOURCE_ROWS) throw invalid();
                                     String n = a.getValue("r");
-                                    if (n != null && (Long.parseLong(n) < 1 || Long.parseLong(n) > (long) rows + 1)) throw invalid();
+                                    if (n != null && (Long.parseLong(n) < 1 || Long.parseLong(n) > RESOURCE_ROWS)) throw invalid();
                                 }
-                                if (sheet && "c".equals(local) && ++cells > ((long) rows + 1) * columns) throw invalid();
-                                if ("si".equals(local)) { if (++strings > ((long) rows + 1) * columns) throw invalid(); stringLength = 0; }
+                                if (sheet && "c".equals(local) && ++cells > RESOURCE_CELLS) throw invalid();
+                                if ("si".equals(local)) { if (++strings > RESOURCE_CELLS) throw invalid(); stringLength = 0; }
                                 if ("xf".equals(local) && ++styles > 256) throw invalid();
                             }
                             @Override public void characters(char[] ch, int start, int length) {

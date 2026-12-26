@@ -51,6 +51,16 @@ class UploadContentTest {
         assertThatThrownBy(() -> content.video(new byte[16], "video/mp4")).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> content.video(new byte[16], "video/webm")).isInstanceOf(BusinessException.class);
     }
+    @Test void videoProcessingAvailability() {
+        var bytes = java.nio.ByteBuffer.allocate(44)
+                .putInt(24).put("ftyp".getBytes(java.nio.charset.StandardCharsets.US_ASCII))
+                .put("isom".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(0)
+                .put("isommp42".getBytes(java.nio.charset.StandardCharsets.US_ASCII))
+                .putInt(9).put("moov".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).put((byte)0)
+                .putInt(11).put("mdat".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).put(new byte[3]).array();
+        assertThatThrownBy(() -> new UploadContent().video(bytes, "video/mp4"))
+                .isInstanceOf(BusinessException.class);
+    }
     @Test void documentAvailability() throws Exception {
         var renderer = mock(PdfRenderer.class);
         var documents = new EvidenceDocumentSanitizer(renderer, new com.shop.common.photo.PhotoSanitizer());
