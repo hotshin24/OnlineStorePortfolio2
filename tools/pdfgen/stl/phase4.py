@@ -302,9 +302,9 @@ EXTRA_GROUPS[_acc] = _ag[:5] + (vals(*[v[:4] for v in _ag[5]],
     ('OTHER_INCOME', '기타 수익', 'Other Income', '대변. 고객에게 받은 수선비와 거두지 못한 적립금만큼 덜 돌려준 금액. 상품값도 배송비도 아님 [확인 필요: 회계] (WC-473 A)')),)
 # 회계 기준 버전 (WC-474 A, 사용자 2026-12-25 16:20)
 _x = _t('MONTHLY_CLOSING')
-_add(_x, _x['cols'][0][0], [('ACCOUNTING_POLICY_VER', '회계 기준 버전', 'Accounting Policy Version', 'VARCHAR(20)', 'Y', '', 'CK (형식), CK (테이블 수준)', '그 달의 금액과 전기 자료를 만든 회계 기준. 회계 검토 전은 `TEMP-1`처럼, 검토가 끝난 것은 `V1`처럼 적는다. 기준의 내용(계정의 짝, 끝수, 매출을 빼는 때, 근거, 검토한 사람과 날)은 버전마다 서버의 파일 하나에 있고 옛 파일은 고치지 않는다. 가마감 전에는 NULL')])
+_add(_x, _x['cols'][0][0], [('ACCOUNTING_POLICY_VER', '회계 기준 버전', 'Accounting Policy Version', 'VARCHAR(20)', 'Y', '', 'CK (형식), CK (테이블 수준)', '그 달의 금액과 전기 자료를 만든 회계 기준. 회계 검토 전은 `TEMP-1`처럼, 검토가 끝난 것은 `V1`처럼 적는다. 기준의 내용(계정의 짝, 끝수, 매출을 빼는 때, 근거, 검토한 사람과 날)은 버전마다 서버의 파일 하나에 있고 옛 파일은 고치지 않는다. 가마감 전과 다시 연 동안에는 NULL')])
 _x['check'] += ["`ACCOUNTING_POLICY_VER IS NULL OR REGEXP_LIKE(ACCOUNTING_POLICY_VER, '^(TEMP-|V)[1-9][0-9]*$')` (`TEMP-숫자`와 `V숫자`만, WC-474 A)",
- "`SETTLEMENT_CLOSING_STATUS_CD = 'OPEN' OR ACCOUNTING_POLICY_VER IS NOT NULL` (가마감한 달은 기준이 있음, WC-474 A)",
+ "`(SETTLEMENT_CLOSING_STATUS_CD = 'OPEN') = (ACCOUNTING_POLICY_VER IS NULL)` (열린 달은 비우고 가마감한 달은 기준이 있음. 달을 다시 열면 함께 비우고 앞 기준은 다시 열기 행에 남음, WC-474 A)",
  "`(HANDED_OVER_AT IS NULL AND FINALIZED_AT IS NULL) OR (ACCOUNTING_POLICY_VER IS NOT NULL AND REGEXP_LIKE(ACCOUNTING_POLICY_VER, '^V[1-9][0-9]*$'))` (검토가 끝난 기준만 회계 전달과 결산 확정, WC-474 A)"]
 # --- 정산 달 다시 열기 (WC-460 A, 사용자 2026-12-25 15:30). 다시 열 때마다 한 줄이라 모든 버전과 앞뒤 금액이 남는다
 _x = _t('MONTHLY_CLOSING')

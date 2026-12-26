@@ -250,6 +250,7 @@ if __name__ == '__main__':
         b.append(f'<tr><td class="n">{c[0]}</td><td>{il(c[1])}</td><td>{il(c[2])}</td><td class="n">{c[5]}</td><td class="n">{c[7]}</td></tr>')
     b.append('</table>')
     for c in C: b.append(one(c))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import phase4_record; b.append(phase4_record.page())  # WC-455~WC-474
     html_ = f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>정산 컬럼 검토 결정</title><style>{CSS} body{{font-size:9.4pt}} h2.t{{page-break-before:auto;margin-top:22px}}</style></head><body>{"".join(b)}</body></html>'
     open(sys.argv[1], 'w', encoding='utf-8').write(html_)
     print(len(C))

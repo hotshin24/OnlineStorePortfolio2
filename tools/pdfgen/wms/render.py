@@ -6,6 +6,7 @@ from data import T, CODES, CONFIRM, TS, TABLE_GROUPS, CONFIRMED_GROUPS, CONFIRME
 from col_review import C as _WC
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'util'))
 from mysql import check_tables as _mysql_check; _mysql_check('창고', T, sys.stderr)  # MySQL에서 만들 수 없는 설계를 경고로 찍는다 (도구-1 A)
+import p4_strict; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stl')); import phase4_record; T[:] = phase4_record.basis(p4_strict.show(T))  # 실제 DB와 같은 검사로 보이고 4차 결정 번호를 근거에 더한다 (10번)
 from mysql import binary_collation as _bin  # MY-5 A
 def tyb(p, ty, tn=None): return ty + ' BIN' if _bin(p, ty, tn) else ty  # tn: 테이블 (정렬 보존 예외는 테이블·컬럼 짝)
 NWC = len(_WC)
