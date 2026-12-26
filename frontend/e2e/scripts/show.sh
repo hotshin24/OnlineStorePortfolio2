@@ -20,7 +20,7 @@ case "${1:-}" in
     [ -d "$IMAGES" ] && export SHOP_DEMO_IMAGE_SOURCE="$IMAGES"
     [ -d "$THUMBS" ] && [ ! -e "$E/../../db/demo/thumbs" ] && ln -s "$THUMBS" "$E/../../db/demo/thumbs"
     bash "$DIR/l2.sh" up || exit 1
-    export BACKEND_URL=http://127.0.0.1:8199 NEXT_PUBLIC_AI_ASSISTANT=on NEXT_PUBLIC_AI_VOICE=on SITE_ENV=test SITE_URL=http://127.0.0.1:3199 NEXT_DIST_DIR=.next-show
+    export BACKEND_URL=http://127.0.0.1:8199 NEXT_PUBLIC_AI_ASSISTANT=on NEXT_PUBLIC_AI_VOICE=on NEXT_PUBLIC_AI_SIZE=on SITE_ENV=test SITE_URL=http://127.0.0.1:3199 NEXT_DIST_DIR=.next-show
     (cd "$E/../customer" && npm run build && exec npx next start -p 3199 -H 127.0.0.1) >"$E/.logs/customer.log" 2>&1 & echo $! >"$E/.logs/customer.pid"
     (cd "$E/../admin" && npx vite build --outDir dist-show --emptyOutDir && exec npx vite preview --outDir dist-show --port 5199 --strictPort --host 127.0.0.1) >"$E/.logs/admin.log" 2>&1 & echo $! >"$E/.logs/admin.pid"
     wait_url http://127.0.0.1:3199 customer; wait_url http://127.0.0.1:5199 admin

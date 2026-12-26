@@ -6,7 +6,7 @@ import { addToBag, readBag, removeFromBag, setBagQty } from "@/components/layout
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import form from "@/components/ui/Form.module.css";
-import { AGENT, aiApi, useAgents, VOICE_ENABLED } from "@/lib/ai";
+import { AGENT, aiApi, SIZE_ENABLED, useAgents, VOICE_ENABLED } from "@/lib/ai";
 import { addProblem, certain, createActionGate, type AiAction } from "@/lib/aiActions";
 import { isDone, readAnswer, useAiConversation, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
 import { channelFromUserAgent } from "@/lib/channel";
@@ -403,9 +403,11 @@ function Dock({ mode }: { mode: "voice" | "type" }) {
         ))}
         {about && !c.busy && (
           <div className={styles.row} role="group" aria-label={`${about.styleNm} 더 보기`}>
-            <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={() => handOver("size")}>
-              사이즈 견주기
-            </button>
+            {SIZE_ENABLED && (
+              <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={() => handOver("size")}>
+                사이즈 견주기
+              </button>
+            )}
             {agents.includes(AGENT.style) && (
               <button type="button" className={form.textLink} aria-haspopup="dialog" onClick={() => handOver("style")}>
                 이 상품으로 코디 보기

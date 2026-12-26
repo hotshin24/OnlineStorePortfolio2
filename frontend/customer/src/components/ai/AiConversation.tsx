@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useShell } from "@/components/layout/ShellProvider";
 import { ProductCard } from "@/components/product/ProductCard";
 import form from "@/components/ui/Form.module.css";
-import { AGENT, aiApi, canRetry, failureText, MEASUREMENT_BLOCKED, sendErrorText } from "@/lib/ai";
+import { AGENT, aiApi, canRetry, failureText, MEASUREMENT_BLOCKED, sendErrorText, SIZE_ENABLED } from "@/lib/ai";
 import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiFollow, type AiTurn } from "@/lib/aiRun";
 import type { ProductCardData } from "@/lib/product";
 import { readImageFeatures } from "@/lib/aiExtras";
@@ -146,7 +146,7 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
     return (
       <div role="alert" className={form.notice}>
         <p>{numbered ? sendErrorKo(t.error) : sendErrorText(t.error)}</p>
-        <GoToSize styleNo={t.context?.targetNo} label={say("Open Find my size", "Find my size 열기")} />
+        {SIZE_ENABLED && <GoToSize styleNo={t.context?.targetNo} label={say("Open Find my size", "Find my size 열기")} />}
       </div>
     );
   if (t.error) return fail(numbered ? sendErrorKo(t.error) : sendErrorText(t.error));
