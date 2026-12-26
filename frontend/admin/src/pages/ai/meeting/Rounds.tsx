@@ -51,7 +51,7 @@ const WHO: Partial<Record<MeetingVoice["state"], string>> = { listening: "회의
  * 묻는 칸 하나로 처음과 이어 묻기를 모두 한다. 말과 글을 언제든 바꿔 쓴다 (HACDS-1 A, HACDS-2 A). 상태와 규칙은 lib/meetingVoice.ts(13번)에 있다.
  * 앞 회차에서 견준 상품이 하나면 그 상품을, 둘 이상이면 사람이 고른 것을 함께 보낸다.
  */
-export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onRead, chosen, children }: { /** 되묻는 목록에서 요청을 골랐는가 */ chosen?: boolean;
+export function AskBox({ v, next, lost, again, busy, styleNos, styleNo, onStyle, onSend, onRead, chosen, children }: { /** 다음 질문의 회차. 접수된 질문이 아직 없으면 null */ next: number | null; /** 앞 회의를 읽지 못함: 다시 읽는 일 */ lost?: () => void; /** 되묻는 목록에서 요청을 골랐는가 */ chosen?: boolean;
   v: MeetingVoice; again: boolean; busy: boolean; styleNos: string[]; styleNo: string | null; onStyle: (no: string | null) => void; onSend: () => void; onRead?: () => void; children?: ReactNode;
 }) {
   const card = useStyleCard(styleNo ?? undefined, undefined), send = (e: FormEvent) => { e.preventDefault(); onSend(); };
@@ -65,12 +65,13 @@ export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onR
         {can ? <button type="button" className={styles.mic} disabled={busy || v.state === "checking"} onClick={v.press} aria-pressed={v.state === "listening"}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg>{talk}</button> : <span />}
         <div className={styles.talk}>
           <p className={styles.who2} role="status">
-            {VOICE_STATE[v.state] ? <><b>{VOICE_STATE[v.state]}</b> {v.state === "confirm" ? (chosen ? "고른 요청으로 아래 질문을 보냅니다" : "이렇게 들었습니다. 고친 뒤 보낼 수 있습니다") : v.state !== "listening" && v.state !== "reading" && WHO[v.state]}</> : v.state === "idle" && <>{again ? TEXT.follow : "안건을 말하거나 적어 주세요"}</>}
+            {VOICE_STATE[v.state] ? <><b>{VOICE_STATE[v.state]}</b> {v.state === "confirm" ? (chosen ? "고른 요청으로 아래 질문을 보냅니다" : "이렇게 들었습니다. 고친 뒤 보낼 수 있습니다") : v.state !== "listening" && v.state !== "reading" && WHO[v.state]}</> : v.state === "idle" && <>{again ? TEXT.follow : "안건을 말하거나 적어 주세요"}</>} <i className={styles.which} data-going={next !== null || undefined}>{next !== null ? TEXT.going(next) : TEXT.starting}</i>
             {v.state === "listening" && <><i className={styles.wave} data-on={v.sound || undefined} aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</i><span>{v.interim || (v.sound ? "말소리가 들어옵니다" : "말씀하세요")}</span></>}
             {v.state === "reading" && v.saying && <span>{v.saying}</span>}
             {v.state === "unsupported" && <small>이 브라우저는 이 컴퓨터 안에서 말을 글자로 바꾸지 못합니다. 글로 물어 주세요.</small>}
           </p>
           {v.error && <p className={form.alert} role="alert">{v.error}</p>}
+          {lost && <p className={form.alert} role="alert">{TEXT.lost} <button type="button" className={form.textLink} onClick={lost}>{TEXT.again}</button></p>}
           <form aria-label={again ? "이어 묻기" : "회의 시작"} onSubmit={send}>
             {children}
             {/* 결론의 상품이 맨 앞. 많으면 나머지는 접는다: 묻는 칸이 그래프를 가리지 않게 */}
@@ -78,7 +79,7 @@ export function AskBox({ v, again, busy, styleNos, styleNo, onStyle, onSend, onR
             <div className={styles.sendRow}>
               <label className={form.field}><span>{label}</span>
                 <textarea className={form.control} rows={1} placeholder={label} maxLength={1000} value={v.draft} disabled={v.state === "listening"} onChange={(e) => v.setDraft(e.target.value)} required /></label>
-              <button type="submit" className={page.search} disabled={busy || !v.draft.trim() || v.state === "listening"}>{again ? TEXT.send : "회의 시작"}</button>
+              <button type="submit" className={page.search} disabled={busy || !!lost || !v.draft.trim() || v.state === "listening"}>{again ? TEXT.send : "회의 시작"}</button>
               {v.state === "confirm" && <button type="button" className={page.toolSmall} onClick={v.discard}>지우기</button>}
               {v.state === "download" && <button type="button" className={page.toolSmall} onClick={() => void v.install()}>한국어 음성 자료 받기</button>}
               {v.state === "reading" ? <button type="button" className={page.toolSmall} onClick={v.stop}>읽기 멈춤</button> : onRead && !v.muted && <button type="button" className={page.toolSmall} disabled={busy} onClick={onRead}>전체 듣기</button>}

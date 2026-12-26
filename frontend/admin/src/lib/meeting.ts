@@ -13,7 +13,7 @@ export type Basis = { agent: string; what: string; period: string | null; scope:
 export type Asked = { label: string; from: string; to: string; matched: boolean | null };
 export type SystemCheck = { finished: boolean; jobCnt: number; doneCnt: number; violatedCnt: number; unverifiedCnt: number; readAt: string | null };
 export type Meeting = { conflicts: Conflict[]; notCompared: string[]; basis: Basis[]; order: string[]; asked: Asked | null; systemCheck: SystemCheck | null; rankings: Ranking[]; /** 서버가 견줄 자료가 있었는가. 칸이 있으면 부분의 글도 서버가 쓴 것이다 (회의글-1 A). 옛 답이면 null */ compared: boolean | null;
-  /** 대기 중인 요청이 여럿이라 되묻는 회차 (되물음-1 A). 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string>; /** 이번 회차에 상품마다 돌아온 값 (갈리지 않은 상품도) */ products: unknown[] };
+  /** 대기 중인 요청이 여럿이라 되묻는 회차 (되물음-1 A). 이때는 에이전트를 부르지 않는다 */ ask: { totalCnt: number; requests: WaitingRequest[] } | null; /** 서버가 쓴 결론: 대안의 금액 차이, 상품마다의 결론 */ compareText: string | null; conclusions: Map<string, string>; /** 이번 회차에 상품마다 돌아온 값 (갈리지 않은 상품도) */ products: unknown[]; /** 서버가 정한 이 회차의 상품 */ subjectStyles: string[] };
 export type WaitingRequest = { requestNo: string; styleNo: string; styleNm: string | null; styleCnt: number | null; maxDiscountRt: number | null; requestedAt: string | null };
 
 type Obj = Record<string, unknown>;
@@ -58,7 +58,7 @@ export function readMeeting(answer: unknown): Meeting | null {
     basis: (m.basis as Obj[]).map((b) => ({ agent: b.agent as string, what: b.what as string, period: opt(b.period), scope: opt(b.scope), readAt: opt(b.readAt), whole: b.whole === true })),
     order: Array.isArray(m.order) ? m.order.filter(text) : [],   // 없으면 서버가 준 차례 그대로 (AI-142 전의 보고서)
     asked: askedOf(m.asked), systemCheck: checkOf(m.systemCheck), rankings: Array.isArray(m.rankings) ? m.rankings.map(rankingOf).filter((x) => x !== null) : [], compared: typeof m.compared === "boolean" ? m.compared : null,
-    ask: askOf(m.ask), compareText: opt(m.compareText), products: Array.isArray(m.products) ? m.products : [], conclusions: new Map((Array.isArray(m.products) ? m.products : []).flatMap((p) => (obj(p) && text(p.styleNo) && text(p.conclusion) ? [[p.styleNo, p.conclusion] as const] : []))),
+    subjectStyles: obj(m.subject) && Array.isArray(m.subject.styleNos) ? m.subject.styleNos.filter(text) : [], ask: askOf(m.ask), compareText: opt(m.compareText), products: Array.isArray(m.products) ? m.products : [], conclusions: new Map((Array.isArray(m.products) ? m.products : []).flatMap((p) => (obj(p) && text(p.styleNo) && text(p.conclusion) ? [[p.styleNo, p.conclusion] as const] : []))),
   };
 }
 

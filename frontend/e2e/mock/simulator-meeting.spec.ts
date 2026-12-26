@@ -701,3 +701,101 @@ test("회의실만 열려 있으면 다른 화면에 빈 도우미 단추나 카
   }
   expect(broken).toEqual([]);
 });
+
+// 하던 회의가 사람 모르게 새 회의가 되지 않는다 (26일 08:55, 2차로 물은 질문이 새 회의로 나간 일)
+const AWAY: [string, (p: Page) => Promise<unknown>][] = [
+  ["그대로", async () => {}],
+  ["새로고침", (p) => p.reload()],
+  ["결론의 링크를 열고 뒤로", async (p) => { await p.getByRole("link", { name: "가격 요청 상세" }).first().click(); await expect(p).toHaveURL(/price-changes/); await p.goBack(); }],
+  ["가격 결재에서 결정하기를 열고 뒤로", async (p) => { await p.getByRole("link", { name: "가격 결재에서 결정하기" }).click(); await expect(p).toHaveURL(/price-changes\/PCR/); await p.goBack(); }],
+  ["다른 쪽을 주소로 열고 뒤로", async (p) => { await p.goto(`${ADMIN}/`); await p.goBack(); }],
+  ["새 회의를 눌렀다가 계속하기", async (p) => { await p.getByRole("button", { name: "새 회의", exact: true }).click(); await expect(p.getByRole("group", { name: "새 회의 시작 확인" })).toContainText("지금 회의(1차까지)를 끝내고"); await p.getByRole("button", { name: "이 회의 계속하기" }).click(); }],
+  ["상품을 떼고", async (p) => { await p.getByRole("button", { name: "떼기" }).click(); }],
+];
+for (const [name, away] of AWAY)
+  test(`HACDS: 하던 회의가 이어진다: ${name}`, async ({ page }) => {
+    const { log } = await hacds(page);
+    const follow = page.getByRole("form", { name: "이어 묻기" }), box = page.getByRole("region", { name: "말이나 글로 묻기" });
+    await expect(box).toContainText("이어지는 회의 · 다음은 2차");
+    await away(page);
+    await expect(box).toContainText("이어지는 회의 · 다음은 2차");
+    await follow.getByRole("textbox").fill(AGAIN);
+    await follow.getByRole("button", { name: "보내기" }).click();
+    await expect.poll(() => log.starts.length).toBe(2);
+    expect(log.starts[1].body).toMatchObject({ conversationNo: "C1", question: AGAIN });
+    await expect(page.getByRole("listitem", { name: "2차", exact: true })).toBeVisible();
+  });
+
+test("HACDS: 새 회의는 확인한 뒤에만 시작되고, 앞 회의의 번호를 보내지 않는다", async ({ page }) => {
+  const { log } = await hacds(page);
+  await page.getByRole("button", { name: "새 회의", exact: true }).click();
+  expect(await page.getByRole("listitem", { name: "1차", exact: true }).count(), "누르기만 해서는 지워지지 않는다").toBe(1);
+  await page.getByRole("button", { name: "끝내고 새 회의" }).click();
+  const box = page.getByRole("region", { name: "말이나 글로 묻기" });
+  await expect(box).toContainText("새 회의");
+  await expect(box).not.toContainText("이어지는 회의");
+  await page.getByRole("textbox").fill("다른 안건입니다.");
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect.poll(() => log.starts.length).toBe(2);
+  expect(log.starts[1].body.conversationNo).toBeUndefined();
+});
+
+test("HACDS: 앞 회의를 읽지 못하면 새 회의로 보내지 않고 멈춰 알린다. 다시 읽으면 이어진다", async ({ page }) => {
+  const { log } = await hacds(page);
+  let down = true;
+  await page.route("**/api/admin/ai/runs/*", (r) => (down ? json(r, { code: "GONE" }, 403) : r.fallback()));
+  await page.reload();
+  const follow = page.getByRole("form", { name: "이어 묻기" });
+  await expect(page.getByText("앞 회의를 읽지 못해 이어 물을 수 없습니다.")).toBeVisible();
+  await follow.getByRole("textbox").fill(AGAIN);
+  await expect(follow.getByRole("button", { name: "보내기" })).toBeDisabled();
+  expect(log.starts).toHaveLength(1);
+  down = false;
+  await page.getByRole("button", { name: "다시 읽기" }).click();
+  await expect(page.getByText("앞 회의를 읽지 못해")).toHaveCount(0);
+  await follow.getByRole("button", { name: "보내기" }).click();
+  await expect.poll(() => log.starts.length).toBe(2);
+  expect(log.starts[1].body).toMatchObject({ conversationNo: "C1" });
+});
+
+test("HACDS: 다른 상품을 보게 되면 분석 대상이 바뀐 것을 알리고, 같은 상품이면 알리지 않는다", async ({ page }) => {
+  const other = "MW26FWJK103", kids = [FOUR[1], FOUR[2]].map(([cd, nm]) => ({ ...part(cd, nm, "SUCCEEDED", done("", "조회했습니다.")), reading: { state: "COMPLETE", writing: "DONE", reasons: [] } }));
+  await hacds(page, [ok({ ...REPORT, meeting: { ...EMPTY, compared: true, subject: { scope: "REQUEST", requestNos: [], styleNos: [other] }, products: [{ styleNo: other, conclusion: "주문 가능 재고는 254장입니다." }] } }, { children: kids, missingParts: [] })]);
+  await expect(page.getByText(/분석 대상이 바뀌었습니다/)).toHaveCount(0);
+  const follow = page.getByRole("form", { name: "이어 묻기" });
+  await follow.getByRole("textbox").fill(`${other}도 봐 주세요.`);
+  await follow.getByRole("button", { name: "보내기" }).click();
+  await expect(page.getByText(`분석 대상이 바뀌었습니다: Messenger Loafer Bag → ${other}`)).toBeVisible();
+});
+
+// 한도나 끊김으로 멈춘 때의 말 (14번이 찾음). 실패를 "종합 완료"라고 하지 않는다
+const KIDS4 = () => FOUR.map(([cd, nm]) => ({ ...part(cd, nm, "SUCCEEDED", done("", "조회했습니다.")), reading: { state: "COMPLETE", writing: "DONE", reasons: [] } }));
+for (const [name, end, wants] of [
+  // 글은 서버(AiMeeting.report)가 이 때 쓰는 모양 그대로
+  ["마지막 AI 호출만 실패", { ...ok({ ...REPORT, text: "가격 결재 도우미, 매출 분석, 운영 도우미, 매일 검증 해설의 답을 모았습니다. 같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다.\n확인하지 못한 부분: 급한 차례 정하기 (정해 둔 차례로 보임). 문제가 없다는 뜻이 아닙니다.\n최종 판단과 승인은 사람이 합니다.", meeting: { ...EMPTY, compared: true } }, { children: KIDS4(), missingParts: ["급한 차례 정하기 (정해 둔 차례로 보임)"] }), status: "PARTIALLY_SUCCEEDED" }, ["일부를 마치지 못함", "AI가 결과의 순서를 정하지 못해"]],
+  ["다른 부분도 빠짐", { ...ok({ ...REPORT, text: "네 도우미의 답을 모았습니다.\n확인하지 못한 부분: 매출 분석: 재고 (볼 권한 없음), 급한 차례 정하기 (정해 둔 차례로 보임). 문제가 없다는 뜻이 아닙니다.\n최종 판단과 승인은 사람이 합니다.", meeting: { ...EMPTY, compared: true } }, { children: KIDS4(), missingParts: ["매출 분석: 재고 (볼 권한 없음)", "급한 차례 정하기 (정해 둔 차례로 보임)"] }), status: "PARTIALLY_SUCCEEDED" }, ["일부를 마치지 못함", "확인하지 못한 부분", "재고 (볼 권한 없음)", "AI가 결과의 순서를 정하지 못해"]],
+  ["사용 한도", { status: "FAILED", failure: { code: "SPEND_LIMIT", message: "이 시험의 한도에 닿아 멈췄습니다." }, children: [] }, ["이 시험의 한도에 닿아 멈췄습니다. 다시 보내도 같습니다."]],
+  ["연결 끊김", { status: "FAILED", failure: { code: "MODEL_ERROR", message: "답을 만들지 못했습니다." }, children: [] }, ["AI와의 연결이 끊기거나 오류가 나서"]],
+] as [string, Parameters<typeof fakeAi>[2][number], string[]][])
+  test(`회의실: 멈춘 까닭을 사실대로 말한다: ${name}`, async ({ page }) => {
+    await adminSession(page, [], ROOM);
+    await fakeAi(page, "admin", [end]);
+    await page.goto(`${ADMIN}/ai/meeting`);
+    await page.getByRole("button", { name: "아침 회의" }).click();
+    await page.getByRole("button", { name: "회의 시작" }).click();
+    for (const x of wants) await expect(page.getByRole("main")).toContainText(x);
+    await expect(page.getByRole("main")).not.toContainText("종합 완료");
+    await expect(page.getByRole("main"), "처음 보는 사람이 모르는 말").not.toContainText("급한 차례");
+    if (name === "마지막 AI 호출만 실패") await expect(page.getByRole("main")).not.toContainText("확인하지 못한 부분");
+    if (name === "사용 한도") await expect(page.getByRole("button", { name: "다시 시작" })).toHaveCount(0);
+  });
+
+test("회의실: 첫 질문이 접수되지 않으면 이어지는 회의라고 하지 않는다", async ({ page }) => {
+  await adminSession(page, [], ROOM);
+  await fakeAi(page, "admin", [{ status: "RUNNING" }], async (_n, r) => { await json(r, { code: "AI_UNAVAILABLE" }, 503); return true; });
+  await page.goto(`${ADMIN}/ai/meeting`);
+  await page.getByRole("button", { name: "아침 회의" }).click();
+  await page.getByRole("button", { name: "회의 시작" }).click();
+  await expect(page.getByRole("alert")).toContainText("질문이 접수되지 않았습니다.");
+  await expect(page.getByRole("region", { name: "말이나 글로 묻기" })).not.toContainText("이어지는 회의");
+});

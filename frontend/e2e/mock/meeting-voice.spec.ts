@@ -71,8 +71,12 @@ test("말하기 → 인식한 문장 확인 → 보내기 → 진행자가 읽�
   await expect.poll(() => win(page, (w) => w.spoken.length)).toBeGreaterThan(2);
   await expect(box(page)).not.toHaveAttribute("data-voice", "reading");
   const spoken = await win(page, (w) => w.spoken), shown = (await page.locator("[data-say]").filter({ visible: true }).allInnerTexts()).map((x) => howToRead(x.replace(/\s+/g, " ").trim()));
-  expect(spoken, "화면에 보이는 문장을 읽는 법만 바꾸어 차례대로").toEqual(shown);
-  expect(spoken.join(" ")).toContain("최종 판단과 승인은 사람이 합니다.");
+  // 저절로 읽는 것은 핵심 결론만(화면의 문장에서 고르기만 하고 바꾸지 않는다), "전체 듣기"는 화면의 문장 모두
+  expect(spoken, "화면의 문장을 차례대로, 핵심 결론만").toEqual(shown.filter((x) => !x.includes("답을 모았습니다")));
+  await press(page, "전체 듣기");
+  await expect.poll(() => win(page, (w) => w.spoken.length)).toBe(spoken.length + shown.length);
+  expect((await win(page, (w) => w.spoken)).slice(spoken.length), "전체 듣기: 화면의 문장 모두").toEqual(shown);
+  await expect(box(page).getByRole("status")).not.toContainText("음성 응답 중");
   expect(spoken.join(" "), "에이전트가 쓴 글은 읽지 않는다").not.toContain("에이전트가 쓴 글");
 
   await expect(box(page)).toContainText("이 회의의 상품: MW26FWSB103");
@@ -80,7 +84,7 @@ test("말하기 → 인식한 문장 확인 → 보내기 → 진행자가 읽�
   await expect.poll(() => log.starts.length).toBe(2);
   expect(log.starts[1].body).toMatchObject({ conversationNo: "C1", question: "40퍼센트로 바꾸면 어때", context: { screenCd: "STYLE_DETAIL", targetNo: "MW26FWSB103" } });
   expect(log.starts[1].key).not.toBe(log.starts[0].key);
-  await expect.poll(() => win(page, (w) => w.spoken.length)).toBeGreaterThan(spoken.length);
+  await expect.poll(() => win(page, (w) => w.spoken.length)).toBeGreaterThan(spoken.length + shown.length);
   expect(await win(page, (w) => w.both), "듣기와 읽기가 겹치지 않는다").toBe(0);
   expect(await win(page, (w) => w.local), "이 컴퓨터 안에서만 알아듣게 켠다").toEqual([true, true]);
   expect(out.filter((u) => !u.includes(new URL(ADMIN).host)), "바깥으로 나간 요청").toEqual([]);
