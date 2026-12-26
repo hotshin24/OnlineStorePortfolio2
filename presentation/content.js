@@ -121,7 +121,7 @@ window.DECK = {
       button: "Pay", todo: ["재고 확보", "출고"],
       orderNo: "주문번호 [ ]",
       demo: ["shop", "admin"],
-      backup: [{ file: "order.mp4", label: "녹화 · [ ]" }, { file: "order.png", label: "저장한 화면" }],
+      backup: [{ file: "order.mp4", label: "가짜 결제사 · 12-26 녹화 · 사진 빈칸", marks: [0.7, 9.4, 12.8, 21.3, 24.9, 29.7] }, { file: "order.png", label: "저장한 화면" }],
       ifStuck: "B를 누르고 \"미리 녹화한 화면으로 이어 가겠습니다.\" 다시 해 보는 것은 한 번만",
       notes: [
         "코트를 한 벌 사 보겠습니다. 결제는 테스트용이라 실제로 돈이 나가지는 않습니다. / (주문번호가 나오면) 이 번호를 기억해 주세요.",
@@ -132,7 +132,7 @@ window.DECK = {
       id: "privacy", section: 2, state: "구현 완료", pro: "마스킹 · 열람 사유 · 접속 기록", run: "실제 실행 · 데모 자료",
       masked: "김**", ask: "보려면 이유를", kept: "봤다면 기록을", who: ["누가", "언제", "왜"],
       demo: ["admin"],
-      backup: [{ file: "privacy.mp4", label: "녹화 · [ ]" }, { file: "privacy.png", label: "저장한 화면" }],
+      backup: [{ file: "privacy.mp4", label: "실제 서버 · 데모 자료 · 12-26 녹화", marks: [0.4, 4.4, 8.6, 11.8, 15.5] }, { file: "privacy.png", label: "저장한 화면" }],
       ifStuck: "B를 누르고 \"녹화한 화면입니다.\" 다시 해 보는 것은 한 번만",
       notes: [
         "고객 연락처는 직원에게도 가려져 있습니다. 보려면 이유를 골라야 합니다.",
@@ -143,7 +143,7 @@ window.DECK = {
       id: "stats", section: 2, state: "구현 완료", run: "실제 실행 · 만든 자료",
       headline: "오늘의 매출에서 주문 한 건까지", frames: ["PC", "모바일"],
       demo: ["admin", "shop"],
-      backup: [{ file: "stats.mp4", label: "녹화 · [ ]" }, { file: "stats.png", label: "저장한 화면" }],
+      backup: [{ file: "stats.mp4", label: "만든 자료 · 12-26 녹화 · 사진 빈칸", marks: [0.4, 4.4, 8.4, 16.6] }, { file: "stats.png", label: "저장한 화면" }],
       ifStuck: "B를 누르고 \"녹화한 화면입니다.\" 다시 해 보는 것은 한 번만",
       pro: "대시보드 → 조건이 걸린 목록 · 모바일 우선 설계",
       notes: [
@@ -180,7 +180,7 @@ window.DECK = {
       pathLine: "돈과 재고, 주문이 모두 맞아야 합니다",
       values: ["환불 [ ]원", "재고 [ ] → [ ]"],
       demo: ["admin"],
-      backup: [{ file: "returned.mp4", label: "녹화 · [ ]" }, { file: "returned.png", label: "저장한 화면" }],
+      backup: [{ file: "returned.mp4", label: "실제 서버 · 가짜 결제사 · 12-26 녹화", marks: [0.3, 4.3, 8.2, 11.3, 17.5] }, { file: "returned.png", label: "저장한 화면" }],
       ifStuck: "B를 누르고 \"같은 반품을 녹화한 화면입니다.\"",
       notes: [
         "두 벌을 산 고객이 있습니다. 발표를 위해 미리 배송까지 끝낸 주문입니다.",
@@ -219,7 +219,7 @@ window.DECK = {
       line: "모르는 것은 정상이 아닙니다",
       count: "데이터 정합성 규칙 [ ]개",
       demo: ["control"],
-      backup: [{ file: "rules.mp4", label: "녹화 · [ ]" }, { file: "rules.png", label: "저장한 화면" }],
+      backup: [{ file: "rules.mp4", label: "실제 서버 · 데모 자료 · 12-26 녹화", marks: [0.4] }, { file: "rules.png", label: "저장한 화면" }],
       ifStuck: "B를 누르고 \"녹화한 화면입니다.\" 다시 해 보는 것은 한 번만",
       notes: [
         "주문과 결제, 재고 데이터의 정합성을 매일 자동으로 점검합니다.",
