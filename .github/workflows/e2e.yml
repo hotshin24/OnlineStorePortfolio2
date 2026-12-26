@@ -37,7 +37,7 @@ jobs:
           echo '{}' > "$VC_DATA/paid2_data.json"; mkdir -p "$VC_DATA/out"
           $SQL "UPDATE SYS_CODE SET ATTR1_VAL='0.40' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD IN ('DAILY_COST_LIMIT','CUSTOMER_DAILY_COST_LIMIT','ADMIN_DAILY_COST_LIMIT','TEST_DAILY_COST_LIMIT')"
           sleep 70
-          (cd tools/ai_vc && node paid2_gate.mjs stub ok-0 > /dev/null 2>&1 & echo $! > "$RUNNER_TEMP/g"; sleep 3; cd tools/ai_vc; node paid2_run.mjs use --rehearsal; kill "$(cat "$RUNNER_TEMP/g")"; sleep 1)
+          (cd tools/ai_vc && node paid2_gate.mjs stub ok-0 > /dev/null 2>&1 & echo $! > "$RUNNER_TEMP/g"; sleep 3; cd tools/ai_vc; node paid2_run.mjs use --rehearsal; pkill -f paid2_gate.mjs; sleep 2)
           $SQL "UPDATE SYS_CODE SET ATTR1_VAL='5' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD IN ('DAILY_COST_LIMIT','CUSTOMER_DAILY_COST_LIMIT','ADMIN_DAILY_COST_LIMIT','TEST_DAILY_COST_LIMIT')"
           $SQL "UPDATE SYS_CODE SET ATTR1_VAL='200' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD='ADMIN_DAILY_RUN_LIMIT'"
           sleep 75
