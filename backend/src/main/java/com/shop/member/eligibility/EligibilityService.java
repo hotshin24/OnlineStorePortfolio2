@@ -44,6 +44,7 @@ public class EligibilityService implements MemberWithdrawalListener, MemberMerge
 
     /**
      * 임직원과 특수 자격은 남는 계정에 유효한 것이 없을 때만 옮긴다. 구매 실적은 더한다.
+     * 남는 계정이 거짓 인증이나 강제 취소로 끝난 적이 있으면 임직원 자격은 넘기지 않는다. 제한을 풀고 다시 인증해야 얻는다 (C-352 A).
      * 제재 검토 표시는 어느 한쪽에라도 있으면 남긴다(병합으로 검토를 피할 수 없게).
      */
     @Override
@@ -54,7 +55,7 @@ public class EligibilityService implements MemberWithdrawalListener, MemberMerge
         Row a = mapper.find(s), b = mapper.find(t);
         mapper.reset(s, new Audited() {});
         LocalDate today = now.toLocalDate();
-        boolean employee = "Y".equals(a.employeeYn) && !"Y".equals(b.employeeYn);
+        boolean movable = "Y".equals(a.employeeYn) && !"Y".equals(b.employeeYn), blocked = movable && employees.wasRevoked(t), employee = movable && !blocked;
         if (employee) {   // 본인 사용·재판매 제한 동의도 그때의 판 그대로 따라간다 (C-336 조건부 A)
             mapper.giveEmployee(t, a, new Audited() {});
             String ver = employees.findAgreedTermsVer(s);
@@ -70,6 +71,7 @@ public class EligibilityService implements MemberWithdrawalListener, MemberMerge
         refreshRestrictions(t, now);
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("employeeMoved", employee);
+        r.put("employeeBlockedByRevocation", blocked);
         r.put("qualificationMoved", qualified);
         return r;
     }
