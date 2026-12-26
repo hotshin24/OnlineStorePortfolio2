@@ -75,6 +75,14 @@ class ProductSearchTest {
     }
 
     @Test
+    @DisplayName("HX-81: 보이는 컬러가 없으면 상품명과 품번 검색에서도 빠진다")
+    void stylesWithoutVisibleColorsAreNotFound() throws Exception {
+        assertThat(found("코트")).containsExactly(COAT);
+        jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'N' WHERE STYLE_ID = 1");
+        for (String q : List.of("코트", COAT)) assertThat(found(q)).as(q).isEmpty();
+    }
+
+    @Test
     @DisplayName("보이지 않는 상품은 어떤 말로도, 품번으로도 나오지 않는다. 숨긴 컬러로도 찾아지지 않는다")
     void hidden() throws Exception {
         jdbc.update("UPDATE PRD_STYLE_COLOR SET DISPLAY_YN = 'N' WHERE STYLE_ID = 1 AND COLOR_DISPLAY_NM = '블랙'");

@@ -1,3 +1,4 @@
+import type { FreebieReturnNotice } from "./orderFreebies";
 import { adminCall } from "./api";
 
 // 1차 고객 반품 신청 조회·대리 신청 (클레임 CL-107~CL-116, 2026-12-20)
@@ -7,13 +8,14 @@ export type ClaimItem = {
   requestedQty: number; approvedQty: number; itemResultCd: string; reasonCd: string; reasonDetail: string | null;
 };
 export type Claim = {
+  freebieReturn?: FreebieReturnNotice | null;
   claimNo: string; claimStatusCd: string; applicantTypeCd: string; faultPartyCd: string;
   requestedAt: string; completedAt: string | null; withdrawnAt: string | null; withdrawable: boolean; items: ClaimItem[];
   /** 오지 않은 반품 (STB-103). closeBlocked가 null이면 지금 닫을 수 있고, 글이면 막힌 까닭 */
   rowVersion: number; closeBlocked: string | null; closableFrom: string | null; rejectionReasonCd: string | null; rejectionDetail: string | null; checks: ArrivalCheck[];
 };
 export type ArrivalCheck = { loggedAt: string; adminNm: string | null; causeCd: string; evidence: string; resultCd: "CLOSED" | "KEPT" };
-export type ProxyInput = { items: { orderItemNo: string; qty: number; reasonCd: string }[]; reasonDetail: string; receivedAt: string };
+export type ProxyInput = { freebieReturnQty?: number; items: { orderItemNo: string; qty: number; reasonCd: string }[]; reasonDetail: string; receivedAt: string };
 
 const base = (orderNo: string) => `/api/admin/orders/${encodeURIComponent(orderNo)}/return-requests`;
 

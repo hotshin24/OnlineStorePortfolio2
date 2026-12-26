@@ -1,5 +1,6 @@
 "use client";
 
+import type { FreebieReturnNotice } from "./orderFreebies";
 import { memberCall } from "@/lib/order";
 import type { Pickup } from "@/lib/tracking";
 import { orLockText } from "@/lib/lockRetry";
@@ -26,6 +27,7 @@ export type ReturnItem = {
   reasonCd: string;
 };
 export type ReturnClaim = {
+  freebieReturn?: FreebieReturnNotice | null;
   claimNo: string;
   claimStatusCd: string;
   applicantTypeCd: string;
@@ -65,8 +67,8 @@ export function getReturns(orderNo: string): Promise<ReturnsView> {
   return memberCall(base(orderNo));
 }
 
-export function requestReturn(orderNo: string, items: ReturnLine[], reasonDetail: string): Promise<ReturnsView> {
-  return memberCall(base(orderNo), { method: "POST", body: JSON.stringify({ items, reasonDetail: reasonDetail || null }) });
+export function requestReturn(orderNo: string, items: ReturnLine[], reasonDetail: string, freebieReturnQty?: number): Promise<ReturnsView> {
+  return memberCall(base(orderNo), { method: "POST", body: JSON.stringify({ items, freebieReturnQty, reasonDetail: reasonDetail || null }) });
 }
 
 export function withdrawReturn(orderNo: string, claimNo: string): Promise<ReturnsView> {
