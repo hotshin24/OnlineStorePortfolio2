@@ -63,7 +63,11 @@ class DiscountLimitUpgradeTest {
         @Bean
         FlywayMigrationStrategy oldThenNew() {
             return f -> {
-                Flyway.configure().configuration(f.getConfiguration()).target("41").load().migrate();   // 테스트 데이터도 이때 들어감
+                Flyway.configure().configuration(f.getConfiguration())
+                        .locations(Arrays.stream(f.getConfiguration().getLocations())
+                                .map(l -> l.toString().contains("testdata") ? new Location("classpath:db/testdata_v41") : l)
+                                .toArray(Location[]::new))
+                        .target("41").load().migrate();   // V41에 맞는 당시 자료를 넣는다
                 JdbcTemplate jdbc = new JdbcTemplate(f.getConfiguration().getDataSource());
                 assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'PRD_DISCOUNT_LIMIT_CHANGE_REQUEST'", Integer.class)).isZero();
                 oldRequests(jdbc);
