@@ -33,6 +33,51 @@ class UploadContentTest {
             assertThat(ImageIO.read(new java.io.ByteArrayInputStream(image.bytes())).getHeight()).isEqualTo(3);
         }
     }
+    @Test void gifFrameMetadata() throws Exception {
+        var out = new ByteArrayOutputStream();
+        var writer = ImageIO.getImageWritersByFormatName("gif").next();
+        try (var stream = new javax.imageio.stream.MemoryCacheImageOutputStream(out)) {
+            writer.setOutput(stream);
+            writer.prepareWriteSequence(null);
+            for (int i = 0; i < 2; i++) {
+                var frame = new BufferedImage(4, 3, BufferedImage.TYPE_INT_RGB);
+                frame.setRGB(0, 0, i == 0 ? 0xff0000 : 0x0000ff);
+                var metadata = writer.getDefaultImageMetadata(
+                        javax.imageio.ImageTypeSpecifier.createFromRenderedImage(frame), null);
+                String name = metadata.getNativeMetadataFormatName();
+                var tree = (javax.imageio.metadata.IIOMetadataNode) metadata.getAsTree(name);
+                var control = (javax.imageio.metadata.IIOMetadataNode)
+                        tree.getElementsByTagName("GraphicControlExtension").item(0);
+                control.setAttribute("delayTime", Integer.toString(7 + i));
+                metadata.setFromTree(name, tree);
+                writer.writeToSequence(new javax.imageio.IIOImage(frame, null, metadata), null);
+            }
+            writer.endWriteSequence();
+        } finally {
+            writer.dispose();
+        }
+        var clean = new UploadContent().image(out.toByteArray(), "image/gif");
+        assertThat(clean.width()).isEqualTo(4);
+        assertThat(clean.height()).isEqualTo(3);
+        var reader = ImageIO.getImageReadersByFormatName("gif").next();
+        try (var input = new javax.imageio.stream.MemoryCacheImageInputStream(
+                new java.io.ByteArrayInputStream(clean.bytes()))) {
+            reader.setInput(input);
+            assertThat(reader.getNumImages(true)).isEqualTo(2);
+            for (int i = 0; i < 2; i++) {
+                assertThat(reader.read(i).getRGB(0, 0) & 0xffffff)
+                        .isEqualTo(i == 0 ? 0xff0000 : 0x0000ff);
+                var metadata = reader.getImageMetadata(i);
+                var tree = (javax.imageio.metadata.IIOMetadataNode)
+                        metadata.getAsTree(metadata.getNativeMetadataFormatName());
+                var control = (javax.imageio.metadata.IIOMetadataNode)
+                        tree.getElementsByTagName("GraphicControlExtension").item(0);
+                assertThat(control.getAttribute("delayTime")).isEqualTo(Integer.toString(7 + i));
+            }
+        } finally {
+            reader.dispose();
+        }
+    }
     @Test void imageDimensions() throws Exception {
         var out = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(12001, 1, BufferedImage.TYPE_INT_RGB), "png", out);

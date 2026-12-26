@@ -66,9 +66,11 @@ public class UploadContent {
                     if (decoded == null) throw invalid();
                     IIOMetadata metadata = null;
                     if ("gif".equals(format)) {
-                        metadata = reader.getImageMetadata(i);
-                        String name = metadata.getNativeMetadataFormatName();
-                        Node tree = metadata.getAsTree(name);
+                        IIOMetadata sourceMetadata = reader.getImageMetadata(i);
+                        String name = sourceMetadata.getNativeMetadataFormatName();
+                        Node tree = sourceMetadata.getAsTree(name);
+                        metadata = writer.getDefaultImageMetadata(
+                                ImageTypeSpecifier.createFromRenderedImage(decoded), null);
                         for (Node n = tree.getFirstChild(); n != null;) {
                             Node next = n.getNextSibling();
                             if ("ApplicationExtensions".equals(n.getNodeName())) {
