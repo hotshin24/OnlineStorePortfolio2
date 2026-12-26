@@ -1,3 +1,4 @@
+import { StageBars } from "../../components/ui/StageBars";
 import { Link } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num } from "../../lib/format";
@@ -37,7 +38,7 @@ export function ProductsDashboard() {
         return (
           <>
             <Section id="prd-status" title="상품 현황" note="담당 브랜드 범위" link={<Link to="/products/styles">상품 목록 ›</Link>}>
-              <KpiGrid label="상품 현황" items={[
+              <KpiGrid colored label="상품 현황" items={[
                 { key: "all", label: "전체 등록", value: n(st.ALL), unit: "개", to: "/products/styles" },
                 { key: "on", label: "판매 중", value: n(st.ON_SALE), unit: "개", to: go("saleStatus=ON_SALE") },
                 { key: "ready", label: "판매 예정", value: n(st.READY), unit: "개", to: go("saleStatus=READY") },
@@ -48,6 +49,7 @@ export function ProductsDashboard() {
               ]} />
             </Section>
             <Section id="prd-todo" title="처리할 일" note="지금 남은 건">
+              <StageBars label="상품 등록 단계" unit="개" stages={cells.filter((c) => ["DRAFT", "REVIEW_REQUESTED", "MODIFICATION_REQUESTED", "REJECTED"].includes(c.key)).map((c) => ({ key: c.key, name: c.label, count: c.count, to: c.to }))} />
               <TodoGrid label="상품 처리할 일" cells={cells} />
             </Section>
             <div className={d.two}>

@@ -1,3 +1,4 @@
+import { StackBars } from "../../components/ui/StackBars";
 import { useQuery } from "@tanstack/react-query";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { fetchOpsTests, type TestResult } from "../../lib/opsCenter";
@@ -91,7 +92,8 @@ function Body({ d }: { d: NonNullable<Awaited<ReturnType<typeof fetchOpsTests>>>
       {d.unreadableLineCnt > 0 && <p className={form.alert} role="alert">읽지 못한 기록이 {num(d.unreadableLineCnt)}줄 있습니다. 아래 결과가 전부가 아닐 수 있습니다.</p>}
       <section className={page.block} aria-labelledby="test-sum">
         <h2 id="test-sum">시험 기록 요약</h2>
-        <KpiGrid label="장애 시험 요약" items={(["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ key: o, label: OUTCOME[o], value: count(o), format: (n: number) => `${num(n)}줄` }))} />
+        <StackBars label="장애 시험 판정 구성" unit="줄" empty="기록 없음" bars={[{ key: "faults", name: "장애 시험 F1~F9", parts: (["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ name: OUTCOME[o], value: count(o) })) }]} />
+        <KpiGrid colored label="장애 시험 요약" items={(["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ key: o, label: OUTCOME[o], value: count(o), format: (n: number) => `${num(n)}줄` }))} />
       </section>
       <section className={page.block} aria-labelledby="test-fault">
         <h2 id="test-fault">장애 시험 F1~F9</h2>

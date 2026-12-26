@@ -79,7 +79,8 @@ class StatCoverageTest {
 
     @Test
     void recalculatedYesterdayMatchesReturnedSalesAndAllowsComparison() {
-        LocalDate yesterday = TODAY.minusDays(1), before = TODAY.minusDays(2);
+        // 7일 이하의 비교 대상은 7일 전 같은 요일이다(AI-207). 금액 기대값은 유지한다.
+        LocalDate yesterday = TODAY.minusDays(1), before = yesterday.minusDays(7);
         when(mapper.calcSales(eq(yesterday), eq(yesterday), any())).thenReturn(List.of(sale(yesterday, 10_000L)));
         when(mapper.salesDates(before, before)).thenReturn(List.of(before));
         when(mapper.findSales(before, before)).thenReturn(List.of(sale(before, 5_000L)));
@@ -91,6 +92,8 @@ class StatCoverageTest {
                 .query().run(new AiTool.Call(null, Map.of("from", yesterday, "to", yesterday, "compare", "Y"), null, null));
         assertThat(r.summary()).containsEntry("netSales", 10_000L).containsEntry("previousNetSales", 5_000L).containsEntry("netSalesDiffRt", new java.math.BigDecimal("100.0"));
         assertThat(r.conditions()).doesNotContainKeys("coverageNote", "previousNote");
+        assertThat(r.conditions()).containsEntry("previousFrom", before.toString()).containsEntry("previousTo", before.toString());
+        verify(mapper).findSales(before, before);
         assertThat(stats.salesCoverage(yesterday, TODAY).missingDates()).isEmpty();
         assertThat(stats.salesCoverage(yesterday, TODAY).liveDate()).isEqualTo(TODAY);
     }

@@ -324,7 +324,10 @@ test("설계 문서 도우미: 왼쪽 메뉴로 들어가 묻고, 출처와 함�
   const log = await fakeAi(page, "admin", [running, ok({ text: "Redis는 쓰지 않습니다.", sources: [{ label: "선행결정 9번" }] }, { finishedAt: "2026-12-26T10:05:30" })]);
   await page.goto(ADMIN);
   if (viewport!.width < 1024) await page.getByRole("button", { name: "메뉴" }).first().click();
-  await page.getByRole("link", { name: "설계 문서 도우미" }).click();
+  const nav = page.getByRole("navigation", { name: "관리자 메뉴" });
+  const operations = nav.getByRole("button", { name: "운영", exact: true });
+  if (await operations.getAttribute("aria-expanded") === "false") await operations.click();
+  await nav.getByRole("link", { name: "설계 문서 도우미", exact: true }).click();
   await expect(page).toHaveURL(/\/ai\/docs$/);
   await page.getByRole("textbox", { name: "질문" }).fill("Redis를 쓰지 않는 까닭은?");
   await page.getByRole("button", { name: "보내기" }).click();

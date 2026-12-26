@@ -1,3 +1,4 @@
+import { StackBars } from "../../components/ui/StackBars";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
@@ -60,6 +61,7 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
       </p>
       <section className={page.block} aria-labelledby="it-domain">
         <h2 id="it-domain">도메인</h2>
+        <StackBars label="도메인별 검증 결과" unit="개" empty="검증 자료 없음" bars={v.domains.map((x) => ({ key: x.domain, name: label(DOMAIN, x.domain), parts: [{ name: "통과", value: x.normalCnt }, { name: "위반", value: x.defectCnt }, { name: "정상 예외", value: x.knownExceptionCnt }, { name: "미검증", value: x.unverifiedCnt }] }))} />
         <ul className={styles.domains}>
           {v.domains.map((x) => (
             <li key={x.domain}>

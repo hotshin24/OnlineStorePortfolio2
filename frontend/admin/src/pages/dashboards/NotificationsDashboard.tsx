@@ -1,3 +1,5 @@
+import { StackBars } from "../../components/ui/StackBars";
+import { RatioGauge } from "../../components/ui/RatioGauge";
 import { Link } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num, shortDateTime } from "../../lib/format";
@@ -17,6 +19,9 @@ export function NotificationsDashboard() {
       {(data) => {
         const t = sec<Row>(data, "today")!;
         const ch = (t.channels ?? {}) as Record<string, Row>;
+        const channelRows = CHANNELS.filter((c) => ch[c] !== undefined);
+        const measured = channelRows.length > 0 && channelRows.every((c) => typeof ch[c].sent === "number" && typeof ch[c].failed === "number");
+        const complete = channelRows.filter((c) => [ch[c].sent, ch[c].failed, ch[c].waiting].every((v) => typeof v === "number"));
         const consent = sec<Row>(data, "consent");
         const trend = rows(data.sections.trend);
         const types = rows(data.sections.types);
@@ -24,7 +29,11 @@ export function NotificationsDashboard() {
         return (
           <>
             <Section id="ntf-today" title="오늘 발송 현황" note="오늘 0시~지금 · 보낸 수 = 접수·도달">
-              <KpiGrid label="오늘 채널별 발송" items={[
+              <div className={d.two}>
+                {measured && <RatioGauge label="발송 성공률" used={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent), 0)} limit={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent) + n(ch[c]?.failed), 0)} description="접수·도달 / (접수·도달 + 실패), 대기·발송 안 함 제외" />}
+                {complete.length > 0 && <StackBars label="오늘 채널별 구성" unit="건" empty="채널 집계 없음" bars={complete.map((c) => ({ key: c, name: label(NOTIFICATION_CHANNEL, c), parts: [{ name: "접수·도달", value: n(ch[c].sent) }, { name: "실패", value: n(ch[c].failed) }, { name: "대기", value: n(ch[c].waiting) }] }))} />}
+              </div>
+              <KpiGrid colored label="오늘 채널별 발송" items={[
                 ...CHANNELS.map((c) => ({ key: c, label: label(NOTIFICATION_CHANNEL, c), value: n(ch[c]?.sent), unit: "건",
                   sub: `실패 ${num(n(ch[c]?.failed))} · 대기 ${num(n(ch[c]?.waiting))}` })),
                 { key: "fb", label: "대체 발송", value: n(t.fallback), unit: "건", help: "알림톡 실패 뒤 문자로 다시 보낸 건" },
@@ -33,7 +42,7 @@ export function NotificationsDashboard() {
             </Section>
             {consent && (
               <Section id="ntf-consent" title="수신 가능 고객 현황" note="광고 수신 동의 현재 행 · 테스트 계정 제외 · 전일 대비 = 오늘 동의 − 오늘 철회">
-                <KpiGrid label="수신 가능 고객 현황" items={[
+                <KpiGrid colored label="수신 가능 고객 현황" items={[
                   { key: "total", label: "전체 회원", value: n(consent.total), unit: "명" },
                   ...["ADVERTISING_SMS", "ADVERTISING_EMAIL", "NIGHT_ADVERTISING"].map((k) => {
                     const r = (consent[k] ?? {}) as Row;

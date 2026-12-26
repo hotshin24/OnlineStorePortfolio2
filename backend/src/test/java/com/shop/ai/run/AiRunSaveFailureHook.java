@@ -32,9 +32,13 @@ class AiRunSaveFailureHook {
                 if (!(bean instanceof AiMapper mapper)) return bean;
                 return Proxy.newProxyInstance(AiMapper.class.getClassLoader(), new Class<?>[]{AiMapper.class}, (proxy, method, args) -> {
                     Failure f = armed.get();
-                    long id = args != null && args.length > 0 && args[0] instanceof AiRows.ModelCall call ? call.aiRunId
-                            : args != null && args.length > 0 && args[0] instanceof AiRows.Run run ? run.aiRunId : 0;
-                    boolean hit = f != null && f.method().equals(method.getName()) && (f.runId() < 0 || f.runId() == id)
+                    // INSERT 전 Run의 생성 ID는 아직 없다. 원본 매퍼가 같은 객체에 번호를 채우도록 그대로 전달한다.
+                    Long id = null;
+                    if (args != null && args.length > 0) {
+                        if (args[0] instanceof AiRows.ModelCall call) id = call.aiRunId;
+                        else if (args[0] instanceof AiRows.Run run) id = run.aiRunId;
+                    }
+                    boolean hit = f != null && f.method().equals(method.getName()) && (f.runId() < 0 || id != null && f.runId() == id)
                             && (!method.getName().equals("endRun") || ((AiRows.Run) args[0]).answerEnc != null)
                             && armed.compareAndSet(f, null);
                     if (hit && method.getName().equals("insertModelCall")) {

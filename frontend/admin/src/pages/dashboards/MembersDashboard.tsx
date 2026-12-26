@@ -4,7 +4,7 @@ import { fetchRecentMembers, n, rows, sec, type Row } from "../../lib/dashboards
 import { useAccessReason, reasonReady } from "../../lib/accessReason";
 import { errorText } from "../../lib/errors";
 import { num, shortDateTime } from "../../lib/format";
-import { DonutChart } from "../../components/ui/DonutChart";
+import { HBarChart } from "../../components/ui/HBarChart";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { LineChart } from "../../components/ui/LineChart";
 import { Loading } from "../../components/ui/Loading";
@@ -28,7 +28,7 @@ export function MembersDashboard() {
         return (
           <>
             <Section id="mbr-status" title="회원 현황" note="테스트 계정 제외" link={<Link to="/members">회원 목록 ›</Link>}>
-              <KpiGrid label="회원 현황" items={[
+              <KpiGrid colored label="회원 현황" items={[
                 { key: "join", label: "오늘 가입", value: n(st.joinToday), unit: "명", delta: n(st.joinDelta), deltaLabel: "어제 대비", to: `/members?from=${today}&to=${today}` },
                 { key: "month", label: "이번 달 가입", value: n(st.joinMonth), unit: "명", to: `/members?from=${monthFrom}&to=${today}` },
                 { key: "login", label: "오늘 로그인", value: n(st.loginToday), unit: "명", help: "오늘 마지막으로 로그인한 회원 수" },
@@ -65,8 +65,7 @@ export function MembersDashboard() {
               </Section>
               <Section id="mbr-grade" title="등급 분포" note="최근 일 회원 통계 기준">
                 {grades.length === 0 ? <p className={form.small}>등급 분포 자료가 없습니다.</p> : (
-                  <DonutChart title="회원 등급 분포" format={(v) => `${num(v)}명`} totalLabel="회원"
-                    parts={grades.map((g) => ({ label: n(g.manualCnt) > 0 ? `${g.gradeNm} (수동 ${num(n(g.manualCnt))})` : String(g.gradeNm), value: n(g.cnt) }))} />
+                  <HBarChart title="회원 등급 비교" format={(v) => `${num(v)}명`} bars={grades.map((g) => ({ label: String(g.gradeNm), value: n(g.cnt) }))} />
                 )}
               </Section>
             </div>
