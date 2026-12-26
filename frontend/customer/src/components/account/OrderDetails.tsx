@@ -50,7 +50,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
   const load = useCallback(
     () =>
       getOrder(orderNo)
-        .then(setOrder)
+        .then((o) => { setFailed(null); setOrder(o); })
         .catch((e: ApiError) =>
           setFailed(
             e?.code === "MEMBER_WITHDRAWAL_PENDING"
@@ -125,7 +125,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
           Back
         </Link>
         <p className={form.alert} role="alert">
-          {failed}
+          {failed}{" "}<button type="button" className={styles.textLink} onClick={() => void load()}>Reload</button>
         </p>
       </>
     );

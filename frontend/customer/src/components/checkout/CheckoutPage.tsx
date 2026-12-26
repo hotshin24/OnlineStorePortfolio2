@@ -360,6 +360,14 @@ function CheckoutContent({ paymentMode = "FAKE", paymentUsesWidget = false, toss
     }
   }
 
+  const payBlockedReason = busy ? "Placing your order…" : checking ? "Checking your delivery address…"
+    : step !== 2 ? "Check your delivery address with Continue before paying."
+    : quoteError ? "Reload the total above before paying." : !ready ? "Waiting for the updated total…"
+    : pointsInvalid ? "Reduce your points to the available amount."
+    : mismatch ? "Resolve the previous payment before paying again."
+    : !paymentUsesWidget && unavailable(method) ? unavailable(method)
+    : paymentMode === "TOSS_TEST" && (tossReadyAmount !== q?.paymentAmt || !tossWidget || !onTossPay) ? "Waiting for test payment to be ready. If this continues, reload checkout." : null;
+
   return (
     <div className={`container ${styles.page}`}>
       <header className={styles.pageHead}>
@@ -558,7 +566,7 @@ function CheckoutContent({ paymentMode = "FAKE", paymentUsesWidget = false, toss
                 </fieldset>
                 {error && (
                   <p className={form.alert} role="alert">
-                    {error} <button type="button" className={styles.textLink} onClick={() => { setError(null); void payNow(); }} disabled={busy || !ready || step !== 2}>Try again</button>
+                    {error} <button type="button" className={styles.textLink} onClick={() => window.location.reload()}>Reload</button>{" "}<button type="button" className={styles.textLink} onClick={() => { setError(null); void payNow(); }} disabled={busy || !ready || step !== 2}>Try again</button>
                   </p>
                 )}
                 {mismatch && <CardMismatch key={mismatch.paymentNo} paymentNo={mismatch.paymentNo} first={mismatch.view} condition={mismatch.condition} onPayAgain={payNow} busy={busy} />}
@@ -574,7 +582,7 @@ function CheckoutContent({ paymentMode = "FAKE", paymentUsesWidget = false, toss
           {quoteError && (
             <p className={form.alert} role="alert">
               {quoteError}{" "}
-              <button type="button" className={styles.textLink} onClick={() => setAgain((n) => n + 1)}>Try again</button>
+              <button type="button" className={styles.textLink} onClick={() => setAgain((n) => n + 1)}>Reload</button>
             </p>
           )}
           {!q && !quoteError && <div className={styles.skeleton} aria-hidden="true"><span /><span /><span /></div>}
@@ -593,8 +601,8 @@ function CheckoutContent({ paymentMode = "FAKE", paymentUsesWidget = false, toss
           {changed && <p className={form.notice} role="status">Total updated: {formatPrice(changed.from)} → {formatPrice(changed.to)}. Please review and agree again.</p>}
           <div className={styles.payDock}>
             <p className={styles.dockTotal}>Total <strong>{ready ? formatPrice(q.paymentAmt!) : "Updating…"}</strong></p>
-            {step === 1 && <p className={styles.dockHint}>Check your delivery address with Continue before paying.</p>}
-                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={(!paymentUsesWidget && !!unavailable(method)) || busy || checking || step !== 2 || !ready || !!quoteError || pointsInvalid || !!mismatch || (paymentMode === "TOSS_TEST" && (tossReadyAmount !== q?.paymentAmt || !tossWidget || !onTossPay))}>
+            {payBlockedReason && <p id="checkout-pay-reason" className={styles.dockHint} role="status">{payBlockedReason}</p>}
+                <button type="button" className={`${styles.btnDark} ${styles.full}`} aria-describedby={payBlockedReason ? "checkout-pay-reason" : undefined} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={(!paymentUsesWidget && !!unavailable(method)) || busy || checking || step !== 2 || !ready || !!quoteError || pointsInvalid || !!mismatch || (paymentMode === "TOSS_TEST" && (tossReadyAmount !== q?.paymentAmt || !tossWidget || !onTossPay))}>
                   {busy ? "Placing order…" : q && !ready && !quoteError ? "Updating total…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
                 </button>
           </div>

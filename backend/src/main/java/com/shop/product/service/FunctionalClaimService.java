@@ -267,8 +267,7 @@ public class FunctionalClaimService {
             if (fabric == null || !fabric.fabricId.equals(c.fabricId) || !fabric.compositionVer.equals(c.fabricCompositionVer)) throw state("시험한 뒤에 원단의 혼용률이 바뀌었습니다.");
             if (using.stream().noneMatch(f -> f.fabricId.equals(c.fabricId) && f.fabricCompositionVer.equals(c.fabricCompositionVer))) throw state("이 상품이 지금 쓰는 원단이 아닙니다.");
         }
-        byte[] file = files.read(c.testReportFileUrl);
-        if (!MessageDigest.isEqual(sha256(file), c.testReportFileSha256Hash)) throw state("올린 뒤에 성적서 파일이 바뀌었습니다. 다시 올려 주세요.");
+        if (!MessageDigest.isEqual(files.fingerprint(c.testReportFileUrl), c.testReportFileSha256Hash)) throw state("올린 뒤에 성적서 파일이 바뀌었습니다. 다시 올려 주세요.");
         for (Claim old : mapper.findClaims(styleId))
             if (POSTED.equals(old.functionalClaimStatusCd) && old.functionalClaimCd.equals(c.functionalClaimCd)) stop(old, "REPLACED", null, l.at);
         move(c, POSTED, null, l.at);
@@ -406,7 +405,7 @@ public class FunctionalClaimService {
         c.fabricCompositionVer = fabric ? mapper.find(in.fabricId()).compositionVer : null;
         String path = in.report() == null || in.report().isBlank() ? c.testReportFileUrl : in.report();
         c.testReportFileUrl = EvidenceFiles.require(EvidenceFiles.claim(c.styleId), path);
-        c.testReportFileSha256Hash = sha256(files.read(c.testReportFileUrl));
+        c.testReportFileSha256Hash = files.fingerprint(c.testReportFileUrl);
         c.testAgencyNm = FabricService.text(in.agency(), 67, "시험 기관");
         c.testReportNo = in.reportNo() == null || in.reportNo().isBlank() ? null : FabricService.text(in.reportNo(), 50, "성적서 번호");
         c.testMethodNm = FabricService.text(in.method(), 67, "시험 방법");
@@ -458,13 +457,7 @@ public class FunctionalClaimService {
         workLog.together(adminUserId, MENU, "PRD_STYLE", c.styleId, work, reason, x);
     }
 
-    private static byte[] sha256(byte[] bytes) {
-        try {
-            return MessageDigest.getInstance("SHA-256").digest(bytes);
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
+
 
     private LocalDate today() {
         return LocalDate.now(clock);

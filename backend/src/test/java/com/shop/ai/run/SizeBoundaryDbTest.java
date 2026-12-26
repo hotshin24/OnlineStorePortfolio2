@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  * 고객의 치수가 AI로 가지 않는다 (치수-한계 B, 설계 docs/AI서비스검토/사이즈도우미_서버계산_설계.md 5장). 가리는지가 아니라 가는 길이 없는지를 본다:
  * 가짜 모델이 받은 요청 전체, AI 테이블 전체, 앱 로그를 뒤진다. 실제 HTTP 주소로 부른다
  */
-@SpringBootTest
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE"})
 @AutoConfigureMockMvc
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class})

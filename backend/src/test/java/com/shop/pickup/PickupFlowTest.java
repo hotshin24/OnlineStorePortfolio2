@@ -73,7 +73,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @SpringBootTest
 @ActiveProfiles("testdata")
-@Import({TestcontainersConfiguration.class, PickupFlowTest.Clocks.class})
+@Import({com.shop.EvidencePdfTestConfiguration.class, TestcontainersConfiguration.class, PickupFlowTest.Clocks.class})
 class PickupFlowTest {
 
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
@@ -1588,7 +1588,7 @@ class PickupFlowTest {
             claimedVersion = admin(() -> money.claim(kind, r.accidentId(), 1000, at, null, c.rowVersion())).rowVersion();
         } else {
             var again = admin(() -> lossApprovals.request(kind, r.accidentId(), new com.shop.courier.service.AccidentApprovalService.Ask(
-                "DUPLICATE_CLAIM", 1000, null, null, null, "같은 박스 추가 사고 시험", key(), List.of("%PDF-1.4 합의서".getBytes(java.nio.charset.StandardCharsets.UTF_8))), c.rowVersion()));
+                "DUPLICATE_CLAIM", 1000, null, null, null, "같은 박스 추가 사고 시험", key(), List.of(com.shop.EvidencePdfTestConfiguration.document())), c.rowVersion()));
             ActorContext.callAs(Actor.admin(9), () -> lossApprovals.approve(again.approvalRequestId(), null, again.rowVersion()));
             claimedVersion = num("SELECT ROW_VER FROM DLV_PICKUP_WAYBILL_ACCIDENT WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?", r.accidentId());
         }
@@ -1601,7 +1601,7 @@ class PickupFlowTest {
         long version = num("SELECT ROW_VER FROM DLV_PICKUP_WAYBILL_ACCIDENT WHERE PICKUP_WAYBILL_ACCIDENT_ID = ?", accident);
         return admin(() -> lossApprovals.request(com.shop.courier.domain.AccidentKind.PICKUP, accident,
                 new com.shop.courier.service.AccidentApprovalService.Ask("TOTAL_LOSS_CONFIRMATION", 0, null, null, null,
-                    "배상 대사 완료 박스 분실 확정", key(), List.of("%PDF-1.4 합의서".getBytes(java.nio.charset.StandardCharsets.UTF_8))), version));
+                    "배상 대사 완료 박스 분실 확정", key(), List.of(com.shop.EvidencePdfTestConfiguration.document())), version));
     }
 
     @Test

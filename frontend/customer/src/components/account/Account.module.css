@@ -554,3 +554,9 @@
 .bottomButtons > * {
   min-width: 260px;
 }
+
+/* Order detail values may contain unbroken text. */
+.detail > *, .item dl { min-width: 0; }
+.item dl, .box, .meta, .waybill { overflow-wrap: anywhere; }
+.detail .totals { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+.detail .totals > * { min-width: 0; overflow-wrap: anywhere; }

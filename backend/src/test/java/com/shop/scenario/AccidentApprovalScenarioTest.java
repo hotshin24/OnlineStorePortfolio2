@@ -35,14 +35,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("testdata")
-@Import({TestcontainersConfiguration.class, Phase2Shop.Clocks.class})
+@Import({com.shop.EvidencePdfTestConfiguration.class, TestcontainersConfiguration.class, Phase2Shop.Clocks.class})
 @TestPropertySource(properties = "shop.admin.cookie-secure=false")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 @DirtiesContext
 class AccidentApprovalScenarioTest extends Phase2Shop {
 
-    static final byte[] PDF = "%PDF-1.4 택배사 합의서".getBytes(StandardCharsets.UTF_8);
+    static final byte[] PDF = com.shop.EvidencePdfTestConfiguration.document();
     static final String LOWER = "CLAIM_AMOUNT_REDUCTION";
 
     @Test

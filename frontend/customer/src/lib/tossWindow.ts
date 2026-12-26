@@ -18,7 +18,7 @@ export function isSafari(userAgent: string): boolean {
   return /Safari/i.test(userAgent) && !/Chrome|Chromium|CriOS|Edg|OPR|FxiOS|Android/i.test(userAgent);
 }
 export function tossUnavailable(code: string, safari: boolean): string | null {
-  if (code === "KAKAO_PAY" || code === "PAYCO") return "Not available in test mode";
+  if (code === "KAKAO_PAY" || code === "PAYCO") return "Unavailable with the current Toss test payment setup. Choose another payment method.";
   if (code === "APPLE_PAY" && !safari) return "Available in Safari only";
   if (code !== "CARD" && !wallets[code]) return "This payment method is unavailable";
   return null;
