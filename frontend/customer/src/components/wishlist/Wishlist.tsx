@@ -157,10 +157,10 @@ function Card({ w, onRemoved }: { w: Wish; onRemoved: () => void }) {
         <span>{formatPrice(size?.salePriceAmt ?? w.salePriceAmt)}</span>
         {discount > 0 && <em>-{discount}%</em>}
       </p>
-      {PRICE_DROP_ENABLED && !!w.droppedAmt && w.droppedAmt > 0 && w.savedPriceAmt != null && w.savedAt && (
+      {PRICE_DROP_ENABLED && !!w.droppedAmt && w.droppedAmt > 0 && w.savedPriceAmt != null && w.wishlistedAt && (
         <p className={styles.drop}>
           <b>{formatPrice(w.droppedAmt)} less than when you saved it</b>
-          Saved at {formatPrice(w.savedPriceAmt)} on {day(w.savedAt)}
+          Saved at {formatPrice(w.savedPriceAmt)} on {day(w.wishlistedAt)}
         </p>
       )}
       {PRICE_DROP_ENABLED && !ended && !launch && w.priceAlert != null && <PriceAlert styleColorId={w.styleColorId} name={name} on={w.priceAlert} sending={!!w.priceAlertSending} paused={!!w.priceAlertPaused} onMessage={setMessage} />}

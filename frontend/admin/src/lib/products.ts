@@ -235,7 +235,7 @@ export function toRevisionColumns(b: Record<string, unknown>): Record<string, un
 
 /** 저장된 미디어 경로(styles/…, demo/…) → 화면 주소 (백엔드 /media/**, IM-343 A) */
 export function mediaSrc(url: unknown): string {
-  return typeof url === "string" && url !== "" ? `/media/${url}` : "";
+  return typeof url === "string" && url !== "" ? (url.startsWith("/media/") || /^https?:\/\//.test(url) ? url : `/media/${url}`) : "";
 }
 
 export type MediaMeta = {
