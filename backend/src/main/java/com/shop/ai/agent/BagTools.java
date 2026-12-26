@@ -5,6 +5,7 @@ import com.shop.ai.search.Said;
 import com.shop.ai.search.SearchState;
 import com.shop.ai.search.SearchState.Kind;
 import com.shop.ai.search.SpokenBag;
+import com.shop.ai.search.SpokenColors;
 import com.shop.ai.tool.AiTool;
 import com.shop.ai.tool.AiTool.Call;
 import com.shop.ai.tool.AiTool.Param;
@@ -70,7 +71,7 @@ class BagTools {
             this.said = new Said(spoken.text(), List::of);
             this.families = families;
             BagPick.Pending b = screen.pending();
-            this.before = b != null && b.styleNo().equals(d.styleNo) && !spoken.refuses() && (spoken.asks() || answers()) ? b : null;
+            this.before = b != null && b.styleNo().equals(d.styleNo) && !spoken.refuses() && (spoken.asks() || spoken.acknowledgement() || answers()) ? b : null;
         }
 
         /** 되물은 것에 답했는가: 수량, 이 상품의 색이나 사이즈를 말했다. 다른 이야기로 넘어갔으면 앞의 부탁을 잇지 않는다 */
@@ -88,10 +89,11 @@ class BagTools {
             if (picked == null || !colorTold(picked)) needs.add("COLOR");
 
             List<Sku> all = picked == null ? List.of() : picked.skus;
-            String wanted = size != null ? size : before != null && before.size() != null ? before.size() : screen.sku() != null && screen.sku().styleNo().equals(d.styleNo) ? screen.sku().sizeCd() : null;
+            List<String> spokenSizes = d.colors.stream().flatMap(x -> x.skus.stream()).map(k -> k.sizeCd).distinct().filter(z -> said.mentions(Kind.SIZE, z)).toList();
+            String wanted = size != null ? size : spokenSizes.size() == 1 ? spokenSizes.getFirst() : before != null && before.size() != null ? before.size() : screen.sku() != null && screen.sku().styleNo().equals(d.styleNo) ? screen.sku().sizeCd() : null;
             sku = all.size() == 1 && wanted == null ? all.getFirst() : all.stream().filter(k -> k.sizeCd.equals(wanted)).findFirst().orElse(null);
             if (sku == null && picked != null && wanted != null) problem = "NOT_FOUND";
-            if (sku == null || !sizeTold(sku.sizeCd, all.size() == 1)) needs.add("SIZE");
+            if ((wanted == null && sku == null) || !sizeTold(sku == null ? wanted : sku.sizeCd, all.size() == 1)) needs.add("SIZE");
 
             Integer told = spoken.qty() != null ? spoken.qty() : before == null ? null : before.qty();
             int n = told != null ? told : qty > 0 ? qty : 1;   // 들은 수가 모델이 준 수와 다르면 들은 수를 쓴다
@@ -99,7 +101,7 @@ class BagTools {
 
             if (sku != null && problem == null) problem = !sku.purchasable ? "SOLD_OUT" : n > Math.min(99, limit(sku)) ? "LIMIT" : null;
             if (problem == null && d.colors.stream().flatMap(x -> x.skus.stream()).noneMatch(k -> k.purchasable)) problem = "SOLD_OUT";
-            return new BagPick(d.styleNo, d.styleNm, picked == null ? null : picked.colorCd, picked == null ? null : picked.colorDisplayNm, sku == null ? null : sku.sizeCd, sku == null ? null : sku.skuId, n, List.copyOf(needs), problem,
+            return new BagPick(d.styleNo, d.styleNm, picked == null ? null : picked.colorCd, picked == null ? null : picked.colorDisplayNm, sku == null ? wanted : sku.sizeCd, sku == null ? null : sku.skuId, n, List.copyOf(needs), problem,
                     spoken.asks() || before != null, d.colors.stream().filter(x -> x.skus.stream().anyMatch(k -> k.purchasable)).map(x -> x.colorDisplayNm).toList(), all.stream().filter(k -> k.purchasable).map(k -> k.sizeCd).toList());
         }
 
@@ -114,6 +116,8 @@ class BagTools {
         }
 
         private Color color(String asked) {
+            List<Color> named = d.colors.stream().filter(this::named).toList();
+            if (named.size() == 1 && (asked == null || asked.equalsIgnoreCase(families.get(named.getFirst().colorCd)))) return named.getFirst();
             if (asked != null) {
                 List<Color> same = d.colors.stream().filter(x -> asked.equalsIgnoreCase(x.colorDisplayNm) || asked.equalsIgnoreCase(x.colorCd)).toList();
                 if (same.isEmpty()) same = d.colors.stream().filter(x -> asked.equalsIgnoreCase(families.get(x.colorCd))).toList();
@@ -135,11 +139,14 @@ class BagTools {
         }
 
         private boolean named(Color x) {
+            List<Color> exact = d.colors.stream().filter(c -> SpokenColors.exact(spoken.text(), c.colorDisplayNm)).toList();
+            if (!exact.isEmpty()) return exact.contains(x);
             String f = families.get(x.colorCd), name = x.colorDisplayNm == null ? "" : x.colorDisplayNm.toLowerCase(java.util.Locale.ROOT);
-            return !name.isBlank() && spoken.text().contains(name) || f != null && Kind.COLOR.accepts(f) && said.mentions(Kind.COLOR, f);
+            return SpokenColors.mentions(spoken.text(), name) || f != null && Kind.COLOR.accepts(f) && said.mentions(Kind.COLOR, f);
         }
 
         private boolean sizeTold(String size, boolean only) {
+            if (size == null) return false;
             if (only) return true;
             List<String> named = d.colors.stream().flatMap(x -> x.skus.stream()).map(k -> k.sizeCd).distinct().filter(z -> said.mentions(Kind.SIZE, z)).toList();
             if (!named.isEmpty()) return named.equals(List.of(size));

@@ -11,7 +11,7 @@ import { TEST_PAYMENT_NOTICE } from "@/lib/toss";
 import { formatPrice } from "@/lib/format";
 
 /** Retry the existing order; never create another order or consume coupons again. */
-export function RetryCheckout({ orderNo }: { orderNo: string }) {
+export function RetryCheckout({ orderNo, canceled = false }: { orderNo: string; canceled?: boolean }) {
   const session = useSession();
   const router = useRouter();
   const [order, setOrder] = useState<OrderView | null>(null);
@@ -26,7 +26,7 @@ export function RetryCheckout({ orderNo }: { orderNo: string }) {
   const visible = session.status === "signedIn" && order;
   return <section className="container" aria-label="Checkout payment retry">
     <h1>Checkout · Try payment again</h1><p>{TEST_PAYMENT_NOTICE}</p>
-    <p role="status">Your payment was canceled or declined. Review the existing order and choose a payment method again.</p>
+    <p role="status">{canceled ? "Payment canceled. You can try again." : "Your payment was canceled or declined. Review the existing order and choose a payment method again."}</p>
     {session.status === "signedOut" && <p>Please sign in through My Orders to continue.</p>}
     {error && <p role="alert">We could not load this order. Check My Orders before paying again.</p>}
     {visible && <><p>Order {orderNo} · {formatPrice(order.paymentAmt ?? 0)}</p>

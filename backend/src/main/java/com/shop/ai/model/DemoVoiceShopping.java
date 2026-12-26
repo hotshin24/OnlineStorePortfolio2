@@ -35,6 +35,10 @@ final class DemoVoiceShopping {
         Stated stated = said.stated();
         List<String> shown = shown(prompt);
         String no = spoken.ordered() ? spoken.nth(shown) : screen(prompt);
+        if (no == null) {
+            var waiting = Pattern.compile("\\[(?:담기 대기 상품|고른 담기 상품)] ([A-Z][A-Z0-9]{7,11})").matcher(prompt);
+            if (waiting.find()) no = waiting.group(1);
+        }
         if (no == null && !spoken.ordered() && shown.size() == 1) no = shown.getFirst();
         boolean add = spoken.asks();
         boolean checkout = text.matches("(?s).*(주문|결제|구매|체크아웃).*");
@@ -50,7 +54,8 @@ final class DemoVoiceShopping {
         boolean sizes = !sizeValues.isEmpty();
         boolean searching = !stated.values(Kind.CATEGORY).isEmpty() || !stated.values(Kind.MAX_PRICE).isEmpty()
                 || text.matches("(?s).*(찾아|추천|다른|더 싼|더 저렴).*");
-        boolean continuation = spoken.qty() != null || sizes || add;
+        boolean pending = prompt.contains("[담기 대기 상품] ");
+        boolean continuation = spoken.qty() != null || sizes || add || pending && !searching;
         if (no == null && !spoken.ordered() && continuation) no = previousSelection(prompt, shown);
 
         if (r.messages().size() == 1) {
@@ -101,9 +106,9 @@ final class DemoVoiceShopping {
         if (chosen == null) return end("상품을 다시 골라 주시겠어요?", List.of(), List.of(), usage);
         products.add(Map.of("styleNo", chosen, "why", "고르신 상품이에요."));
         // 이어서 말한 수량·사이즈도 기존 도구가 앞의 부탁과 함께 검증한다.
-        if (add || continuation && previousAsked(prompt)) actions.add(action("ADD_TO_BAG", chosen));
+        if (add || continuation && (pending || previousAsked(prompt))) actions.add(action("ADD_TO_BAG", chosen));
         else actions.add(action("OPEN_PRODUCT", chosen));
-        if (!add && !previousAsked(prompt) && sizes && row.path("needs").valueStream().noneMatch(n -> n.asString().equals("SIZE")) && row.hasNonNull("size")) {
+        if (!add && !pending && !previousAsked(prompt) && sizes && row.path("needs").valueStream().noneMatch(n -> n.asString().equals("SIZE")) && row.hasNonNull("size")) {
             actions.clear();
             actions.add(action("SELECT_SIZE", chosen));
         }
@@ -167,16 +172,22 @@ final class DemoVoiceShopping {
         int at = prompt.lastIndexOf("[앞선 질문] ");
         if (at < 0) return false;
         String previous = prompt.substring(at);
-        return new SpokenBag(previous.lines().findFirst().orElse("")).asks()
+        return new SpokenBag(previousQuestion(prompt)).asks()
                 || previous.contains("[앞선 답] 사이즈는 무엇으로 할까요?")
                 || previous.contains("[앞선 답] 색은 무엇으로 할까요?")
                 || previous.contains("[앞선 답] 몇 개 담을까요?");
     }
 
     private static String previousSelection(String prompt, List<String> shown) {
-        int at = prompt.lastIndexOf("[앞선 질문] ");
-        if (at < 0) return null;
-        String previous = prompt.substring(at).lines().findFirst().orElse("");
-        return new SpokenBag(previous).nth(shown);
+        return new SpokenBag(previousQuestion(prompt)).nth(shown);
+    }
+
+    /** 화면 선택 설명 다음 줄에 있는 고객의 말까지 읽고, 답과 이번 질문은 제외한다. */
+    private static String previousQuestion(String prompt) {
+        String marker = "[앞선 질문] ";
+        int at = prompt.lastIndexOf(marker);
+        if (at < 0) return "";
+        int end = prompt.indexOf("\n[앞선 답]", at);
+        return end < 0 ? "" : prompt.substring(at + marker.length(), end);
     }
 }

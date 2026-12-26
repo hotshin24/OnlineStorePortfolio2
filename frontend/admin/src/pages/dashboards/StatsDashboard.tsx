@@ -83,7 +83,7 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
     <>
       <p className={form.notice} role="note">과거 매출은 일별 집계 기준이며 결제·환불 원장과의 대조가 진행 중입니다. 차이가 해소되기 전에는 결산 확정값으로 사용하지 마세요.</p>
       <section className={s.top} aria-label={`${weeks}주 요약`}>
-        <ColorKpi label={`${weeks}주 매출 요약`} items={[
+        <ColorKpi showTable={false} label={`${weeks}주 매출 요약`} items={[
           { key: "net", name: `${weeks}주 순매출`, color: "purple", value: t && n0(t.netSalesAmt), format: shortWon, unit: "원", sub: t && b && vs(n0(t.netSalesAmt), n0(b.netSalesAmt), "비교할 매출 없음", short) },
           { key: "cnt", name: "결제 완료 주문", color: "blue", value: cnt, unit: "건", to: `/orders?paidFrom=${p.from}&paidTo=${p.to}&excludeTest=true`, sub: b && vs(cnt!, prevCnt, "비교할 주문 없음", (v) => `${num(v)}건`) },
           { key: "per", name: "주문당 결제 금액", color: "green", value: per, unit: "원", sub: t && (per === undefined ? "결제한 주문 없음" : vs(per, prevCnt > 0 ? Math.round(n0(b!.paidAmt) / prevCnt) : 0, "비교할 주문 없음", won)) },

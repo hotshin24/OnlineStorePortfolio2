@@ -1,3 +1,4 @@
+import { StackBars } from "../../components/ui/StackBars";
 import { DonutChart } from "../../components/ui/DonutChart";
 import { RatioGauge } from "../../components/ui/RatioGauge";
 import { Link } from "react-router";
@@ -24,19 +25,23 @@ export function NotificationsDashboard() {
         const complete = channelRows.filter((c) => [ch[c].sent, ch[c].failed, ch[c].waiting].every((v) => typeof v === "number"));
         const consent = sec<Row>(data, "consent");
         const trend = rows(data.sections.trend);
+        const closed = trend.filter(r => String(r.dt) < data.baseAt.slice(0,10));
         const types = rows(data.sections.types);
         const fails = rows(data.sections.failures);
         return (
           <>
-            <KpiGrid colored label="오늘 메시지 요약" items={[
+            <KpiGrid showTable={false} colored label="오늘 메시지 요약" items={[
               ...([['sent', '접수·도달'], ['failed', '실패'], ['waiting', '대기']] as const).map(([key, label]) => ({ key, label, unit: '건', value: complete.length === channelRows.length && complete.length > 0 ? complete.reduce((sum, c) => sum + n(ch[c][key]), 0) : null })),
               { key: 'fallback', label: '대체 발송', value: typeof t.fallback === 'number' ? t.fallback : null, unit: '건' },
             ]} />
-            <Section id="ntf-trend" title="최근 14일 발송">
+            <Section id="ntf-channels" title="오늘 채널별 발송 상태" note="오늘 (진행 중) · 접수·도달 / 실패 / 대기">
+              <StackBars label="채널별 메시지 상태" unit="건" empty="채널별 상태 자료가 없습니다." bars={complete.map(c => ({ key:c, name:label(NOTIFICATION_CHANNEL,c), parts:[{name:"접수·도달",value:n(ch[c].sent)}, {name:"실패",value:n(ch[c].failed)}, {name:"대기",value:n(ch[c].waiting)}] }))} />
+            </Section>
+            <Section id="ntf-trend" title="최근 14일 발송" note="어제까지 채널 누적막대 · 오늘은 위에 별도 표시">
               <div className={d.stack}>
-                <LineChart height={300} title="최근 14일 채널별 발송·실패" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}건`}
-                  stackedBars={CHANNELS.map((c, i) => ({ color: `var(--c-series-${i + 1})`, name: label(NOTIFICATION_CHANNEL, c), values: trend.map((r) => typeof r[c] === "number" ? r[c] as number : null) }))}
-                  series={[{ color: "var(--c-series-5)", name: "실패", values: trend.map((r) => typeof r.failed === "number" ? r.failed : null) }]} />
+                <LineChart height={300} title="최근 14일 채널별 발송·실패" labels={closed.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}건`}
+                  stackedBars={CHANNELS.map((c, i) => ({ color: `var(--c-series-${i + 1})`, name: label(NOTIFICATION_CHANNEL, c), values: closed.map((r) => typeof r[c] === "number" ? r[c] as number : null) }))}
+                  series={[{ color: "var(--c-series-5)", name: "실패", values: closed.map((r) => typeof r.failed === "number" ? r.failed : null) }]} />
                 <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
                     <thead><tr><th>날짜</th>{CHANNELS.map((c) => <th key={c} className={table.num}>{label(NOTIFICATION_CHANNEL, c)}</th>)}<th className={table.num}>실패</th></tr></thead>
@@ -59,7 +64,7 @@ export function NotificationsDashboard() {
                 {measured && <RatioGauge label="발송 성공률" used={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent), 0)} limit={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent) + n(ch[c]?.failed), 0)} description="접수·도달 / (접수·도달 + 실패), 대기·발송 안 함 제외" />}
                 {complete.length > 0 ? <>
                   {complete.every((c) => n(ch[c].sent) + n(ch[c].failed) + n(ch[c].waiting) === 0) && <p className={d.cellSub}>오늘 집계된 발송이 없어 채널 구성비를 계산하지 않습니다.</p>}
-                  <DonutChart title="오늘 채널별 발송 비중" totalLabel="발송" format={(v) => `${num(v)}건`} parts={complete.map((c) => ({ label: label(NOTIFICATION_CHANNEL, c), value: n(ch[c].sent) + n(ch[c].failed) + n(ch[c].waiting) }))} />
+                  <DonutChart showTable={false} title="오늘 채널별 발송 비중" totalLabel="발송" format={(v) => `${num(v)}건`} parts={complete.map((c) => ({ label: label(NOTIFICATION_CHANNEL, c), value: n(ch[c].sent) + n(ch[c].failed) + n(ch[c].waiting) }))} />
                   <div className={table.wrap}><table className={table.table}>
                     <thead><tr><th>채널</th><th>접수·도달</th><th>실패</th><th>대기</th></tr></thead>
                     <tbody>{complete.map((c) => <tr key={c}><th>{label(NOTIFICATION_CHANNEL, c)}</th><td>{num(n(ch[c].sent))}</td><td>{num(n(ch[c].failed))}</td><td>{num(n(ch[c].waiting))}</td></tr>)}</tbody>
@@ -69,14 +74,14 @@ export function NotificationsDashboard() {
                 {complete.length > 0 && complete.length < channelRows.length && <p className={d.cellSub}>집계 항목이 누락된 채널은 구성비에서 제외했습니다.</p>}
 
               </div>
-              <KpiGrid colored label="오늘 채널별 발송" items={[
+              <KpiGrid showTable={false} colored label="오늘 채널별 발송" items={[
                 { key: "fb", label: "대체 발송", value: n(t.fallback), unit: "건", help: "알림톡 실패 뒤 문자로 다시 보낸 건" },
                 { key: "sup", label: "발송 안 함", value: n(t.suppressed), unit: "건", help: "수신 거부·야간 제한 등으로 보내지 않은 건" },
               ]} />
             </Section>
             {consent && (
               <Section id="ntf-consent" title="수신 가능 고객 현황" note="광고 수신 동의 현재 행 · 테스트 계정 제외 · 오늘 순변동 = 오늘 동의 − 오늘 철회">
-                <KpiGrid colored label="수신 가능 고객 현황" items={[
+                <KpiGrid showTable={false} colored label="수신 가능 고객 현황" items={[
                   { key: "total", label: "전체 회원", value: n(consent.total), unit: "명" },
                   ...["ADVERTISING_SMS", "ADVERTISING_EMAIL", "NIGHT_ADVERTISING"].map((k) => {
                     const r = (consent[k] ?? {}) as Row;

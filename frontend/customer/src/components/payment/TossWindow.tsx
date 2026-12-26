@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { currentMember, memberEpoch } from "@/components/layout/session";
 import { failPayment, startPayment } from "@/lib/order";
-import { startKeyFor, type StartKey, USER_CANCEL_CODE } from "@/lib/payment";
+import { startKeyFor, type StartKey, USER_CANCEL_CODE, isPaymentCanceled } from "@/lib/payment";
 import { loadToss, saveTossAttempt, TEST_PAYMENT_NOTICE } from "@/lib/toss";
 import { isSafari, tossUnavailable, tossWindowRequest, type TossPaymentWindow } from "@/lib/tossWindow";
 import type { CheckoutPaymentTarget } from "../checkout/PaymentMethodSection";
@@ -48,12 +48,12 @@ export function TossWindow({ clientKey, amount, onReady, ref, onUnresolved }: Pr
       await sdk.current!.requestPayment(tossWindowRequest(target.method, paymentNo, amount, target.orderName, location.origin));
     } catch (e) {
       if (memberEpoch() !== epoch.current) { onReady(null); return; }
-      const code = (e as { code?: string }).code;
-      if (paymentNo && code === USER_CANCEL_CODE) {
+      const code = (e as { code?: string } | null)?.code;
+      if (paymentNo && isPaymentCanceled(code)) {
         try {
           await failPayment(paymentNo, USER_CANCEL_CODE, "Customer canceled test payment");
           key.current = null;
-          setError("Payment canceled. You can choose a method and try again.");
+          setError("Payment canceled. You can try again.");
         } catch { onUnresolved(target.orderNo, paymentNo); }
       } else if (paymentNo) onUnresolved(target.orderNo, paymentNo);
       else throw e;

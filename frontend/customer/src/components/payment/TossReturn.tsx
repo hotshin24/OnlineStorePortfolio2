@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { currentMember, useSession } from "@/components/layout/session";
 import { failPayment, getPayment } from "@/lib/order";
-import { completeHref, USER_CANCEL_CODE } from "@/lib/payment";
+import { completeHref, USER_CANCEL_CODE, isPaymentCanceled } from "@/lib/payment";
 import { approveTossOnce, readTossAttempt, TEST_PAYMENT_NOTICE } from "@/lib/toss";
 import { retryCheckoutHref } from "@/lib/tossWindow";
 import form from "@/components/ui/Form.module.css";
@@ -27,8 +27,8 @@ export function TossReturn({ success }: { success: boolean }) {
       try {
         if (!success) {
           const code = params.get("code") ?? "PAYMENT_FAILED";
-          if (!orderId && code !== USER_CANCEL_CODE) { setMessage("The payment reference is missing. Check your orders."); return; }
-          await failPayment(attempt.paymentNo, code, code === USER_CANCEL_CODE ? "Customer canceled test payment" : "Test payment authentication failed");
+          if (!orderId && !isPaymentCanceled(code)) { setMessage("The payment reference is missing. Check your orders."); return; }
+          await failPayment(attempt.paymentNo, isPaymentCanceled(code) ? USER_CANCEL_CODE : code, isPaymentCanceled(code) ? "Customer canceled test payment" : "Test payment authentication failed");
         } else {
           const amount = Number(params.get("amount"));
           const paymentKey = params.get("paymentKey");
@@ -46,7 +46,7 @@ export function TossReturn({ success }: { success: boolean }) {
         const view = await getPayment(attempt.paymentNo).catch(() => null);
         if (!alive || !isCurrent()) return;
         if (view?.paymentStatusCd === "FAILED" || view?.paymentStatusCd === "EXPIRED") {
-          router.replace(retryCheckoutHref(attempt.orderNo)); return;
+          router.replace(retryCheckoutHref(attempt.orderNo, isPaymentCanceled(params.get("code")))); return;
         }
       }
       router.replace(completeHref(attempt.orderNo, attempt.paymentNo));

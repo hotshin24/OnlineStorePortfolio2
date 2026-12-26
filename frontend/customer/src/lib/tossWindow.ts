@@ -34,6 +34,6 @@ export function tossWindowRequest(method: PayMethod, paymentNo: string, amount: 
     card: easyPay ? { flowMode: "DIRECT", easyPay } : { flowMode: "DEFAULT" },
   };
 }
-export function retryCheckoutHref(orderNo: string): string {
-  return `/checkout?retryOrder=${encodeURIComponent(orderNo)}`;
+export function retryCheckoutHref(orderNo: string, canceled = false): string {
+  return `/checkout?retryOrder=${encodeURIComponent(orderNo)}${canceled ? "&paymentCanceled=1" : ""}`;
 }

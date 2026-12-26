@@ -1,9 +1,10 @@
+import { SecurityHours } from "./SecurityHours";
 import { Link } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num, shortDateTime } from "../../lib/format";
 import { KpiGrid, type Kpi } from "../../components/ui/KpiGrid";
 import { TodoGrid, type TodoCell } from "../../components/ui/TodoGrid";
-import { LineChart } from "../../components/ui/LineChart";
+import { DailyTrend } from "./DailyTrend";
 import table from "../../components/ui/Table.module.css";
 import { DashboardFrame, Section } from "./DashboardFrame";
 import d from "./Dashboards.module.css";
@@ -48,7 +49,7 @@ export function SecurityDashboard() {
           <>
             {t && (
               <Section id="sec-today" title="오늘 보안" note="오늘 0시~지금 · 개인정보 접속 기록" link={<Link to="/pii-access-logs">접속 기록 ›</Link>}>
-                <KpiGrid colored label="오늘 개인정보 처리" items={[
+                <KpiGrid showTable={false} colored label="오늘 개인정보 처리" items={[
                   { key: "f", label: "로그인 실패", value: n(t.loginFailure), unit: "건", to: log("resultCd=FAILED"), help: "로그인·2차 인증 실패" },
                   { key: "o", label: "업무 시간 밖 조회", value: n(t.offHours), unit: "건", help: "법정 영업일이 아니거나 08:00~20:00 밖의 개인정보 처리" },
                   { key: "d", label: "개인정보 다운로드", value: n(t.download), unit: "건", to: log("accessTypeCd=DOWNLOAD") },
@@ -57,16 +58,14 @@ export function SecurityDashboard() {
               </Section>
             )}
 
+            {t && <SecurityHours today={today} baseAt={data.baseAt} />}
               {trend && (
                 <Section id="sec-trend" title="최근 14일 로그인 실패·개인정보 조회">
-                  <LineChart height={300} title="최근 14일 로그인 실패·대량 조회·다운로드와 가림 해제" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}건`}
-                    series={[{ name: "로그인 실패", values: trend.map((r) => n(r.loginFailureCnt)) },
-                      { name: "대량 조회", values: trend.map((r) => n(r.bulkViewCnt)) },
-                      { name: "다운로드·가림 해제", values: trend.map((r) => n(r.downloadUnmaskCnt)) }]} />
+                  <DailyTrend title="보안 일별 추이" rows={trend} today={today} fields={[{ key: "loginFailureCnt", name: "로그인 실패" },{ key: "bulkViewCnt", name: "대량 조회" },{ key: "downloadUnmaskCnt", name: "다운로드·가림 해제" }]} format={(v) => `${num(v)}건`} tick={num} />
                   <details><summary>표로 보기</summary><div className={`${table.wrap} ${d.gapTop}`}>
                     <table className={table.table}>
                       <thead><tr><th>날짜</th><th className={table.num}>로그인 실패</th><th className={table.num}>대량 조회</th><th className={table.num}>다운로드·가림 해제</th></tr></thead>
-                      <tbody>{[...trend].reverse().slice(0, 7).map((r) => (
+                      <tbody>{[...trend].reverse().map((r) => (
                         <tr key={String(r.dt)}><td className={table.nowrap}>{String(r.dt)}</td><td className={table.num}>{num(n(r.loginFailureCnt))}</td>
                           <td className={table.num}>{num(n(r.bulkViewCnt))}</td><td className={table.num}>{num(n(r.downloadUnmaskCnt))}</td></tr>
                       ))}</tbody>
@@ -77,7 +76,7 @@ export function SecurityDashboard() {
 
             {acc && (
               <Section id="sec-acc" title="계정 현황" link={<Link to="/admin-users">관리자 계정 ›</Link>}>
-                <KpiGrid colored label="관리자 계정" items={accounts} />
+                <KpiGrid showTable={false} colored label="관리자 계정" items={accounts} />
               </Section>
             )}
             <div className={d.stack}>

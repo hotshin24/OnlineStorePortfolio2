@@ -39,3 +39,8 @@ export function demoPaymentKey(): string {
 
 /** 사용자가 PG 창을 닫았을 때의 실패 코드 (토스 PAY_PROCESS_CANCELED, 결제 USER_ABORTED로 대응) */
 export const USER_CANCEL_CODE = "PAY_PROCESS_CANCELED";
+
+/** SDK 취소와 리다이렉트 취소를 서버 실패 코드 하나로 정규화한다. */
+export function isPaymentCanceled(code: unknown): boolean {
+  return code === "USER_CANCEL" || code === USER_CANCEL_CODE;
+}

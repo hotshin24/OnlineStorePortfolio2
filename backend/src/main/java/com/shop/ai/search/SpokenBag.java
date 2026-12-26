@@ -37,7 +37,11 @@ public final class SpokenBag {
     public String text() { return text; }
 
     /** 담아 달라고 했는가 */
-    public boolean asks() { return ASKS.matcher(text).find() && !refuses(); }
+    public boolean asks() { return (ASKS.matcher(text).find() || more()) && !refuses(); }
+
+    public boolean more() { return text.matches("(?:하나|한 개|한 벌|1개) ?더(?:요| 담아 ?줘)?[.!]?") && !refuses(); }
+
+    public boolean acknowledgement() { return text.matches("(?:네|예|응|네요|네 맞아요|좋아요|ok|okay|yes)[.!]?"); }
 
     public boolean refuses() { return NOT.matcher(text).find(); }
 
