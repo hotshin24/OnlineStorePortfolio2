@@ -130,10 +130,13 @@ public class AdminQueryService {
 
     private final PiiArchive archive;
     private final AdminAuthorization authz;
+    private final com.shop.freebie.FreebieOrderQuery freebies;
 
     public AdminQueryService(AdminQueryMapper mapper, AdminQueryProperties props, FieldCipher cipher, Hasher hasher, Clock clock,
                              BusinessCalendar calendar, AdminExcelExporter exporter, com.shop.member.service.MemberGradeService grades,
-                             PolicyValues policies, com.shop.order.service.ResaleCheckService resale, PiiArchive archive, AdminAuthorization authz) {
+                             PolicyValues policies, com.shop.order.service.ResaleCheckService resale, PiiArchive archive, AdminAuthorization authz,
+                             com.shop.freebie.FreebieOrderQuery freebies) {
+        this.freebies = freebies;
         this.archive = archive;
         this.authz = authz;
         this.resale = resale;
@@ -213,6 +216,7 @@ public class AdminQueryService {
         shipments.forEach(AdminQueryService::maskShipment);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("order", o);
+        body.put("freebie", freebies.ofOrder(orderId));
         body.put("items", mapper.findOrderItems(orderId));
         body.put("payments", mapper.findOrderPayments(orderId));
         body.put("refunds", mapper.findOrderRefunds(orderId));
@@ -478,6 +482,7 @@ public class AdminQueryService {
         shipments.forEach(AdminQueryService::maskShipment);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("request", r);
+        body.put("freebie", freebies.ofRequest(shipmentRequestId));
         body.put("items", mapper.findShipmentRequestItems(shipmentRequestId));
         body.put("shipments", shipments);
         body.put("waybills", mapper.findRequestWaybills(shipmentRequestId));
