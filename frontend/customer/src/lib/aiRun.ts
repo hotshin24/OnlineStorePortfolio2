@@ -156,8 +156,10 @@ export type AiConversationState = {
 };
 
 export function useAiConversation(api: AiApi, agentCd: string, storageKey: string): AiConversationState {
+  // 첫 렌더에서는 저장소를 읽지 않아 서버와 브라우저의 그림을 맞춘다.
   const [turns, setTurns] = useState<AiTurn[]>([]);
   const [restoredKey, setRestoredKey] = useState<string | null>(null);
+  const restored = restoredKey === storageKey;
   useEffect(() => {
     setTurns(load(storageKey));
     setRestoredKey(storageKey);
@@ -172,7 +174,7 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
   const patch = useCallback((key: string, p: Partial<AiTurn>) => setTurns((ts) => ts.map((t) => (t.key === key ? { ...t, ...p, question: t.question || p.run?.question || "", follow: p.runNo && t.photo ? undefined : t.follow } : t))), []);
 
   useEffect(() => {
-    if (restoredKey !== storageKey) return;
+    if (!restored) return;
     try {
       // 서버가 받지 않은 글(치수, 이름 등)은 두지 않는다. 두면 다시 열 때 저절로 또 보낸다
       const slim = turns.filter((t) => t.runNo || (!t.photo && t.error?.status !== 400)).slice(-MAX_TURNS).map(({ key, question, context, follow, runNo, photo }) => ({ key, photo, context, runNo, question: runNo ? undefined : question,
@@ -182,7 +184,7 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
     } catch {
       // 저장소가 막혀 있으면 새로고침 뒤에만 이어 보지 못한다
     }
-  }, [turns, storageKey, restoredKey]);
+  }, [turns, storageKey, restored]);
 
   const send = useCallback(
     async (turn: AiTurn, conversationNo?: string) => {
@@ -211,7 +213,7 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
   // 처음 열 때: 앞 답을 다시 읽고, 접수 응답을 못 받은 마지막 질문은 같은 키로 이어 보낸다 (서버가 같은 실행을 돌려줌)
   const mounted = useRef<string | null>(null);
   useEffect(() => {
-    if (mounted.current === storageKey || restoredKey !== storageKey) return;
+    if (!restored || mounted.current === storageKey) return;
     mounted.current = storageKey;
     turns.forEach((t, i) => {
       if (t.runNo) {
@@ -268,10 +270,10 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
 
   return {
     turns,
-    busy: waiting,
+    busy: !restored || waiting,
     ask: (question, context, follow) => {
       const q = question.trim();
-      return q && !waiting && !sending.current ? add(q, context, follow) : undefined;
+      return restored && q && !waiting && !sending.current ? add(q, context, follow) : undefined;
     },
     retry: (t) => {
       if (sending.current || photoSpent(t) || (waiting && t.key !== last?.key)) return undefined;
