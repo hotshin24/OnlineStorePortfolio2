@@ -8,6 +8,7 @@ const kst = (days = 0, length = 10) => new Date(Date.now() + 9 * 3_600_000 + day
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const said = (page: Page, text: string | RegExp) => expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
 
+// 근거: inv_content.py IC-46 A·IC-497 A — 기초 재고와 각 수불을 원장에 남기고 현재고와 합계가 같아야 한다.
 test("운영자재: 등록부터 폐기까지 이어지고 화면의 수량이 원장의 합계와 같다", async ({ page, admin }) => {
   test.setTimeout(240_000);
   const name = `화면시험 테이프 ${`${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`}`;
@@ -63,6 +64,12 @@ test("운영자재: 등록부터 폐기까지 이어지고 화면의 수량이 �
   await d.getByRole("button", { name: "받기" }).click();
   await said(page, "60개를 받아 재고에 더했습니다.");
   await expect(page.getByText("40개", { exact: true })).toBeVisible();   // 남은 수량
+
+  // 근거: inv_content.py IC-46 A·IC-49 C — 부분 입고한 60개만 현재고와 원장에 반영한다.
+  const receivedStocks = await admin.call<{ supplyStockId: number; normalQty: number }[]>("GET", "/api/admin/supply-stocks");
+  expect(receivedStocks.find(x => String(x.supplyStockId) === stockId)?.normalQty).toBe(110);
+  const receivedLedger = await admin.call<{ normalDeltaQty: number }[]>("GET", `/api/admin/supply-stocks/${stockId}/ledgers`);
+  expect(receivedLedger.reduce((sum, x) => sum + x.normalDeltaQty, 0)).toBe(110);
 
   // 실사: 110개인 장부를 세어 보니 105개
   await page.goto(stockUrl);

@@ -62,3 +62,30 @@ test("작업 로그 → 상세, 데이터 변경 로그 → 바뀐 값", async (
   await firstRowDetail(page);
   await expect(card(page, "바뀐 값")).toBeVisible();
 });
+
+// 근거: sys_content.py SY-42 A, bat_content.py BT-31 A — 파기 결과 확인은 기간·작업별 집계·조치를 작업 로그에 저장한다.
+test("파기 결과 확인: 완료 뒤 저장한 기간·집계·조치를 로그와 화면에서 다시 읽음", async ({ page, admin }) => {
+  const from = "2026-11-01", to = "2026-11-30";
+  const action = `C34 파기 실행 이력 확인 ${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  await page.goto(`/pii-access-logs/purge-review?from=${from}&to=${to}`);
+  const start = page.getByRole("button", { name: "파기 확인 완료", exact: true });
+  await expect(start).toBeEnabled();
+  await start.click();
+  const d = dialog(page, "파기 결과 확인 완료");
+  await d.getByRole("textbox", { name: "확인·조치 내용 (필수, 500자)" }).fill(action);
+  const pending = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/admin/pii-purge-review/complete");
+  await d.getByRole("button", { name: "확인 완료", exact: true }).click();
+  const response = await pending;
+  expect(response.ok(), await response.text()).toBe(true);
+  const result = await response.json() as { adminActionLogId: number; summary: { jobs: unknown[]; runCnt: number; failedCnt: number; notRunJobCnt: number } };
+  await expect(d).toBeHidden();
+  const saved = await admin.call<{ actionTypeCd: string; referenceJson: string }>("GET", `/api/admin/admin-action-logs/${result.adminActionLogId}`);
+  expect(saved.actionTypeCd).toBe("PII_PURGE_REVIEW");
+  const ref = JSON.parse(saved.referenceJson);
+  expect(ref).toMatchObject({ periodFrom: from, periodTo: to, actionCn: action, runCnt: result.summary.runCnt, failedCnt: result.summary.failedCnt, notRunJobCnt: result.summary.notRunJobCnt });
+  expect(ref.jobs).toEqual(result.summary.jobs);
+  await page.goto(`/action-logs?id=${result.adminActionLogId}`);
+  await expect(page.locator("main")).toContainText(action);
+  await page.reload();
+  await expect(page.locator("main")).toContainText(action);
+});

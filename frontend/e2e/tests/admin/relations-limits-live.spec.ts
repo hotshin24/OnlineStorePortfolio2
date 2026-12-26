@@ -26,6 +26,7 @@ test("연관 상품: 등록 → 고객에게 노출 → 숨기기 → 재조회�
   await expect(page.getByRole("row").filter({ hasText: title })).toContainText("숨김");
 });
 
+// 근거: prd_content.py PC-48 재확인 A·할인한도-5 수정 B — 인상은 다른 결재자 승인 뒤 효력이 생긴다.
 test("할인 한도: MD 요청 → 다른 관리자 승인 → 재조회, 원래 한도로 복원", async ({ admin, page, browserName }) => {
   const style = await pickStyle(admin, 70 + browserNo(browserName));
   const path = `/api/admin/styles/${style.STYLE_ID}/discount-limit`;
@@ -39,9 +40,13 @@ test("할인 한도: MD 요청 → 다른 관리자 승인 → 재조회, 원래
     const pending = await md.call<{ id: number; statusCd: string }>("POST", path, { limitRt: rt, endAt: null, reasonCd: "SEASON_OFF", reasonCn: "한도 실서버 시험", seenLimitRt: before.limitRt, seenEndAt: before.endAt });
     requestedId = pending.id;
     expect(pending.statusCd).toBe("PENDING");
-    expect((await admin.call<Limit>("GET", path)).effectiveRt).toBe(before.effectiveRt);
+    const waiting = await admin.call<Limit>("GET", path);
+    expect(waiting.effectiveRt).toBe(before.effectiveRt);
+    expect(waiting.history.find(x => x.id === pending.id)?.statusCd).toBe("PENDING");
     await plan.call("POST", `/api/admin/discount-limit-changes/${pending.id}/approve`, { comment: "분리 승인 시험" });
-    expect((await admin.call<Limit>("GET", path)).effectiveRt).toBe(rt);
+    const approved = await admin.call<Limit>("GET", path);
+    expect(approved.effectiveRt).toBe(rt);
+    expect(approved.history.find(x => x.id === pending.id)?.statusCd).toBe("APPROVED");
     await page.goto(`/products/styles/${style.STYLE_ID}`);
     await expect(page.locator("main")).toContainText("한도 실서버 시험");
   } finally {
