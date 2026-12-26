@@ -29,6 +29,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     name: "회원·주문",
     items: [
       { code: "MBR_MEMBER", name: "회원 관리", path: "/members", screen: "관리자_회원_화면.pdf" },
+      { code: "MBR_SANCTION", name: "회원 제재", path: "/members/sanctions", screen: "관리자_회원_화면.pdf", tabOf: "MBR_MEMBER" },
       { code: "ORD_ORDER", name: "주문 목록·상세", path: "/orders", screen: "관리자_주문_화면.pdf" },
       { code: "PAY_PAYMENT", name: "결제·환불·예외 처리", path: "/payments", screen: "관리자_결제_화면.pdf", also: ["/refund-requests", "/payment-exceptions", "/payment-webhooks"] },
       { code: "CLM_INQUIRY", name: "고객센터", path: "/inquiries", screen: "관리자_고객센터_화면.pdf", also: ["/product-questions", "/faqs", "/inquiry-satisfaction"] },   // 22번 (IM-1411 A)

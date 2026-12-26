@@ -1,3 +1,4 @@
+import { SanctionPage } from "./pages/member-ops/SanctionPage";
 import { TransferShortagePage } from "./pages/orders/TransferShortagePage";
 import { SupplyDeadlinePage } from "./pages/orders/SupplyDeadlinePage";
 import { StyleListPage } from "./pages/products/StyleListPage";
@@ -301,6 +302,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   // 관리자 11 재고 등급 기준: 네 등급 보이고 발행·취소는 등급 없음만 (IM-662 A)
   INV_GRADE_STANDARD: [{ path: "stocks/grade-standards", element: <GradeStandardPage /> }],
   // 관리자 12 회원 관리: 목록·상세 + 수동 등급 쪽 (IM-677 A, IM-680 C)
+  MBR_SANCTION: [{ path: "members/sanctions", element: <SanctionPage /> }],
   MBR_MEMBER: [
     { path: "members", element: <MemberListPage /> },
     { path: "members/manual-grades", element: <ManualGradePage /> },
