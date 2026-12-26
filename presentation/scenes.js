@@ -154,6 +154,14 @@
         ${tags(s, deck)}`,
     },
 
+    leave: {
+      steps: 2,
+      html: (s, deck) => `
+        <div class="side left"><h2>${t(s.from)}</h2><p class="other">${t(s.other)}</p><span class="btn">${t(s.button)}</span></div>
+        <div class="side right"><h2>${t(s.to)}</h2><ul>${lis(s.todo)}</ul></div>
+        ${tags(s, deck)}`,
+    },
+
     returned: {
       steps: 3,
       html: (s, deck) => `

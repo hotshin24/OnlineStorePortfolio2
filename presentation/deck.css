@@ -18,7 +18,7 @@ ol, ul { list-style: none; }
 #bar b { display: block; height: 100%; background: #fff; }
 #clock { position: fixed; right: 24px; top: 18px; font-size: 28px; color: #fff; mix-blend-mode: difference; font-variant-numeric: tabular-nums; }
 .tags { position: absolute; left: 60px; bottom: 34px; display: flex; gap: 12px; align-items: center; }
-.order .tags em, .photo .tags em, .stats .tags em { background: #fff; padding-left: 16px; padding-right: 16px; } .photo .tags em { background: var(--hot); }
+.order .tags em, .leave .tags em, .photo .tags em, .stats .tags em { background: #fff; padding-left: 16px; padding-right: 16px; } .photo .tags em { background: var(--hot); }
 .tags em { padding: 4px 10px 8px 0; font-size: 32px; font-weight: 700; font-style: normal; letter-spacing: -.02em; }
 .tags span { border: 2px solid var(--ink); padding: 6px 18px 8px; font-size: 28px; font-weight: 500; }
 
@@ -144,17 +144,18 @@ ol, ul { list-style: none; }
 
 /* 3. 단추 → 할 일 */
 .side { position: absolute; top: 0; bottom: 0; width: 960px; padding: 60px; }
-.order .left { left: 0; background: #cbc9bf var(--eye-photo) 0 0 / 1920px 1080px; }
-.order .right { left: 960px; background: #171412 var(--eye-data) -960px 0 / 1920px 1080px; color: var(--be01); }
+:is(.order, .leave) .left { left: 0; background: #cbc9bf var(--eye-photo) 0 0 / 1920px 1080px; }
+:is(.order, .leave) .right { left: 960px; background: #171412 var(--eye-data) -960px 0 / 1920px 1080px; color: var(--be01); }
 .side h2 { width: max-content; margin-left: -20px; padding: 0 20px 12px; font-size: 84px; font-weight: 800; letter-spacing: -.045em; }
 .left h2 { background: #fff; } .right h2 { background: #171412; }
-.order .btn { position: absolute; left: 60px; bottom: 150px; width: 840px; height: 260px; font: 400 190px/240px "Old Standard TT", serif; text-align: center; background: #000; transition: transform .25s; }
-.order.s1 .btn { transform: translateY(14px) scale(.98); }
+:is(.order, .leave) .btn { position: absolute; left: 60px; bottom: 150px; width: 840px; height: 260px; font: 400 190px/240px "Old Standard TT", serif; text-align: center; background: #000; transition: transform .25s; }
+:is(.order, .leave).s1 .btn { transform: translateY(14px) scale(.98); }
 .right ul { position: absolute; left: 0; right: 0; bottom: 150px; }
 .right li { height: 156px; margin-bottom: 14px; padding: 0 60px; font-size: 90px; font-weight: 800; letter-spacing: -.045em; line-height: 148px; background: var(--be01); color: #171412; transform: translateX(101%); transition: transform .6s var(--ease) calc(.25s + var(--i) * .25s); }
-.order.s1 .right li { transform: none; }
-.order .no { position: absolute; left: 60px; bottom: 50px; font-size: 56px; font-weight: 700; background: #171412; }
-.order .tags { bottom: 50px; } .order .tags span { background: #fff; }
+:is(.order, .leave).s1 .right li { transform: none; }
+:is(.order, .leave) .no { position: absolute; left: 60px; bottom: 50px; font-size: 56px; font-weight: 700; background: #171412; }
+.leave .btn { font: 800 150px/236px var(--sans, "Noto Sans KR"), sans-serif; letter-spacing: -.05em; } .leave .other { width: max-content; margin: 22px 0 0 -20px; padding: 0 20px 10px; font-size: 52px; font-weight: 800; letter-spacing: -.04em; background: var(--hot); }
+:is(.order, .leave) .tags { bottom: 50px; } :is(.order, .leave) .tags span { background: #fff; }
 
 /* 4. 두 벌 중 한 벌 */
 .returned, .rules, .deadlock, .race, .twice, .silent { background: #171412; color: var(--be01); --ink: var(--be01); }

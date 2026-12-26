@@ -80,10 +80,10 @@
     p.textContent = b.label.split(" · ").filter((x) => !/\[\s*\]/.test(x)).join(" · ");
     m.onerror = () => { o.remove(); backup(nth + 1); };
     m.onloadeddata = m.onload = () => { o.hidden = false; };
-    m.muted = true; m.src = `media/${b.file}${b.marks ? `#t=${b.marks[0]}` : ""}`;   // 표지와 기다림을 건너뛰고 첫 회차부터
+    m.muted = !b.sound; m.src = `media/${b.file}${b.marks ? `#t=${b.marks[0]}` : ""}`;   // 표지와 기다림을 건너뛰고 첫 회차부터
     o.marks = b.marks; if (b.marks) o.classList.add("room");
     o.append(m, p); el.append(o);
-    if (m.play) m.play().catch(() => {});
+    if (m.play) m.play().catch(() => { m.muted = true; m.play().catch(() => {}); });   // 소리를 막으면 소리 없이
   };
 
   // 시간
