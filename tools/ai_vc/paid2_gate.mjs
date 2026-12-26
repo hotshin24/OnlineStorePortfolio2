@@ -103,7 +103,7 @@ function begins(b, calls) {
   }
   return (stage === "부분" ? parts : reports) <= 0;
 }
-const HEADERS = ["x-api-key", "anthropic-version", "content-type", "accept", "user-agent"];
+const VERSION = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * @param seat 사람이 화면에서 직접 묻는 자리의 상한 {name, usd, runs, calls}. 없으면 유료-2 전체의 상한만 본다
  * @param key  업체에 보낼 키. 없으면 받은 머리글을 그대로 넘긴다(가짜 업체)
@@ -136,7 +136,8 @@ export function door(mode, upstream, file, kind, seat = null, key = null, begin 
         const why = u.calls >= seat.calls ? `이 자리의 호출 ${seat.calls}번에 닿음` : over(u.usd, seat.usd); if (why) { t.seats[seat.name] = "이 자리: " + why; log(was, { seatClosed: "이 자리: " + why, seat: seat.name }); return no(402, "이 자리: " + why); }
       }
       const n = Math.max(0, ...t.calls.keys()) + 1, call = { max, usd: null, seat: seat?.name ?? null, run, stage, at: Date.now() }; log(was, { n, sent: true, max, seat: call.seat, ...(run ? { run: true } : {}), ...(stage ? { stage } : {}), body }); was.calls.set(n, call);
-      const h = {}; for (const k of HEADERS) if (q.headers[k]) h[k] = q.headers[k]; if (key) h["x-api-key"] = key;
+      const v = q.headers["anthropic-version"] ?? "", h = { "content-type": "application/json", "anthropic-version": VERSION.test(v) ? v : "2023-06-01", "user-agent": "monowave-gate" };   // 머리글도 부른 쪽의 글이라 정한 것만 보낸다
+      const own = key || q.headers["x-api-key"]; if (own) h["x-api-key"] = own;
       let r, text; try { r = await fetch(upstream + "/v1/messages", { method: "POST", headers: h, body: JSON.stringify(body), redirect: "error" }); text = await r.text(); }
       catch (e) { call.usd = max; log(was, { n, failed: e.name, usd: max }); return no(502, "업체의 답을 받지 못함"); }   // 돈이 나갔을 수 있다
       let j = null; try { j = JSON.parse(text); } catch { /* JSON이 아님 */ }
