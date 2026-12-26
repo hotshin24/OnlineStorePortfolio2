@@ -180,6 +180,16 @@ shop:
       max-page-size: 100
   pickup:
     create-enabled: ${SHOP_PICKUP_CREATE_ENABLED:false}  # 새 회수 요청. 회수 중 분실의 환불(D23-15)이 확인되고 관리자 반품 확인 창이 갖춰질 때까지 끈다 (2차)
+  # 기존 서버 스위치의 기본값을 명시한다. 통합 검증과 외부 발송·회계 검토 전에는 끈다.
+  claim:
+    reason-change-notice-enabled: ${SHOP_CLAIM_REASON_CHANGE_NOTICE_ENABLED:false}
+  inventory:
+    closing:
+      enabled: ${SHOP_INVENTORY_CLOSING_ENABLED:false}
+  settlement:
+    include-fake: ${SHOP_SETTLEMENT_INCLUDE_FAKE:false}  # test 환경과 가짜 PG만 연결한 DB에서만 허용
+    temporary-policy-enabled: ${SHOP_SETTLEMENT_TEMPORARY_POLICY_ENABLED:false}
+    batch-enabled: ${SHOP_SETTLEMENT_BATCH_ENABLED:false}
   order:
     point-use-enabled: ${SHOP_POINT_USE_ENABLED:false}   # 적립금 쓰기. 화면과 검증이 끝날 때까지 끈다 (2차)
     employee-discount-enabled: ${SHOP_EMPLOYEE_DISCOUNT_ENABLED:false}   # 임직원 할인. 회사 이메일 인증과 검증이 갖춰질 때까지 끈다 (2차)
@@ -273,6 +283,8 @@ shop:
   inquiry:
     pdf-renderer-url: ${SHOP_INQUIRY_PDF_RENDERER_URL:}   # PDF를 그림으로 바꾸는 격리 컨테이너 (CL-225 B, infra/pdf-render). 비우면 PDF를 받지 않는다
   member:
+    product-alert:
+      send-enabled: ${SHOP_MEMBER_PRODUCT_ALERT_SEND_ENABLED:false}
     cookie-secure: ${SHOP_MEMBER_COOKIE_SECURE:true}   # 회원 리프레시·본인인증 쿠키 Secure (IM-25 A, 화면 테스트만 false)
     identity-vendor-cd: DEMO_MOBILE_AUTH   # 본인인증 업체 코드 (시드 업체 21, 구현 IM-549 A)
     # 비밀번호 재설정 링크 (C-295 A, 구현 IM-371 A·IM-372 A). 토큰은 주소의 # 뒤에 붙는다

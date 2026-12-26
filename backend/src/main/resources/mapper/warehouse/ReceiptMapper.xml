@@ -41,7 +41,7 @@
 
     <select id="findExpected" resultType="map">
         <include refid="planCols"/>
-           AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED') 
+           AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
            AND ((vr.VENDOR_RETURN_ID IS NULL AND o.PURCHASE_ORDER_STATUS_CD = 'CONFIRMED') OR (vr.VENDOR_RETURN_STATUS_CD IN ('APPROVED', 'CARRIED_OUT', 'COMPLETED') AND o.PURCHASE_ORDER_STATUS_CD IN ('CONFIRMED', 'RECEIVED')))
         <if test="orderNo != null"> AND o.PURCHASE_ORDER_NO = #{orderNo}</if>
         <if test="warehouses != null"> AND s.WAREHOUSE_ID IN <foreach collection="warehouses" item="i" open="(" separator="," close=")">#{i}</foreach></if>
