@@ -9,7 +9,7 @@ const AGENTS = [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실" }, 
 const DATES = ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"];
 const FAKE = [74, 96, 61, 142, 118, 176, 81], REAL = [0, 0, 0, 0, 0, 17, 24];
 const zero = { runCnt: 0, succeededCnt: 0, partialCnt: 0, failedCnt: 0, canceledCnt: 0, activeCnt: 0, modelCallCnt: 0, retryCnt: 0, actualUsd: 0, estimatedUsd: 0, reservedUsd: 0 };
-const days = (on: boolean) => ({ readAt: "2026-12-26T14:20:31", openDt: "2026-12-26", days: DATES.map((dt, i) => ({ dt, real: { ...zero, modelCallCnt: on ? REAL[i] : 0 }, fake: { ...zero, modelCallCnt: on ? FAKE[i] : 0, activeCnt: on && i === 5 ? 1 : 0, retryCnt: on ? 3 : 0 } })), total: { real: zero, fake: zero }, agents: [] });
+const days = (on: boolean) => ({ readAt: "2026-12-26T14:20:31", days: DATES.map((dt, i) => ({ dt, counting: dt === "2026-12-26", real: { ...zero, modelCallCnt: on ? REAL[i] : 0 }, fake: { ...zero, modelCallCnt: on ? FAKE[i] : 0, activeCnt: on && i === 5 ? 1 : 0, retryCnt: on ? 3 : 0 } })), total: { real: zero, fake: zero }, agents: [] });
 const use = { modelCallCnt: 10, retryCnt: 0, inputTokens: 100, outputTokens: 10, actualUsd: 0, estimatedUsd: 0 };
 const agent = (agentCd: string, runCnt: number) => ({ ...use, agentCd, runCnt, succeededCnt: runCnt, partialCnt: 0, failedCnt: 0, canceledCnt: 0 });
 const usage = (on: boolean) => ({
@@ -143,6 +143,7 @@ test("서비스: 운영, 검증, 현재 실행이 따로이고 HACDS 안에서 �
 
 test("막대의 길이는 값에 비례한다", async ({ page }) => {
   await open(page, "/ai");
+  await expect(card(page, "서비스별 실행 비중").locator("[data-value]")).toHaveCount(7);
   const bars = await card(page, "서비스별 실행 비중").locator("[data-value]").evaluateAll((xs) => xs.map((x) => [Number((x as HTMLElement).dataset.value), x.getBoundingClientRect().width]));
   expect(bars.length).toBe(7);
   for (const [v, w] of bars) expect(Math.abs(w / bars[0][1] - v / bars[0][0]), `${v}건`).toBeLessThan(0.02);
@@ -172,6 +173,7 @@ test("메뉴: 맨 위 한 묶음의 일곱 항목이 열리고, 지금 화면 �
   await open(page, "/ai");
   const nav = page.getByRole("navigation", { name: "관리자 메뉴" }), menu = page.getByRole("button", { name: "메뉴", exact: true });
   const show = async () => { if (await menu.isVisible() && !(await nav.isVisible())) await menu.click(); };
+  await expect(card(page, "실행 결과")).toBeVisible();
   await show();
   await expect(nav.locator("section").first().getByRole("link")).toHaveText(["통합 대시보드", "HACDS 운영 회의실", "AI 실행 관제", "AI 서비스", "모델·비용", "품질 검증", "실행 이력"]);
   for (const n of ["AI 실행 관제", "AI 서비스", "모델·비용", "품질 검증", "실행 이력", "통합 대시보드"]) {

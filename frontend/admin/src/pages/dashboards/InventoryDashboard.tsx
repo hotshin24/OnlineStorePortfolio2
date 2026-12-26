@@ -203,7 +203,7 @@ function Share({ share }: { share?: Row }) {
 }
 
 function Shortage({ list, total, low }: { list: unknown; total: unknown; low: number }) {
-  const items = [...rows(list)].sort((a, b) => n(a.orderable) - n(b.orderable)).slice(0, 6);
+  const items = [...rows(list)].sort((a, b) => n(a.orderable) - n(b.orderable)).slice(0, 8);
   return (
     <Panel title="곧 품절될 상품" sub={list === undefined ? undefined : `남은 수량이 적은 순서로 ${num(items.length)}건${n(total) > items.length ? ` (모두 ${num(n(total))}건)` : ""}`} to="/stocks?saleStatus=ON_SALE&sort=ORDERABLE" link="적은 순서 목록">
       {list === undefined ? <PanelEmpty>{NONE}</PanelEmpty> : items.length === 0 ? <PanelEmpty>지금 주문 가능 수량이 1~5개인 판매 중 상품이 없습니다.</PanelEmpty> : (

@@ -8,7 +8,7 @@ import { answer, day, stats } from "../../lib/stageData";
 
 // 세 대시보드(AI Control Center 29번, 경영 통계 22번, 재고·물류 30번)를 실제 서버와 DB에 이어 본다. 테스트 모델이고 유료 호출이 없다
 if ((process.env.AI_L2 ?? "").includes("CENTER")) {
-  test.describe.configure({ mode: "serial", timeout: 240_000 });
+  test.describe.configure({ mode: "default", timeout: 240_000 });
   const DIR = `${process.env.E2E_OUTPUT_DIR ?? "/tmp"}/test-results/live-shots`, bad: string[] = [];
   const call = async (cx: APIRequestContext, path: string) => { const r = await cx.get(`${BACKEND}${path}`); expect(r.status(), path).toBe(200); return r.json(); };
   const shot = async (page: Page, path: string, name: string) => {
@@ -36,7 +36,7 @@ if ((process.env.AI_L2 ?? "").includes("CENTER")) {
     expect(v.items).toHaveLength(15);
     const d = await call(cx, `/api/admin/ai/usage/daily?from=${from}&to=${to}`), u = await call(cx, `/api/admin/ai/usage?from=${from}&to=${to}`);
     expect(d.days).toHaveLength(7);
-    expect(d.openDt).toBe(to);
+    expect(d.days.filter((x: { counting: boolean }) => x.counting).map((x: { dt: string }) => x.dt)).toEqual([to]);
     expect(d.total.real.runCnt + d.total.fake.runCnt).toBe(u.runs.totalCnt);
     expect(v.items.filter((x: { state: string }) => x.state.startsWith("VERIFIED")).map((x: { agentCd: string }) => x.agentCd), "실제 기록에 검증 완료는 아직 없다").toEqual([]);
   });

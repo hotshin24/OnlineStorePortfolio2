@@ -200,7 +200,7 @@ function Categories({ p, now, prev, before, productAmt }: { p: Period; now: Row[
     <>
       {off !== 0 && <p className={form.notice} role="note">상품 집계가 매출 집계의 상품 판매가와 {won(Math.abs(off))} 다릅니다. 상품 집계가 덜 된 날이 있을 수 있습니다.</p>}
       {items.length > 0 && <Treemap label="관리 분류별 판매, 칸을 누르면 같은 기간의 상품 판매 통계" items={items} format={(v) => `${shortWon(v)}원`} />}
-      <PanelNote>칸의 크기는 금액, 옅은 칸은 {before}보다 줄어든 분류. 작은 분류는 "기타"로 묶었고 표에는 모두 있습니다.{hidden > 0 && ` 0원이거나 취소·반품이 더 많은 분류 ${hidden}개는 표에만 있습니다.`}</PanelNote>
+      <PanelNote>칸의 크기는 금액, 옅은 칸은 {before}보다 줄어든 분류. 줄어든 분류는 기타에 묶인 것까지 {items.filter((i) => i.soft).length}개. 작은 분류는 "기타"로 묶었고 표에는 모두 있습니다.{hidden > 0 && ` 0원이거나 취소·반품이 더 많은 분류 ${hidden}개는 표에만 있습니다.`}</PanelNote>
       <ChartTable label="관리 분류별 판매">
         <thead><tr><th scope="col">대분류</th><th scope="col">분류</th><th scope="col" className={table.num}>판매 금액</th><th scope="col" className={table.num}>{before}</th><th scope="col" className={table.num}>달라진 정도</th></tr></thead>
         <tbody>{[...now].sort((a, c) => n0(c.netAmt) - n0(a.netAmt)).map((r) => <tr key={String(r.keyId)}><td>{largeNm(r.keyCd)}</td><td>{String(r.keyNm)}</td><td className={table.num}>{won(n0(r.netAmt))}</td><td className={table.num}>{won(old.get(String(r.keyId)) ?? 0)}</td><td className={`${table.num} ${table.nowrap}`}>{text(change(r))}</td></tr>)}</tbody>
