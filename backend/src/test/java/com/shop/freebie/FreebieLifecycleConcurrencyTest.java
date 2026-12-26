@@ -40,31 +40,7 @@ class FreebieLifecycleConcurrencyTest {
         if (reserve) tx.executeWithoutResult(s -> { lock(order); reserve(stock, item.freebieItemId, order); });
         return new Fixture(stock, item.freebieItemId, order, warehouse);
     }
-    private long warehouse() {
-        // 선반 관리 중인 공유 창고를 되돌리지 않고 활성 보관 창고를 새로 만든다.
-        for (int attempt = 0; attempt < 10; attempt++) {
-            int value = ThreadLocalRandom.current().nextInt(26 * 26 * 26 * 100);
-            String code = "" + (char) ('A' + value / 67600) + (char) ('A' + value / 2600 % 26)
-                    + (char) ('A' + value / 100 % 26) + String.format(Locale.ROOT, "%02d", value % 100);
-            var key = new org.springframework.jdbc.support.GeneratedKeyHolder();
-            try {
-                jdbc.update(connection -> {
-                    var statement = connection.prepareStatement("INSERT INTO SCM_WAREHOUSE "
-                            + "(WAREHOUSE_CD, WAREHOUSE_NM, WAREHOUSE_ROLE_CD, CUSTOMER_SHIPMENT_YN, USE_YN, USE_STATUS_CHANGED_AT, "
-                            + "WAYBILL_DISPLAY_NM, POSTAL_CODE_VAL, ROAD_ADDR, REPRESENTATIVE_PHONE_NO, CREATED_BY_TYPE_CD, CREATED_BY) "
-                            + "VALUES (?, '사은품 경합 전용', 'STORAGE', 'N', 'Y', ?, '시험 창고', '00000', '시험 주소', '000-000-0000', 'SYSTEM', 'C36-TEST')",
-                            java.sql.Statement.RETURN_GENERATED_KEYS);
-                    statement.setString(1, code);
-                    statement.setObject(2, LocalDateTime.now(clock));
-                    return statement;
-                }, key);
-                return Objects.requireNonNull(key.getKey()).longValue();
-            } catch (org.springframework.dao.DuplicateKeyException collision) {
-                if (attempt == 9) throw collision;
-            }
-        }
-        throw new AssertionError("시험 창고 코드 생성 실패");
-    }
+    private long warehouse() { return com.shop.fixtures.WarehouseFixture.create(jdbc, clock); }
     private long cloneOrder() {
         // 기존 테스트 주문의 필수 사본을 복제하고 중복 방지 값만 새로 만든다. 운영 자료에는 실행하지 않는다.
         var columns = jdbc.queryForList("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ORD_ORDER' AND EXTRA NOT LIKE '%GENERATED%' AND EXTRA NOT LIKE '%auto_increment%' ORDER BY ORDINAL_POSITION", String.class);
