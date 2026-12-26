@@ -52,11 +52,11 @@ export const fetchTestRun = (runNo: string) => adminCall<TestRun>(`/api/admin/ai
 export const fetchTestSteps = (runNo: string, customerNo: string) =>
   adminCall<TestStep[]>(`/api/admin/ai/test-runs/${encodeURIComponent(runNo)}/customers/${encodeURIComponent(customerNo)}/steps`);
 
-/** 기록이 가짜 모델의 것인지: 실제 모델 성적·비용으로 읽히지 않게 쪽마다 맨 위에 적는다 */
+/** 기록이 테스트 모델의 것인지: 실제 모델 성적·비용으로 읽히지 않게 쪽마다 맨 위에 적는다 */
 export function modelNotice(fakes: boolean[]): string | null {
   if (fakes.length === 0) return null;
-  if (fakes.every(Boolean)) return "모두 테스트 모델의 기록입니다. 청구되는 요금이 없으며 실제 AI의 성능을 나타내지 않습니다.";
-  return fakes.some(Boolean) ? "실제 모델과 테스트 모델의 기록이 함께 있습니다. '테스트 모델' 표지가 있는 실행은 실제 AI의 성능을 나타내지 않습니다." : "실제 모델의 기록입니다.";
+  if (fakes.every(Boolean)) return "모두 테스트 모델의 기록입니다. 외부 AI를 호출하지 않는 시험용 응답이라 요금이 나가지 않았고 실제 AI의 성적이 아닙니다.";
+  return fakes.some(Boolean) ? "실제 모델과 테스트 모델의 기록이 섞여 있습니다. \"테스트 모델\" 표지가 있는 줄은 외부 AI를 호출하지 않는 시험용 응답이고 실제 AI의 성적이 아닙니다." : "실제 모델의 기록입니다.";
 }
 
 /** 달러 소수 4자리. 0보다 크지만 더 작으면 "<$0.0001" */

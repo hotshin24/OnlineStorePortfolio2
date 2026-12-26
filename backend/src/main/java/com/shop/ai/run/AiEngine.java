@@ -77,7 +77,7 @@ public class AiEngine implements DisposableBean {
 
     public AiEngine(AiProperties props, ObjectProvider<AiModelClient> testClient, AiCatalog catalog, AiTestEnvironment testEnv, AiVersionService versions, PolicyValues policies, AiMapper mapper, AdminAuthorization authz,
                     AdminSessionService sessions, MemberGuard members, FieldCipher cipher, PlatformTransactionManager tx, Clock clock, Environment env) {
-        if (props.model().mode() == AiModelSettings.Mode.FAKE && env.acceptsProfiles(Profiles.of("prod"))) throw new IllegalStateException("운영에서는 가짜 AI 모델을 켤 수 없습니다");
+        if (props.model().mode() == AiModelSettings.Mode.FAKE && env.acceptsProfiles(Profiles.of("prod"))) throw new IllegalStateException("운영에서는 테스트 모델을 켤 수 없습니다");
         AiModelClient client = testClient.getIfAvailable(props.model()::open);
         AiEngineLimits limits = AiEngineLimits.initial();
         this.permits = new AiCallPermits(limits, tx);

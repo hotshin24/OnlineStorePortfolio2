@@ -10,7 +10,8 @@ import styles from "./Ai.module.css";
 /** 초안을 넣을 편집 창. put은 저장하지 않고 창을 채워 열기만 한다. filled: 이미 적어 둔 글이 있는 칸인지 */
 export type DraftTarget = { put: (field: string, value: string) => void; filled: (field: string) => boolean };
 
-const FAKE = "가짜 모델 답 · 시험용";
+/** 테스트 모델은 외부 AI를 호출하지 않는다는 안내를 이름 곁에 늘 둔다 (용어-1 A) */
+export const FAKE = "테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답";
 
 export function AiAnswerView({ answer, missing, drafts, agentCd }: { answer: AiAnswer; missing?: string[] | null; drafts?: DraftTarget; agentCd?: string }) {
   const own = agentCd ? AI_BADGE[agentCd] : undefined;

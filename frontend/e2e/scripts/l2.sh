@@ -1,5 +1,5 @@
 #!/bin/bash
-# AI 도우미 L2 시험 (가짜 모델, 유료 호출 없음). 6번 전용 컨테이너·포트를 쓴다. 먼저 Docker 차례를 잡는다(docs/AI집중개발_추가기능6_2026-12-24.md 5장)
+# AI 도우미 L2 시험 (테스트 모델, 유료 호출 없음). 6번 전용 컨테이너·포트를 쓴다. 먼저 Docker 차례를 잡는다(docs/AI집중개발_추가기능6_2026-12-24.md 5장)
 # 사용: l2.sh up [vc] | l2.sh test <에이전트,에이전트> [playwright 인자] | l2.sh down
 set -uo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -11,7 +11,7 @@ export E2E_DB_CONTAINER=shop-l2 E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTO
 export SHOP_AI_TEST_RECORDS_DIR="$DIR/../.ai-records" SHOP_AI_ENVIRONMENT_NM="shop-l2"   # 쇼핑 대회와 가상 고객 시험의 기록 (records-ai-l2)
 export E2E_OUTPUT_DIR="${E2E_OUTPUT_DIR:-${TMPDIR:-/tmp}/monowave-l2}"
 case "${1:-}" in
-  up) rm -f "$DIR/../.auth/"{admin,md,wh}.json; rm -rf "$SHOP_AI_TEST_RECORDS_DIR"; mkdir -p "$SHOP_AI_TEST_RECORDS_DIR/contests"
+  up) rm -f "$DIR/../.auth/"{admin,md,second,wh}.json; rm -rf "$SHOP_AI_TEST_RECORDS_DIR"; mkdir -p "$SHOP_AI_TEST_RECORDS_DIR/contests"
       [ "${2:-}" = vc ] && export SHOP_AI_VIRTUAL_CUSTOMER_DB="127.0.0.1:$E2E_DB_PORT"   # 가상 고객 시험단은 up vc로 띄운 이 시험 DB에서만 켜진다
       exec bash "$DIR/db.sh" up ;;
   down) exec bash "$DIR/db.sh" down ;;

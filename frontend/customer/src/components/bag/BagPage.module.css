@@ -231,10 +231,14 @@
   color: var(--c-error);
 }
 
-.off .thumb,
+.off .thumb {
+  opacity: 0.5;
+}
+
+/* 글자는 흐리게 하지 않고 읽히는 회색으로 (웹접근성 대비 4.5:1, F-185) */
 .off .name,
 .off .option {
-  opacity: 0.5;
+  color: var(--c-text-muted);
 }
 
 /* 오른쪽 요약 (시안 aside > div 베이지 #ece3d5, 안쪽 20px, 칸 사이 10px) */

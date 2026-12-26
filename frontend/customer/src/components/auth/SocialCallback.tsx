@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { afterSignIn } from "@/lib/paying";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { deviceIdentifier, safeNext, type ApiError } from "@/lib/auth";
-import { SOCIAL_WINDOW, socialCallback, socialErrorText, type SocialReturn } from "@/lib/social";
+import { socialCallback, socialErrorText, type SocialReturn } from "@/lib/social";
+import { inSocialWindow } from "@/lib/socialWindow";
 import { signedIn } from "@/components/layout/session";
 import { Loading } from "@/components/ui/Loading";
 import styles from "./Auth.module.css";
@@ -29,7 +31,7 @@ export function SocialCallback() {
     const code = params.get("code");
     const state = params.get("state");
     const opener = window.opener as Window | null;
-    if (opener && window.name === SOCIAL_WINDOW) {
+    if (opener && inSocialWindow()) {
       const msg: SocialReturn = { type: "monowave-social", provider, code, state, error: params.get("error") };
       opener.postMessage(msg, window.location.origin);
       window.setTimeout(() => {
@@ -44,7 +46,7 @@ export function SocialCallback() {
         const next = r.next ? safeNext(r.next) : null;
         if (r.result === "SIGNED_IN" && r.accessToken) {
           signedIn(r.accessToken, r.identityReverificationRequired);
-          router.replace(r.identityReverificationRequired ? "/account" : (next ?? "/"));
+          router.replace(r.identityReverificationRequired ? "/account" : (afterSignIn(next) ?? "/"));
         } else if (r.result === "SIGNUP_REQUIRED") {
           router.replace(`/join?social=1${next ? `&next=${encodeURIComponent(next)}` : ""}`);
         } else if (r.result === "LINKED") {

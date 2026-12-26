@@ -31,7 +31,7 @@ export function ContestPage() {
         <h1 className={styles.title}>대회 {r.contestNo ?? r.id} <span className={r.fake ? table.badge : table.badgeStrong}>{r.fake ? "테스트 모델 · 실제 AI 결과가 아님" : `실제 모델 · ${r.modelNm ?? "이름 없음"}`}</span></h1>
         <p className={styles.sub}>{shortDateTime(r.openedAt)} ~ {shortDateTime(r.closedAt)} · 커밋 {r.commit ?? "-"} · DB {r.environmentNm ?? "이름 없음"} · 미리 돌려 둔 결과</p>
       </div>
-      {r.fake && <div className={form.notice} role="note">이 기록은 연결을 확인하려고 돌린 테스트 모델의 것입니다. 실제 AI의 실력이나 비용으로 읽지 마세요.</div>}
+      {r.fake && <div className={form.notice} role="note">이 기록은 연결을 확인하려고 돌린 테스트 모델의 것입니다. 외부 AI를 호출하지 않는 시험용 응답입니다. 실제 AI의 실력이나 비용으로 읽지 마세요.</div>}
       {(r.notes.length > 0 || !r.comparable) && (
         <div className={form.notice} role="note">
           {!r.comparable && <strong>조건이 서로 달라 나란히 견주지 않습니다: {r.differ.join(", ")}</strong>}

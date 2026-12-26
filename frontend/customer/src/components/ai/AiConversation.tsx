@@ -178,7 +178,7 @@ export function TurnState({ turn: t, busy, numbered = false, onRetry, onCancel, 
 function Answer({ answer: a, partial, numbered }: { answer: AiAnswer<ProductCardData>; partial: boolean; numbered: boolean }) {
   return (
     <article className={styles.answer} aria-label={numbered ? "AI의 답" : "AI answer"}>
-      <span className={styles.badge}>{numbered ? (a.fake ? "시험 답 (실제 AI 아님)" : "AI의 답") : a.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
+      <span className={styles.badge}>{numbered ? (a.fake ? "테스트 모델 답 (외부 AI를 호출하지 않음)" : "AI의 답") : a.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
       {a.text && <p>{a.text}</p>}
       <AnswerTables answer={a} />
       {a.products.length > 0 && (

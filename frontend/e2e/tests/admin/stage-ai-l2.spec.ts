@@ -6,7 +6,7 @@ import { sql } from "../../lib/l2db";
 import { answer, crossScripts, day, material } from "../../lib/stageData";
 import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
 
-// 발표 시연 (11번): 가격 결재 검토, 운영 회의실, 관제의 나무. 실제 서버와 DB, 가짜 모델. 유료 호출 없음
+// 발표 시연 (11번): 가격 결재 검토, 운영 회의실, 관제의 나무. 실제 서버와 DB, 테스트 모델. 유료 호출 없음
 if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   test.use({ viewport: STAGE, deviceScaleFactor: 1, video: { mode: "on", size: STAGE } });
   test.describe.configure({ mode: "default", timeout: 300_000 });
@@ -244,6 +244,9 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await page.waitForTimeout(1500);
     await s.shot("1_1차끝");
     await s.media("hacds_round1");
+    // 두 앱을 고객, 관리자 차례로 빌드한 자리에서 시스템 검증 결과가 정말 보이는가 (공용 원본의 결함, 26일)
+    s.note(`시스템 검증: ${(await main.getByText(/위반이 나온 검사/).allInnerTexts()).join(" / ")}`);
+    await expect(main.getByText(/위반이 나온 검사/).first()).toBeVisible();
     const follow = page.getByRole("form", { name: "이어 묻기" });
     await follow.scrollIntoViewIfNeeded();
     await follow.getByRole("textbox").pressSequentially(AGAIN, { delay: 40 });
