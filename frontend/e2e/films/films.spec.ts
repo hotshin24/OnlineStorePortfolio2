@@ -30,7 +30,7 @@ class Film {
     // 무대에서 읽히게 화면을 키운다. 숫자와 글은 그대로
     if (!o.phone) await cx.addInitScript(() => document.addEventListener("DOMContentLoaded", () => { document.documentElement.style.zoom = "1.4"; }));
     // 관리자의 이름과 아이디, 이메일은 화면에서만 가린다
-    await cx.addInitScript(() => {
+    await cx.addInitScript((shopPort: string) => {
       const swap = (n: Node) => {
         const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
         for (let x: Node | null = n.nodeType === 3 ? n : w.nextNode(); x; x = n.nodeType === 3 ? null : w.nextNode()) {
@@ -39,8 +39,8 @@ class Film {
         }
       };
       document.addEventListener("DOMContentLoaded", () => { swap(document.body); new MutationObserver((l) => l.forEach((m) => { m.addedNodes.forEach(swap); if (m.type === "characterData") swap(m.target); })).observe(document.body, { subtree: true, childList: true, characterData: true }); });
-      if (location.port !== "3189") sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "ORDER_DELIVERY", desc: "" }));
-    });
+      if (location.port !== shopPort) sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "ORDER_DELIVERY", desc: "" }));
+    }, new URL(CUSTOMER).port);
     const page = await cx.newPage();
     await fakePostcode(page);
     return new Film(cx, page, name);
@@ -83,6 +83,8 @@ test("order: 고객의 결제가 관리자의 할 일로", async ({ browser }) =
   await a.goto("/"); const todo = a.getByRole("region", { name: /오늘의 할 일/ });
   await expect(todo.getByRole("link", { name: /출고 대기/ })).toBeVisible(); g.mark("관리자 홈의 할 일"); await beat(a, 2500);
   await tap(todo.getByRole("link", { name: /출고 대기/ }));
+  await expect(a.getByRole("table").first().getByRole("row").nth(1)).toBeVisible(); await beat(a, 2000);
+  if (!(await a.getByText(no).first().isVisible())) { await a.goto(`/shipments?status=READY&openOnly=true&orderNo=${no}`); g.mark("주문번호로 찾음 (기다리는 출고가 많음)"); }
   await expect(a.getByText(no).first()).toBeVisible(); g.mark("방금 그 주문번호"); await beat(a);
   await a.getByText(no).first().evaluate((e) => { (e as HTMLElement).style.background = "#ffe95c"; }); await beat(a, 3000);
   await a.goto(`/orders/${no}`); await expect(a.getByRole("heading", { level: 1 })).toContainText(no); g.mark("주문 상세"); await beat(a, 4000);
