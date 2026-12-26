@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Clock;
@@ -74,9 +75,27 @@ class VoiceShoppingDbTest {
     private AiSubject.Member me;
     private BagSku sku;
     private int n;
+    private AiProperties originalProperties;
+
+    @Test
+    @DisplayName("음성 DB 시험에서만 음성을 열고 나머지 기본 숨김은 유지한다")
+    void voiceTestAccessIsScoped() throws Exception {
+        AiProperties effective = (AiProperties) ReflectionTestUtils.getField(runs, "props");
+        assertThat(effective.hiddenChats()).doesNotContain(AGENT)
+                .containsExactlyElementsOf(AiProperties.HIDDEN.stream().filter(code -> !code.equals(AGENT)).toList());
+        assertThat(AiClosedByDefaultTest.read(Map.of()).closed(engine.definitions().keySet()).hiddenChats())
+                .containsExactlyElementsOf(AiProperties.HIDDEN);
+    }
 
     @BeforeEach
     void setUp() {
+        originalProperties = (AiProperties) ReflectionTestUtils.getField(runs, "props");
+        AiProperties p = originalProperties;
+        ReflectionTestUtils.setField(runs, "props", new AiProperties(p.model(), p.applicationVersion(),
+                p.environmentNm(), p.testRecordsDir(), p.spendLimitClearedAt(), p.customerOpen(),
+                p.photoExternalEnabled(), p.finderServerText(),
+                AiProperties.HIDDEN.stream().filter(code -> !code.equals(AGENT)).toList(),
+                p.limitNotice(), p.photoOpen()));
         as(new AiSubject.Admin(1, 1), () -> { for (AiRows.Version v : versions.list(1)) if (v.agentVersionStatusCd.equals("REGISTERED")) versions.start(1, "127.0.0.1", v.aiAgentVersionId, engine.definitions()); return null; });
         List<Long> d = jdbc.queryForList("SELECT PARENT_DEVICE_SESSION_ID FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL AND REFRESH_TOKEN_REVOKED_AT IS NULL ORDER BY 1 DESC LIMIT 1", Long.class);
         me = new AiSubject.Member(1, d.getFirst());
@@ -87,6 +106,7 @@ class VoiceShoppingDbTest {
 
     @AfterEach
     void clean() {
+        ReflectionTestUtils.setField(runs, "props", originalProperties);
         waitUntil(() -> engine.load().runs() == 0);
         model.clear();
         model.demo = false;
@@ -250,7 +270,10 @@ class VoiceShoppingDbTest {
         Map<String, Object> asked = demoSay(shown, "이거 담아 줘", sku.styleNo, sku.skuId);
         assertThat(answer(asked).path("text").asString()).isEqualTo("몇 개 담을까요?");
         assertThat(model.requests().getLast().messages().getFirst().text()).contains("[고른 상품", "이거 담아 줘");
-        JsonNode addedAnswer = answer(demoSay(asked, "하나", sku.styleNo));
+        Map<String, Object> acknowledged = demoSay(asked, "네", sku.styleNo);
+        assertThat(answer(acknowledged).path("text").asString()).isEqualTo("몇 개 담을까요?");
+        Map<String, Object> addedRun = demoSay(acknowledged, "하나", sku.styleNo);
+        JsonNode addedAnswer = answer(addedRun);
         assertThat(addedAnswer.path("actions")).hasSize(1);
         JsonNode added = addedAnswer.path("actions").get(0);
         assertThat(addedAnswer.path("text").asString()).isEqualTo("담을게요.");
@@ -258,6 +281,11 @@ class VoiceShoppingDbTest {
         assertThat(added.path("skuId").asLong()).isEqualTo(sku.skuId);
         assertThat(added.path("qty").asInt()).isEqualTo(1);
         assertThat(added.path("needs")).isEmpty();
+        JsonNode more = answer(demoSay(addedRun, "하나 더", sku.styleNo));
+        assertThat(more.path("actions")).hasSize(1);
+        assertThat(more.path("actions").get(0).path("type").asString()).isEqualTo("ADD_TO_BAG");
+        assertThat(more.path("actions").get(0).path("skuId").asLong()).isEqualTo(sku.skuId);
+        assertThat(more.path("actions").get(0).path("qty").asInt()).isEqualTo(1);
         assertThat(answer(demoSay(shown, "담지 마", sku.styleNo)).path("actions")).isEmpty();
         assertThat(business()).isEqualTo(before);
     }

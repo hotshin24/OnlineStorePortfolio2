@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { currentMember, memberEpoch } from "@/components/layout/session";
 import { failPayment, startPayment } from "@/lib/order";
-import { startKeyFor, type StartKey, USER_CANCEL_CODE } from "@/lib/payment";
+import { startKeyFor, type StartKey, USER_CANCEL_CODE, isPaymentCanceled } from "@/lib/payment";
 import { loadToss, saveTossAttempt, TEST_PAYMENT_NOTICE, tossMethod, type AgreementWidget, type MethodWidget, type TossWidgets } from "@/lib/toss";
 
 export type TossTarget = { orderNo: string; amount: number; orderName: string };
@@ -70,7 +70,7 @@ export function TossWidget({ clientKey, amount, onReady, ref, onUnresolved }: Pr
       await sdk.current.requestPayment({ orderId: paymentNo, orderName: target.orderName.slice(0, 100), successUrl: `${location.origin}/checkout/toss/success`, failUrl: `${location.origin}/checkout/toss/fail`, windowTarget: "self" });
     } catch (e) {
       if (memberEpoch() !== epoch.current) { setReady(false); onReady(null); return; }
-      if (paymentNo && (e as { code?: string }).code === USER_CANCEL_CODE) {
+      if (paymentNo && isPaymentCanceled((e as { code?: string } | null)?.code)) {
         try {
           await failPayment(paymentNo, USER_CANCEL_CODE, "Customer canceled test payment");
           key.current = null;

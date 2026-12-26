@@ -79,8 +79,9 @@ public class AdminAuthController {
     }
 
     @PostMapping("/auth/password")
-    public ResponseEntity<Void> password(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody PasswordRequest body) {
-        auth.changePassword(p.adminUserId(), body.currentPassword(), body.newPassword());
+    public ResponseEntity<Void> password(@AuthenticationPrincipal AdminPrincipal p, @Valid @RequestBody PasswordRequest body, HttpServletResponse res) {
+        String token = auth.changePassword(p.adminUserId(), p.adminSessionId(), body.currentPassword(), body.newPassword());
+        res.addHeader(HttpHeaders.SET_COOKIE, sessionCookie(token).toString());
         return ResponseEntity.noContent().build();
     }
 
