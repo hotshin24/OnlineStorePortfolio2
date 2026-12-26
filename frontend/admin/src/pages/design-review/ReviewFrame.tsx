@@ -49,7 +49,7 @@ export function ReviewFrame({ screen, q, title, children }: { screen: ScreenCd; 
   return (
     <>
       {title ?? <h1 className={page.title}>설계·아키텍처 검토</h1>}
-      {state && <LinkTabs label="설계 검토" tabs={[...TABS.filter(([cd]) => (state[cd] ?? "OFF") !== "OFF").map(([cd, to, text]) => ({ to, text: state[cd] === "TRIAL" ? `${text} (시험용)` : text })), ...(askable ? [{ to: "/ai/docs", text: "묻기" }] : [])]} />}
+      {!off && state && <LinkTabs label="설계 검토" tabs={[...TABS.filter(([cd]) => (state[cd] ?? "OFF") !== "OFF").map(([cd, to, text]) => ({ to, text: state[cd] === "TRIAL" ? `${text} (시험용)` : text })), ...(askable ? [{ to: "/ai/docs", text: "묻기" }] : [])]} />}
       {off ? <p className={form.notice} role="note">이 서버에서는 이 화면을 켜지 않았습니다.</p>
         : screens.error ? <p className={form.alert} role="alert">{errorText(screens.error)}</p>
         : q.error ? <p className={form.alert} role="alert">{errorText(q.error)}</p>

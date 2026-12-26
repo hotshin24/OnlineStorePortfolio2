@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { adminCall } from "./api";
-import type { Me } from "./session";
+import { useMe, type Me } from "./session";
 
 // 설계·아키텍처 검토 조회 (화면 13번, 설계검토-화면 A, 검토-5 수정 B). 모두 GET이고 고치는 호출은 없다.
 // 자료의 약속은 docs/AI서비스검토/14_검토에이전트_설계.md 4장. null은 "재지 못함"이다. 0으로 바꾸지 않는다.
@@ -81,8 +81,13 @@ export function useReviewScreens(me: Me | undefined) {
 }
 
 /** 화면 하나의 자료. 저절로 다시 묻지 않는다 (커밋마다 한 번 만드는 결과라 열 때 한 번이면 된다) */
-export const useReview = <T,>(path: string, q?: URLSearchParams, enabled = true) =>
-  useQuery({ queryKey: ["design-review", path, q?.toString() ?? ""], queryFn: () => get<T>(path, q), enabled, refetchOnWindowFocus: false, retry: false });
+export const useReview = <T,>(path: string, q?: URLSearchParams, enabled = true) => {
+  const { data: me } = useMe();
+  const screens = useReviewScreens(me);
+  const screenByPath: Record<string, ScreenCd> = { summary: "SUMMARY", domains: "DOMAIN", tables: "TABLE", findings: "FINDINGS", compare: "COMPARE", history: "HISTORY", impact: "IMPACT" };
+  const screen = screenByPath[path.split("/")[0]];
+  return useQuery({ queryKey: ["design-review", path, q?.toString() ?? ""], queryFn: () => get<T>(path, q), enabled: enabled && import.meta.env.VITE_DESIGN_REVIEW === "on" && me?.superAdmin === true && !!screens.data && !!screens.data.screens[screen] && screens.data.screens[screen] !== "OFF", refetchOnWindowFocus: false, retry: false });
+};
 
 export const target = (f: { table: string | null; column: string | null }) => [f.table, f.column].filter(Boolean).join(".") || "표를 가리키지 않음";
 export const severity = (f: Finding) => f.severity ? SEVERITY[f.severity] : "정하지 않음";

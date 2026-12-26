@@ -11,11 +11,11 @@ import { mediaSrc } from "@/config/site";
 import type { ApiError } from "@/lib/auth";
 import { formatPrice } from "@/lib/format";
 import { paying, payingPayment, setPaying } from "@/lib/paying";
-import { cancelOrder, confirmPurchase, getOrder, getPayment, saleOnly, type OrderView } from "@/lib/order";
+import { cancelOrder, confirmPurchase, getOrder, getPayment, type OrderView } from "@/lib/order";
 import { POINTS } from "@/config/points";
 import { TRACKING_ENABLED } from "@/config/tracking";
 import { ParcelCard } from "@/components/delivery/ParcelCard";
-import { MinusRow } from "@/components/checkout/MinusRow";
+import { OrderDiscountRows } from "@/components/checkout/OrderDiscountRows";
 import { DELIVERY_PLACES, ITEM_STATUS, ORDER_STATUS, REFUND_STATUS, ymd, ymdHm } from "@/lib/orderStatus";
 import { PayNowDialog, type PayTarget } from "@/components/payment/PayNowDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -131,7 +131,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
 
   const items = order.items ?? [];
   const waybills = order.waybills ?? [];
-  const shipping = (order.baseDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
+  const shipping = (order.baseDeliveryFeeAmt ?? 0) + (order.remoteAreaDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
   const itemName = new Map(items.map((i) => [i.orderItemNo!, i.styleNm ?? ""]));
   // 결과 불명 결제가 있으면 새 결제가 막히므로 결제 기한 안내와 결제 단추를 함께 숨긴다 (PYC-243)
   const payable = !confirming && order.orderStatusCd === "PAYMENT_PENDING" && !order.paymentRetryBlocked && order.paymentDueAt && Date.parse(order.paymentDueAt) > now;
@@ -280,10 +280,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
           <dl className={styles.totals}>
             <dt>Subtotal</dt>
             <dd>{formatPrice(order.productTotalAmt)}</dd>
-            <MinusRow label="Sale discount" amt={saleOnly(order.promotionDiscountAmt, order.paymentCondition?.discountAmt)} />
-            <MinusRow label="Payment discount" amt={order.paymentCondition?.discountAmt} />
-            <MinusRow label="Member discount" amt={order.gradeDiscountAmt} />
-            <MinusRow label="Coupons" amt={order.couponDiscountAmt} />
+            <OrderDiscountRows amounts={order} paymentDiscount={order.paymentCondition?.discountAmt} />
             <dt>Shipping</dt>
             <dd>{shipping === 0 ? (order.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(shipping)}</dd>
             <dt className={styles.total}>Total</dt>

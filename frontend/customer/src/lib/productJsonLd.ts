@@ -7,7 +7,7 @@ import { productHref, type DetailColor, type DetailSku, type ProductDetailData }
 
 const abs = (path: string) => siteUrl + path;
 
-/** 화면의 사이즈 단추를 누를 수 있을 때만 InStock. 판매 기간이 끝난 상품은 쪽은 남으므로(PC-45 A) Discontinued */
+/** 실제로 구매할 수 있을 때만 InStock. 품절 알림을 위한 사이즈 선택은 재고와 무관하다. 판매 기간이 끝난 상품은 쪽은 남으므로(PC-45 A) Discontinued */
 function availability(c: DetailColor, k: DetailSku): string {
   if (k.purchasable && c.preorderYn !== "Y") return "https://schema.org/InStock";
   return k.saleState === "ENDED" ? "https://schema.org/Discontinued" : "https://schema.org/OutOfStock";
