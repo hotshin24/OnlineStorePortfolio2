@@ -55,7 +55,10 @@ class AiRunStore {
     private final AiSubjectCheck subjects;
     private final Clock clock;
 
-    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, FieldCipher cipher, Clock clock) {
+    private final boolean finderServerText;
+
+    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, FieldCipher cipher, Clock clock, boolean finderServerText) {
+        this.finderServerText = finderServerText;
         this.subjects = subjects;
         this.mapper = mapper;
         this.permits = permits;
@@ -262,7 +265,8 @@ class AiRunStore {
             AiAnswer answer = null;
             if (end == End.SUCCEEDED) {
                 Collection<String> menus = subject instanceof AiSubject.Admin a ? authz.permissions(a.adminUserId()) : List.of();
-                answer = read(def, given, result, new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin(), def.noFreeText(), def.voice(), def.image(), photoSent));
+                AiAnswerReader.Rules rules = new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin(), def.noFreeText(), def.voice(), def.image(), photoSent);
+                answer = read(def, given, result, finderServerText && def.code().equals("PRODUCT_FINDER") ? rules.forFinder() : rules);
                 if (answer == null) {
                     end = End.FAILED;
                     failure = Failure.BAD_REPLY;

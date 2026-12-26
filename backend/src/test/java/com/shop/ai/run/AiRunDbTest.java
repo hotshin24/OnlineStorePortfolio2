@@ -567,6 +567,28 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("STB-96 회의실에서 한 에이전트의 첫 호출만 끊기면 그 에이전트만 한 번 더 부르고 네 부분이 모두 답한다. 끊긴 호출의 최악 값도 장부와 부모의 비용에 남고, 회의의 비용 상한 안이다")
+    void meetingChildRetryAfterDisconnect() {
+        model.thenText(OPS, said("빈 실행"));
+        model.thenTools(OPS, new ToolCall("c1", "shipment_stalls", Map.of())).thenText(OPS, STALLS);
+        reads(SALES, "매출 정리");
+        reads(DAILY, "검증 정리");
+        model.thenError(PRICE, com.shop.ai.model.AiModelException.Kind.CONNECTION);
+        // 자료의 이름은 호출의 순번이라, 한 번 더 부르면 r2가 아니라 r3이다. 실제 모델은 받은 이름을 보고 쓴다
+        model.thenTools(PRICE, new ToolCall("c1", "price_requests", Map.of())).thenText(PRICE, PRICE_PICKS.replace("\"r2\"", "\"r3\""));
+        model.thenText(MEETING, plan(PRICE, OPS, SALES, DAILY)).thenText(MEETING, order(PRICE, OPS, SALES, DAILY));
+        int from = model.requests().size();
+        Map<String, Object> r = meetAfterBlank("key-mt-lost", 60);
+        assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("missingParts", List.of());
+        for (String c : List.of(PRICE, SALES, DAILY)) assertThat(model.requests().stream().skip(from).filter(q -> q.agent().equals(c)).count()).as(c).isEqualTo(c.equals(PRICE) ? 3 : 2);
+        assertThat(count("SYS_AI_MODEL_CALL WHERE RETRY_OF_AI_MODEL_CALL_ID IS NOT NULL")).isEqualTo(1);
+        assertThat(count("SYS_AI_MODEL_CALL f JOIN SYS_AI_MODEL_CALL r ON r.RETRY_OF_AI_MODEL_CALL_ID = f.AI_MODEL_CALL_ID WHERE f.COST_AMT > 0")).as("끊긴 호출의 비용이 남음").isEqualTo(1);
+        BigDecimal all = money("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL");
+        assertThat(money("SELECT SUM(ACTUAL_COST_AMT) FROM SYS_AI_RUN WHERE CHILD_SN = 0")).isEqualByComparingTo(all);
+        assertThat(all).isLessThanOrEqualTo(engine.definitions().get(MEETING).caps().cost());
+    }
+
+    @Test
     @DisplayName("처음에만 송장번호라고 적고 네 번을 더 이어 물어도, 번호만 든 앞선 답의 송장번호는 원래 모양으로 모델에 가지 않는다. 사람이 보는 답에는 원래 번호가 있다")
     void invoiceInLongConversation() {
         String conv = null;
@@ -606,10 +628,11 @@ class AiRunDbTest {
         for (com.shop.product.domain.CategoryNode n : products.categories(com.shop.common.web.SalesChannel.PC)) assertThat(asked.contains(n.pathKey + " " + n.name)).as(n.pathKey).isEqualTo(n.styleCnt > 0);
         List<Map<String, Object>> cards = (List<Map<String, Object>>) ((Map<String, Object>) r.get("answer")).get("products");
         assertThat(cards).singleElement().satisfies(c -> {
-            assertThat(c).containsEntry("styleNo", no).containsEntry("why", "New in").containsKeys("salePriceAmt", "soldOut", "thumbnailUrl");
+            assertThat(c).containsEntry("styleNo", no).containsKeys("salePriceAmt", "soldOut", "thumbnailUrl");
             assertThat(new BigDecimal(c.get("salePriceAmt").toString())).isEqualByComparingTo(first.salePriceAmt);
             assertThat((List<?>) c.get("colors")).hasSameSizeAs(first.colors);
         });
+        assertThat(r.get("answer").toString()).as("모델의 글과 까닭은 나가지 않는다 (찾기글-1 A)").doesNotContain("Here you go", "New in");
         jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN='N', MOBILE_WEB_EXPOSURE_YN='Y' WHERE STYLE_NO=?", no);
         try {
             assertThat((List<?>) ((Map<String, Object>) runs.get(me, no(a)).get("answer")).get("products")).isEmpty();
@@ -1206,6 +1229,34 @@ class AiRunDbTest {
         assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED").containsEntry("missingParts", List.of("매출 분석 (조회한 자료 없음)"));
         assertThat(r.get("answer").toString()).doesNotContain("근거 없는 말");
         assertThat(count("SYS_AI_RUN WHERE AI_RUN_STATUS_CD='FAILED' AND ANSWER_ENC IS NOT NULL")).isZero();
+    }
+
+    @Test
+    @DisplayName("#15 회의실: 한 에이전트의 답만 길이에 걸려 끊기면 그 부분은 '확인하지 못한 부분'으로 밝히고 나머지는 그대로 답한다")
+    void meetingOneCut() {
+        model.thenText(OPS, said("빈 실행")).thenText(MEETING, plan(SALES, DAILY)).then(SALES, q -> new com.shop.ai.model.AiModelClient.Reply("{\"te", List.of(), com.shop.ai.model.AiModelClient.Stop.LENGTH, FakeAiModelClient.USAGE, "f", "f"));
+        reads(DAILY, "검증 정리");
+        Map<String, Object> r = meetAfterBlank("key-mt-cut", 60);
+        assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
+        assertThat(children()).isEqualTo("1:" + SALES + ":FAILED:ANSWER_CUT 2:" + DAILY + ":SUCCEEDED");
+        assertThat(((Map<?, ?>) r.get("answer")).get("text").toString()).contains("확인하지 못한 부분: 매출 분석 (", "문제가 없다는 뜻이 아닙니다.");
+    }
+
+    @Test
+    @DisplayName("관리자글-1 A 숨긴 도우미는 목록에 없고 1:1로 부를 수 없다. 회의실은 그 도우미를 그대로 부른다")
+    void hiddenChats() {
+        Object was = org.springframework.test.util.ReflectionTestUtils.getField(runs, "props");
+        AiProperties p = (AiProperties) was;
+        org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", new AiProperties(p.model(), p.applicationVersion(), p.environmentNm(), p.testRecordsDir(), p.spendLimitClearedAt(), p.customerOpen(), p.photoExternalEnabled(), true, List.of(OPS, SALES, DAILY, "BUSINESS_SIMULATOR", "PRODUCT_DRAFT")));
+        try {
+            assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly(PRICE, "AD_LABEL_REVIEW", MEETING);
+            assertThat(catchThrowableOfType(BusinessException.class, () -> ask(root, "key-hidden-1", "오늘 급한 일은?")).code()).isEqualTo(ErrorCode.AI_UNAVAILABLE);
+            model.thenText(MEETING, plan(DAILY));
+            reads(DAILY, "검증 정리");
+            assertThat(ran(root, MEETING, "key-hidden-2", "밤사이 검증을 정리해 주세요.")).containsEntry("status", "SUCCEEDED");
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", was);
+        }
     }
 
     @Test

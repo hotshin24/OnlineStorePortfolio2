@@ -82,6 +82,15 @@ public final class SearchAnswer {
         return null;
     }
 
+    /** 문장 안에 쓰는 조건의 말. 화면의 조건 표시와 같은 말이다 */
+    public static String spoken(Kind k, String v, Map<String, String> categories) {
+        String s = label(k, v, categories);
+        return switch (k) {
+            case MIN_PRICE, MAX_PRICE, PRICE_BELOW, SIZE, ON_SALE -> s.substring(0, 1).toLowerCase(Locale.ROOT) + s.substring(1);
+            default -> s;
+        };
+    }
+
     static String label(Kind k, String v, Map<String, String> categories) {
         return switch (k) {
             case CATEGORY -> categories.getOrDefault(v, title(v.substring(v.lastIndexOf('/') + 1)));

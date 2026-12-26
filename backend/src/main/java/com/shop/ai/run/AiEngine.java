@@ -84,7 +84,7 @@ public class AiEngine implements DisposableBean {
         this.catalog = catalog;
         this.executor = new AiRunExecutor(limits);
         AiSubjects subjects = new AiSubjects(sessions, members, clock);
-        this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock);
+        this.store = new AiRunStore(mapper, permits, authz, subjects, cipher, clock, props.finderServerText());
         this.gate = new AiToolGate(permits, authz, subjects, clock);
         this.loop = client == null ? null : new AiRunLoop(client, permits, gate, executor);
         this.review = new AiReview(store, loop, executor, catalog.review());
