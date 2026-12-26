@@ -2,11 +2,16 @@ import { test, expect, choose } from "../../lib/adminFixtures";
 
 test("재고 월 마감: 실제 연월 찾기 → 가마감 취소 → 서버 상태 확인", async ({ page, admin }) => {
   test.setTimeout(90_000);
+  await admin.runJob("INV_CLOSING");
   const months = await admin.call<{ closingYm: string; monthlyClosingStatusCd: string }[]>("GET", "/api/admin/stock-closings");
-  const selected = months.find(m => m.monthlyClosingStatusCd === "PRE_CLOSED");
-  // 이 시험은 별도 검수 DB의 가마감 월 하나를 사용한다. 상태가 없으면 성공으로 넘기지 않는다.
-  expect(selected, "가마감 월이 필요합니다. 검수 DB에서 월 마감 준비 배치를 실행하고 지난 월을 가마감하세요.").toBeTruthy();
+  const current = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7).replace("-", "");
+  const ordered = [...months].sort((a, b) => a.closingYm.localeCompare(b.closingYm));
+  const selected = ordered.find(m => m.monthlyClosingStatusCd === "PRE_CLOSED") ?? ordered.find((m, index) =>
+    m.monthlyClosingStatusCd === "OPEN" && m.closingYm < current && (index === 0 || ["CLOSED", "FINALIZED"].includes(ordered[index - 1].monthlyClosingStatusCd)));
+  expect(selected, "검수 DB에 지난 월의 가마감 가능한 기록이 필요합니다.").toBeTruthy();
   const ym = selected!.closingYm;
+  const wasOpen = selected!.monthlyClosingStatusCd === "OPEN";
+  if (wasOpen) await admin.call("POST", `/api/admin/stock-closings/${ym}/pre-close`, {});
   await page.goto("/stock-closings");
   await choose(page.getByRole("combobox", { name: "마감 상태" }), "PRE_CLOSED");
   await page.getByRole("region", { name: "목록", exact: true }).getByRole("button", { name: ym, exact: true }).click();
@@ -20,5 +25,5 @@ test("재고 월 마감: 실제 연월 찾기 → 가마감 취소 → 서버 �
   const saved = await admin.call<{ closingYm: string; monthlyClosingStatusCd: string }[]>("GET", "/api/admin/stock-closings");
   expect(saved.find(m => m.closingYm === ym)?.monthlyClosingStatusCd).toBe("OPEN");
   // 다음 브라우저의 검증을 위해 서버에서 원래 상태로 복구한다.
-  await admin.call("POST", `/api/admin/stock-closings/${ym}/pre-close`, {});
+  if (!wasOpen) await admin.call("POST", `/api/admin/stock-closings/${ym}/pre-close`, {});
 });
