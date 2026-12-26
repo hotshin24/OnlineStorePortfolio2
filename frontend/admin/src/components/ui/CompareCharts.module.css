@@ -245,3 +245,12 @@ a.leaf:focus-visible {
 .fold summary + div {
   margin-top: var(--sp10);
 }
+
+/* 작은 트리맵에서도 이름은 두 줄까지 읽고, 전체 값은 title과 표로 확인한다. */
+.leaf b:not(.srOnly) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

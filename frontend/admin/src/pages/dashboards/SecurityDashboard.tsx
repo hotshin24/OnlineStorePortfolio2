@@ -51,20 +51,6 @@ export function SecurityDashboard() {
                 <KpiGrid colored label="관리자 계정" items={accounts} />
               </Section>
             )}
-            {t && (
-              <Section id="sec-today" title="오늘 보안" note="오늘 0시~지금 · 개인정보 접속 기록" link={<Link to="/pii-access-logs">접속 기록 ›</Link>}>
-                <KpiGrid colored label="오늘 개인정보 처리" items={[
-                  { key: "f", label: "로그인 실패", value: n(t.loginFailure), unit: "건", to: log("resultCd=FAILED"), help: "로그인·2차 인증 실패" },
-                  { key: "o", label: "업무 시간 밖 조회", value: n(t.offHours), unit: "건", help: "법정 영업일이 아니거나 08:00~20:00 밖의 개인정보 처리" },
-                  { key: "d", label: "개인정보 다운로드", value: n(t.download), unit: "건", to: log("accessTypeCd=DOWNLOAD") },
-                  { key: "u", label: "가림 해제", value: n(t.unmask), unit: "건", to: log("accessTypeCd=UNMASK") },
-                ]} />
-              </Section>
-            )}
-            <div className={d.stack}>
-              <Section id="sec-due" title="점검 기한" note="권한 있는 점검만">
-                {dueCells.length > 0 ? <TodoGrid label="점검 기한" cells={[...dueCells].sort((a, b) => Number(!!b.late) - Number(!!a.late))} /> : <p className={d.cellSub}>조회 권한이 있는 점검 기한 자료가 없습니다.</p>}
-              </Section>
               {trend && (
                 <Section id="sec-trend" title="최근 14일 로그인 실패·개인정보 조회">
                   <LineChart title="최근 14일 로그인 실패·대량 조회·다운로드와 가림 해제" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}건`}
@@ -82,6 +68,21 @@ export function SecurityDashboard() {
                   </div></details>
                 </Section>
               )}
+            {t && (
+              <Section id="sec-today" title="오늘 보안" note="오늘 0시~지금 · 개인정보 접속 기록" link={<Link to="/pii-access-logs">접속 기록 ›</Link>}>
+                <KpiGrid colored label="오늘 개인정보 처리" items={[
+                  { key: "f", label: "로그인 실패", value: n(t.loginFailure), unit: "건", to: log("resultCd=FAILED"), help: "로그인·2차 인증 실패" },
+                  { key: "o", label: "업무 시간 밖 조회", value: n(t.offHours), unit: "건", help: "법정 영업일이 아니거나 08:00~20:00 밖의 개인정보 처리" },
+                  { key: "d", label: "개인정보 다운로드", value: n(t.download), unit: "건", to: log("accessTypeCd=DOWNLOAD") },
+                  { key: "u", label: "가림 해제", value: n(t.unmask), unit: "건", to: log("accessTypeCd=UNMASK") },
+                ]} />
+              </Section>
+            )}
+            <div className={d.stack}>
+              <Section id="sec-due" title="점검 기한" note="권한 있는 점검만">
+                {dueCells.length > 0 ? <TodoGrid label="점검 기한" cells={[...dueCells].sort((a, b) => Number(!!b.late) - Number(!!a.late))} /> : <p className={d.cellSub}>조회 권한이 있는 점검 기한 자료가 없습니다.</p>}
+              </Section>
+
             </div>
           </>
         );

@@ -1,3 +1,4 @@
+import { EmptyChart } from "./EmptyChart";
 import { Link } from "react-router";
 import { useChartWidth } from "./useChartWidth";
 import styles from "./CompareCharts.module.css";
@@ -63,7 +64,7 @@ function fold(items: TreeItem[], W: number, H: number): Placed[] {
 export function Treemap({ label, items, format, height = 320 }: { label: string; items: TreeItem[]; format: (n: number) => string; height?: number }) {
   const { ref, width } = useChartWidth();
   const shown = items.filter((i) => i.value > 0);
-  if (shown.length === 0) return null;
+  if (shown.length === 0) return <EmptyChart title={label} />;
   const H = width < 480 ? height * 1.25 : height;
   return (
     <div ref={ref} className={styles.map} role="group" aria-label={label} style={{ height: H }}>

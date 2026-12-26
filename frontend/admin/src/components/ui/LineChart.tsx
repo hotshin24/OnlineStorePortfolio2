@@ -1,3 +1,4 @@
+import { EmptyChart } from "./EmptyChart";
 import { useState, type KeyboardEvent } from "react";
 import styles from "./Chart.module.css";
 import { niceStep } from "./chartScale";
@@ -26,7 +27,7 @@ export function LineChart({ title, labels, series, format, tick, bars, empty = "
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width } = useChartWidth();
-  if (labels.length === 0 || series.length === 0) return null;
+  if (labels.length === 0 || series.length === 0) return <EmptyChart title={title} message={empty} />;
   if (series.every((s) => s.values.every((v) => v === null)))
     return <figure className={styles.chart}><figcaption className={styles.caption}>{title}</figcaption><p className={styles.value}>{empty}</p></figure>;
   const n = labels.length;

@@ -232,8 +232,8 @@ export function HomeTab({ me, statCards }: { me: Me; statCards: React.ReactNode 
       <div className={h.grid}>
         <div className={h.main}>
           {statCards}
-          <TodoPanel />
           <FlowPanel me={me} />
+          <TodoPanel />
         </div>
         <SidePanel me={me} roleNms={todo.data?.roleNms} />
       </div>

@@ -1,3 +1,4 @@
+import { EmptyChart } from "./EmptyChart";
 import { useState } from "react";
 import styles from "./BarChart.module.css";
 import { useChartWidth } from "./useChartWidth";
@@ -9,7 +10,7 @@ export type Bar = { label: string; value: number; note?: string };
 export function BarChart({ bars, title, format }: { bars: Bar[]; title: string; format: (n: number) => string }) {
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width } = useChartWidth();
-  if (bars.length === 0) return null;
+  if (bars.length === 0) return <EmptyChart title={title} />;
   const W = width, H = 180, PAD = 24;
   const min = Math.min(0, ...bars.map((b) => b.value));
   const max = Math.max(0, ...bars.map((b) => b.value)) || (min < 0 ? 0 : 1);   // 모두 0이면 기준선을 아래에

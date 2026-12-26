@@ -289,3 +289,6 @@
   .memberStatus > ul > li { grid-column: span 3; }
   .memberStatus > ul > li:nth-child(n + 5) { grid-column: span 4; }
 }
+
+/* 서로 길이가 다른 카드의 아래쪽에 빈 공간을 늘리지 않는다. */
+.two { align-items: start; }

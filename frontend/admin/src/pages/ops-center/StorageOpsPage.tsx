@@ -62,8 +62,8 @@ export function StorageOpsPage() {
             note="크기와 예상 행 수는 MySQL의 어림값입니다. 표가 크게 바뀌기 전에는 며칠 앞의 값일 수 있습니다" paused={paused} onPause={() => setPaused(!paused)} />
           {!d.enabled && <p className={form.notice} role="note">저장 용량 읽기가 꺼져 있습니다. 표 크기와 하루 기록은 보이지 않습니다. 넉넉하다는 뜻이 아닙니다.</p>}
           <Alarms d={d} />
-          <Collect d={d} />
           <Disks d={d} />
+          <Collect d={d} />
           <VirtualDisks d={d} />
           <Sizes d={d} />
           <Files d={d} />
