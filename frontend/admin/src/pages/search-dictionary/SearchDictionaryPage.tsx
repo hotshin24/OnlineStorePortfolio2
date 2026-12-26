@@ -32,13 +32,14 @@ export function SearchDictionaryPage() {
   const list = useQuery({ queryKey: ["dictionary", page, size, keyword, type, status], queryFn: () => adminCall<{ items: Row[]; totalCnt: number }>(`${base}?${new URLSearchParams({ page: String(page - 1), size: String(size), keyword, type, status })}`), enabled: read });
   const one = useQuery({ queryKey: ["dictionary", id], queryFn: () => adminCall<Row>(`${base}/${id}`), enabled: read && id > 0 });
   const d = one.data;
-  const show = (action: string, target?: number) => { setOpen(action); setDraft(fresh(action === "change" ? d : undefined)); setReason(""); setConfirmed(false); setError(""); setConflict(false); setTargetId(target); setImpact(undefined); };
-  const payload = () => ({ type: draft.type, keyword: draft.keyword, why: draft.why, ...(draft.type === "SYNONYM" ? { targets: lines(draft.targets), bidirectional: draft.bidirectional } : draft.type === "BLOCKED" ? { reason: draft.reason, method: draft.method, exceptions: lines(draft.exceptions), uses: draft.uses } : { sort: Number(draft.sort), startAt: draft.startAt || null, endAt: draft.endAt || null }), ...(open === "change" && d ? { previousId: d.id, previousRowVersion: d.rowVersion } : {}) });
+  const [snapshot, setSnapshot] = useState<Row>();
+  const show = (action: string, target?: number) => { setSnapshot(d); setOpen(action); setDraft(fresh(action === "change" ? d : undefined)); setReason(""); setConfirmed(false); setError(""); setConflict(false); setTargetId(target); setImpact(undefined); };
+  const payload = () => ({ type: draft.type, keyword: draft.keyword, why: draft.why, ...(draft.type === "SYNONYM" ? { targets: lines(draft.targets), bidirectional: draft.bidirectional } : draft.type === "BLOCKED" ? { reason: draft.reason, method: draft.method, exceptions: lines(draft.exceptions), uses: draft.uses } : { sort: Number(draft.sort), startAt: draft.startAt || null, endAt: draft.endAt || null }), ...(open === "change" && snapshot ? { previousId: snapshot.id, previousRowVersion: snapshot.rowVersion } : {}) });
   const save = async (preview = false) => {
     setBusy(true); setError("");
     try {
       if (preview) { setImpact(await adminCall<Row["impact"]>(`${base}/preview`, { method: "POST", body: JSON.stringify(payload()) })); return; }
-      const saved = await adminCall<Row>(open === "new" || open === "change" ? base : `${base}/${id}/${open}`, { method: "POST", body: JSON.stringify(open === "new" || open === "change" ? payload() : { reason, rowVersion: d?.rowVersion, ...(open === "restore" ? { targetId } : {}) }) });
+      const saved = await adminCall<Row>(open === "new" || open === "change" ? base : `${base}/${snapshot?.id}/${open}`, { method: "POST", body: JSON.stringify(open === "new" || open === "change" ? payload() : { reason, rowVersion: snapshot?.rowVersion, ...(open === "restore" ? { targetId } : {}) }) });
       setSp({ id: String(saved.id) }); setOpen(""); setNotice("처리한 내용을 저장했습니다."); await Promise.all([list.refetch(), one.refetch()]);
     } catch (e) { setError(failure(e)); setConflict(isApiError(e) && e.status === 409); if (isApiError(e) && e.status === 409) await Promise.all([list.refetch(), one.refetch()]); } finally { setBusy(false); }
   };

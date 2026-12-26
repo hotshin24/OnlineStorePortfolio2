@@ -27,17 +27,19 @@ export function FabricPage() {
   const list = useQuery({ queryKey: ["fabrics", page, size, keyword, used, unverified], queryFn: () => adminCall<{ items: Fabric[]; totalCnt: number }>(`${base}?${new URLSearchParams({ page: String(page), size: String(size), keyword, ...(used ? { used } : {}), unverified: String(unverified) })}`), enabled: read });
   const one = useQuery({ queryKey: ["fabric", id], queryFn: () => adminCall<Fabric>(`${base}/${id}`), enabled: read && id > 0 });
   const options = useQuery({ queryKey: ["fabricOptions"], queryFn: () => adminCall<Options>(`${base}/options`), enabled: read });
-  const d = one.data; const opts = (key: string) => (options.data?.[key] ?? []).map(x => [x.code, x.name] as const);
-  const show = (action: string) => { setOpen(action); setName(d?.name ?? ""); setCode(""); setStructure(d?.structure ?? ""); setDescription(d?.description ?? ""); setParts(action === "new" ? [{ fiber: "", rate: 100 }] : d?.composition.map(x => ({ ...x })) ?? []); setReason(""); setStop(""); setFile(null); setConfirmed(false); setError(""); setConflict(false); };
+  const d = one.data;
+  const [snapshot, setSnapshot] = useState<Fabric>();
+  const opts = (key: string) => (options.data?.[key] ?? []).map(x => [x.code, x.name] as const);
+  const show = (action: string) => { setSnapshot(action === "new" ? undefined : d); setOpen(action); setName(d?.name ?? ""); setCode(""); setStructure(d?.structure ?? ""); setDescription(d?.description ?? ""); setParts(action === "new" ? [{ fiber: "", rate: 100 }] : d?.composition.map(x => ({ ...x })) ?? []); setReason(""); setStop(""); setFile(null); setConfirmed(false); setError(""); setConflict(false); };
   const refresh = async () => { await Promise.all([list.refetch(), one.refetch()]); };
   const save = async () => {
     setBusy(true); setError("");
     try {
       let saved: Fabric;
-      if (open === "evidence") { const body = new FormData(); body.append("file", file!); saved = await adminCall<Fabric>(`${base}/${id}/evidence?rowVersion=${d?.rowVersion}`, { method: "POST", body }); }
+      if (open === "evidence") { const body = new FormData(); body.append("file", file!); saved = await adminCall<Fabric>(`${base}/${snapshot?.fabricId}/evidence?rowVersion=${snapshot?.rowVersion}`, { method: "POST", body }); }
       else {
-        const payload = open === "new" || open === "edit" ? { code, name, structure, description, composition: parts, rowVersion: d?.rowVersion, ...(open === "edit" && d ? { weight: d.weight, thickness: d.thickness, stretch: d.stretch, sheerness: d.sheerness, careSymbols: d.careSymbols, responsibleAdminUserId: d.responsibleAdminUserId, successorId: d.successorId } : {}) } : open === "composition" ? { rowVersion: d?.rowVersion, composition: parts, reason } : { rowVersion: d?.rowVersion, reason: stop, detail: reason };
-        saved = await adminCall<Fabric>(open === "new" ? base : `${base}/${id}${open === "edit" ? "" : `/${open}`}`, { method: open === "edit" ? "PUT" : "POST", body: JSON.stringify(payload) });
+        const payload = open === "new" || open === "edit" ? { code, name, structure, description, composition: parts, rowVersion: snapshot?.rowVersion, ...(open === "edit" && snapshot ? { weight: snapshot.weight, thickness: snapshot.thickness, stretch: snapshot.stretch, sheerness: snapshot.sheerness, careSymbols: snapshot.careSymbols, responsibleAdminUserId: snapshot.responsibleAdminUserId, successorId: snapshot.successorId } : {}) } : open === "composition" ? { rowVersion: snapshot?.rowVersion, composition: parts, reason } : { rowVersion: snapshot?.rowVersion, reason: stop, detail: reason };
+        saved = await adminCall<Fabric>(open === "new" ? base : `${base}/${snapshot?.fabricId}${open === "edit" ? "" : `/${open}`}`, { method: open === "edit" ? "PUT" : "POST", body: JSON.stringify(payload) });
       }
       setSp({ id: String(saved.fabricId) }); setOpen(""); setNotice("원단 정보를 저장했습니다."); await refresh();
     } catch (e) { setError(materialFailure(e)); setConflict(isApiError(e) && e.status === 409); if (isApiError(e) && e.status === 409) await refresh(); } finally { setBusy(false); }

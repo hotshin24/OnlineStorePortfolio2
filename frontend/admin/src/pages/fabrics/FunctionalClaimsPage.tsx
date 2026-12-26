@@ -27,19 +27,21 @@ export function FunctionalClaimsPage() {
   const list = useQuery({ queryKey: ["functionalClaims", styleId], queryFn: () => adminCall<{ items: Claim[]; unbackedWords: { type: string; words: string[] }[] }>(base), enabled: read && styleId > 0 });
   const fabricList = useQuery({ queryKey: ["claimFabricChoices", styleId], queryFn: () => adminCall<{ rows: { fabricId: number; fabricCode: string }[] }>(`/api/admin/styles/${styleId}/fabrics`), enabled: read && styleId > 0 });
   const d = list.data?.items.find(c => c.claimId === claimId);
-  const show = (action: string) => { setOpen(action); setDraft(fresh(action === "edit" ? d : undefined)); setFile(null); setReason(""); setStop(""); setConfirmed(false); setError(""); setConflict(false); setChecks({ target: false, condition: false, version: false, wording: false }); };
+  const [snapshot, setSnapshot] = useState<Claim>(), [snapshotStyleId, setSnapshotStyleId] = useState(0);
+  const show = (action: string) => { setSnapshot(d); setSnapshotStyleId(styleId); setOpen(action); setDraft(fresh(action === "edit" ? d : undefined)); setFile(null); setReason(""); setStop(""); setConfirmed(false); setError(""); setConflict(false); setChecks({ target: false, condition: false, version: false, wording: false }); };
   const save = async () => {
     setBusy(true); setError("");
+    const mutationBase = `/api/admin/styles/${snapshotStyleId}/claims`;
     try {
-      let path = `${base}/${claimId}/${open}`, method = "POST", body: unknown = { rowVersion: d?.rowVersion, reason, detail: reason };
+      let path = `${mutationBase}/${snapshot?.claimId}/${open}`, method = "POST", body: unknown = { rowVersion: snapshot?.rowVersion, reason, detail: reason };
       if (open === "new" || open === "edit") {
         let report: string | undefined;
-        if (file) { const data = new FormData(); data.append("file", file); report = (await adminCall<{ path: string }>(`${base}/reports`, { method: "POST", body: data })).path; }
-        path = open === "new" ? base : `${base}/${claimId}`; method = open === "new" ? "POST" : "PUT";
-        body = { ...draft, sort: Number(draft.sort), fabricId: draft.target === "FABRIC" ? Number(draft.fabricId) : null, reportNo: draft.reportNo || null, validUntil: draft.validUntil || null, report, rowVersion: d?.rowVersion };
-      } else if (open === "delete") { path = `${base}/${claimId}?rowVersion=${d?.rowVersion}`; method = "DELETE"; body = undefined; }
-      else if (open === "approve") body = { rowVersion: d?.rowVersion, checks };
-      else if (open === "stop") body = { rowVersion: d?.rowVersion, reason: stop, detail: reason };
+        if (file) { const data = new FormData(); data.append("file", file); report = (await adminCall<{ path: string }>(`${mutationBase}/reports`, { method: "POST", body: data })).path; }
+        path = open === "new" ? mutationBase : `${mutationBase}/${snapshot?.claimId}`; method = open === "new" ? "POST" : "PUT";
+        body = { ...draft, sort: Number(draft.sort), fabricId: draft.target === "FABRIC" ? Number(draft.fabricId) : null, reportNo: draft.reportNo || null, validUntil: draft.validUntil || null, report, rowVersion: snapshot?.rowVersion };
+      } else if (open === "delete") { path = `${mutationBase}/${snapshot?.claimId}?rowVersion=${snapshot?.rowVersion}`; method = "DELETE"; body = undefined; }
+      else if (open === "approve") body = { rowVersion: snapshot?.rowVersion, checks };
+      else if (open === "stop") body = { rowVersion: snapshot?.rowVersion, reason: stop, detail: reason };
       await adminCall(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
       setOpen(""); setNotice("기능성 표시를 저장했습니다."); await list.refetch();
     } catch (e) { setError(materialFailure(e)); setConflict(isApiError(e) && e.status === 409); if (isApiError(e) && e.status === 409) await list.refetch(); } finally { setBusy(false); }
