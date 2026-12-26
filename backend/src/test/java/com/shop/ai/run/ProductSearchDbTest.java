@@ -115,6 +115,9 @@ class ProductSearchDbTest {
     private static String pick(String... nos) { return "{\"text\":\"Here you go\",\"products\":[" + String.join(",", java.util.Arrays.stream(nos).map(n -> "{\"styleNo\":\"" + n + "\",\"why\":\"\"}").toList()) + "]}"; }
 
     @SuppressWarnings("unchecked")
+    /** 하나만 고른 답. 고르지 않으면 서버가 앞의 네 개를 보여(찾기글-1 A) 시험 자료에는 더 볼 것이 남지 않는다 */
+    private static final String ONE = "{\"text\":\"Hi\",\"products\":[{\"styleNo\":\"MW26FWCT001\",\"why\":\"\"}]}";
+
     private static Map<String, Object> search(Map<String, Object> run) { return (Map<String, Object>) ((Map<String, Object>) run.get("answer")).get("search"); }
 
     private Response desk(Request q) { return desk.search(me, SalesChannel.PC, q); }
@@ -161,7 +164,7 @@ class ProductSearchDbTest {
     @Test
     @DisplayName("대화: 여섯 번째 질문까지 조건, 본 상품, 뺀 상품이 이어지고 모델에는 앞 대화 3개만 간다. 30분이 지나면 새로 시작한다")
     void keepsState() {
-        willFind(Map.of("maxPrice", 90_000_000), "{\"text\":\"Hi\"}");
+        willFind(Map.of("maxPrice", 90_000_000), ONE);
         Map<String, Object> r = ask(null, "Up to ₩90,000,000", null, null);
         Response more = desk(act(search(r).get("stateToken"), "MORE", null, null, null));
         String conv = (String) r.get("conversationNo"), first = (String) nos(more).getFirst();
@@ -202,7 +205,7 @@ class ProductSearchDbTest {
     @Test
     @DisplayName("남의 토큰, 다른 기기, 고친 토큰, 틀린 값, 1분에 60번을 넘는 요청은 거절한다")
     void refusals() {
-        willFind(Map.of(), "{\"text\":\"Hi\"}");
+        willFind(Map.of(), ONE);
         Object token = search(ask(null, "Hi", null, null)).get("stateToken");
         assertThat(refused(new AiSubject.Member(3, me.deviceId()), act(token, "MORE", null, null, null))).isIn(ErrorCode.AI_STATE_CHANGED, ErrorCode.AI_NOT_ALLOWED);
         assertThat(refused(new AiSubject.Member(1, me.deviceId() + 100_000), act(token, "MORE", null, null, null))).isIn(ErrorCode.AI_STATE_CHANGED, ErrorCode.AI_NOT_ALLOWED);
