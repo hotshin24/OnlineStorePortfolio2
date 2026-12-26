@@ -20,11 +20,13 @@ function run(args) {
 const types = run([join(root, 'node_modules/typescript/bin/tsc'), '-p', '.', '--pretty', 'false']);
 if (types.status !== 0) fail('타입 검사', types.stdout || types.stderr);
 let modules = 0;
+const specs = [];
 function checkModules(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (['node_modules', '.auth', 'test-results', 'playwright-report', '.logs', '.media'].includes(entry.name)) continue;
     const path = join(dir, entry.name);
     if (entry.isDirectory()) checkModules(path);
+    else if (entry.name.endsWith('.spec.ts') && /^tests\/(admin|customer)\//.test(relative(root, path))) specs.push(relative(root, path));
     else if (entry.name.endsWith('.mjs')) {
       const result = run(['--check', path]);
       if (result.status !== 0) fail(relative(root, path), result.stderr);
@@ -39,11 +41,25 @@ let report;
 try { report = JSON.parse(result.stdout); }
 catch { fail('playwright.config.ts', result.stderr || result.stdout || `종료 ${result.status}`); }
 if (result.status !== 0 || report.errors?.length) {
+  let located = false;
   for (const error of report.errors ?? []) {
-    const file = error.location?.file ?? error.stack?.match(/(?:tests|lib)\/[^\s:]+\.[cm]?ts/)?.[0] ?? 'playwright.config.ts';
-    console.error(`전체 읽기 실패: ${file}: ${clean(error.message ?? error.stack)}`);
+    if (!error.location?.file) continue;
+    console.error(`전체 읽기 실패: ${error.location.file}: ${clean(error.message ?? error.stack)}`);
+    located = true;
   }
-  if (!report.errors?.length) console.error(`전체 읽기 실패: playwright.config.ts: ${clean(result.stderr) || result.status}`);
+  // 일부 변환 오류(import.meta 등)는 Playwright가 위치를 주지 않는다.
+  // 실패 때만 파일별 수집을 하여 원인 파일을 찾는다. 시험은 실행하지 않는다.
+  if (!located) for (const file of specs) {
+    const probe = run([require.resolve('@playwright/test/cli'), 'test', file, '--list', '--reporter=json']);
+    let errors;
+    try { errors = JSON.parse(probe.stdout).errors; } catch { errors = null; }
+    if (errors?.every(error => error.message?.startsWith('Error: No tests found'))) continue;
+    if (probe.status !== 0 || errors?.length) {
+      console.error(`전체 읽기 실패: ${file}: ${clean(errors?.[0]?.message ?? probe.stderr ?? probe.stdout)}`);
+      located = true;
+    }
+  }
+  if (!located) console.error(`전체 읽기 실패: playwright.config.ts: ${clean(report.errors?.[0]?.message ?? result.stderr) || result.status}`);
   process.exit(1);
 }
 let count = 0;
