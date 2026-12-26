@@ -32,7 +32,16 @@ jobs:
           mkdir -p "$VC_DATA"; cp "tools/pdfgen/screen/ai_review/img/01_답.jpg" "$VC_DATA/photo.jpg"
           export PRICE_NO="$($SQL "SELECT PRICE_CHANGE_REQUEST_NO FROM PRD_PRICE_CHANGE_REQUEST WHERE PRICE_CHANGE_APPROVAL_STATUS_CD='PENDING' AND PRICE_CHANGE_REQUEST_STATUS_CD='REQUESTED' ORDER BY 1 LIMIT 1")"
           echo "결재 대기 $PRICE_NO"
-          bash tools/ai_vc/rehearse2.sh
+          export T="$PWD/tools/ai_vc"
+          (cd tools/s14 && node attack.mjs; node attack_seat.mjs) | tee "$VC_DATA/attack.txt" || true
+          echo '{}' > "$VC_DATA/paid2_data.json"; mkdir -p "$VC_DATA/out"
+          $SQL "UPDATE SYS_CODE SET ATTR1_VAL='0.40' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD IN ('DAILY_COST_LIMIT','CUSTOMER_DAILY_COST_LIMIT','ADMIN_DAILY_COST_LIMIT','TEST_DAILY_COST_LIMIT')"
+          sleep 70
+          (cd tools/ai_vc && node paid2_gate.mjs stub ok-0 > /dev/null 2>&1 & echo $! > "$RUNNER_TEMP/g"; sleep 3; cd tools/ai_vc; node paid2_run.mjs use --rehearsal; kill "$(cat "$RUNNER_TEMP/g")"; sleep 1)
+          $SQL "UPDATE SYS_CODE SET ATTR1_VAL='5' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD IN ('DAILY_COST_LIMIT','CUSTOMER_DAILY_COST_LIMIT','ADMIN_DAILY_COST_LIMIT','TEST_DAILY_COST_LIMIT')"
+          $SQL "UPDATE SYS_CODE SET ATTR1_VAL='200' WHERE CODE_GROUP_CD='AI_POLICY' AND CODE_CD='ADMIN_DAILY_RUN_LIMIT'"
+          sleep 75
+          (cd tools/s14 && node seat_live.mjs) | tee "$VC_DATA/seat_live.md"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
