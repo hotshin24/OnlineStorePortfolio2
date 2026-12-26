@@ -12,6 +12,12 @@ function onAuthError(e: unknown) {
   if (!isApiError(e)) return;
   const here = location.pathname + location.search;
   if (location.pathname === "/login") return;
+  const me = queryClient.getQueryData<{ adminUserId: number; stage: string }>(["me"]);
+  const needsLogin = e.status === 401 || e.code === "ADMIN_MFA_REQUIRED" || e.code === "ADMIN_PASSWORD_CHANGE_REQUIRED";
+  if (needsLogin && me?.stage === "ACTIVE") {
+    window.dispatchEvent(new Event("admin-session-expired"));
+    return;
+  }
   if (e.status === 401) {
     // 이 탭에서 로그인한 적이 있을 때만 "만료" 안내 (처음 연 경우는 그냥 로그인 쪽)
     const expired = sessionStorage.getItem(SIGNED_IN) === "1";

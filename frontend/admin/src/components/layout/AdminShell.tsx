@@ -1,4 +1,6 @@
-import { Fragment, useCallback, useRef, useState } from "react";
+import { LoginPage } from "../../pages/LoginPage";
+import { ME_KEY, type Me } from "../../lib/session";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { adminCall } from "../../lib/api";
@@ -29,6 +31,23 @@ export function AdminShell() {
   const aiButton = useRef<HTMLButtonElement>(null);
   const closeAi = useCallback(() => setAiOpen(false), []);
 
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const show = () => setExpired(true);
+    window.addEventListener("admin-session-expired", show);
+    return () => window.removeEventListener("admin-session-expired", show);
+  }, []);
+  const authenticated = useCallback((next: Me) => {
+    if (next.adminUserId !== me?.adminUserId) {
+      clearAiStorage();
+      qc.clear();
+      window.location.reload();
+      return;
+    }
+    qc.setQueryData(ME_KEY, next);
+    setExpired(false);
+  }, [me?.adminUserId, qc]);
+
   if (isPending) return <Loading />;
   // 한 번 읽은 뒤에는 다시 확인하다 실패해도 쓰던 화면을 지우지 않는다. 401은 lib/queryClient가 로그인 쪽으로 보낸다
   if (!me) {
@@ -44,7 +63,7 @@ export function AdminShell() {
         } />
     );
   }
-  if (me.stage !== "ACTIVE") return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+  if (!expired && me.stage !== "ACTIVE") return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
 
   async function logout() {
     try {
@@ -88,7 +107,12 @@ export function AdminShell() {
   );
 
   return (
-    <div className={`${styles.shell} ${aiOpen && helpers.length > 0 ? styles.withAi : ""}`}>
+    <>
+    {expired && <div role="dialog" aria-modal="true" aria-label="다시 로그인" style={{ position: "fixed", inset: 0, zIndex: 10000, overflow: "auto", background: "white" }}>
+      <p>로그인이 만료되었습니다. 같은 계정으로 로그인하면 작성 중인 내용을 이어 쓸 수 있습니다. 다른 계정으로 로그인하면 작성 중인 내용은 버립니다.</p>
+      <LoginPage onAuthenticated={authenticated} />
+    </div>}
+    <div inert={expired} className={`${styles.shell} ${aiOpen && helpers.length > 0 ? styles.withAi : ""}`}>
       <header className={styles.top}>
         <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(!menuOpen)}>
           메뉴
@@ -169,5 +193,6 @@ export function AdminShell() {
       </main>
       {aiOpen && helpers.length > 0 && <AiPanel agents={helpers} opener={aiButton} onClose={closeAi} />}
     </div>
+    </>
   );
 }
