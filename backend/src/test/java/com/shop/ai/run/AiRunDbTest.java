@@ -1274,12 +1274,16 @@ class AiRunDbTest {
     @Test
     @DisplayName("관리자글-1 A 숨긴 도우미는 목록에 없고 1:1로 부를 수 없다. 회의실은 그 도우미를 그대로 부른다")
     void hiddenChats() {
+        model.thenText(OPS, said("모델이 쓴 글"));
+        String before = ran(root, OPS, "key-hidden-0", "오늘 급한 일은?").get("runNo").toString();
+        assertThat(runs.get(root, before).get("answer")).as("숨기기 전에는 열림").isNotNull();
         Object was = org.springframework.test.util.ReflectionTestUtils.getField(runs, "props");
         AiProperties p = (AiProperties) was;
         org.springframework.test.util.ReflectionTestUtils.setField(runs, "props", new AiProperties(p.model(), p.applicationVersion(), p.environmentNm(), p.testRecordsDir(), p.spendLimitClearedAt(), p.customerOpen(), p.photoExternalEnabled(), true, List.of(OPS, SALES, DAILY, "BUSINESS_SIMULATOR", "PRODUCT_DRAFT"), null));
         try {
             assertThat(runs.agents(root)).extracting(AiRunService.Agent::agentCd).containsExactly(PRICE, "AD_LABEL_REVIEW", MEETING);
             assertThat(catchThrowableOfType(BusinessException.class, () -> ask(root, "key-hidden-1", "오늘 급한 일은?")).code()).isEqualTo(ErrorCode.AI_UNAVAILABLE);
+            assertThat(runs.get(root, before)).as("숨기기 전에 받은 답 (HX-45)").doesNotContainKey("answer").containsEntry("failure", Map.of("code", "CHAT_CLOSED", "message", "지금은 이 도우미의 답을 열지 않습니다."));
             model.thenText(MEETING, plan(DAILY));
             reads(DAILY, "검증 정리");
             assertThat(ran(root, MEETING, "key-hidden-2", "밤사이 검증을 정리해 주세요.")).containsEntry("status", "SUCCEEDED");
