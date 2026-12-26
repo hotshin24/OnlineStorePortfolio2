@@ -141,7 +141,33 @@
         SELECT p.PAYMENT_ID, p.PAYMENT_NO, o.ORDER_NO, p.PAYMENT_STATUS_CD, p.REQUEST_AMT, p.APPROVED_AMT, p.UNKNOWN_OCCURRED_AT, p.INQUIRY_CNT,
                pr.MANUAL_CHECK_REASON_CD, pr.RESULT_CONFIRM_REASON_CN, pr.MANUAL_CHECK_RESOLVED_AT, pr.MANUAL_CHECK_RESOLVED_BY_ADMIN_USER_ID,
                pr.PG_PAYMENT_STATUS_RAW_VAL, pr.PG_RESULT_CODE_RAW_VAL, pr.CREATED_AT AS RAISED_BASE_AT, pr.UPDATED_AT
+        <choose>
+            <when test="includeResolved">
           FROM PAY_PAYMENT_PROCESSING pr FORCE INDEX (IX_PAY_PAYMENT_PROCESSING_MANUAL_CHECK_ORDER)
+            </when>
+            <otherwise>
+          <!-- 두 집합은 완료 일시 NULL 여부로 서로 겹치지 않는다. 각 집합의 상위 limit만으로
+               전체 상위 limit을 고를 수 있다. ORDER_ID와 PAYMENT_ID의 FK가 부모 존재를 보장한다. -->
+          FROM (
+            SELECT PAYMENT_ID FROM (
+                SELECT pr.PAYMENT_ID
+                  FROM PAY_PAYMENT_PROCESSING pr FORCE INDEX (IX_PAY_PAYMENT_PROCESSING_MANUAL_CHECK_ORDER)
+                 WHERE pr.MANUAL_CHECK_REQUIRED_YN = 'Y' AND (pr.MANUAL_CHECK_RESOLVED_AT IS NOT NULL) = 0
+                 ORDER BY pr.UPDATED_AT LIMIT #{limit}
+            ) openChecks
+            UNION ALL
+            SELECT PAYMENT_ID FROM (
+                SELECT pr.PAYMENT_ID
+                  FROM PAY_PAYMENT p FORCE INDEX (IX_PAY_PAYMENT_STATUS_NEXT_INQUIRY_AT)
+                  STRAIGHT_JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID = p.PAYMENT_ID
+                 WHERE p.PAYMENT_STATUS_CD = 'UNKNOWN' AND p.NEXT_INQUIRY_AT IS NULL
+                   AND pr.MANUAL_CHECK_REQUIRED_YN = 'Y' AND pr.MANUAL_CHECK_RESOLVED_AT IS NOT NULL
+                 ORDER BY pr.UPDATED_AT LIMIT #{limit}
+            ) reopenedChecks
+          ) picked
+          STRAIGHT_JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID = picked.PAYMENT_ID
+            </otherwise>
+        </choose>
           STRAIGHT_JOIN PAY_PAYMENT p ON p.PAYMENT_ID = pr.PAYMENT_ID
           JOIN ORD_ORDER o ON o.ORDER_ID = p.ORDER_ID
          WHERE pr.MANUAL_CHECK_REQUIRED_YN = 'Y'
