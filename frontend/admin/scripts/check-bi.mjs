@@ -17,5 +17,12 @@ await render('StackedColumns',{label:'누적',series:[{key:'a',label:'A'},{key:'
 const donut=await render('DonutChart',{title:'합계',parts:[{label:'영',value:0}],format:String});assert(donut.includes('합계 0'));
 await render('ColorKpi',{label:'지표',items:[{key:'a',name:'영',value:0,color:'blue',trend:[null,0,-1],change:0,comparisonLabel:'전일'}]});
 await render('Treemap',{label:'분포',items:[],format:String});
-console.log('PASS: 13 렌더링 사례, 빈 자료/0/음수/168시간 칸/6단계/누계/표 보기');
+for (const name of ['LineChart', 'CompareChart']) {
+  const module = await server.ssrLoadModule(`/src/components/ui/${name}.tsx`);
+  const props = name === 'LineChart' ? { labels:['12/01','12/02'], series:[{name:'실제',values:[null,0]}] } : { name:'실제',prevName:'앞 기간',points:[{label:'12/01',value:null,prev:10},{label:'12/02',value:0,prev:null}] };
+  const html = renderToStaticMarkup(React.createElement(module[name], {title:'대표 그래프',height:300,format:String,tick:String,...props}));
+  assert(html.includes('height="300"'), `${name}: 대표 그래프 높이`);
+  assert(!/NaN|Infinity/.test(html), `${name}: 누락과 0`);
+}
+console.log('PASS: 15 렌더링 사례, 빈 자료/0/음수/168시간 칸/6단계/누계/표 보기');
 } finally {await server.close();}

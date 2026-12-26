@@ -98,3 +98,10 @@
 }
 
 .main > section, .side > section { border-radius: 16px; box-shadow: 0 10px 28px rgb(20 35 65 / 7%); min-width: 0; }
+
+.fit { display: grid; gap: var(--sp20); }
+.charts { display: grid; gap: var(--sp20); min-width: 0; }
+.charts > * { min-width: 0; }
+@container (min-width: 900px) { .charts { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; } }
+.fit > section > ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 767px) { .fit > section > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

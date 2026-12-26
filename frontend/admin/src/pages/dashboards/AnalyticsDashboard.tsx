@@ -54,14 +54,15 @@ export function AnalyticsDashboard() {
                 <KpiGrid colored label="매출 요약" items={[
                   { key: "amt", label: "총 매출 (순매출)", value: n(s.totalAmt), format: won, delta: n(s.totalAmt) - n(s.prevTotalAmt), deltaFormat: won,
                     deltaLabel: totalPct == null ? "앞 기간 대비" : `앞 기간 대비 ${totalPct}%` },
+                  { key: "paid", label: "결제 완료 주문", value: n(s.paidOrderCnt), unit: "건" },
+                  { key: "repeat", label: "재구매 고객", value: repeat, unit: "명", sub: "선택 기간 결제 회원" },
                   { key: "per", label: "구매당 매출", value: n(s.perOrderAmt), format: won, delta: n(s.perOrderAmt) - n(s.prevPerOrderAmt), deltaFormat: won,
                     deltaLabel: "앞 기간 대비", sub: `결제 완료 주문 ${num(n(s.paidOrderCnt))}건` },
                 ]} />
-                <p className={d.cellSub}>방문당 매출·구매 전환율은 방문 기록을 수집하지 않아 외부 분석 도구에서 확인합니다.</p>
-                <div className={d.two}>
-                  <CompareChart title="일별 순매출" name="순매출" points={trend.map((r) => ({ label: String(r.dt).slice(5), value: typeof r.netSalesAmt === "number" ? r.netSalesAmt : null }))} format={won} tick={shortWon} />
-                  <BarChart showValues title="일별 결제 완료 주문" format={(v) => `${num(v)}건`}
-                    bars={trend.map((r) => ({ label: String(r.dt).slice(5), value: n(r.paidOrderCnt) }))} />
+
+                <div className={d.insights}>
+                  <CompareChart height={300} title="일별 순매출" name="순매출" points={trend.map((r) => ({ label: String(r.dt).slice(5), value: typeof r.netSalesAmt === "number" ? r.netSalesAmt : null }))} format={won} tick={shortWon} />
+                  <DonutChart title="첫 구매·재구매 고객 비율" totalLabel="구매자" format={(v) => `${num(v)}명`} parts={[{ label: "첫 구매", value: first }, { label: "재구매", value: repeat }]} />
                 </div>
                 <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
@@ -78,6 +79,9 @@ export function AnalyticsDashboard() {
                   </table>
                 </div></details>
               </div>
+            </Section>
+            <Section id="an-orders" title="일별 결제 완료 주문" note="매출과 단위를 분리한 주문량 추이">
+              <BarChart showValues title="일별 결제 완료 주문" format={(v) => `${num(v)}건`} bars={trend.map((r) => ({ label: String(r.dt).slice(5), value: n(r.paidOrderCnt) }))} />
             </Section>
             {utm && (
               <Section id="an-utm" title="유입 요약 (가입 기준)" note="이 기간 가입 회원의 가입 직전 출처입니다. 주문 기준 유입은 집계하지 않습니다."

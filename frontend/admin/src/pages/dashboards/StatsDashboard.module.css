@@ -257,3 +257,7 @@
 .line > header {
   margin-bottom: 0;
 }
+
+.support { display: grid; gap: var(--sp20); align-items: start; }
+.wide { align-items: start; }
+.seasons { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }

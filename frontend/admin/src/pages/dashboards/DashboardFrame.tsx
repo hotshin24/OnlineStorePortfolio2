@@ -38,7 +38,7 @@ export function DashboardFrame({ name, title, days, tools, children }: {
           <button type="button" className={form.textLink} onClick={() => q.refetch()}>다시 시도</button>
         </p>
       )}
-      {q.data && <div className={d.body} aria-busy={q.isFetching}>{children(q.data)}</div>}
+      {q.data && <div className={`${d.body} ${["stats", "analytics", "orders"].includes(name) ? d.bi : ""}`} aria-busy={q.isFetching}>{children(q.data)}</div>}
     </>
   );
 }
