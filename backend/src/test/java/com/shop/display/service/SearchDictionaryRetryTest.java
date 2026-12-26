@@ -34,7 +34,7 @@ class SearchDictionaryRetryTest {
         order.verify(tm).rollback(any());
         order.verify(tm).getTransaction(any());
         order.verify(mapper).insert(any());
-        order.verify(logs).together(eq(7L), anyString(), anyString(), eq(41L), anyString(), isNull(), anyMap());
+        order.verify(logs).together(eq(7L), anyString(), anyString(), eq(41L), eq("금칙어 승인 요청"), eq("시험용 차단 사유"), eq(java.util.Map.of("유형", "BLOCKED", "낱말", "검수 낱말")));
         order.verify(tm).commit(any());
         verify(tm, times(2)).getTransaction(any());
         verifyNoMoreInteractions(logs);
