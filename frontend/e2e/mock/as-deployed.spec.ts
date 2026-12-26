@@ -3,7 +3,7 @@ import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
 
 // 배포 판의 고객 화면: 상품 찾기만 열려 있고, 치수 비교(Find my size), 코디, 음성, 사진 검색으로 들어가는 길이 없다.
 // 빌드 설정이 다르므로 MOCK_SIZE=off MOCK_VOICE=off로 따로 빌드했을 때만 돈다
-test.skip(process.env.MOCK_SIZE !== "off" || process.env.MOCK_VOICE !== "off", "배포 판 설정으로 빌드했을 때만");
+
 const GONE = /Find my size|Style me|Style this item|Shop by voice|Search with a photo|About this item/;
 const card = { styleId: 1, styleNo: "MOCKCT001", styleNm: "Coat 1", salePriceAmt: 100000, soldOut: false, colorCd: "BK", liningOnly: false, colors: [{ styleColorId: 10, colorCd: "BK", colorDisplayNm: "Black", salePriceAmt: 100000, sizes: [{ skuId: 100, sizeCd: "M", salePriceAmt: 100000, purchasable: true, soldOut: false }] }] };
 
