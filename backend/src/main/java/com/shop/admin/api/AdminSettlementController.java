@@ -42,6 +42,49 @@ public class AdminSettlementController {
 
     public record AssignRequest(@NotNull Long rowVer) {}
 
+    public record ReopeningRequest(@NotNull Long rowVer, @NotBlank @Size(max = 334) String reasonCn) {}
+    public record ReopeningApproval(@NotNull Long rowVer) {}
+
+    @PostMapping("/settlement-closings/{ym}/reopening/{id}/withdraw")
+    @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "WRITE")
+    public Map<String, Object> withdrawReopening(@AuthenticationPrincipal AdminPrincipal p, @PathVariable YearMonth ym,
+                                               @PathVariable long id, @Valid @RequestBody ReopeningRequest b) {
+        closing.decideReopening(ym, id, p.adminUserId(), b.rowVer(), b.reasonCn(), true);
+        return reopening(ym);
+    }
+
+    @PostMapping("/settlement-closings/{ym}/reopening/{id}/reject")
+    @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "APPROVE")
+    public Map<String, Object> rejectReopening(@AuthenticationPrincipal AdminPrincipal p, @PathVariable YearMonth ym,
+                                             @PathVariable long id, @Valid @RequestBody ReopeningRequest b) {
+        closing.decideReopening(ym, id, p.adminUserId(), b.rowVer(), b.reasonCn(), false);
+        return reopening(ym);
+    }
+
+    @GetMapping("/settlement-closings/{ym}/reopening")
+    @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "READ")
+    public Map<String, Object> reopening(@PathVariable YearMonth ym) {
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("request", closing.reopening(ym));
+        return out;
+    }
+
+    @PostMapping("/settlement-closings/{ym}/reopening")
+    @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "WRITE")
+    public Map<String, Object> requestReopening(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req,
+                                              @PathVariable YearMonth ym, @Valid @RequestBody ReopeningRequest b) {
+        closing.requestReopening(ym, p.adminUserId(), b.reasonCn(), b.rowVer());
+        return reopening(ym);
+    }
+
+    @PostMapping("/settlement-closings/{ym}/reopening/{id}/approve")
+    @AdminPermission(menu = "SCM_SETTLEMENT_CLOSING", action = "APPROVE")
+    public ClosingDetail approveReopening(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req,
+                                         @PathVariable YearMonth ym, @PathVariable long id, @Valid @RequestBody ReopeningApproval b) {
+        closing.approveReopening(ym, id, p.adminUserId(), b.rowVer());
+        return closing(p, ym.toString());
+    }
+
     public record ReraiseRequest(@NotBlank @Size(max = 320) String reasonCn, @NotNull Long rowVer) {}
     public record ResolveRequest(@NotBlank String differenceResolutionCd, @NotBlank @Size(max = 334) String handlingMemoCn, @NotNull Long rowVer) {}
 

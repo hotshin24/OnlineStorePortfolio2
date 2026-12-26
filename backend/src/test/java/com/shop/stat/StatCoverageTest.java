@@ -37,6 +37,26 @@ class StatCoverageTest {
     }
 
     @Test
+    void salesLateDatesExposeReaggregationAndDoNotInventZeroRows() {
+        when(mapper.salesDates(FROM, TO)).thenReturn(List.of(FROM));
+        when(mapper.salesCreationDates(FROM, TO)).thenReturn(List.of(Map.of("STAT_DT", FROM, "CREATED_DT", TODAY)));
+        var report = stats.salesReport(FROM, TO, "APP");
+        assertThat(report.rows()).isEmpty();
+        assertThat(report.coverage().missingDates()).containsExactlyElementsOf(dates().subList(1, 7));
+        assertThat(report.lateDates()).containsExactly(new StatService.LateDate(FROM, TODAY));
+    }
+
+    @Test
+    void productLateDatesExposeStoredRowsEvenWithEmptyRanking() {
+        when(mapper.productDates(FROM, TO)).thenReturn(dates());
+        when(mapper.productCreationDates(FROM, TO)).thenReturn(List.of(Map.of("STAT_DT", TO, "CREATED_DT", TODAY)));
+        var report = stats.productsReport(FROM, TO, "STYLE", 10);
+        assertThat(report.rows()).isEmpty();
+        assertThat(report.coverage().missingDates()).isEmpty();
+        assertThat(report.lateDates()).containsExactly(new StatService.LateDate(TO, TODAY));
+    }
+
+    @Test
     void fourMissingDaysAreVisibleInApiToolAndMeeting() {
         List<LocalDate> present = dates().subList(4, 7);
         when(mapper.salesDates(FROM, TO)).thenReturn(present);

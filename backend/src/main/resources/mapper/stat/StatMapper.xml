@@ -101,6 +101,16 @@
          WHERE STAT_DT BETWEEN #{from} AND #{to} GROUP BY STAT_DT ORDER BY STAT_DT
     </select>
 
+    <select id="salesCreationDates" resultType="map">
+        SELECT SALES_DT AS STAT_DT, DATE(MAX(CREATED_AT)) AS CREATED_DT FROM SYS_STAT_DAILY_SALES
+         WHERE SALES_DT BETWEEN #{from} AND #{to} GROUP BY SALES_DT ORDER BY SALES_DT
+    </select>
+
+    <select id="productCreationDates" resultType="map">
+        SELECT SALES_DT AS STAT_DT, DATE(MAX(CREATED_AT)) AS CREATED_DT FROM PRD_SKU_SALES_DAILY_STAT
+         WHERE SALES_DT BETWEEN #{from} AND #{to} GROUP BY SALES_DT ORDER BY SALES_DT
+    </select>
+
     <select id="productDates" resultType="java.time.LocalDate">
         SELECT d.SALES_DT FROM SYS_STAT_DAILY_SALES d
          WHERE d.SALES_DT BETWEEN #{from} AND #{to}

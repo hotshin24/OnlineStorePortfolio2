@@ -41,6 +41,10 @@ public interface StatMapper {
     /** 채널을 고르기 전, 저장된 집계 자체가 존재하는 날짜. 0건인 날도 포함한다. */
     List<LocalDate> salesDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    List<Map<String, Object>> salesCreationDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    List<Map<String, Object>> productCreationDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /** 날짜별 가장 늦은 최초 생성 날짜. 재집계 일시와 구분한다. */
     List<Map<String, Object>> memberDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
 

@@ -98,7 +98,9 @@ public class StatService {
 
     @Transactional
     public Report salesReport(LocalDate from, LocalDate to, String channel) {
-        return new Report(sales(from, to, channel), salesCoverage(from, to), List.of());
+        List<Map<String, Object>> rows = sales(from, to, channel);
+        LocalDate end = storedEnd(to);
+        return new Report(rows, salesCoverage(from, to), lateDates(from.isAfter(end) ? List.of() : mapper.salesCreationDates(from, end)));
     }
 
     @Transactional
@@ -113,7 +115,17 @@ public class StatService {
 
     @Transactional
     public Report productsReport(LocalDate from, LocalDate to, String groupBy, Integer limit) {
-        return new Report(products(from, to, groupBy, limit), productCoverage(from, to), List.of());
+        List<Map<String, Object>> rows = products(from, to, groupBy, limit);
+        LocalDate end = storedEnd(to);
+        return new Report(rows, productCoverage(from, to), lateDates(from.isAfter(end) ? List.of() : mapper.productCreationDates(from, end)));
+    }
+
+    /** ST-21: 재집계는 CREATED_AT도 바꾼다. 최초 누락 여부를 단정하지 않고 마지막 저장 날짜를 알린다. */
+    private static List<LateDate> lateDates(List<Map<String, Object>> dates) {
+        return dates.stream().map(StatService::camel)
+                .map(r -> new LateDate((LocalDate) r.get("statDt"), (LocalDate) r.get("createdDt")))
+                .filter(d -> d.createdDt() != null && d.createdDt().isAfter(d.statDt().plusDays(1)))
+                .sorted(Comparator.comparing(LateDate::statDt)).toList();
     }
 
     @Transactional(readOnly = true)
