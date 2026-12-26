@@ -1,0 +1,10 @@
+.note {
+  padding: var(--sp10) var(--sp20);
+  background: var(--c-hero-from);
+  color: var(--c-on-hero);
+  font-size: var(--fs13);
+  font-weight: 500;
+  line-height: 1.5;
+  text-align: center;
+  text-shadow: none;
+}

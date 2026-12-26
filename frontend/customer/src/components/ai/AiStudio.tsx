@@ -11,7 +11,7 @@ import { SERVICE_AGENT, SIZE_ENABLED, useAgentList, VOICE_ENABLED } from "@/lib/
 import styles from "./AiStudio.module.css";
 
 /** open: 누를 수 있음, wait: 로그인이나 서버 목록을 확인하는 중, closed: 단추 없음 */
-type State = "open" | "wait" | "closed";
+type State = "open" | "wait" | "closed" | "login";
 const TAG = { open: "Available", demo: "Demo" } as const;
 
 export function AiStudio() {
@@ -31,7 +31,8 @@ function Live() {
 
   const state = (id: AiServiceId): State => {
     if (!aiServiceModes[id] || (id === "voice" && !VOICE_ENABLED) || (id === "size" && !SIZE_ENABLED)) return "closed";
-    if (id === "size" || status === "signedOut") return "open";   // 치수 비교는 로그인도 AI도 필요 없다 (사이즈-화면 A)
+    if (status === "signedOut" && id !== "size") return "login";
+    if (id === "size") return "open";   // 치수 비교는 로그인도 AI도 필요 없다 (사이즈-화면 A)
     if (status !== "signedIn" || agents === undefined) return "wait";
     return agents?.includes(SERVICE_AGENT[id]) ? "open" : "closed";
   };
@@ -83,7 +84,7 @@ function Card({ service: s, state, onStart }: { service: AiService; state: State
   const mode = aiServiceModes[s.id];
   return (
     <li className={styles.card}>
-      <span className={`${styles.tag} ${state === "closed" || !mode ? "" : styles[mode]}`}>{state === "closed" || !mode ? "Coming soon" : TAG[mode]}</span>
+      <span className={`${styles.tag} ${state === "closed" || !mode ? "" : styles[mode]}`}>{state === "closed" || !mode ? "Coming soon" : state === "login" ? "Sign in to check availability" : state === "wait" ? "Checking availability" : TAG[mode]}</span>
       <h2>{s.name}</h2>
       <p>{s.text}</p>
       <ol>

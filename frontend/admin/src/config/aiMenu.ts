@@ -3,38 +3,31 @@ import { AI_MENU } from "../lib/aiAdmin";
 import { canOps } from "../lib/opsCenter";
 import { can, type Me } from "../lib/session";
 
-// 관리자 메뉴의 AI 세 그룹 (사용자 2026-12-25 AI메뉴-4 A): AI AGENTS 업무를 돕는 AI, AI CONTROL CENTER 관제와 비용, AI LAB 실제 고객이 아닌 시험.
+// 통합 검수판의 AI Control Center와 운영 메뉴. 홈 카드와 왼쪽 메뉴가 같은 정의를 쓴다.
 // 주소와 권한은 그대로이고 모으기만 한다. 권한 표의 메뉴가 아니라 MENUS에 넣지 않는다 (대시보드와 같음). 볼 수 있는 화면이 없는 그룹은 나오지 않는다.
 /** also: 이 줄이 함께 켜지는 딸린 주소의 앞부분 */
 export type AiPage = { path: string; label: string; also?: string };
 export type AiMenuGroup = { name: string; pages: AiPage[] };
 
-export function aiMenuGroups(me: Me, agents: AiAgent[], designReview: boolean): AiMenuGroup[] {
-  const has = (cd: string) => agents.some((a) => a.agentCd === cd);
-  const groups: AiMenuGroup[] = [
-    {
-      name: "AI AGENTS",
-      pages: [
-        ...(agents.length > 0 ? [{ path: "/ai/agents", label: "AI 업무 도우미 안내" }] : []),
-        ...(can(me, "SYS_STAT_SALES") || can(me, "SYS_STAT_PRODUCT") ? [{ path: "/stats/simulator", label: "할인 시뮬레이터" }] : []),
-        ...(has(AGENT.MEETING) ? [{ path: "/ai/meeting", label: "운영 회의실" }] : []),
-        ...(designReview ? [{ path: "/design-review", label: "설계·아키텍처 검토", also: "/design-review/" }] : []),
-        ...(has(AGENT.DESIGN_DOC) ? [{ path: "/ai/docs", label: "설계 문서 도우미" }] : []),
-      ],
-    },
-    {
-      name: "AI CONTROL CENTER",
-      pages: [
-        ...(canOps(me) ? [{ path: "/ops-center/ai", label: "관제센터", also: "/ops-center/" }] : []),
-        ...(can(me, AI_MENU) ? [{ path: "/ai/usage", label: "AI 사용량·비용" }] : []),
-      ],
-    },
-    {
-      name: "AI LAB",
-      pages: can(me, AI_MENU) ? [{ path: "/ai/test-runs", label: "가상 고객 시험단", also: "/ai/test-runs/" }, { path: "/ai/contests", label: "AI 쇼핑 대회", also: "/ai/contests/" }] : [],
-    },
-  ];
-  return groups.filter((g) => g.pages.length > 0);
+export const AI_CENTER_NAME = "AI Control Center";
+
+/** 홈 카드와 왼쪽 메뉴가 공유하는 주소·이름·권한 조건. */
+export function aiNavigation(me: Me, agents: AiAgent[], designReview: boolean): { centerPages: AiPage[]; operationPages: AiPage[] } {
+  const ai = can(me, AI_MENU);
+  return {
+    centerPages: [
+      ...(ai ? [{ path: "/ai", label: "통합 대시보드" }] : []),
+      ...(agents.some(a => a.agentCd === AGENT.MEETING) ? [{ path: "/ai/meeting", label: "HACDS 운영 회의실" }] : []),
+      ...(canOps(me) ? [{ path: "/ops-center/ai", label: "AI 실행 관제", also: "/ops-center/ai/" }] : []),
+      ...(ai ? [{ path: "/ai/services", label: "AI 서비스" }, { path: "/ai/usage", label: "모델·비용" }, { path: "/ai/test-runs", label: "품질 검증", also: "/ai/test-runs/" }, { path: "/ai/runs", label: "실행 이력" }] : []),
+    ],
+    operationPages: [
+      ...(agents.length > 0 ? [{ path: "/ai/agents", label: "AI 업무 도우미 안내" }] : []),
+      ...(agents.some(a => a.agentCd === AGENT.DESIGN_DOC) ? [{ path: "/ai/docs", label: "설계 문서 도우미" }] : []),
+      ...(canOps(me) ? [{ path: "/ops-center/system", label: "관제센터", also: "/ops-center/" }] : []),
+      ...(designReview ? [{ path: "/design-review", label: "설계·아키텍처 검토", also: "/design-review" }] : []),
+    ],
+  };
 }
 
 export const aiPageOn = (p: AiPage, pathname: string) => pathname === p.path || (!!p.also && pathname.startsWith(p.also));

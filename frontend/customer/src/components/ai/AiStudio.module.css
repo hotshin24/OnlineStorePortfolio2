@@ -104,12 +104,11 @@
 }
 
 .card .off {
-  height: 50px;
   margin: 0;
-  line-height: 48px;
+  padding: var(--sp10) 0;
   text-align: center;
   color: var(--c-text-sub);
-  border: 1px solid var(--c-line);
+  cursor: default;
 }
 
 p.demo {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { site } from "@/config/site";
 import { AccountLink, BagButton, MenuToggle } from "./HeaderActions";
+import { PreviewNote } from "./PreviewNote";
 import { AiStudioLink } from "./AiStudioLink";
 import { HeaderFrame } from "./HeaderFrame";
 import { PrimaryNav } from "./PrimaryNav";
@@ -22,6 +23,7 @@ export function SiteHeader() {
 function HeaderInner() {
   return (
     <>
+      <PreviewNote />
       <div className={`container ${styles.utilityBar}`}>
         <nav className={styles.utilityLeft} aria-label="Help">
           <Link href="/customer-service">Customer Service</Link>

@@ -4,7 +4,7 @@ import { can, useMe } from "../lib/session";
 import { fetchSummary, type Card } from "../lib/stats";
 import { num, won } from "../lib/format";
 import { MENU_GROUPS, RETURNS_PAGE } from "../config/menu";
-import { aiMenuGroups } from "../config/aiMenu";
+import { AI_CENTER_NAME, aiNavigation } from "../config/aiMenu";
 import { useAgents } from "../lib/ai";
 import { useReviewScreens } from "../lib/designReview";
 import styles from "./Pages.module.css";
@@ -49,7 +49,7 @@ export function HomePage() {
   const review = useReviewScreens(me).data?.screens.SUMMARY;
   if (!me) return null;
   const menu = params.get("tab") === "menu";
-  const ai = aiMenuGroups(me, agents, !!review && review !== "OFF");
+  const { centerPages, operationPages } = aiNavigation(me, agents, !!review && review !== "OFF");
   const tab = (to: string, text: string, on: boolean) => (
     <Link to={to} className={`${tabs.tab} ${on ? tabs.active : ""}`} aria-current={on ? "page" : undefined}>{text}</Link>
   );
@@ -61,10 +61,17 @@ export function HomePage() {
         {tab("/?tab=menu", "메뉴", menu)}
       </nav>
       {!menu && <HomeTab me={me} statCards={(can(me, "SYS_STAT_SALES") || can(me, "SYS_STAT_MEMBER")) ? <StatCards /> : null} />}
+      {menu && centerPages.length > 0 && (
+        <section>
+          <h2 className={styles.groupTitle}>{AI_CENTER_NAME}</h2>
+          <ul className={styles.cards}>{centerPages.map(p => <li key={p.path}><Link to={p.path}>{p.label}</Link></li>)}</ul>
+        </section>
+      )}
       {menu && MENU_GROUPS.map((g) => {
         const items = g.items.filter((m) => can(me, m.code));
         const returns = g.name === RETURNS_PAGE.group && RETURNS_PAGE.anyOf.some((m) => can(me, m));
-        if (items.length === 0 && !returns) return null;
+        const extra = g.name === "운영" ? operationPages : [];
+        if (items.length === 0 && !returns && extra.length === 0) return null;
         return (
           <section key={g.name}>
             <h2 className={styles.groupTitle}>{g.name}</h2>
@@ -77,6 +84,7 @@ export function HomePage() {
                   </Link>
                 </li>
               )}
+              {extra.map(p => <li key={p.path}><Link to={p.path}>{p.label}</Link></li>)}
               {items.map((m) => (
                 <li key={m.code}>
                   <Link to={m.path}>
@@ -89,14 +97,7 @@ export function HomePage() {
           </section>
         );
       })}
-      {menu && ai.map((g) => (
-        <section key={g.name}>
-          <h2 className={styles.groupTitle}>{g.name}</h2>
-          <ul className={styles.cards}>
-            {g.pages.map((p) => <li key={p.path}><Link to={p.path}>{p.label}</Link></li>)}
-          </ul>
-        </section>
-      ))}
+
     </>
   );
 }

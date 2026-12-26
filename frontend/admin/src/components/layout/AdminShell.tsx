@@ -1,5 +1,4 @@
-import { canOps } from "../../lib/opsCenter";
-import { AI_MENU } from "../../lib/aiAdmin";
+import { aiNavigation, type AiPage } from "../../config/aiMenu";
 import { ADMIN_SESSION_SIGNAL, notifyAdminSessionChanged } from "../../lib/adminTabs";
 import { LoginPage } from "../../pages/LoginPage";
 import { ME_KEY, fetchMe, type Me } from "../../lib/session";
@@ -136,22 +135,7 @@ export function AdminShell() {
     </li>
   );
 
-  // AI 쪽: 메뉴 하나(SYS_AI)에 화면이 셋이고, 설계 문서는 도우미 목록에 있을 때만 보여 MENUS에 넣지 않는다
-  type AiPage = { path: string; label: string; also?: string };
-  // AI Control Center (센터-3 A): 흩어져 있던 AI 화면을 맨 위 한 묶음으로. 볼 수 있는 것만 보인다
-  const ai = can(me, AI_MENU);
-  const centerPages: AiPage[] = [
-    ...(ai ? [{ path: "/ai", label: "통합 대시보드" }] : []),
-    ...(agents.some((a) => a.agentCd === AGENT.MEETING) ? [{ path: "/ai/meeting", label: "HACDS 운영 회의실" }] : []),
-    ...(canOps(me) ? [{ path: "/ops-center/ai", label: "AI 실행 관제", also: "/ops-center/ai/" }] : []),
-    ...(ai ? [{ path: "/ai/services", label: "AI 서비스" }, { path: "/ai/usage", label: "모델·비용" }, { path: "/ai/test-runs", label: "품질 검증", also: "/ai/test-runs/" }, { path: "/ai/runs", label: "실행 이력" }] : []),
-  ];
-  const aiPages: AiPage[] = [
-    ...(agents.length > 0 ? [{ path: "/ai/agents", label: "AI 업무 도우미 안내" }] : []),
-    ...(agents.some((a) => a.agentCd === AGENT.DESIGN_DOC) ? [{ path: "/ai/docs", label: "설계 문서 도우미" }] : []),
-    ...(canOps(me) ? [{ path: "/ops-center/system", label: "관제센터", also: "/ops-center/" }] : []),
-    ...(review.data?.screens.SUMMARY && review.data.screens.SUMMARY !== "OFF" ? [{ path: "/design-review", label: "설계·아키텍처 검토", also: "/design-review" }] : []),
-  ];
+  const { centerPages, operationPages: aiPages } = aiNavigation(me, agents, !!review.data?.screens.SUMMARY && review.data.screens.SUMMARY !== "OFF");
 
   const aiLink = (p: AiPage) => {
     const at = location.pathname, on = at === p.path || (at === "/ai/contests" || at.startsWith("/ai/contests/") ? p.path === "/ai/test-runs" : !!p.also && at.startsWith(p.also) && !(p.label === "관제센터" && (at === "/ops-center/ai" || at.startsWith("/ops-center/ai/"))));
@@ -163,7 +147,7 @@ export function AdminShell() {
     ...g,
     dashboards: (DASHBOARDS[g.name] ?? []).filter((d) => d.anyOf.some((m) => can(me, m))),
     items: g.items.filter((m) => can(me, m.code)),
-  })).filter((g) => g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns));
+  })).filter((g) => g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns) || (g.name === "운영" && aiPages.length > 0));
 
   const head = (name: string) => (
     <h2>
