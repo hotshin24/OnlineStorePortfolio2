@@ -769,7 +769,7 @@ const KIDS4 = () => FOUR.map(([cd, nm]) => ({ ...part(cd, nm, "SUCCEEDED", done(
 for (const [name, end, wants] of [
   ["마지막 AI 호출만 실패", { ...ok({ ...REPORT, meeting: { ...EMPTY, compared: true } }, { children: KIDS4(), missingParts: ["급한 차례 정하기 (정해 둔 차례로 보임)"] }), status: "PARTIALLY_SUCCEEDED" }, ["일부를 마치지 못함", "AI가 결과의 순서를 정하지 못해"]],
   ["다른 부분이 빠짐", { ...ok({ ...REPORT, meeting: { ...EMPTY, compared: true } }, { children: KIDS4(), missingParts: ["종합 보고"] }), status: "PARTIALLY_SUCCEEDED" }, ["일부를 마치지 못함", "확인하지 못한 부분"]],
-  ["사용 한도", { status: "FAILED", failure: { code: "SPEND_LIMIT", message: "지금은 AI 도우미를 쓸 수 없습니다." }, children: [] }, ["정해 둔 AI 사용 한도에 닿아 회의를 멈췄습니다."]],
+  ["사용 한도", { status: "FAILED", failure: { code: "SPEND_LIMIT", message: "이 시험의 한도에 닿아 멈췄습니다." }, children: [] }, ["이 시험의 한도에 닿아 멈췄습니다. 다시 보내도 같습니다."]],
   ["연결 끊김", { status: "FAILED", failure: { code: "MODEL_ERROR", message: "답을 만들지 못했습니다." }, children: [] }, ["AI와의 연결이 끊기거나 오류가 나서"]],
 ] as [string, Parameters<typeof fakeAi>[2][number], string[]][])
   test(`회의실: 멈춘 까닭을 사실대로 말한다: ${name}`, async ({ page }) => {
