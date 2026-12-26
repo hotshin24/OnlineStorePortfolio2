@@ -1,3 +1,4 @@
+import { prepareAcceptFixtures } from "./acceptFixtures";
 import { request } from "@playwright/test";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -26,6 +27,7 @@ export default async function globalSetup() {
   }
   await prepareImportRates(a);
   await a.close();
+  await prepareAcceptFixtures();
 }
 
 function assertPreparedAdmin(loginId: string, me: { loginId: string; superAdmin: boolean; permissions: string[] }) {
