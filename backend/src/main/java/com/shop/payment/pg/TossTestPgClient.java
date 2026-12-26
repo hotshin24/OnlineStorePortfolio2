@@ -29,7 +29,7 @@ public final class TossTestPgClient implements PgClient {
     private final JsonMapper json = JsonMapper.builder().build();
 
     public TossTestPgClient(String secret, String environment, URI base, Duration timeout) {
-        if (secret == null || !secret.startsWith("test_gsk_") || secret.length() <= 9 || secret.toLowerCase(Locale.ROOT).contains("live")
+        if (secret == null || !(secret.startsWith("test_gsk_") && secret.length() > 9 || secret.startsWith("test_sk_") && secret.length() > 8) || secret.toLowerCase(Locale.ROOT).contains("live")
                 || "production".equalsIgnoreCase(environment == null ? "" : environment.trim())) throw new IllegalArgumentException("토스 테스트 설정을 확인하세요");
         if (!URI.create("https://api.tosspayments.com").equals(base)
                 && !("http".equals(base.getScheme()) && Set.of("localhost", "127.0.0.1", "[::1]").contains(base.getHost())))
@@ -118,7 +118,7 @@ public final class TossTestPgClient implements PgClient {
                 if (!inquiry && Set.of("ALREADY_PROCESSED_PAYMENT", "ALREADY_COMPLETED_PAYMENT", "ALREADY_CANCELED_PAYMENT", "ALREADY_REFUND_PAYMENT").contains(code)) throw new AlreadyProcessed();
                 if (inquiry && "NOT_FOUND_PAYMENT".equals(code)) throw new PgNotFoundException("토스 조회 대상 없음");
                 if (inquiry || r.statusCode() == 408 || r.statusCode() == 429 || "ALREADY_PROCESSING_REQUEST".equals(code) || "ALREADY_REFUNDING_PAYMENT".equals(code)) throw unknown();
-                throw new PgDeclinedException(code, "토스 요청 거절");
+                throw new PgDeclinedException(code.matches("[A-Z][A-Z0-9_]{0,79}") ? code : "PG_REQUEST_REJECTED", "토스 요청 거절");
             }
             lastSuccessAt = java.time.Instant.now();
             return n;
