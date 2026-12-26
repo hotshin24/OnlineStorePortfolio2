@@ -24,7 +24,7 @@ if ((process.env.AI_L2 ?? "").includes("PERM")) {
   test.beforeAll(() => startAgents("PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "OPERATIONS_MEETING"));
   test.afterEach(restore);
 
-  for (const [who, name] of [["wh.ich", "물류 (이천 창고, 가격 권한 없음)"], ["plan.lee", "MD (다른 브랜드 담당)"]])
+  for (const [who, name] of [["wh.ich", "물류 (이천 창고, 가격 권한 없음)"], ["md.choi", "MD (다른 브랜드 담당)"], ["md.kim", "MD (이 브랜드 담당, 창고 없음)"]])
     test(`권한 회의실: ${name}`, async ({ browser, admin }) => {
       await stats(admin);
       const { styleNo, requestNo } = await material(true);
@@ -54,7 +54,7 @@ if ((process.env.AI_L2 ?? "").includes("PERM")) {
         await page.waitForTimeout(2500);
         await page.screenshot({ path: test.info().outputPath(`PERM_${who}.png`), fullPage: true });
         const shown = await page.getByRole("main").innerText();
-        for (const [where, x] of [["서버의 답", all], ["화면", shown]]) expect(x, `${where}에 볼 수 없는 요청 번호`).not.toContain(requestNo);
+        if (who !== "md.kim") for (const [where, x] of [["서버의 답", all], ["화면", shown]]) expect(x, `${where}에 볼 수 없는 요청 번호`).not.toContain(requestNo);
         if (!can("PRD_PRICE_CHANGE")) {
           expect(run.children?.find((c) => c.agentCd === "PRICE_REVIEW")?.status ?? "NOT_PERMITTED").toBe("NOT_PERMITTED");
           await expect(page.getByRole("link", { name: /가격 결재에서 결정하기|가격 요청 상세/ })).toHaveCount(0);
@@ -67,7 +67,7 @@ if ((process.env.AI_L2 ?? "").includes("PERM")) {
           answers.push(t ? `${t.status} ${t.answer?.text ?? ""}`.replaceAll(no, "(번호)") : `${r.status()} ${(await r.text()).replaceAll(no, "(번호)").replace(/"(instance|traceId|timestamp)":"[^"]*",?/g, "")}`);
         }
         say(`볼 수 없는 번호: ${answers[0].replace(/\s+/g, " ")}`);
-        expect(answers[0], "없는 번호와 같은 안내").toBe(answers[1]);
+        if (who !== "md.kim") expect(answers[0], "없는 번호와 같은 안내").toBe(answers[1]);
       }
       // 남의 실행은 번호를 알아도 읽지 못한다
       const root = await request.newContext({ storageState: ADMIN_STATE }), r = await post(root, { agentCd: "OPERATIONS_MEETING", question: Q });
