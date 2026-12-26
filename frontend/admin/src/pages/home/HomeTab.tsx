@@ -158,11 +158,11 @@ function FlowPanel({ me }: { me: Me }) {
             {tab.id === "sales" ? <HistoryTrend title={tab.chartLabel} rows={tab.rows.slice(-14)} today={today} dateKey={tab.dateKey} fields={tab.lines} format={tab.chartFmt} tick={tab.tick} separate /> : <LineChart height={300} title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
               labels={tab.rows.slice(-14).map((r) => String(r[tab.dateKey]).slice(5))}
               series={tab.lines.map(([k, name]) => ({ name, values: tab.rows!.slice(-14).map((r) => typeof r[k] === "number" ? r[k] as number : null) }))} />}
-            {flow.data && flow.data.length > 0 && <BarChart showValues title="최근 집계일 처리량 · 독립 단위" format={num} bars={[
-              { label: "결제 주문(건)", value: n0(flow.data.at(-1)?.paidOrderCnt) },
-              { label: "출고(건)", value: n0(flow.data.at(-1)?.shippedCnt) },
-              { label: "배송 상품(개)", value: n0(flow.data.at(-1)?.deliveredItemCnt) },
-              { label: "확정 상품(개)", value: n0(flow.data.at(-1)?.confirmedItemCnt) },
+            {flow.data && flow.data.length > 0 && <BarChart showValues wrapLabels title="최근 집계일 처리량 · 독립 단위" format={num} bars={[
+              { label: "결제 주문\n(건)", value: n0(flow.data.at(-1)?.paidOrderCnt) },
+              { label: "출고\n(건)", value: n0(flow.data.at(-1)?.shippedCnt) },
+              { label: "배송 상품\n(개)", value: n0(flow.data.at(-1)?.deliveredItemCnt) },
+              { label: "확정 상품\n(개)", value: n0(flow.data.at(-1)?.confirmedItemCnt) },
             ]} />}
             </div>
             <p className={page.muted}>오늘은 진행 중입니다. 처리량은 주문·출고·상품의 개별 집계로 단계 전환율이 아닙니다. {flow.data?.at(-1)?.flowDt as string}</p>

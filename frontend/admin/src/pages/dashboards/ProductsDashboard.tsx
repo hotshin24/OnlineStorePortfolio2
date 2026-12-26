@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchProductsResult } from "../../lib/stats";
 import { Treemap } from "../../components/ui/Treemap";
-import { won } from "../../lib/format";
+import { shortWon, won } from "../../lib/format";
 import { RatioGauge } from "../../components/ui/RatioGauge";
 import { StackBars } from "../../components/ui/StackBars";
 import { Link } from "react-router";
@@ -42,7 +42,7 @@ export function ProductsDashboard() {
         return (
           <>
             <Section id="prd-status" title="상품 현황" note="담당 브랜드 범위" link={<Link to="/products/styles">상품 목록 ›</Link>}>
-              <KpiGrid showTable={false} colored label="상품 현황" items={[
+              <div className={d.productStatus}><KpiGrid showTable={false} colored label="상품 현황" items={[
                 { key: "all", label: "전체 등록", value: n(st.ALL), unit: "개", to: "/products/styles" },
                 { key: "on", label: "판매 중", value: n(st.ON_SALE), unit: "개", to: go("saleStatus=ON_SALE") },
                 { key: "ready", label: "판매 예정", value: n(st.READY), unit: "개", to: go("saleStatus=READY") },
@@ -50,7 +50,7 @@ export function ProductsDashboard() {
                 { key: "disc", label: "단종", value: n(st.DISCONTINUED), unit: "개", to: go("saleStatus=DISCONTINUED") },
                 { key: "sold", label: "품절 SKU", value: n(st.SOLD_OUT_SKU), unit: "개", sub: `판매 중 SKU ${num(n(st.ON_SALE_SKU))}개 중 · 두 창고 합계 0`,
                   help: "판매 중 상품의 SKU 중 두 창고 일반 주문 가능 수량 합계가 0", to: can(me, "INV_STOCK") ? "/stocks?soldOut=true&saleStatus=ON_SALE" : undefined },
-              ]} />
+              ]} /></div>
             </Section>
             <div className={d.insights}>
               <CategoryMap today={data.baseAt.slice(0,10)} baseAt={data.baseAt} allowed={can(me, "SYS_STAT_PRODUCT")} />
@@ -112,7 +112,7 @@ function CategoryMap({ today, baseAt, allowed }: { today: string; baseAt: string
   const list = q.data?.rows ?? [], hidden = list.filter(r => typeof r.netAmt !== "number" || r.netAmt <= 0).length;
   return <Section id="prd-category" title="상품 분류별 판매 트리맵" note={`${from}~${today} · 순판매 금액 · 등록 상품 수가 아님`}>
     {!allowed ? <p>상품 판매 통계 조회 권한이 필요합니다.</p> : q.isPending ? <p>분류별 판매 자료를 불러오는 중입니다.</p> : q.isError ? <p role="alert">분류별 판매 자료를 읽지 못했습니다. <button type="button" onClick={() => q.refetch()}>다시 시도</button></p> : <>
-      <Treemap showTable={false} label="관리 분류별 순판매 금액" format={won} items={list.filter(r=>typeof r.netAmt === "number" && r.netAmt>0).map(r=>({key:String(r.keyId),label:String(r.keyNm),value:r.netAmt as number}))} />
+      <Treemap showTable={false} label="관리 분류별 순판매 금액" format={(value) => `${shortWon(value)}원`} items={list.filter(r=>typeof r.netAmt === "number" && r.netAmt>0).map(r=>({key:String(r.keyId),label:String(r.keyNm),value:r.netAmt as number}))} />
       <p className={d.cellSub}>상품 통계 조회 범위의 판매 금액입니다. 위 담당 브랜드의 등록 상품 수와 기준이 다릅니다. 할인 전 금액에서 취소·반품을 뺀 기존 상품 판매 집계입니다. 오늘은 진행 중이며 원장 대조 전입니다. 0 이하 또는 미집계 {hidden}개는 표에만 표시합니다.{list.length >= 500 && " 최대 500개 분류입니다."}</p>
       {!!q.data?.coverage?.missingDates.length && <p>일 집계가 없는 날짜 {q.data.coverage.missingDates.length}일이 있습니다.</p>}
       <details><summary>표로 보기</summary><div className={table.wrap}><table className={table.table}><thead><tr><th>분류</th><th>순판매 금액</th></tr></thead><tbody>{list.map(r=><tr key={String(r.keyId)}><td>{String(r.keyNm)}</td><td>{typeof r.netAmt === "number" ? won(r.netAmt) : "미집계"}</td></tr>)}</tbody></table></div></details>

@@ -7,17 +7,18 @@ import { useChartWidth } from "./useChartWidth";
 // 값이 음수일 수 있음(취소가 결제보다 많은 날의 순매출). 0 기준선 위아래로 그린다.
 export type Bar = { label: string; value: number; note?: string };
 
-export function BarChart({ bars, title, format, showValues = false }: { bars: Bar[]; title: string; format: (n: number) => string; showValues?: boolean }) {
+export function BarChart({ bars, title, format, showValues = false, wrapLabels = false }: { bars: Bar[]; title: string; format: (n: number) => string; showValues?: boolean; wrapLabels?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width } = useChartWidth();
   if (bars.length === 0) return <EmptyChart title={title} />;
-  const W = showValues ? Math.max(width, bars.length * 48 + 80) : width, H = 180, PAD = 24;
+  const W = showValues ? Math.max(width, bars.length * (wrapLabels ? 88 : 48) + 80) : width, H = wrapLabels ? 200 : 180, PAD = 24;
   const left = showValues ? 64 : PAD;
   const min = Math.min(0, ...bars.map((b) => b.value));
   const rawMax = Math.max(0, ...bars.map((b) => b.value));
   const max = showValues ? Math.max(4, Math.ceil(rawMax / 4) * 4) : rawMax || (min < 0 ? 0 : 1);   // 모두 0이면 기준선을 아래에
   const span = max - min || 1;
-  const y = (v: number) => PAD + ((max - v) / span) * (H - PAD * 2);
+  const bottom = wrapLabels ? 44 : PAD;
+  const y = (v: number) => PAD + ((max - v) / span) * (H - PAD - bottom);
   const step = (W - left - PAD) / bars.length;
   const bw = Math.max(2, Math.min(48, step * 0.7));
   const shown = hover === null ? null : bars[hover];
@@ -28,7 +29,7 @@ export function BarChart({ bars, title, format, showValues = false }: { bars: Ba
         {title}
         <span className={styles.value} aria-live="polite">{shown ? `${shown.label} · ${format(shown.value)}${shown.note ? ` · ${shown.note}` : ""}` : "막대에 마우스를 올리면 값이 보입니다"}</span>
       </figcaption>
-      {showValues && <p className={styles.value}>세로 눈금과 막대 위는 주문 건수입니다. 좌우로 밀어 모든 날짜를 확인하세요.</p>}
+      {showValues && <p className={styles.value}>세로 눈금과 막대 위에 값을 표시합니다. 좌우로 밀어 모든 항목을 확인하세요.</p>}
       <div ref={ref} className={showValues ? styles.scroll : undefined} tabIndex={showValues ? 0 : undefined} role={showValues ? "group" : undefined} aria-label={showValues ? `${title} 전체 날짜` : undefined}>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className={showValues ? `${styles.svg} ${styles.withValues}` : styles.svg} role="img" aria-label={title}>
         {showValues && [0, 1, 2, 3, 4].map((i) => {
@@ -48,7 +49,7 @@ export function BarChart({ bars, title, format, showValues = false }: { bars: Ba
                 <title>{`${b.label} ${format(b.value)}`}</title>
               </rect>
               {showValues && <text x={left + i * step + step / 2} y={b.value < 0 ? y(b.value) + 14 : top - 6} className={styles.tick}>{format(b.value)}</text>}
-              {(showValues || i % every === 0) && <text x={left + i * step + step / 2} y={H - 4} className={styles.tick}>{b.label}</text>}
+              {(showValues || i % every === 0) && <text x={left + i * step + step / 2} y={H - (wrapLabels ? 24 : 4)} className={styles.tick}>{wrapLabels ? b.label.split("\n").map((line, j) => <tspan key={j} x={left + i * step + step / 2} dy={j === 0 ? 0 : 15}>{line}</tspan>) : b.label}</text>}
             </g>
           );
         })}
