@@ -79,7 +79,9 @@ STUCK="문이 아직 닫히지 않았습니다. 실제 AI로 나갈 수 있으�
 back() {
   quiet || bye "회의가 아직 돌고 있어 끄지 않았습니다. 끝난 뒤에 다시 하세요"
   close_door || { echo "$STUCK" >&2; return 1; }
-  stop_port 8199; [ -f "$L/seat.pids" ] && stop_port 5197; rm -f "$L/seat.pids"; [ -f "$HTML.fake" ] && page off; serve FAKE && agents FAKE; local ok=$?; rm -f "$L/seat.starting"; return $ok
+  local ok=0; stop_port 8199 || ok=1; [ -f "$L/seat.pids" ] && stop_port 5197; rm -f "$L/seat.pids"; [ -f "$HTML.fake" ] && page off
+  [ $ok = 0 ] && serve FAKE && agents FAKE || { ok=1; echo "문은 닫혔습니다. 돈은 더 나가지 않습니다. 다만 서버가 테스트 모델로 돌아오지 않았으니, 화면을 쓰지 말고 13번에 알려 주세요" >&2; }
+  rm -f "$L/seat.starting"; return $ok
 }
 # 켜는 도중에 Ctrl-C, 창 닫기, 오류로 끝나면: 문부터 닫고 가짜 모델로 되돌린다. 이 프로그램이 강제로 꺼져도(kill -9) guard가 같은 일을 한다
 undo() {
@@ -141,7 +143,7 @@ case "${1:-}" in
     door_shut && { back; bye "문이 도중에 꺼져 켜지 않았습니다. 13번에 알려 주세요"; }
     rm -f "$L/seat.starting"   # 여기까지 와야 켜진 것이다. 이 뒤에는 창을 닫아도 그대로 켜져 있다
     echo "$KIND 켜짐. Chrome에서 http://127.0.0.1:5199/ai/meeting 을 새로고침하세요. 이제 물어도 됩니다. 끝나면: bash $DIR/real-seat.sh off" ;;
-  fake) back && echo "문이 닫힌 것을 확인했습니다. 지금은 테스트 모델입니다. 화면을 새로고침하세요" ;;
+  fake) back || exit 1; echo "문이 닫힌 것을 확인했습니다. 지금은 테스트 모델입니다. 화면을 새로고침하세요" ;;
   off)
     docker ps -a --format '{{.Names}}' | grep -qx "$SEAT_DB" || bye "실제 모델 자리가 없습니다. 아무것도 끄지 않았습니다"
     [ ! -f "$L/seat.pids" ] || quiet || bye "회의가 아직 돌고 있어 끄지 않았습니다. 끝난 뒤에 다시 하세요"
