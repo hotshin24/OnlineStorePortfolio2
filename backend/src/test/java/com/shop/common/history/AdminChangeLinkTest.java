@@ -30,7 +30,7 @@ class AdminChangeLinkTest {
 
     AdminChangeLinkTest() {
         when(changes.insert(any())).thenAnswer(i -> { inserted.add(i.<DataChangeLog.Row>getArgument(0).adminActionLogId); return 1; });
-        when(actions.insertActionLog(any())).thenAnswer(i -> { i.<ActionLogRow>getArgument(0).adminActionLogId = 209L; return 1; });
+        doAnswer(i -> { i.<ActionLogRow>getArgument(0).adminActionLogId = 209L; return 1; }).when(actions).insertActionLog(any());
         TransactionSynchronizationManager.initSynchronization();
     }
 
@@ -78,7 +78,7 @@ class AdminChangeLinkTest {
             record("PRD_STYLE", 1, "STYLE_NM");
             record("PRD_STYLE", 2, "STYLE_NM");
             action("PRD_STYLE", 1);
-            when(actions.insertActionLog(any())).thenAnswer(i -> { i.<ActionLogRow>getArgument(0).adminActionLogId = 210L; return 1; });
+            doAnswer(i -> { i.<ActionLogRow>getArgument(0).adminActionLogId = 210L; return 1; }).when(actions).insertActionLog(any());
             action("PRD_STYLE", 2);
             commit();
         }
@@ -116,7 +116,7 @@ class AdminChangeLinkTest {
         try (var ignored = ActorContext.open(Actor.admin(1))) {
             record("PRD_STYLE", 1153, "STYLE_NM");
             action("PRD_STYLE", 1153);
-            when(actions.insertActionLog(any())).thenAnswer(i -> { i.<ActionLogRow>getArgument(0).adminActionLogId = 210L; return 1; });
+            doAnswer(i -> { i.<ActionLogRow>getArgument(0).adminActionLogId = 210L; return 1; }).when(actions).insertActionLog(any());
             action("PRD_STYLE", 1154);
             commit();
         }
