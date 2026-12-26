@@ -41,6 +41,6 @@ test("상품 찾기 서버 오류는 성공 답이나 상품 0건으로 표시�
   const {openStudio}=await import("../lib/ui");
   await openStudio(page);
   await page.getByRole("button",{name:/A warm wool coat/}).click();
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "AI Studio" }).getByRole("alert")).toBeVisible();
   await expect(page.getByRole("article",{name:"AI answer"})).toHaveCount(0);
 });

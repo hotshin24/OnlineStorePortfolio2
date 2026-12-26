@@ -17,7 +17,9 @@ test("도우미가 없거나 백엔드가 없으면 단추가 없다", async ({ 
   await expect(page.getByRole("button", { name: "로그아웃" })).toBeVisible();
   await expect(page.getByRole("button", { name: "AI 도우미" })).toHaveCount(0);
   await page.goto(`${ADMIN}/ai/docs`);
-  await expect(page.getByText("이 도우미를 쓸 권한이 없거나")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("이 서버에는 AI 도우미 목록이 연결되어 있지 않습니다.");
+  await expect(page.getByRole("textbox", { name: "질문" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "다시 읽기" })).toBeVisible();
 });
 
 test("진행 단계는 서버 값 그대로, 답은 표·안전한 링크·출처로 보이고 조회를 멈춘다", async ({ page }) => {

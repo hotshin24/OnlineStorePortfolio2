@@ -18,7 +18,7 @@ for(const changed of [false,true]) test(`다른 탭 로그인 알림 뒤 ${chang
   await other.evaluate(()=>localStorage.setItem("adminSessionChanged",crypto.randomUUID()));
   if(changed){
     await expect(page.getByRole("textbox",{name:"질문"})).toHaveCount(0);
-    await expect(page.getByText("관리자2",{exact:false})).toBeVisible();
+    await expect(page.getByRole("banner").getByText("관리자2",{exact:false})).toBeVisible();
   }else await expect(input).toHaveValue("앞 탭 미전송 메모");
   const signal=await other.evaluate(()=>localStorage.getItem("adminSessionChanged"));
   expect(signal).toMatch(/^[0-9a-f-]{36}$/);

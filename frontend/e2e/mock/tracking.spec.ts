@@ -174,3 +174,11 @@ test("화면 사진", async ({ page }, info) => {
   await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({ path: `${dir}/9_tracking_${info.project.name}.jpg`, type: "jpeg", quality: 75, fullPage: true });
 });
+
+test("검수판 송장번호는 실제 택배 조회 링크를 만들지 않는다", async ({ page }) => {
+  test.skip(!process.env.MOCK_PREVIEW_NOTE?.trim(), "MOCK_PREVIEW_NOTE=on 검수 빌드에서 확인");
+  await open(page, [way(1, "IN_TRANSIT", { trackingUrl: "https://carrier.example/track/680000000001" })]);
+  await expect(page.getByText("Demo tracking number", { exact: false })).toBeVisible();
+  await expect(page.locator('a[href^="https://carrier.example/"]')).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Track order", exact: true })).toHaveCount(0);
+});

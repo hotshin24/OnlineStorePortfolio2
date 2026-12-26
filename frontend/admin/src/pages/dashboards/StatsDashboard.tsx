@@ -105,7 +105,7 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
 
       <div className={s.wide}>
         <Panel title="순매출이 되기까지" sub={`${dayNm(p.from)} ~ ${dayNm(p.to)}`} q={sales}>{t && <Steps t={t} />}</Panel>
-        <Panel title="판매 채널" sub="순매출" q={sales}>{all && <Channels all={all} p={p} before={before} />}</Panel>
+        <Panel title="판매 채널" sub="순매출" q={sales}>{all && <Channels all={all} p={p} before={before} prevGone={prevGone} />}</Panel>
       </div>
 
       {product && <div className={s.wide}>
@@ -209,7 +209,7 @@ function Categories({ p, now, prev, before, productAmt }: { p: Period; now: Row[
   );
 }
 
-function Channels({ all, p, before }: { all: Row[]; p: Period; before: string }) {
+function Channels({ all, p, before, prevGone }: { all: Row[]; p: Period; before: string; prevGone: number }) {
   const list = SALES_CHANNEL.map(([cd, name]) => {
     const mine = all.filter((r) => r.salesChannelCd === cd), of = (from: string) => n0(total(daysOf(mine, from, p.days, ["netSalesAmt"]), ["netSalesAmt"]).netSalesAmt);
     return { cd, name, now: of(p.from), prev: of(p.prevFrom) };
@@ -224,7 +224,7 @@ function Channels({ all, p, before }: { all: Row[]; p: Period; before: string })
           <li key={r.cd}>
             <Link to={`/stats/sales?channel=${r.cd}&from=${p.from}&to=${p.to}`}>{r.name}</Link><b>{won(r.now)}</b>
             {share && <span className={s.bar} aria-hidden="true"><i style={{ width: `${(r.now / sum) * 100}%` }} /></span>}
-            <small>{share && `${((r.now / sum) * 100).toFixed(1)}% · `}{rt === null ? "비교할 매출 없음" : `${before}보다 ${rt >= 0 ? "▲" : "▼"} ${Math.abs(rt).toFixed(1)}%`}</small>
+            <small>{share && `${((r.now / sum) * 100).toFixed(1)}% · `}{prevGone > 0 ? `${before}의 집계가 ${prevGone}일 없어 견주지 않음` : rt === null ? "비교할 매출 없음" : `${before}보다 ${rt >= 0 ? "▲" : "▼"} ${Math.abs(rt).toFixed(1)}%`}</small>
           </li>
         );
       })}

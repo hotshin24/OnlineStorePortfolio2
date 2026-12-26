@@ -56,7 +56,7 @@ export default defineConfig({
       url: admin,
       timeout: 300_000,
       reuseExistingServer: !process.env.CI,
-      env: { BACKEND_URL: backend },
+      env: { BACKEND_URL: backend, VITE_DESIGN_REVIEW: process.env.VITE_DESIGN_REVIEW ?? "off" },
     },
   ],
 });

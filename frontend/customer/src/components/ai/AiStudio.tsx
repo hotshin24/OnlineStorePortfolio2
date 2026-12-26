@@ -58,12 +58,12 @@ function Live() {
           We can&apos;t load AI services right now. Please try again later.
         </p>
       )}
-      <Cards state={state} onStart={start} />
+      <Cards state={state} onStart={start} signedOut={status === "signedOut"} />
     </>
   );
 }
 
-function Cards({ state, onStart }: { state: (id: AiServiceId) => State; onStart?: (id: AiServiceId) => void }) {
+function Cards({ state, onStart, signedOut = false }: { signedOut?: boolean; state: (id: AiServiceId) => State; onStart?: (id: AiServiceId) => void }) {
   return (
     <>
       <ul className={styles.cards}>
@@ -73,7 +73,7 @@ function Cards({ state, onStart }: { state: (id: AiServiceId) => State; onStart?
       </ul>
       {Object.values(aiServiceModes).includes("demo") && <p className={styles.demo}>Demo: Test model answers. No external AI is called.</p>}
       <p className={styles.notes}>
-        Sign in to use AI services. Comparing measurements works without signing in. AI can make mistakes, so check the product page before you buy. Questions
+        {signedOut && "Sign in to use AI services. "}Comparing measurements works without signing in. AI can make mistakes, so check the product page before you buy. Questions
         and answers are deleted after 30 days. Photos are not stored.
       </p>
     </>

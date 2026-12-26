@@ -1,5 +1,6 @@
 "use client";
 
+import { PREVIEW_ENABLED } from "@/config/preview";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -244,7 +245,9 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
                 : waybills.map((w) => (
                     <p key={w.trackingNo} className={styles.waybill}>
                       Tracking number{" "}
-                      {w.trackingUrl ? (
+                      {PREVIEW_ENABLED ? (
+                        <>Demo tracking number · {w.trackingNo}</>
+                      ) : w.trackingUrl ? (
                         <a href={w.trackingUrl} target="_blank" rel="noopener noreferrer">
                           {w.trackingNo}
                         </a>
@@ -328,7 +331,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
             Pay now
           </button>
         )}
-        {waybills.length === 1 && waybills[0].trackingUrl && (
+        {!PREVIEW_ENABLED && waybills.length === 1 && waybills[0].trackingUrl && (
           <a href={waybills[0].trackingUrl} target="_blank" rel="noopener noreferrer" className={styles.btnDarkFull}>
             Track order
           </a>
