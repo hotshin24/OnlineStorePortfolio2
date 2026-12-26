@@ -181,7 +181,7 @@ export function AddressDialog({ order, onClose }: { order: Row; onClose: () => v
     && (a.deliveryPlaceCd !== "OTHER" || a.deliveryRequest.trim() !== "");
   return (
     <Dialog title="배송지 변경" open onClose={onClose} wide actions={<Actions busy={m.isPending} ok={ok} okText="변경" onCancel={onClose} />}>
-      <form id="order-dialog-form" className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+      <form id="order-dialog-form" className={styles.dialogForm} onSubmit={(e) => { e.preventDefault(); if (ok) m.mutate(); }}>
         <p className={form.small}>창고 작업 지시 전 주문만 바꿀 수 있습니다. 배송지 전체를 다시 입력하고, 바꾸기 전 값은 처리 기록에 암호화해 남깁니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <div className={styles.pair}>
@@ -222,9 +222,10 @@ export function AddressDialog({ order, onClose }: { order: Row; onClose: () => v
           </label>
         )}
         <label className={form.field}>
-          <span>배송 요청</span>
-          <input className={form.control} maxLength={300} value={a.deliveryRequest} onChange={(e) => set("deliveryRequest", e.target.value)} />
+          <span>{a.deliveryPlaceCd === "OTHER" ? "배송 요청 (기타면 필수)" : "배송 요청"}</span>
+          <input required={a.deliveryPlaceCd === "OTHER"} aria-describedby={a.deliveryPlaceCd === "OTHER" && !a.deliveryRequest.trim() ? "delivery-request-required" : undefined} className={form.control} maxLength={300} value={a.deliveryRequest} onChange={(e) => set("deliveryRequest", e.target.value)} />
         </label>
+        {a.deliveryPlaceCd === "OTHER" && !a.deliveryRequest.trim() && <p id="delivery-request-required" className={form.alert} role="alert">배송 장소가 기타이면 배송 요청을 입력해 주세요.</p>}
         <RequesterFields requester={requester} channel={channel} onRequester={setRequester} onChannel={setChannel} />
         <SelectField label="본인 확인" value={identity} onChange={setIdentity} list={[["ORDER_INFO_MATCH", "주문 정보 대조"], ["NONE", "없음 (관리자 판단)"]]} />
         <Memo value={memo} onChange={setMemo} />
