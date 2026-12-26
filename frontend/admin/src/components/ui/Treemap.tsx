@@ -46,11 +46,13 @@ export function Treemap({ label, items, format, height = 320 }: { label: string;
           <div key={g.name} style={{ position: "absolute", left: g.x, top: g.y, width: g.w, height: g.h }}>
             {head > 0 && <strong className={styles.groupName}>{g.name}</strong>}
             {layout(g.list, { x: 0, y: head, w: g.w, h: g.h - head }).map((i) => {
-              const words = `${g.name ? `${g.name} ` : ""}${i.label} ${format(i.value)}${i.note ? `, ${i.note}` : ""}`;
+              const words = `${g.name ? `${g.name} ` : ""}${i.label} ${format(i.value)}${i.note ? ` ${i.note}` : ""}`;
               const at = { left: i.x + 1, top: i.y + 1, width: Math.max(1, i.w - 2), height: Math.max(1, i.h - 2) };
-              const body = i.w > 54 && i.h > 28 ? <><b>{i.label}</b>{i.h > 50 && i.w > 64 && <span>{format(i.value)}</span>}{i.h > 72 && i.w > 96 && i.note && <span>{i.note}</span>}</> : null;
+              // 칸에 들어가지 않는 글은 눈에만 숨긴다: 보이는 글과 읽어 주는 글의 차례가 같다
+              const hide = (show: boolean) => (show ? undefined : styles.srOnly);
+              const body = <>{g.name && <span className={styles.srOnly}>{g.name}</span>}<b className={hide(i.w > 44 && i.h > 26)}>{i.label}</b><span className={hide(i.w > 60 && i.h > 48)}>{format(i.value)}</span>{i.note && <span className={hide(i.w > 66 && i.h > 66)}>{i.note}</span>}</>;
               const cls = `${styles.leaf} ${i.soft ? styles.soft : ""}`;
-              return i.to ? <Link key={i.key} to={i.to} className={cls} style={at} aria-label={words} title={words}>{body}</Link> : <div key={i.key} className={cls} style={at} role="img" aria-label={words} title={words}>{body}</div>;
+              return i.to ? <Link key={i.key} to={i.to} className={cls} style={at} title={words}>{body}</Link> : <div key={i.key} className={cls} style={at} title={words}>{body}</div>;
             })}
           </div>
         );

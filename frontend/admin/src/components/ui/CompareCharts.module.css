@@ -134,6 +134,23 @@
   white-space: nowrap;
 }
 
+@media (max-width: 767px) {
+  .steps li {
+    grid-template-columns: 1fr auto;
+    gap: 3px var(--sp10);
+  }
+
+  .steps b {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .steps .track {
+    grid-column: 1 / -1;
+    height: 12px;
+  }
+}
+
 .steps .sum span,
 .steps .sum b {
   font-weight: 700;
@@ -195,16 +212,13 @@
   border-radius: 3px;
 }
 
-.leaf b,
-.leaf span {
+.leaf b:not(.srOnly),
+.leaf span:not(.srOnly) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.leaf:empty {
-  padding: 0;
-}
 
 .soft {
   color: var(--c-text);
