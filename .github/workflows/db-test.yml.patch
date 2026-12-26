@@ -1,0 +1,77 @@
+--- a/.github/workflows/db-test.yml
++++ b/.github/workflows/db-test.yml
+@@ -1,7 +1,7 @@
+ # 백엔드 DB 시험을 브랜치마다 GitHub에서 돌린다 (2026-12-25, 1번 세션). 손으로 부를 때만 돈다.
+ # 맥북의 시험 자리(turn.sh)가 하나뿐이라 여러 세션의 시험이 밀리는 것을 푼다. 배포, 비밀 값, 유료 AI 호출은 없다.
+ # 부르기: gh workflow run db-test.yml -f ref=<브랜치> -f tests="PickupFlowTest MigrationTest" -f verify=next
+-#         tests=all 이면 시험 클래스를 8개로 나눠 모두 돌린다. tests=none 이면 verify만
++#         tests=all 이면 시험 클래스를 16개로 나눠 모두 돌린다. tests=none 이면 verify만
+ name: db-test
+ run-name: "${{ inputs.ref }} · ${{ inputs.tests }} · verify ${{ inputs.verify }}"
+ 
+@@ -32,7 +32,7 @@
+         run: |
+           case "$TESTS" in
+             none) echo 'shards=[]' ;;
+-            all) echo 'shards=[0,1,2,3,4,5,6,7]' ;;
++            all) echo 'shards=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]' ;;
+             *) echo 'shards=[0]' ;;
+           esac >> "$GITHUB_OUTPUT"
+ 
+@@ -52,30 +52,41 @@
+       - uses: actions/setup-java@v4
+         with: { distribution: temurin, java-version: "25" }
+       - uses: gradle/actions/setup-gradle@v4
+-      - name: DB 시험
++      - name: 시험 계획 저장
+         env:
+           TESTS: "${{ inputs.tests }}"
+           SHARD: "${{ matrix.shard }}"
++          SHARD_COUNT: "16"
+         run: |
+-          git rev-parse HEAD
+-          LIST=$(python3 backend/src/test/scripts/plan-db-tests.py)
+-          ARGS=(); for t in $LIST; do ARGS+=(--tests "$t"); done
+-          cd backend && bash ./gradlew --no-daemon test "${ARGS[@]}"
++          mkdir -p ci-diagnostics
++          git rev-parse HEAD > ci-diagnostics/commit.txt
++          python3 backend/src/test/scripts/plan-db-tests.py > ci-diagnostics/planned.txt
++          test -s ci-diagnostics/planned.txt
++      - name: DB 시험과 자원 기록
++        run: |
++          bash backend/src/test/scripts/ci-resources.sh > ci-diagnostics/resources.log 2>&1 &
++          MONITOR_PID=$!
++          trap 'kill "$MONITOR_PID" 2>/dev/null || true' EXIT
++          ARGS=(); while IFS= read -r t; do ARGS+=(--tests "$t"); done < ci-diagnostics/planned.txt
++          cd backend
++          set -o pipefail
++          bash ./gradlew --no-daemon test "${ARGS[@]}" 2>&1 | tee ../ci-diagnostics/gradle.log
+       - name: 결과 요약
+         if: always()
+         run: |
+-          python3 - <<'P' | tee -a "$GITHUB_STEP_SUMMARY"
+-          import glob, xml.etree.ElementTree as E
+-          n = f = s = 0
+-          for p in sorted(glob.glob('backend/build/test-results/test/*.xml')):
+-              r = E.parse(p).getroot(); n += int(r.get('tests')); s += int(r.get('skipped')); f += int(r.get('failures')) + int(r.get('errors'))
+-              for c in r.iter('testcase'):
+-                  if c.find('failure') is not None or c.find('error') is not None: print('실패:', c.get('classname'), c.get('name'))
+-          print(f'시험 {n}개, 실패 {f}, 건너뜀 {s}')
+-          P
++          if [ -s ci-diagnostics/planned.txt ]; then
++            python3 backend/src/test/scripts/summarize-db-tests.py ci-diagnostics/planned.txt backend/build/test-results/test | tee -a "$GITHUB_STEP_SUMMARY" ci-diagnostics/summary.txt
++          else
++            echo '계획 생성 전 종료: 예정·실행·미실행 수 미확인' | tee -a "$GITHUB_STEP_SUMMARY"
++          fi
+       - uses: actions/upload-artifact@v4
+         if: always()
+-        with: { name: "test-${{ matrix.shard }}", path: backend/build/test-results/test, retention-days: 7 }
++        with:
++          name: "test-${{ matrix.shard }}"
++          path: |
++            backend/build/test-results/test
++            ci-diagnostics
++          retention-days: 7
+ 
+   verify:
+     if: inputs.verify != 'none'
