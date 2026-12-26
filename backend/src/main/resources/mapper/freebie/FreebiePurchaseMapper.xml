@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.freebie.FreebiePurchaseMapper">
+    <select id="maxRound" resultType="int">SELECT COALESCE(MAX(INBOUND_ROUND_SN), 0) FROM INV_INBOUND_PLAN WHERE FREEBIE_STOCK_ID = #{stockId}</select>
+    <insert id="insertPlan" useGeneratedKeys="true" keyProperty="inboundPlanId">
+        INSERT INTO INV_INBOUND_PLAN (INBOUND_PLAN_TYPE_CD, FREEBIE_STOCK_ID, INBOUND_ROUND_SN, INBOUND_PLAN_STATUS_CD, PLANNED_DT, INITIAL_PLANNED_DT,
+        PLANNED_QTY, INITIAL_PLANNED_QTY, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('PRODUCTION', #{freebieStockId}, #{inboundRoundSn}, 'PLANNED', #{plannedDt}, #{plannedDt}, #{plannedQty}, #{plannedQty}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <sql id="plan">SELECT p.INBOUND_PLAN_ID, p.FREEBIE_STOCK_ID, p.INBOUND_ROUND_SN, p.PLANNED_DT, p.PLANNED_QTY, p.RECEIVED_QTY,
+        p.FIRST_RECEIVED_AT, p.LAST_RECEIVED_AT, p.CLOSED_AT, p.INBOUND_PLAN_STATUS_CD FROM INV_INBOUND_PLAN p</sql>
+    <select id="lockPlan" resultType="com.shop.freebie.FreebiePurchaseMapper$Plan"><include refid="plan"/> WHERE p.INBOUND_PLAN_ID = #{id} AND p.FREEBIE_STOCK_ID IS NOT NULL FOR UPDATE</select>
+    <select id="findPlans" resultType="com.shop.freebie.FreebiePurchaseMapper$Plan">
+        <include refid="plan"/> JOIN INV_FREEBIE_STOCK s ON s.FREEBIE_STOCK_ID = p.FREEBIE_STOCK_ID
+        <if test="warehouses != null">WHERE s.WAREHOUSE_ID IN <foreach collection="warehouses" item="w" open="(" close=")" separator=",">#{w}</foreach></if>
+        ORDER BY p.INBOUND_PLAN_ID DESC LIMIT 500
+    </select>
+    <update id="updatePlan">
+        UPDATE INV_INBOUND_PLAN SET INBOUND_PLAN_STATUS_CD = #{inboundPlanStatusCd}, RECEIVED_QTY = #{receivedQty}, FIRST_RECEIVED_AT = #{firstReceivedAt},
+        LAST_RECEIVED_AT = #{lastReceivedAt}, CLOSED_AT = #{closedAt},
+        INBOUND_PLAN_CLOSE_REASON_CD = CASE WHEN #{closedAt} IS NULL THEN NULL ELSE 'FULL_RECEIPT' END,
+        UNRECEIVED_CANCELED_QTY = CASE WHEN #{closedAt} IS NULL THEN NULL ELSE 0 END,
+        ROLLED_OVER_QTY = CASE WHEN #{closedAt} IS NULL THEN NULL ELSE 0 END,
+        TRANSFER_LOST_QTY = CASE WHEN #{closedAt} IS NULL THEN NULL ELSE 0 END, QTY_SETTLED_AT = #{closedAt},
+        ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+        WHERE INBOUND_PLAN_ID = #{inboundPlanId} AND RECEIVED_QTY &lt;= #{receivedQty} AND PLANNED_QTY &gt;= #{receivedQty}
+        AND INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED')
+    </update>
+    <insert id="insertReceiptLine">
+        INSERT INTO SCM_RECEIPT_LINE (RECEIPT_ID, RECEIPT_LINE_SN, RECEIPT_LINE_HANDLING_CD, FREEBIE_ITEM_ID, INBOUND_PLAN_ID, PLANNED_QTY, COUNTED_QTY,
+        RECEIVED_QTY, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{receiptId}, 1, 'RECEIVE', #{freebieItemId}, #{inboundPlanId}, #{plannedQty}, #{receivedQty}, #{receivedQty}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="warehouseOfPlan" resultType="long">SELECT s.WAREHOUSE_ID FROM INV_INBOUND_PLAN p JOIN INV_FREEBIE_STOCK s ON s.FREEBIE_STOCK_ID = p.FREEBIE_STOCK_ID WHERE p.INBOUND_PLAN_ID = #{id}</select>
+    <select id="usesShelf" resultType="boolean">SELECT EXISTS (SELECT 1 FROM INV_FREEBIE_STOCK s JOIN SCM_WAREHOUSE w USING (WAREHOUSE_ID) WHERE s.FREEBIE_STOCK_ID = #{stockId} AND w.LOCATION_STOCK_STARTED_AT IS NOT NULL)</select>
+</mapper>

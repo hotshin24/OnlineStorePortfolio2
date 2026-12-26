@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.freebie.FreebieMapper">
+    <select id="maxItemCd" resultType="string">
+        SELECT MAX(CD) FROM (SELECT FREEBIE_ITEM_CD CD FROM SCM_FREEBIE_ITEM UNION ALL
+        SELECT RETIRED_KEY_VAL CD FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'FREEBIE_ITEM_CD') codes
+    </select>
+    <sql id="item">SELECT FREEBIE_ITEM_ID, FREEBIE_ITEM_CD, FREEBIE_ITEM_NM, BARCODE_VAL, DISPLAY_NM, DISPLAY_DESC, IMAGE_URL,
+        KC_CERTIFICATION_TARGET_CD, KC_CERTIFICATION_NO, KC_TARGET_VERIFIED_BY_ADMIN_USER_ID, KC_TARGET_VERIFIED_AT,
+        FREEBIE_VALUE_AMT, USE_YN, ITEM_STOP_REASON_CD, ITEM_STOP_REASON_CN, USE_STATUS_CHANGED_AT, ROW_VER FROM SCM_FREEBIE_ITEM WHERE DELETED_AT IS NULL</sql>
+    <select id="findItems" resultType="com.shop.freebie.FreebieRows$Item"><include refid="item"/> ORDER BY FREEBIE_ITEM_ID DESC LIMIT 500</select>
+    <select id="findItem" resultType="com.shop.freebie.FreebieRows$Item"><include refid="item"/> AND FREEBIE_ITEM_ID = #{id}</select>
+    <select id="lockItem" resultType="com.shop.freebie.FreebieRows$Item"><include refid="item"/> AND FREEBIE_ITEM_ID = #{id} FOR UPDATE</select>
+    <select id="shareItem" resultType="com.shop.freebie.FreebieRows$Item"><include refid="item"/> AND FREEBIE_ITEM_ID = #{id} FOR SHARE</select>
+    <insert id="insertItem" useGeneratedKeys="true" keyProperty="freebieItemId">
+        INSERT INTO SCM_FREEBIE_ITEM (FREEBIE_ITEM_CD, FREEBIE_ITEM_NM, BARCODE_VAL, DISPLAY_NM, DISPLAY_DESC, IMAGE_URL,
+        KC_CERTIFICATION_TARGET_CD, KC_CERTIFICATION_NO, KC_TARGET_VERIFIED_BY_ADMIN_USER_ID, KC_TARGET_VERIFIED_AT,
+        FREEBIE_VALUE_AMT, USE_YN, ITEM_STOP_REASON_CD, USE_STATUS_CHANGED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{freebieItemCd}, #{freebieItemNm}, #{barcodeVal}, #{displayNm}, #{displayDesc}, #{imageUrl},
+        #{kcCertificationTargetCd}, #{kcCertificationNo}, #{kcTargetVerifiedByAdminUserId}, #{kcTargetVerifiedAt},
+        #{freebieValueAmt}, 'N', 'PREPARING', #{useStatusChangedAt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="updateItem">
+        UPDATE SCM_FREEBIE_ITEM SET USE_YN = #{useYn}, ITEM_STOP_REASON_CD = #{itemStopReasonCd}, ITEM_STOP_REASON_CN = #{itemStopReasonCn},
+        USE_STATUS_CHANGED_AT = #{useStatusChangedAt}, ROW_VER = ROW_VER + 1,
+        UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+        WHERE FREEBIE_ITEM_ID = #{freebieItemId} AND ROW_VER = #{rowVer}
+    </update>
+    <select id="activePolicies" resultType="long">
+        SELECT p.DISCOUNT_POLICY_ID FROM PRM_DISCOUNT_POLICY p JOIN PRM_DISCOUNT_POLICY_RULE r USING (DISCOUNT_POLICY_ID)
+        WHERE p.DISCOUNT_POLICY_TYPE_CD = 'FREEBIE' AND p.USE_YN = 'Y' AND p.DELETED_AT IS NULL
+        AND p.POLICY_START_AT &lt;= #{now} AND p.POLICY_END_AT &gt; #{now}
+        AND (r.FREEBIE_ITEM_ID = #{id} OR r.SUBSTITUTE_FREEBIE_ITEM_ID = #{id}) ORDER BY p.DISCOUNT_POLICY_ID
+    </select>
+</mapper>
