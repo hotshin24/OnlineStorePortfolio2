@@ -30,6 +30,14 @@ public class PaymentController {
         this.service = service;
     }
 
+    @org.springframework.beans.factory.annotation.Value("${shop.payment.pg.client:fake}")
+    private String pgClientType = "fake";
+
+    @GetMapping("/payments/pg-config")
+    public java.util.Map<String, String> pgConfig() {
+        return java.util.Map.of("pg", "toss-test".equals(pgClientType) ? "TOSS_TEST" : "FAKE");
+    }
+
     @PostMapping("/orders/{orderNo}/payments")
     public ResponseEntity<PaymentView> start(@AuthenticationPrincipal Jwt jwt, @PathVariable String orderNo,
                                              @RequestHeader(SalesChannel.HEADER) SalesChannel channel,

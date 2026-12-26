@@ -211,7 +211,7 @@ public class PaymentService {
             if (step == Step.CALL_PG) {
                 Outcome out;
                 try {
-                    out = new Outcome(own(pg(p0.pgCd).confirm(p0.pgCd, req.paymentKey(), p0.paymentNo, req.amount()), p0.paymentNo), null, null);
+                    out = new Outcome(own(pg(p0.pgCd, p0.paymentNo).confirm(p0.pgCd, req.paymentKey(), p0.paymentNo, req.amount()), p0.paymentNo), null, null);
                 } catch (PgDeclinedException e) {
                     out = new Outcome(null, e, null);
                 } catch (PgUnknownResultException e) {
@@ -241,7 +241,7 @@ public class PaymentService {
         PaymentProcessingRow pr = mapper.lockProcessing(p.paymentId);
 
         if ("READY".equals(p.paymentStatusCd)) {
-            if (!pg(p.pgCd).environmentCode().equals(pr.pgEnvironmentCd))
+            if (!pg(p.pgCd, p.paymentNo).environmentCode().equals(pr.pgEnvironmentCd))
                 throw new BusinessException(ErrorCode.PG_ROUTING_NOT_FOUND, "결제를 시작한 때와 결제사 연결이 다릅니다.");
             p.expectStatus = "READY";
             p.authenticatedAmt = req.amount();
@@ -676,7 +676,7 @@ public class PaymentService {
         com.shop.order.domain.PaymentCondition c = tx.execute(s -> orders.paymentCondition(p0.orderId));
         if (c == null || c.cardCompanyCd == null) return null;
         try {
-            return pg(p0.pgCd).cardIssuer(p0.pgCd, req.paymentKey(), p0.paymentNo);
+            return pg(p0.pgCd, p0.paymentNo).cardIssuer(p0.pgCd, req.paymentKey(), p0.paymentNo);
         } catch (RuntimeException e) {
             log.warn("승인 전 카드사 조회 실패, 승인 응답으로 확인: payment={}", p0.paymentNo, e);
             return null;
@@ -688,7 +688,7 @@ public class PaymentService {
         boolean open = "READY".equals(p0.paymentStatusCd) || ("AUTHENTICATED".equals(p0.paymentStatusCd) && p0.approvalRequestedAt == null);
         if (!open || !"CARD".equals(p0.paymentMethodCd)) return null;
         try {
-            String v = pg(p0.pgCd).cardIdentifier(p0.pgCd, req.paymentKey(), p0.paymentNo);
+            String v = pg(p0.pgCd, p0.paymentNo).cardIdentifier(p0.pgCd, req.paymentKey(), p0.paymentNo);
             return v == null || v.isBlank() ? null : cut(v, 100);
         } catch (RuntimeException e) {
             log.warn("승인 전 카드 식별 값 조회 실패, 카드별 제한 없이 진행: payment={}", p0.paymentNo, e);
@@ -701,7 +701,7 @@ public class PaymentService {
      * 다른 결제의 거래를 이 결제의 승인으로 쓰지 못하게 관리자 조회, 결과 불명 배치, 웹훅이 모두 이것으로 조회한다.
      */
     PgPayment inquirePg(String pgCd, String paymentKey, String paymentNo) {
-        return own(pg(pgCd).inquire(pgCd, paymentKey, paymentNo), paymentNo);
+        return own(pg(pgCd, paymentNo).inquire(pgCd, paymentKey, paymentNo), paymentNo);
     }
 
     /** 이 결제의 거래인지 확인한다. 빈 응답은 "거래 없음"이 아니라 답이 없는 것이다 */
@@ -715,8 +715,13 @@ public class PaymentService {
     }
 
     PgClient pg(String pgCd) {
-        return pgClients.stream().filter(c -> c.supports(pgCd)).findFirst()
-                .orElseThrow(() -> new IllegalStateException("PG 어댑터가 없습니다: " + pgCd));
+        return com.shop.payment.pg.PgSelection.select(pgClients, pgCd, null);
+    }
+
+    private PgClient pg(String pgCd, String paymentNo) {
+        String environment = mapper.findPgEnvironment(paymentNo);
+        if (environment == null && pgClients.size() > 1) throw new IllegalStateException("결제 환경 없음");
+        return com.shop.payment.pg.PgSelection.select(pgClients, pgCd, environment);
     }
 
     static PaymentRow pick(List<PaymentRow> ps, long paymentId) {
