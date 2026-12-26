@@ -62,10 +62,13 @@ public class DiscountPolicyService {
     private final TransactionTemplate tx;
     private final Clock clock;
     private final boolean paymentMethodOpen;
+    private final com.shop.freebie.FreebieMapper freebieItems;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public DiscountPolicyService(MemberLockSupport members, PromotionMapper mapper, PromotionPolicy limits, NamedLock names, DataChangeLog changes, ActionLogWriter actions,
                                  CouponRecorder recorder, DiscountBudgetService budget, TransactionTemplate tx, Clock clock,
-                                 @Value("${shop.order.payment-method-discount-enabled:false}") boolean paymentMethodOpen) {
+                                 @Value("${shop.order.payment-method-discount-enabled:false}") boolean paymentMethodOpen, com.shop.freebie.FreebieMapper freebieItems) {
+        this.freebieItems = freebieItems;
         this.members = members;
         this.mapper = mapper;
         this.limits = limits;
@@ -79,8 +82,13 @@ public class DiscountPolicyService {
         this.paymentMethodOpen = paymentMethodOpen;
     }
 
+    public DiscountPolicyService(MemberLockSupport members, PromotionMapper mapper, PromotionPolicy limits, NamedLock names, DataChangeLog changes, ActionLogWriter actions,
+                                 CouponRecorder recorder, DiscountBudgetService budget, TransactionTemplate tx, Clock clock, boolean paymentMethodOpen) {
+        this(members, mapper, limits, names, changes, actions, recorder, budget, tx, clock, paymentMethodOpen, null);
+    }
+
     /** 언제나 만들 수 있는 유형. 결제 수단 할인은 주문과 결제가 쓰는 스위치가 켜졌을 때만(PYC-254 A), 사은품과 적립은 그 표가 생긴 뒤에 연다 */
-    static final Set<String> OPEN_TYPES = Set.of("PRODUCT_COUPON", "CART_COUPON", "DELIVERY_FEE_COUPON", "INSTANT_DISCOUNT", "BUNDLE_DISCOUNT");
+    static final Set<String> OPEN_TYPES = Set.of("PRODUCT_COUPON", "CART_COUPON", "DELIVERY_FEE_COUPON", "INSTANT_DISCOUNT", "BUNDLE_DISCOUNT", "FREEBIE");
     static final String GROUP = "BUNDLE_GROUP", BUNDLE = "BUNDLE_DISCOUNT", PAYMENT_METHOD = "PAYMENT_METHOD_DISCOUNT";
     /** 1차에 결제할 수 있는 수단만. DB는 원클릭과 휴대폰도 받지만 그 결제가 아직 없어 지켜지지 않는 조건이 된다 (PYC-228 A) */
     private static final Set<String> CONDITION_METHODS = Set.of("CARD", "EASY_PAY");
@@ -107,7 +115,19 @@ public class DiscountPolicyService {
                               boolean gradeStackable, boolean employeeStackable, Integer newMemberJoinDayCnt, boolean firstPurchaseOnly, boolean employeeExcluded,
                               boolean rejoinRestrictionApplied, String usagePeriodMethodCd, LocalDateTime usageEndAt, Integer usageDayCnt, String issueMethodCd,
                               String publicCouponCd, Integer maxIssueQty, Integer perMemberLimitQty, String perMemberLimitPeriodCd, Long budgetAmt,
-                              List<TargetInput> targets, String requestReason, String conditionPaymentMethodCd, String conditionCardCompanyCd, String conditionEasyPayProviderCd) {
+                              List<TargetInput> targets, String requestReason, String conditionPaymentMethodCd, String conditionCardCompanyCd, String conditionEasyPayProviderCd,
+                              Long freebieItemId, Long substituteFreebieItemId, Integer freebieQty) {
+        public PolicyInput(String typeCd, String managementNm, String customerDisplayNm, String noticeDesc, String benefitMethodCd, Long discountAmt,
+                           BigDecimal discountRt, Long maxDiscountAmt, long minPurchaseAmt, LocalDateTime startAt, LocalDateTime endAt,
+                           boolean gradeStackable, boolean employeeStackable, Integer newMemberJoinDayCnt, boolean firstPurchaseOnly, boolean employeeExcluded,
+                           boolean rejoinRestrictionApplied, String usagePeriodMethodCd, LocalDateTime usageEndAt, Integer usageDayCnt, String issueMethodCd,
+                           String publicCouponCd, Integer maxIssueQty, Integer perMemberLimitQty, String perMemberLimitPeriodCd, Long budgetAmt,
+                           List<TargetInput> targets, String requestReason, String conditionPaymentMethodCd, String conditionCardCompanyCd, String conditionEasyPayProviderCd) {
+            this(typeCd, managementNm, customerDisplayNm, noticeDesc, benefitMethodCd, discountAmt, discountRt, maxDiscountAmt, minPurchaseAmt, startAt, endAt,
+                 gradeStackable, employeeStackable, newMemberJoinDayCnt, firstPurchaseOnly, employeeExcluded, rejoinRestrictionApplied, usagePeriodMethodCd,
+                 usageEndAt, usageDayCnt, issueMethodCd, publicCouponCd, maxIssueQty, perMemberLimitQty, perMemberLimitPeriodCd, budgetAmt, targets, requestReason,
+                 conditionPaymentMethodCd, conditionCardCompanyCd, conditionEasyPayProviderCd, null, null, null);
+        }
         public PolicyInput(String typeCd, String managementNm, String customerDisplayNm, String noticeDesc, String benefitMethodCd, Long discountAmt,
                            BigDecimal discountRt, Long maxDiscountAmt, long minPurchaseAmt, LocalDateTime startAt, LocalDateTime endAt,
                            boolean gradeStackable, boolean employeeStackable, Integer newMemberJoinDayCnt, boolean firstPurchaseOnly, boolean employeeExcluded,
@@ -472,7 +492,7 @@ public class DiscountPolicyService {
         BigDecimal rateLimit = limits.approvalDiscountRtLimit().orElseThrow(DiscountPolicyService::undecided);
         long costLimit = limits.approvalBudgetAmtLimit().orElseThrow(DiscountPolicyService::undecided);
         // 무료배송 1장의 최대 할인액(기본 배송비)은 주문 쪽 값이라 주문에 쓰는 기능과 함께 잇는다. 그전에는 계산할 수 없다고 보고 결재를 받는다
-        Benefit b = switch (p.benefitMethodCd) {
+        Benefit b = switch (String.valueOf(p.benefitMethodCd)) {
             case "FIXED_AMOUNT" -> new Benefit.Fixed(p.discountAmt);
             case "RATE" -> new Benefit.Rate(p.discountRt, p.maxDiscountAmt);
             default -> null;
@@ -523,7 +543,7 @@ public class DiscountPolicyService {
     private Policy fill(Policy p, PolicyInput in, LocalDateTime now) {
         boolean payment = PAYMENT_METHOD.equals(in.typeCd());
         if (payment && !paymentMethodOpen) throw invalid("결제 수단 할인은 아직 열지 않았습니다.");
-        if (!payment && (in.typeCd() == null || !OPEN_TYPES.contains(in.typeCd()))) throw invalid("지금은 쿠폰, 즉시 할인, 함께 구매 할인만 만들 수 있습니다.");
+        if (!payment && (in.typeCd() == null || !OPEN_TYPES.contains(in.typeCd()))) throw invalid("지원하는 할인 정책 유형을 고르세요.");
         String method = blankToNull(in.conditionPaymentMethodCd()), card = blankToNull(in.conditionCardCompanyCd()), easy = blankToNull(in.conditionEasyPayProviderCd());
         if (!payment && (method != null || card != null || easy != null)) throw invalid("결제 수단 조건은 결제 수단 할인에만 적습니다.");
         if (payment && !CONDITION_METHODS.contains(String.valueOf(method))) throw invalid("결제 수단은 카드와 간편결제 중에서 고르세요.");
@@ -551,6 +571,7 @@ public class DiscountPolicyService {
             case "FIXED_AMOUNT" -> !noAmt && p.discountAmt >= 1 && noRt && noMax;
             case "RATE" -> !noRt && noAmt && p.discountRt.stripTrailingZeros().scale() <= 1 && p.discountRt.compareTo(new BigDecimal("0.1")) >= 0
                     && p.discountRt.compareTo(BigDecimal.valueOf(100)) <= 0 && (noMax || p.maxDiscountAmt >= 1);
+            case "null" -> "FREEBIE".equals(in.typeCd()) && noAmt && noRt && noMax;
             case "FREE_SHIPPING" -> "DELIVERY_FEE_COUPON".equals(in.typeCd()) && noAmt && noRt && noMax;
             default -> false;
         };
@@ -585,8 +606,23 @@ public class DiscountPolicyService {
         if (in.budgetAmt() != null && in.budgetAmt() < 1) throw invalid("예산은 1원 이상입니다.");
         p.budgetAmt = in.budgetAmt();
         p.budgetExhaustionBaseAmt = in.budgetAmt() == null ? null : 1L;
+        p.freebieItemId = in.freebieItemId(); p.substituteFreebieItemId = in.substituteFreebieItemId(); p.freebieQty = in.freebieQty();
+        if ("FREEBIE".equals(in.typeCd())) {
+            if (p.benefitMethodCd != null || p.freebieItemId == null || p.freebieQty == null || p.freebieQty < 1
+                    || Objects.equals(p.freebieItemId, p.substituteFreebieItemId)) throw invalid("사은품과 증정 수량, 서로 다른 대체 사은품을 확인하세요.");
+            if (p.noticeDesc == null || !p.noticeDesc.contains("소진 시 종료")) throw invalid("사은품 유의 사항에 지급 조건과 소진 시 종료 안내를 적으세요.");
+            var item = activeFreebie(p.freebieItemId);
+            if (p.substituteFreebieItemId != null) activeFreebie(p.substituteFreebieItemId);
+            p.budgetExhaustionBaseAmt = p.budgetAmt == null ? null : Math.max(1L, Math.multiplyExact(item.freebieValueAmt, p.freebieQty));
+        } else if (p.freebieItemId != null || p.substituteFreebieItemId != null || p.freebieQty != null) throw invalid("사은품 조건은 사은품 행사에만 적습니다.");
         checked(in.typeCd(), in.targets());
         return p;
+    }
+
+    private com.shop.freebie.FreebieRows.Item activeFreebie(long id) {
+        var item = freebieItems.shareItem(id);
+        if (item == null || !"Y".equals(item.useYn)) throw invalid("사용 중인 사은품을 고르세요.");
+        return item;
     }
 
     private static List<TargetInput> checked(String typeCd, List<TargetInput> targets) {
@@ -657,7 +693,7 @@ public class DiscountPolicyService {
         if (a == null) return true;
         Map<String, String> was = JSON.readValue(a.ruleJson, Map.class), now = rule(p);
         for (String k : List.of("benefitMethodCd", "usagePeriodMethodCd", "defaultIssueMethodCd", "publicCouponCd", "perMemberLimitPeriodCd",
-                "conditionPaymentMethodCd", "conditionCardCompanyCd", "conditionEasyPayProviderCd"))
+                "conditionPaymentMethodCd", "conditionCardCompanyCd", "conditionEasyPayProviderCd", "freebieItemId", "substituteFreebieItemId", "freebieQty"))
             if (!Objects.equals(was.get(k), now.get(k))) return true;
         for (String k : List.of("firstPurchaseOnlyYn", "rejoinRestrictionAppliedYn")) if ("Y".equals(was.get(k)) && "N".equals(now.get(k))) return true;
         for (String k : List.of("gradeDiscountStackableYn", "employeeDiscountStackableYn")) if ("N".equals(was.get(k)) && "Y".equals(now.get(k))) return true;
@@ -713,6 +749,9 @@ public class DiscountPolicyService {
     /** 혜택의 조건 (이름과 유의 사항을 뺀 나머지) */
     private static Map<String, String> terms(Policy p, List<TargetInput> targets) {
         Map<String, Object> m = new LinkedHashMap<>();
+        m.put("freebieItemId", p.freebieItemId);
+        m.put("substituteFreebieItemId", p.substituteFreebieItemId);
+        m.put("freebieQty", p.freebieQty);
         m.put("benefitMethodCd", p.benefitMethodCd);
         m.put("discountAmt", p.discountAmt);
         m.put("discountRt", p.discountRt == null ? null : p.discountRt.stripTrailingZeros().toPlainString());
