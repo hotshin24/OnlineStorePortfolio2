@@ -1545,7 +1545,7 @@ class PickupFlowTest {
     }
 
     @Test
-    @DisplayName("불량으로 신청한 1벌은 회수 중이고 1벌은 단순 변심으로 직접 부쳤다: 직접 부친 것에는 불량의 배송비 규칙을 쓰지 않아 면제했던 배송비를 뺀다. 불량 1벌은 빼지 않고, 처음 낸 배송비도 돌려주지 않는다 (STB-73)")
+    @DisplayName("불량으로 신청한 1벌은 회수 중이고 1벌은 단순 변심으로 직접 부쳤다: 직접 부친 변심 반품에서 면제 배송비를 먼저 빼고, 불량 도착 확정 때 그 금액을 돌려준다 (배송비-3 A, STB-73)")
     void sellerFaultStaysWithItsBox() {
         Made m = made(2, 1);
         long order = num("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", m.orderNo()), item = num("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", order);
@@ -1560,7 +1560,8 @@ class PickupFlowTest {
         count(m, no, 1);
         var defect = confirmReturn(item, 1);
         assertThat(defect.waivedDeliveryFeeDeductedAmt()).isZero();
-        assertThat(defect.deliveryFeeRefundedAmt()).isZero();
+        // docs/db/2-4차구현/01_승인묶음.md:1561~1563, 배송비-3 A: 불량 도착 확정 때 앞서 뺀 면제 배송비를 한 번 돌려준다.
+        assertThat(defect.deliveryFeeRefundedAmt()).isEqualTo(3000);
         assertThat(defect.orderItemStatusCd()).isEqualTo("RETURNED");
     }
 
