@@ -85,7 +85,7 @@ test("시즌: 운영 중·기획 중 시즌 고르기 → 시즌 목표 편집",
   }
 });
 
-// 근거: prd_content.py PC-216 A·PC-217 A·PC-218 A — 분류 기준과 검토 예정일을 저장하고 재조회한다。
+// 근거: prd_content.py PC-216 A·PC-217 A·PC-218 A — 분류 기준과 검토 예정일을 저장하고 재조회한다.
 test("관리 분류: 이름 찾기 → 고르기 → 검토 완료", async ({ page, browserName }) => {
   const name = ["재킷", "코트", "니트"][browserNo(browserName)];
   await page.goto("/products/masters/categories");
