@@ -4,8 +4,8 @@ import { Link } from "react-router";
 import { fetchDashboard, n, rows, sec, type Dashboard, type Row } from "../../lib/dashboards";
 import { date, num, shortDateTime } from "../../lib/format";
 import type { ShipCutoff } from "../../lib/shipments";
+import { CompareChart } from "../../components/ui/CompareChart";
 import { ColorKpi, type ColorKpiItem } from "../../components/ui/ColorKpi";
-import { LineChart } from "../../components/ui/LineChart";
 import { Loading } from "../../components/ui/Loading";
 import { Panel, PanelEmpty, PanelFailed, PanelNote } from "../../components/ui/Panel";
 import { RankTable } from "../../components/ui/RankTable";
@@ -40,12 +40,9 @@ function Body({ data }: { data: Dashboard }) {
   const ships = "SHIPMENT_READY" in todo;   // 출고 조회 권한이 있으면 늘 온다
   const sum = (k: string) => (stocks ?? []).reduce((a, r) => a + n(r[k]), 0);
   const count = (k: string) => (k in todo ? n(todo[k]) : undefined);
+  // 위의 카드와 단계에 이미 있는 것(작업 지시 전, 작업 중, 기한 지남과 임박)은 여기에 다시 적지 않는다
   const cells: TodoCell[] = ([
-    ["SHIPMENT_READY", "작업 지시 전 출고 요청", "/shipments?status=READY&openOnly=true"],
-    ["SHIPMENT_WAREHOUSE_WORKING", sections.stages ? "창고 작업 중 (출발 대기 포함)" : "창고 작업 중", "/shipments?status=WAREHOUSE_WORKING&openOnly=true"],
     ["CUTOFF_MISSED", `당일 출고 마감 넘김${cutoff ? ` (${cutoff.time})` : ""}`, "/shipments?cutoffMissed=true"],
-    ["OVERDUE", "출고 기한 지남", "/shipments?overdue=true"],
-    ["DUE_SOON", `출고 기한 임박${soon === undefined ? "" : ` (${n(soon)}시간)`}`, "/shipments?dueSoon=true"],
     ["DISPATCH_STALLED", `출발 대기 정체 (${n(hours?.dispatch)}시간)`, "/shipments?dispatchStalled=true"],
     ["MISSING_OPEN", "못 받은 수량 처리 대기", "/shipments?missingOpen=true"],
     ["CANCEL_STALLED", `취소 확인 지연 (${n(hours?.cancel)}시간)`, "/shipments?cancelStalled=true"],
@@ -88,7 +85,7 @@ function Body({ data }: { data: Dashboard }) {
         {stocks && <Shortage list={sections.shortage} total={sections.shortageCnt} low={sum("low")} />}
       </div>
       {sections.trend !== undefined && <Trend first={data} />}
-      <Panel title="처리할 일" sub="지금 남은 건. 누르면 그 목록으로 갑니다">
+      <Panel title="처리할 일" sub="위에 없는 것만. 누르면 그 목록으로 갑니다">
         <TodoGrid label="재고·물류 처리할 일" cells={cells} />
       </Panel>
       {stocks && (
@@ -98,7 +95,7 @@ function Body({ data }: { data: Dashboard }) {
               <thead>
                 <tr><th>창고</th><th className={table.num}>정상</th><th className={table.num}>판매 가능</th><th className={table.num}>예약</th>
                   <th className={table.num}>할당</th><th className={table.num}>불량</th><th className={table.num}>보류</th>
-                  <th className={table.num}>품절 SKU</th><th className={table.num}>판매 가능 0</th><th className={table.num}>품절 임박 (1~5)</th></tr>
+                  <th className={table.num}>품절</th><th className={table.num}>판매 가능 0</th><th className={table.num}>품절 임박 (1~5)</th></tr>
               </thead>
               <tbody>
                 {stocks.length === 0 && <tr><td colSpan={10} className={table.empty}>담당 창고가 없습니다.</td></tr>}
@@ -206,7 +203,7 @@ function Share({ share }: { share?: Row }) {
 }
 
 function Shortage({ list, total, low }: { list: unknown; total: unknown; low: number }) {
-  const items = rows(list);
+  const items = rows(list).slice(0, 8);
   return (
     <Panel title="곧 품절될 상품" sub={list === undefined ? undefined : `적은 순서로 ${num(items.length)}건${n(total) > items.length ? ` (모두 ${num(n(total))}건)` : ""}`} to="/stocks?saleStatus=ON_SALE&sort=ORDERABLE" link="적은 순서 목록">
       {list === undefined ? <PanelEmpty>{NONE}</PanelEmpty> : (
@@ -224,7 +221,7 @@ function Trend({ first }: { first: Dashboard }) {
   const picks = first.sections.trendDays !== undefined, base = n(first.sections.trendDays) || 14, [days, setDays] = useState(base);
   const other = useQuery({ queryKey: ["dashboard", "inventory", days], queryFn: () => fetchDashboard("inventory", days), enabled: days !== base, staleTime: 60_000, refetchOnWindowFocus: false });
   const list = rows((days === base ? first : other.data)?.sections.trend);
-  const day = (r: Row, last: boolean) => (last ? "오늘" : String(r.dt).slice(5));
+  const clock = (days === base ? first : other.data ?? first).baseAt.slice(11, 16);
   return (
     <Panel title={`최근 ${days}일 출고·배송 완료`} sub="오늘은 아직 다 세지 않은 수입니다">
       {picks && (
@@ -234,8 +231,16 @@ function Trend({ first }: { first: Dashboard }) {
       )}
       {days !== base && !other.data ? (other.error ? <PanelFailed retry={other.refetch} /> : <Loading />) : (
         <>
-          <LineChart title="창고 출발과 배송 완료" labels={list.map((r, i) => day(r, i === list.length - 1))} format={(v) => `${num(v)}건`}
-            series={[{ name: "창고 출발 (출고)", values: list.map((r) => n(r.shippedCnt)) }, { name: "배송 완료 (운송장)", values: list.map((r) => n(r.deliveredCnt)) }]} />
+          <div className={s.pair}>
+            {([["창고 출발", "shippedCnt", "출고"], ["배송 완료", "deliveredCnt", "운송장"]] as const).map(([name, k, unit]) => (
+              <div key={k}>
+                <h3>{name} <small>{unit} 수</small></h3>
+                <CompareChart title={`최근 ${days}일 ${name}`} name={name} format={(v) => `${num(v)}건`} tick={(v) => num(v)}
+                  points={list.slice(0, -1).map((r) => ({ label: String(r.dt).slice(5), name: String(r.dt), value: n(r[k]) }))}
+                  open={{ label: "오늘", value: n(list.at(-1)?.[k]), note: `${clock}까지, 진행 중` }} />
+              </div>
+            ))}
+          </div>
           <details className={s.gapTop}>
             <summary>날짜마다 보기</summary>
             <div className={`${table.wrap} ${s.links}`} tabIndex={0} role="group" aria-label="날짜마다의 출고와 배송 완료">

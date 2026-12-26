@@ -53,7 +53,12 @@ test("모든 자료가 있을 때: 숫자가 응답과 같고, 누르면 같은 
   const stages = page.getByRole("list", { name: "출고 단계마다 머문 건수" }).getByRole("listitem");
   await expect(stages).toHaveText([/작업 지시 전18건/, /창고 작업 중22건/, /출발 대기9건/]);
   await expect(page.getByRole("main")).not.toContainText(/퍼널|전환율/);
-  await expect(page.getByRole("list", { name: "재고·물류 처리할 일" })).toContainText("창고 작업 중 (출발 대기 포함)31");   // 22 + 9
+  const todo = page.getByRole("list", { name: "재고·물류 처리할 일" });
+  await expect(todo.getByRole("listitem")).toHaveCount(8);
+  await expect(todo).not.toContainText(/작업 지시 전|창고 작업 중|출고 기한/);   // 위에 이미 있는 것은 되풀이하지 않는다
+  await expect(panel(page, "곧 품절될 상품").getByRole("row")).toHaveCount(9);   // 머리글과 여덟 줄
+  await expect(panel(page, "최근 14일 출고·배송 완료").getByText("오늘 (진행 중)")).toHaveCount(2);
+  await expect(panel(page, "최근 대사 실행")).not.toContainText("INTERNAL_");
   await expect(panel(page, "무엇이 재고를 차지하나").getByRole("link", { name: "아우터" })).toHaveAttribute("href", "/stocks?category=OUTER");
   await expect(panel(page, "무엇이 재고를 차지하나")).toContainText("48.1%");
   await expect(page.getByText("팔 수 있는 재고가 없는 1개는 그림에 없습니다.")).toBeVisible();

@@ -4,7 +4,7 @@
 API    GET /api/admin/dashboards/inventory            처음 한 번, [새로 고침]으로만 다시
        GET /api/admin/dashboards/inventory?days=7|30  출고의 기간을 바꿀 때만
 새 공용 components/ui/StackBars(창고별 누적 막대) · StageBars(단계 막대)
-받아 쓰는 공용 ColorKpi · Panel(29번) · Treemap(22번) · LineChart · RankTable · TodoGrid · DashboardFrame
+받아 쓰는 공용 ColorKpi · Panel(29번) · Treemap, CompareChart(22번) · RankTable · TodoGrid · DashboardFrame
 색     판매 가능 series-1 · 예약 series-4 · 할당 series-3 · 불량 series-2 (이웃한 색의 구분을 검사 도구로 확인, 값은 글자로도 모두 적음)
 
 main > DashboardFrame
@@ -29,13 +29,13 @@ main > DashboardFrame
 │  │  ├ Treemap (누르면 그 분류·브랜드의 재고 목록)
 │  │  └ details "표로 보기" > RankTable 이름 a · 몫 % · 판매 가능
 │  └ section "곧 품절될 상품" + a 적은 순서 목록 ›
-│     ├ RankTable 상품 a[/stocks/:id] + 컬러 / 사이즈 · 창고 · 주문 가능 1~5개 · 막대(5개가 끝까지)     10줄
+│     ├ RankTable 상품 a[/stocks/:id] + 컬러 / 사이즈 · 창고 · 주문 가능 1~5개 · 막대(5개가 끝까지)     8줄
 │     └ p.note  주문 가능 = 판매 가능 − 안전 재고. 위의 품절 임박과 다를 수 있는 까닭
 ├ section "최근 n일 출고·배송 완료"
 │  ├ div[role=group] > button[aria-pressed] 7일 · 14일 · 30일      기간은 여기에만. 재고에는 지난 기록이 없음
-│  ├ LineChart 창고 출발 · 배송 완료, 마지막 칸은 "오늘"              ← → 키로 값 읽기
+│  ├ CompareChart×2 창고 출발 · 배송 완료. 오늘은 선으로 잇지 않는 빈 점 "진행 중"   ← → 키로 값 읽기
 │  └ details "날짜마다 보기" > table
-├ section "처리할 일" > TodoGrid 12칸 (누르면 같은 조건의 목록, 0은 흐리게). "창고 작업 중 (출발 대기 포함)" = 위 2번 + 3번
+├ section "처리할 일" > TodoGrid 8칸 (누르면 같은 조건의 목록, 0은 흐리게). 위의 카드와 단계에 있는 넷은 되풀이하지 않음
 ├ section "재고 현황" > table 창고마다 열 칸 + 합계
 └ section "최근 대사 실행" > table 5줄
 

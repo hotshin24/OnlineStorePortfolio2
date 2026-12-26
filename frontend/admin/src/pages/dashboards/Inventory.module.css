@@ -42,3 +42,26 @@
     grid-column: 1 / -1;
   }
 }
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+.pair h3 {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs15);
+}
+
+.pair small {
+  font-size: var(--fs12);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+@media (min-width: 1200px) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
