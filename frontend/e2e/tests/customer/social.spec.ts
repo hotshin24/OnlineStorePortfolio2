@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "../../lib/fixtures";
+import { H } from "../../lib/member";
 import { ready, verifyIdentity } from "../../lib/ui";
 
 // 고객 15 소셜 로그인 (회원 C-309, 구현 IM-925 A~IM-931 A): 제공자 동의 화면은 작은 브라우저 창(IM-931 A)이고,
@@ -59,8 +60,19 @@ test("소셜 가입: 헤더 팝업 → Kakao 작은 창 → 가입 팝업 → �
   await expect(methods.getByRole("listitem").filter({ hasText: "Kakao" }).getByText("Not connected")).toBeVisible();
 });
 
+// 근거: content.py 1-B·3-1 — 동일 소셜 계정 재로그인은 같은 회원 한 명을 가리킨다.
 test("소셜만 쓰는 회원: 로그아웃 뒤 같은 계정으로 다시 로그인, 탈퇴는 제공자로 다시 로그인한 뒤에만", async ({ page }) => {
   await socialSignup(page, "Naver");
+  const readMember = async () => {
+    const refreshed = await page.request.post("/api/members/token/refresh", { headers: H });
+    expect(refreshed.ok()).toBe(true);
+    const { accessToken } = await refreshed.json();
+    const me = await page.request.get("/api/members/me", { headers: { ...H, Authorization: `Bearer ${accessToken}` } });
+    expect(me.ok()).toBe(true);
+    return (await me.json()).memberNo as string;
+  };
+  const memberNo = await readMember();
+  expect(memberNo).toEqual(expect.any(String));
   await page.getByRole("button", { name: "Sign out" }).first().evaluate((b: HTMLElement) => b.click());
   await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
 
@@ -71,6 +83,7 @@ test("소셜만 쓰는 회원: 로그아웃 뒤 같은 계정으로 다시 로�
   await ready(page);
   await consent(page, page.getByRole("button", { name: "Continue with Naver" }), "Naver", "last");
   await expect(page).toHaveURL(/\/account$/);
+  expect(await readMember()).toBe(memberNo);
 
   await page.goto("/account/delete");
   await expect(page.getByLabel("Password")).toHaveCount(0);

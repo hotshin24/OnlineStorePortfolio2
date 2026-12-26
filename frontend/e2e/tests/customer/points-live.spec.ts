@@ -41,6 +41,13 @@ test("적립금: 구매 확정 적립 → 사용 예약 → 주문 취소 복원
   const q = await post<{ paymentAmt: number; appliedTermsVer: string; pointUsedAmt: number }>("/api/members/orders/quote", { orderEntryPath: "CART", items, pointUseAmt: useAmt });
   expect(q.pointUsedAmt).toBe(useAmt);
   const o = await post<{ orderNo: string }>("/api/members/orders", { orderEntryPath: "CART", items, pointUseAmt: useAmt, expectedPaymentAmt: q.paymentAmt, appliedTermsVer: q.appliedTermsVer, address: { ...ADDRESS, detailAddress: uniqueDetail() } });
+  // 근거: pay_content.py 적립금 원장(12-1 A, 12-5 C), C34-003 3항 — 출고 전 결제 완료 주문 취소로 사용분을 복원한다.
+  expect((await balance()).balanceAmt).toBe(earned.balanceAmt - useAmt);
+  const payment = await post<{ paymentNo: string; requestAmt: number }>(`/api/members/orders/${o.orderNo}/payments`, { paymentMethodCd: "CARD", easyPayProviderCd: null });
+  await post(`/api/members/payments/${payment.paymentNo}/confirm`, { paymentKey: `DEMO-${randomUUID()}`, amount: payment.requestAmt });
+  const paid = await get<{ items: { orderItemStatusCd: string }[] }>(`/api/members/orders/${o.orderNo}`);
+  expect(paid.items.length).toBeGreaterThan(0);
+  expect(paid.items.every(x => x.orderItemStatusCd === "SHIPMENT_REQUESTED")).toBe(true);
   expect((await balance()).balanceAmt).toBe(earned.balanceAmt - useAmt);
   await cancelOrder(page.request, member, o.orderNo);
   expect((await balance()).balanceAmt).toBe(earned.balanceAmt);

@@ -25,11 +25,24 @@ test("왼쪽 메뉴 그룹 맨 위 대시보드 8개가 열리고 첫 구역이 
 });
 
 test("주문 대시보드: 할 일 칸 → 그 조건 주문 목록, 새로 고침", async ({ page }) => {
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/dashboards/orders" && r.request().method() === "GET");
   await page.goto("/dashboards/orders");
   const todo = page.getByRole("list", { name: "오늘의 할 일" });
   await expect(todo).toBeVisible({ timeout: 30_000 });
+  const initial = await response;
+  expect(initial.ok()).toBe(true);
+  const refresh = page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/dashboards/orders" && r.request().method() === "GET");
   await page.getByRole("button", { name: "새로 고침" }).click();
   await expect(page.getByRole("button", { name: "새로 고침" })).toBeEnabled({ timeout: 30_000 });
+  const reread = await refresh;
+  expect(reread.ok()).toBe(true);
+  const { sections } = await reread.json() as { sections: { todo: Record<string, number> } };
+  // 근거: C34-003 4항 — 주문 대시보드의 건수는 같은 조회 응답의 상태별 건수와 일치한다.
+  for (const [key, label] of [["PAYMENT_PENDING", "결제 대기"], ["SHIPMENT_REQUESTED", "출고 준비"], ["SHIPPED", "배송 중"]]) {
+    if (!(key in sections.todo)) continue; // 권한에 따라 서버가 제공하지 않는 칸은 비교하지 않는다.
+    await expect(todo.getByRole("link", { name: new RegExp(label) }).locator("b")).toHaveText(sections.todo[key].toLocaleString("ko-KR"));
+  }
+  expect(sections.todo).toHaveProperty("PAYMENT_PENDING");
   await todo.getByRole("link", { name: /결제 대기/ }).click();
   await expect(page).toHaveURL(/\/orders\?status=PAYMENT_PENDING&from=\d{4}-\d{2}-\d{2}&to=\d{4}-\d{2}-\d{2}/);
 });

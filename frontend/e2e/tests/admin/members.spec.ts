@@ -45,10 +45,16 @@ test("수동 등급 지정 → 끝내기", async ({ page, shop }) => {
   await ok(page, "수동 등급 지정", "저장");
   const row = page.locator("main tbody tr").filter({ hasText: no });
   await expect(row).toBeVisible();
+  // 근거: content.py C-165·C-166·35-4 — 수동 등급 지정과 종료는 저장 후 재조회에도 반영된다.
+  await page.reload();
+  await expect(row).toBeVisible();
+  await expect(row).toContainText(kst(30));
   await row.getByRole("button", { name: "끝내기" }).click();
   const e = dialog(page, `${no} 수동 등급 끝내기`);
   await e.getByRole("textbox", { name: "사유 (필수, 140자)" }).fill("응대 끝 (화면 테스트)");
   await ok(page, `${no} 수동 등급 끝내기`, "끝내기");
+  await expect(row).toHaveCount(0);
+  await page.reload();
   await expect(row).toHaveCount(0);
 });
 

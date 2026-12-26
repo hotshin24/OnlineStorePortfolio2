@@ -140,7 +140,7 @@ test("캠페인: 등록 → 할인 묶기 → 빼기 → 확정 → 취소", asy
   await expect(page.getByText("취소했습니다.", { exact: true })).toBeVisible();
 });
 
-test("쿠폰팩: 등록한 사람은 구성을 확인하지 못하고 다른 관리자가 확인한 뒤에만 켜진다", async ({ page, browser, baseURL }) => {
+test("쿠폰팩: 등록한 사람은 구성을 확인하지 못하고 다른 관리자가 확인한 뒤에만 켜진다", async ({ page, browser, baseURL, admin }) => {
   test.setTimeout(240_000);
   const name = `팩 ${code()}`;
   const no = await register(page, `팩 쿠폰 ${code()}`, code(), at(3600_000));
@@ -154,6 +154,9 @@ test("쿠폰팩: 등록한 사람은 구성을 확인하지 못하고 다른 관
   const detail = page.getByRole("region", { name: "쿠폰팩 상세" });
   await expect(detail.getByRole("heading", { level: 2, name: new RegExp(name) })).toBeVisible();
   const url = new URL(page.url());
+  const packNo = url.searchParams.get("no");
+  expect(packNo).toBeTruthy();
+  const readPack = () => admin.call<{ pack: { useYn: string }; items: { discountPolicyNo: string; verifiedAt: string | null }[] }>("GET", `/api/admin/coupon-packs/${packNo}`);
   await detail.getByRole("button", { name: "구성 더하기" }).click();
   const i = dialog(page, "구성 더하기");
   const n = new Date(Date.now() + 9 * 3600_000), first = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
@@ -180,9 +183,18 @@ test("쿠폰팩: 등록한 사람은 구성을 확인하지 못하고 다른 관
   await detail.getByRole("button", { name: "사용 시작", exact: true }).click();
   await dialog(page, "사용 시작").getByRole("button", { name: "사용 시작", exact: true }).click();
   await expect(page.getByText("쓰기 시작했습니다.")).toBeVisible();
+  // 근거: prm_content.py PM-11 B(쿠폰팩 구성), C34-003 1항; 별도 관리자 확인 규칙은 근거 없음(31번 확인 요청) — 확인 후 사용 시작한 값은 재조회에도 남는다.
+  const started = await readPack();
+  expect(started.pack.useYn).toBe("Y");
+  expect(started.items).toHaveLength(1);
+  expect(started.items[0].discountPolicyNo).toBe(no);
+  expect(started.items[0].verifiedAt).not.toBeNull();
+  await page.reload();
+  await expect(detail.getByRole("button", { name: "사용 중지", exact: true })).toBeVisible();
   await shot(page, "쿠폰팩");
   await detail.getByRole("button", { name: "사용 중지", exact: true }).click();
   await choose(dialog(page, "사용 중지").getByRole("combobox"), "OPERATION_ENDED");
   await dialog(page, "사용 중지").getByRole("button", { name: "중지", exact: true }).click();
   await expect(page.getByText("사용을 중지했습니다.", { exact: false })).toBeVisible();
+  expect((await readPack()).pack.useYn).toBe("N");
 });

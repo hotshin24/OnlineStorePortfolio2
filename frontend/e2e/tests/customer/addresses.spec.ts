@@ -1,5 +1,7 @@
 import { test, expect } from "../../lib/fixtures";
-import { newMember } from "../../lib/member";
+import { buyableSku, newMember } from "../../lib/member";
+
+import { seedBag } from "../../lib/ui";
 
 // 고객 17 Address Book (회원 배송지 1차 C-311 A, 구현 IM-955 A). 우편번호 찾기는 가짜(lib/fixtures fakePostcode)
 
@@ -40,4 +42,16 @@ test("주소록: 추가(첫 주소는 기본) → 기본 바꾸기 → 수정 �
   await expect(page.getByText("Address deleted.")).toBeVisible();
   await expect(page.getByRole("radio", { name: "Home" })).toBeChecked();
   await expect(page.getByText("1 of 20 addresses")).toBeVisible();
+  // 근거: content.py C-311 A — 기본 배송지 변경·삭제는 다시 읽은 주소록과 주문서 선택에 반영된다.
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Home" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Office" })).toHaveCount(0);
+  const sku = await buyableSku(page.request);
+  await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
+  await page.goto("/checkout");
+  const saved = page.getByRole("combobox", { name: "Saved addresses" });
+  await expect(saved).toContainText("Home (Default)");
+  await expect(page.getByLabel("Apt, suite or floor*")).toHaveValue("801호");
+  await saved.click();
+  await expect(page.getByRole("option", { name: /^Office/ })).toHaveCount(0);
 });

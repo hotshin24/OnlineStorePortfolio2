@@ -17,11 +17,23 @@ test("메뉴에서 관제센터를 열고 탭 4개를 오간다. 구역이 보�
   await page.goto("/");
   await page.getByRole("navigation", { name: "관리자 메뉴" }).getByRole("link", { name: "관제센터", exact: true }).click();
   for (const [tab, path, section] of SCREENS) {
+    const integrity = tab === "무결성" ? page.waitForResponse(r => new URL(r.url()).pathname === "/api/admin/ops/integrity" && r.request().method() === "GET") : null;
     await page.getByRole("navigation", { name: "관제센터" }).getByRole("link", { name: tab, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole("heading", { level: 2, name: section })).toBeVisible();
     await expect(page.getByText(/(때|응답) \d{2}:\d{2}:\d{2}/).first()).toBeVisible();
     await expect(page.getByText("지금 읽을 수 없습니다")).toHaveCount(0);
+    if (integrity) {
+      const response = await integrity;
+      expect(response.ok()).toBe(true);
+      const result = await response.json() as { value: { domains: Record<string, number>[] } | null };
+      expect(result.value, "실제 무결성 집계 자료가 있어야 숫자를 검증한다").not.toBeNull();
+      const sum = (key: string) => result.value!.domains.reduce((n, d) => n + d[key], 0);
+      const built = sum("defectCnt") + sum("unverifiedCnt") + sum("knownExceptionCnt") + sum("normalCnt");
+      // 근거: C34-003 4항 — 무결성 관제는 API의 위반·미검증·정상 예외·정상 합계와 통과 건수를 그대로 보여 준다.
+      await expect(page.getByRole("note").filter({ hasText: "정해 둔 규칙" })).toContainText(`정해 둔 규칙 ${built.toLocaleString("ko-KR")}개 가운데 ${sum("normalCnt").toLocaleString("ko-KR")}개 통과`);
+      await expect(page.getByRole("note").filter({ hasText: "정해 둔 규칙" })).toContainText(`위반 ${sum("defectCnt").toLocaleString("ko-KR")}`);
+    }
   }
   await page.getByRole("navigation", { name: "관제센터" }).getByRole("link", { name: "장애 시험", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${TESTS}$`));

@@ -61,6 +61,10 @@ test("재입고 알림: 품절 사이즈로 신청 → 두 번 눌러도 한 건
   await page.getByRole("button", { name: /^Cancel alert/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel alert" }).click();
   await expect(page.getByText("You don't have any product alerts.")).toBeVisible();
+  // 근거: prd_content.py 재입고 알림(42 세부 B) — 회원이 취소한 신청은 다시 조회해도 남지 않는다.
+  await page.reload();
+  await expect(page.getByText("You don't have any product alerts.")).toBeVisible();
+  await expect(page.getByRole("article")).toHaveCount(0);
 });
 
 test("살 수 있는 사이즈에는 알림을 신청할 수 없고, 남의 신청은 지워지지 않는다", async ({ page, browser }) => {

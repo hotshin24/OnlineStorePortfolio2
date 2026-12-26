@@ -32,6 +32,12 @@ test("로케이션 등록 → 용도 변경 → 사용 중지 → 다시 사용"
   await choose(dialog(page, /사용 중지/).getByRole("combobox", { name: "중지 사유" }), { index: 1 });
   await ok(page, /사용 중지/, "사용 중지");
   await expect(loc).toContainText(/중지/);
+  // 근거: C34-003 1항, 재고 창고·로케이션 정책 — 중지와 재사용은 새 조회에도 반영된다.
+  await page.reload();
+  await expect(loc).toContainText(/중지/);
   await loc.getByRole("button", { name: "다시 사용" }).click();
   await ok(page, /다시 사용/, "다시 사용");
+  await page.reload();
+  await expect(loc.getByRole("button", { name: "사용 중지", exact: true })).toBeVisible();
+  await expect(loc.getByRole("button", { name: "다시 사용", exact: true })).toHaveCount(0);
 });
