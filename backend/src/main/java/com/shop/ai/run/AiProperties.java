@@ -19,14 +19,20 @@ import java.time.LocalDateTime;
  * @param hiddenChats     1:1로 부를 수 없게 숨긴 도우미의 코드 (관리자글-1 A). 발표 전 임시 안정화 정책이고, 비우면 모두 보인다. 운영 회의실은 숨긴 도우미도 부른다: 회의실의 글은 서버가 쓴다
  *                        발표 뒤의 개선 과제는 STB-165
  * @param limitNotice     금액이나 횟수의 한도에 닿아 받지 않거나 멈췄을 때 관리자에게 보일 말. 비우면 까닭을 말하지 않는다. 한도를 정해 두고 실제 모델을 시험하는 자리에서만 적는다
+ * @param photoOpen       고객의 사진 검색을 연다. false면 가짜 모델이어도 목록과 접수에서 빠진다. 실제 업체로 사진을 보내는 것은 photoExternalEnabled가 따로 막는다
  */
 @ConfigurationProperties("shop.ai")
 public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("local") String applicationVersion, String environmentNm, String testRecordsDir,
                            LocalDateTime spendLimitClearedAt, String customerOpen, @DefaultValue("false") boolean photoExternalEnabled,
-                           @DefaultValue("true") boolean finderServerText, @DefaultValue java.util.List<String> hiddenChats, String limitNotice) {
+                           @DefaultValue("true") boolean finderServerText, @DefaultValue java.util.List<String> hiddenChats, String limitNotice, @DefaultValue("true") boolean photoOpen) {
 
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public AiProperties {}
+
+    public AiProperties(AiModelSettings model, String applicationVersion, String environmentNm, String testRecordsDir, LocalDateTime spendLimitClearedAt, String customerOpen, boolean photoExternalEnabled,
+                        boolean finderServerText, java.util.List<String> hiddenChats, String limitNotice) {
+        this(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, finderServerText, hiddenChats, limitNotice, true);
+    }
 
     public AiProperties(AiModelSettings model, String applicationVersion, String environmentNm, String testRecordsDir, LocalDateTime spendLimitClearedAt, String customerOpen, boolean photoExternalEnabled) {
         this(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, true, java.util.List.of(), null);
