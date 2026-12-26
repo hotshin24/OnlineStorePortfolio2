@@ -4,7 +4,7 @@ import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num, shortDateTime } from "../../lib/format";
 import { KpiGrid, type Kpi } from "../../components/ui/KpiGrid";
 import { TodoGrid, type TodoCell } from "../../components/ui/TodoGrid";
-import { DailyTrend } from "./DailyTrend";
+import { HistoryTrend } from "./HistoryTrend";
 import table from "../../components/ui/Table.module.css";
 import { DashboardFrame, Section } from "./DashboardFrame";
 import d from "./Dashboards.module.css";
@@ -61,7 +61,7 @@ export function SecurityDashboard() {
             {t && <SecurityHours today={today} baseAt={data.baseAt} />}
               {trend && (
                 <Section id="sec-trend" title="최근 14일 로그인 실패·개인정보 조회">
-                  <DailyTrend title="보안 일별 추이" rows={trend} today={today} fields={[{ key: "loginFailureCnt", name: "로그인 실패" },{ key: "bulkViewCnt", name: "대량 조회" },{ key: "downloadUnmaskCnt", name: "다운로드·가림 해제" }]} format={(v) => `${num(v)}건`} tick={num} />
+                  <HistoryTrend title="로그인 실패·개인정보 조회" rows={trend} today={today} fields={[["loginFailureCnt", "로그인 실패"], ["bulkViewCnt", "대량 조회"], ["downloadUnmaskCnt", "다운로드·가림 해제"]]} format={v => `${num(v)}건`} />
                   <details><summary>표로 보기</summary><div className={`${table.wrap} ${d.gapTop}`}>
                     <table className={table.table}>
                       <thead><tr><th>날짜</th><th className={table.num}>로그인 실패</th><th className={table.num}>대량 조회</th><th className={table.num}>다운로드·가림 해제</th></tr></thead>

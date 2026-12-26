@@ -11,6 +11,7 @@ import { fetchJobs, fetchRuns } from "../../lib/batches";
 import { label, NOTIFICATION_CHANNEL, NOTIFICATION_FAILURE_REASON, NOTIFICATION_TYPE } from "../../config/codes";
 import { daysAgo, num, shortDateTime, shortWon, won } from "../../lib/format";
 import { BarChart } from "../../components/ui/BarChart";
+import { HistoryTrend } from "../dashboards/HistoryTrend";
 import { LineChart } from "../../components/ui/LineChart";
 import { SectionCard } from "../../components/ui/SectionCard";
 import { Loading } from "../../components/ui/Loading";
@@ -154,9 +155,9 @@ function FlowPanel({ me }: { me: Me }) {
         {tab.rows && (
           <div className={h.flow}>
             <div className={h.charts}>
-            <LineChart height={300} title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
+            {tab.id === "sales" ? <HistoryTrend title={tab.chartLabel} rows={tab.rows.slice(-14)} today={today} dateKey={tab.dateKey} fields={tab.lines} format={tab.chartFmt} tick={tab.tick} separate /> : <LineChart height={300} title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
               labels={tab.rows.slice(-14).map((r) => String(r[tab.dateKey]).slice(5))}
-              series={tab.lines.map(([k, name]) => ({ name, values: tab.rows!.slice(-14).map((r) => typeof r[k] === "number" ? r[k] as number : null) }))} />
+              series={tab.lines.map(([k, name]) => ({ name, values: tab.rows!.slice(-14).map((r) => typeof r[k] === "number" ? r[k] as number : null) }))} />}
             {flow.data && flow.data.length > 0 && <BarChart showValues title="최근 집계일 처리량 · 독립 단위" format={num} bars={[
               { label: "결제 주문(건)", value: n0(flow.data.at(-1)?.paidOrderCnt) },
               { label: "출고(건)", value: n0(flow.data.at(-1)?.shippedCnt) },
