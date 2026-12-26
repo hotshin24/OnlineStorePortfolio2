@@ -17,9 +17,11 @@ import form from "../../components/ui/Form.module.css";
 
 type Merge = { accountMergeHistId: number; sourceMemberNo: string; targetMemberNo: string; mergeStatusCd: string; mergeReasonCn: string; requestedByAdminUserId: number; requestedByAdminNm: string; requestedAt: string; mergedAt: string | null; evidenceFileDeletedAt: string | null; externalCleanupStatusCd: string };
 type Detail = { merge: Merge; preview: { counts: Record<string, number>; sanctions: { sanctionId: number; type: string; status: string; startAt: string; endAt: string | null }[]; blockedReason: string | null; fingerprint: string } | null; canOpenEvidence: boolean; canApprove: boolean };
+const sanctionTypes: Record<string, string> = { ORDER: "주문 제한", PAYMENT: "결제 제한", ACCOUNT_SUSPENSION: "전체 이용 제한" };
+const sanctionStates: Record<string, string> = { PENDING: "승인 대기", ACTIVE: "적용 중", REJECTED: "반려", RELEASED: "해제", ENDED: "종료" };
 const base = "/api/admin/account-merges";
 const statuses = [["REQUESTED", "신청"], ["COMPLETED", "완료"], ["FAILED", "실패"], ["CANCELED", "취소"]] as const;
-const stateName = (v: string) => statuses.find(([k]) => k === v)?.[1] ?? v;
+const stateName = (v: string) => statuses.find(([k]) => k === v)?.[1] ?? "확인 필요";
 const countNames: Record<string, string> = { orders: "주문", claims: "클레임", reviews: "상품평", inquiries: "문의", coupons: "사용 가능 쿠폰", depositAmt: "예치금", employeeDiscountAmt: "임직원 할인액", addresses: "배송지", wishes: "관심 상품", cartRows: "장바구니", pointRemaining: "남은 적립금", pointScheduled: "예정 적립금", pointConfirmedSum: "확정 적립금 합계" };
 const failure = (e: unknown) => isApiError(e) && e.status === 403 ? "이 작업의 권한이 없습니다." : isApiError(e) && e.status === 409 ? `내용이 바뀌었거나 처리 조건이 맞지 않습니다. 최신 상세를 확인하세요. ${e.detail ?? ""}` : errorText(e);
 
@@ -109,12 +111,13 @@ export function AccountMergePage() {
     </>} detail={!id ? <p>목록에서 신청을 고르세요.</p> : detail.isError ? <p role="alert">{failure(detail.error)}</p> : !d ? <p>불러오는 중…</p> : <>
       <h2>신청 #{id} · {stateName(d.merge.mergeStatusCd)}</h2>
       <dl className={table.dl}><dt>없어지는 계정 → 남는 계정</dt><dd>{d.merge.sourceMemberNo} → {d.merge.targetMemberNo}</dd><dt>신청자</dt><dd>{d.merge.requestedByAdminNm} ({d.merge.requestedAt})</dd><dt>신청 사유</dt><dd>{d.merge.mergeReasonCn}</dd><dt>합친 시각</dt><dd>{d.merge.mergedAt ?? "-"}</dd><dt>서류 삭제 시각</dt><dd>{d.merge.evidenceFileDeletedAt ?? "-"}</dd></dl>
-      {d.preview && <><h3>옮길 내용</h3><dl className={table.dl}>{Object.entries(d.preview.counts).map(([k, v]) => <div key={k}><dt>{countNames[k] ?? k}</dt><dd>{Number(v).toLocaleString("ko-KR")}</dd></div>)}</dl>
+      {d.preview && <><h3>옮길 내용</h3><dl className={table.dl}>{Object.entries(d.preview.counts).map(([k, v]) => <div key={k}><dt>{countNames[k] ?? "기타 이관 항목"}</dt><dd>{Number(v).toLocaleString("ko-KR")}</dd></div>)}</dl>
         {d.preview.blockedReason && <p role="alert">{d.preview.blockedReason}</p>}
-        <h3>계속 적용되는 제재</h3>{d.preview.sanctions.length ? <ul>{d.preview.sanctions.map(s => <li key={s.sanctionId}>#{s.sanctionId} · {s.type} · {s.status} · {s.startAt} ~ {s.endAt ?? "무기한"}</li>)}</ul> : <p>적용 중인 제재가 없습니다.</p>}
+        <h3>계속 적용되는 제재</h3>{d.preview.sanctions.length ? <ul>{d.preview.sanctions.map(s => <li key={s.sanctionId}>#{s.sanctionId} · {sanctionTypes[s.type] ?? "제재 종류 확인 필요"} · {sanctionStates[s.status] ?? "상태 확인 필요"} · {s.startAt} ~ {s.endAt ?? "무기한"}</li>)}</ul> : <p>적용 중인 제재가 없습니다.</p>}
       </>}
       {d.canOpenEvidence && <button className={styles.toolSmall} disabled={busy || !reasonReady(access)} onClick={evidence}>서류 내려받아 확인</button>}
       {d.canApprove && can(me, "MBR_REQUEST", "APPROVE") && <button className={styles.toolSmall} disabled={busy || hash?.id !== id || !!d.preview?.blockedReason} onClick={() => show("approve")}>합치기 승인</button>}
+      {d.canApprove && hash?.id !== id && <p>승인하려면 먼저 서류를 내려받아 확인하세요.</p>}
       {d.merge.mergeStatusCd === "REQUESTED" && can(me, "MBR_REQUEST", "WRITE") && (d.merge.requestedByAdminUserId === me?.adminUserId || can(me, "MBR_REQUEST", "APPROVE")) && <button className={styles.toolSmall} onClick={() => show("cancel")}>신청 취소·거절</button>}
       {d.merge.mergeStatusCd === "REQUESTED" && d.merge.requestedByAdminUserId === me?.adminUserId && <p>신청한 관리자는 승인할 수 없습니다.</p>}
     </>} />}
