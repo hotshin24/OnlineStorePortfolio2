@@ -65,14 +65,14 @@ export function StockClosingPage() {
       <Pagination page={page} size={size} total={rows.length} onPage={setPage} onSize={v => { setSize(v); setPage(1); }} />
     </>} detail={!ym ? <p>목록에서 연월을 고르세요.</p> : !selected ? <p>해당 연월의 마감 기록을 불러오지 못했습니다.</p> : <>
       <h2>{ym} · {name(selected.monthlyClosingStatusCd)}</h2>
-      <dl className={table.dl}><dt>가마감 시각</dt><dd>{val(selected.preClosedAt)}</dd><dt>마감 시각</dt><dd>{val(selected.closedAt)}</dd><dt>마감 원장 행 수 · 순수량</dt><dd>{val(selected.closedLedgerRowCnt)} · {val(selected.closedLedgerNetQty)}</dd><dt>미해결 예외 수</dt><dd>{val(selected.openExceptionCnt)}</dd><dt>마감 메모</dt><dd>{val(selected.closingNoteCn)}</dd><dt>수정 횟수 · 사유</dt><dd>{selected.closingRevisionCnt} · {val(selected.closingRevisionReasonCn)}</dd><dt>수정 요청자 · 승인자</dt><dd>{val(selected.closingRevisionRequestedByAdminUserId)} · {val(selected.closingRevisionApprovedByAdminUserId)}</dd><dt>스냅샷 재계산 시각</dt><dd>{val(selected.snapshotRecalculatedAt)}</dd><dt>결산 확정 시각</dt><dd>{val(selected.finalizedAt)}</dd></dl>
+      <dl className={table.dl}><dt>가마감 시각</dt><dd>{val(selected.preClosedAt)}</dd><dt>마감 시각</dt><dd>{val(selected.closedAt)}</dd><dt>마감 원장 행 수 · 순수량</dt><dd>{val(selected.closedLedgerRowCnt)} · {val(selected.closedLedgerNetQty)}</dd><dt>마감 시 미해결 예외 수</dt><dd>{val(selected.openExceptionCnt)}</dd><dt>마감 메모</dt><dd>{val(selected.closingNoteCn)}</dd><dt>수정 횟수 · 사유</dt><dd>{selected.closingRevisionCnt} · {val(selected.closingRevisionReasonCn)}</dd><dt>수정 요청자 · 승인자</dt><dd>{val(selected.closingRevisionRequestedByAdminUserId)} · {val(selected.closingRevisionApprovedByAdminUserId)}</dd><dt>스냅샷 재계산 시각</dt><dd>{val(selected.snapshotRecalculatedAt)}</dd><dt>결산 확정 시각</dt><dd>{val(selected.finalizedAt)}</dd></dl>
       {!allWarehouses && <p>전체 창고 담당 범위가 없어 조회만 할 수 있습니다.</p>}
       {write && selected.monthlyClosingStatusCd === "OPEN" && <button className={styles.toolSmall} onClick={() => show("pre-close")}>가마감</button>}
       {write && selected.monthlyClosingStatusCd === "PRE_CLOSED" && <button className={styles.toolSmall} onClick={() => show("pre-close/cancel")}>가마감 취소</button>}
       {write && ["OPEN", "PRE_CLOSED", "REVISION_ALLOWED"].includes(selected.monthlyClosingStatusCd) && <button className={styles.toolSmall} onClick={() => show("close")}>월 마감</button>}
       {approve && selected.monthlyClosingStatusCd === "CLOSED" && <button className={styles.toolSmall} onClick={() => show("revision")}>마감 수정 승인</button>}
       <h3>대사 결과</h3>{reconciliation.isPending && <p>대사 중…</p>}{reconciliation.isError && <p role="alert">{failure(reconciliation.error)}</p>}
-      {r && <><p>월초·월말 스냅샷 비교 {r.snapshotCompared}건 · 불일치 {r.mismatches.length}건 · 말일 음수 {r.negatives.length}건</p>
+      {r && <><p>월초·월말 스냅샷 비교 {r.snapshotCompared}건 · 조회된 불일치 {r.mismatches.length}건 · 말일 음수 {r.negatives.length}건</p>
         {r.negatives.length > 0 && <p role="alert">말일 수량이 음수인 재고: {r.negatives.join(", ")}</p>}
         <div className={table.wrap}><table className={table.table}><thead><tr><th>재고 번호</th><th>실재고</th><th>원장</th><th>월초</th><th>월말</th><th>월 증감</th></tr></thead><tbody>
           {!r.mismatches.length && <tr><td colSpan={6}>수량 불일치가 없습니다.</td></tr>}

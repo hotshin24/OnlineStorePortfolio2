@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MemberTabs } from "../members/MemberTabs";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { adminCall, isApiError } from "../../lib/api";
@@ -24,7 +25,9 @@ const failure = (e: unknown) => isApiError(e) && e.status === 403 ? "이 작업�
 
 export function AccountMergePage() {
   const [sp, setSp] = useSearchParams();
-  const id = Number(sp.get("id") ?? 0), page = Number(sp.get("page") ?? 1), status = sp.get("status") ?? "";
+  const rawId = Number(sp.get("id") ?? 0), rawPage = Number(sp.get("page") ?? 1);
+  const id = Number.isSafeInteger(rawId) && rawId > 0 ? rawId : 0;
+  const page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1, status = sp.get("status") ?? "";
   const { data: me } = useMe();
   const access = useAccessReason();
   const [open, setOpen] = useState<"new" | "cancel" | "approve" | null>(null);
@@ -32,6 +35,7 @@ export function AccountMergePage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [hash, setHash] = useState<{ id: number; value: string } | null>(null);
+  const [approval, setApproval] = useState<{ id: number; fingerprint: string; evidenceHash: string; source: string; target: string } | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [reason, setReason] = useState("");
   const [source, setSource] = useState("");
@@ -48,7 +52,7 @@ export function AccountMergePage() {
   const detail = useQuery({ queryKey: ["account-merge", id], queryFn: () => adminCall<Detail>(`${base}/${id}`), enabled: id > 0 && can(me, "MBR_REQUEST") });
   const d = detail.data;
   const set = (name: string, value: string) => setSp(p => { const n = new URLSearchParams(p); value ? n.set(name, value) : n.delete(name); if (name === "status") { n.delete("page"); n.delete("id"); } return n; });
-  const show = (kind: typeof open) => { setError(""); setReason(""); setConfirmed(false); setOpen(kind); if (kind === "new") { setKey(crypto.randomUUID()); setSource(""); setTarget(""); setVerified(""); setSourceVerified(""); setMethod(""); setReasonCd(""); setEvidenceType(""); setFile(null); setMasked(false); } };
+  const show = (kind: typeof open) => { setError(""); setReason(""); setConfirmed(false); setOpen(kind); setApproval(kind === "approve" && d?.preview && hash?.id === id ? { id, fingerprint: d.preview.fingerprint, evidenceHash: hash.value, source: d.merge.sourceMemberNo, target: d.merge.targetMemberNo } : null); if (kind === "new") { setKey(crypto.randomUUID()); setSource(""); setTarget(""); setVerified(""); setSourceVerified(""); setMethod(""); setReasonCd(""); setEvidenceType(""); setFile(null); setMasked(false); } };
   const refresh = async () => { await list.refetch(); if (id) await detail.refetch(); };
   const submit = async () => {
     if (!open || !confirmed) return;
@@ -61,8 +65,8 @@ export function AccountMergePage() {
         body.append("evidence", file);
         const saved = await adminCall<{ accountMergeHistId: number }>(base, { method: "POST", body, headers: { "Idempotency-Key": key } });
         set("id", String(saved.accountMergeHistId));
-      } else if (open === "approve" && d?.preview && hash?.id === id) {
-        await adminCall(`${base}/${id}/approve`, { method: "POST", body: JSON.stringify({ fingerprint: d.preview.fingerprint, evidenceHash: hash.value }) });
+      } else if (open === "approve" && approval && approval.id === id) {
+        await adminCall(`${base}/${approval.id}/approve`, { method: "POST", body: JSON.stringify({ fingerprint: approval.fingerprint, evidenceHash: approval.evidenceHash }) });
       } else if (open === "cancel") {
         await adminCall(`${base}/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) });
       } else return;
@@ -75,17 +79,22 @@ export function AccountMergePage() {
     setBusy(true); setError("");
     try {
       const res = await fetch(`${base}/${id}/evidence`, { credentials: "same-origin", headers: reasonHeaders(access) });
-      if (!res.ok) throw { status: res.status, ...await res.json().catch(() => ({})) };
+      if (!res.ok) {
+        if (res.status === 401) window.dispatchEvent(new Event("admin-session-expired"));
+        throw { status: res.status, ...await res.json().catch(() => ({})) };
+      }
       const value = res.headers.get("X-Evidence-Hash");
-      if (!value) throw new Error("서류 확인값이 없습니다.");
+      if (!value) throw { status: 502, detail: "서류 확인 정보를 받지 못했습니다. 다시 내려받아 주세요." };
       const blob = await res.blob(), url = URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url; a.download = `계정합치기-${id}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 30_000);
       setHash({ id, value }); setNotice("서류를 내려받았습니다. 내용을 확인한 뒤 승인하세요.");
     } catch (e) { setError(failure(e)); } finally { setBusy(false); }
   };
-  const validNew = source.trim() && target.trim() && source.trim() !== target.trim() && verified && sourceVerified && method && reasonCd && evidenceType && file && file.size <= 10 * 1024 * 1024 && masked && reason.trim();
+  const fileIssue = file && (file.size === 0 ? "빈 파일은 올릴 수 없습니다." : file.size > 10 * 1024 * 1024 ? "파일은 10MB까지 올릴 수 있습니다." : !/\.(pdf|jpe?g|png)$/i.test(file.name) ? "PDF·JPG·PNG 파일을 골라 주세요." : "");
+  const validNew = source.trim() && target.trim() && source.trim() !== target.trim() && verified && sourceVerified && method && reasonCd && evidenceType && file && !fileIssue && masked && reason.trim();
   return <>
     <div className={styles.pageHead}><h1 className={styles.title}>계정 합치기</h1><AccessReasonBar /></div>
+    <MemberTabs />
     <p>없어지는 계정의 주문·잔액·제재를 남는 계정으로 옮깁니다. 신청자와 다른 관리자가 서류와 옮길 내용을 확인해 승인합니다.</p>
     {notice && <p role="status" className={form.notice}>{notice}</p>}{error && <p role="alert" className={form.alert}>{error}</p>}
     {!can(me, "MBR_REQUEST") && me ? <p role="alert">조회 권한이 없습니다.</p> : <SplitView list={<>
@@ -109,19 +118,21 @@ export function AccountMergePage() {
       {d.merge.mergeStatusCd === "REQUESTED" && can(me, "MBR_REQUEST", "WRITE") && (d.merge.requestedByAdminUserId === me?.adminUserId || can(me, "MBR_REQUEST", "APPROVE")) && <button className={styles.toolSmall} onClick={() => show("cancel")}>신청 취소·거절</button>}
       {d.merge.mergeStatusCd === "REQUESTED" && d.merge.requestedByAdminUserId === me?.adminUserId && <p>신청한 관리자는 승인할 수 없습니다.</p>}
     </>} />}
-    <Dialog title={open === "new" ? "합치기 신청" : open === "approve" ? "합치기 승인" : "신청 취소·거절"} open={!!open} onClose={() => { if (!busy) setOpen(null); }} actions={<><button onClick={() => setOpen(null)} disabled={busy}>취소</button><button onClick={submit} disabled={busy || !confirmed || (open === "new" ? !validNew : open === "cancel" ? !reason.trim() : hash?.id !== id)}>확인 처리</button></>}>
+    <Dialog title={open === "new" ? "합치기 신청" : open === "approve" ? "합치기 승인" : "신청 취소·거절"} open={!!open} onClose={() => { if (!busy) setOpen(null); }} actions={<><button onClick={() => setOpen(null)} disabled={busy}>취소</button><button onClick={submit} disabled={busy || !confirmed || (open === "new" ? !validNew : open === "cancel" ? !reason.trim() : !approval || approval.id !== id)}>확인 처리</button></>}>
       {open === "new" && <>
-        {[["없어지는 회원번호", source, setSource], ["남는 회원번호", target, setTarget]] .map(([label, value, change]) => <label key={String(label)} className={form.field}><span>{String(label)}</span><input className={form.control} value={String(value)} onChange={e => (change as (s: string) => void)(e.target.value)} /></label>)}
+        <label className={form.field}>없어지는 회원번호<input className={form.control} value={source} onChange={e => setSource(e.target.value)} /></label>
+        <label className={form.field}>남는 회원번호<input className={form.control} value={target} onChange={e => setTarget(e.target.value)} /></label>
         <SelectField label="본인 확인 방법" value={method} onChange={setMethod} empty="고르세요" list={[["CUSTOMER_SERVICE_DOCUMENT", "고객센터 서류 확인"], ["MEMBER_TRANSFER", "회원 이관 확인"]]} />
         <label className={form.field}>남는 계정 본인 확인 시각<input type="datetime-local" value={verified} onChange={e => setVerified(e.target.value)} /></label>
         <label className={form.field}>없어지는 계정 확인 시각<input type="datetime-local" value={sourceVerified} onChange={e => setSourceVerified(e.target.value)} /></label>
         <SelectField label="합치는 사유" value={reasonCd} onChange={setReasonCd} empty="고르세요" list={[["DUPLICATE_SIGNUP", "중복 가입"], ["MEMBER_TRANSFER", "회원 이관"], ["OTHER", "기타"]]} />
         <SelectField label="서류 종류" value={evidenceType} onChange={setEvidenceType} empty="고르세요" list={[["RESIDENT_REGISTRATION_ABSTRACT", "주민등록초본"], ["BASIC_CERTIFICATE", "기본증명서"], ["OTHER", "기타"]]} />
         <label className={form.field}>확인 서류 (PDF·JPG·PNG, 10MB 이하)<input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>
+        {fileIssue && <p role="alert">{fileIssue}</p>}
         <label><input type="checkbox" checked={masked} onChange={e => setMasked(e.target.checked)} />주민등록번호 뒷자리가 가려진 서류임을 확인했습니다.</label>
       </>}
       {open !== "approve" && <MemoField label="처리 사유" value={reason} onChange={setReason} maxLength={167} />}
-      {open === "approve" && <p>내려받은 서류와 옮길 내용을 확인했습니다. 승인하면 두 계정을 합칩니다.</p>}
+      {open === "approve" && <p>{approval?.source} → {approval?.target}: 내려받은 서류와 옮길 내용을 확인했습니다. 승인하면 두 계정을 합칩니다.</p>}
       <label><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />대상과 처리 내용을 확인했습니다.</label>
       {error && <p role="alert">{error}</p>}
     </Dialog>

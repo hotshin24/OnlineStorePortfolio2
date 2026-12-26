@@ -12,6 +12,7 @@ test("재고 월 마감: 실제 연월 찾기 → 가마감 취소 → 서버 �
   const ym = selected!.closingYm;
   const wasOpen = selected!.monthlyClosingStatusCd === "OPEN";
   if (wasOpen) await admin.call("POST", `/api/admin/stock-closings/${ym}/pre-close`, {});
+  try {
   await page.goto("/stock-closings");
   await choose(page.getByRole("combobox", { name: "마감 상태" }), "PRE_CLOSED");
   await page.getByRole("region", { name: "목록", exact: true }).getByRole("button", { name: ym, exact: true }).click();
@@ -24,6 +25,11 @@ test("재고 월 마감: 실제 연월 찾기 → 가마감 취소 → 서버 �
   await expect(page.getByRole("heading", { name: `${ym} · 진행 중` })).toBeVisible();
   const saved = await admin.call<{ closingYm: string; monthlyClosingStatusCd: string }[]>("GET", "/api/admin/stock-closings");
   expect(saved.find(m => m.closingYm === ym)?.monthlyClosingStatusCd).toBe("OPEN");
-  // 다음 브라우저의 검증을 위해 서버에서 원래 상태로 복구한다.
-  if (!wasOpen) await admin.call("POST", `/api/admin/stock-closings/${ym}/pre-close`, {});
+  } finally {
+    // 실패하더라도 시험이 선택한 월의 원래 상태로 복구한다.
+    const latest = await admin.call<{ closingYm: string; monthlyClosingStatusCd: string }[]>("GET", "/api/admin/stock-closings");
+    const state = latest.find(m => m.closingYm === ym)?.monthlyClosingStatusCd;
+    if (!wasOpen && state === "OPEN") await admin.call("POST", `/api/admin/stock-closings/${ym}/pre-close`, {});
+    if (wasOpen && state === "PRE_CLOSED") await admin.call("POST", `/api/admin/stock-closings/${ym}/pre-close/cancel`, {});
+  }
 });
