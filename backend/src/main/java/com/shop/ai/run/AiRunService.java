@@ -373,7 +373,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending(), channel)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId, def.voice() && props.voiceServerText()), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending(), channel)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -483,10 +483,10 @@ public class AiRunService {
 
     /** 지시문은 늘 같아야 하므로 지금 시각과 화면은 질문 앞에 붙인다 (구현 명세 1장) */
     /** 이 대화의 앞선 질문과 답 전부. 번호를 알아보는 데만 쓴다 (AiTool.Talk.earlier) */
-    private String earlier(long conversationId) {
+    private String earlier(long conversationId, boolean serverVoice) {
         StringBuilder b = new StringBuilder();
         for (Run r : mapper.findPreviousTurns(conversationId, ALL_TURNS))
-            b.append(AiAsked.read(cipher.decryptToString(r.questionEnc)).text()).append('\n').append(AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc)).path("text").asString("")).append('\n');
+            b.append(AiAsked.read(cipher.decryptToString(r.questionEnc)).text()).append('\n').append(serverVoice ? "" : AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc)).path("text").asString("")).append('\n');
         return b.toString();
     }
 
@@ -513,7 +513,7 @@ public class AiRunService {
                 b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 회차에서 조회한 값. 그때의 값이라 지금 값은 다시 조회해야 한다] ").append(confirmed(answer)).append('\n');
                 continue;
             }
-            String a = answer.path("text").asString("");
+            String a = def.voice() && props.voiceServerText() ? "" : answer.path("text").asString("");
             b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 답] ").append(a.length() > PREVIOUS_ANSWER ? a.substring(0, PREVIOUS_ANSWER) : a).append('\n');
             // "두 번째 거"를 알아듣게 보여 준 차례대로
             StringBuilder shown = new StringBuilder();

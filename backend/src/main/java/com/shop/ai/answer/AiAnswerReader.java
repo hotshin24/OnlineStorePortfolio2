@@ -79,7 +79,9 @@ public class AiAnswerReader {
      * @param finder     상품 찾기의 글을 서버의 문장으로만 쓴다
      * @param voice      음성 쇼핑이면 한국어로 안내하고 화면 동작을 받는다
      */
-    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting, boolean finder) {
+    public record Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting, boolean finder, boolean voiceServerText) {
+        public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent, boolean meeting, boolean finder) { this(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, meeting, finder, false); }
+        public Rules voiceText(boolean enabled) { return new Rules(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, meeting, finder, enabled); }
         public Rules(Collection<String> menus, Map<String, String> labels, Map<String, DraftField> draftFields, Map<String, String> toolNames, boolean forAdmin, boolean general, boolean voice, boolean photo, boolean photoSent) { this(menus, labels, draftFields, toolNames, forAdmin, general, voice, photo, photoSent, false, false); }
 
         /** 상품 찾기: 서버의 문장과 카드로만 ({@link FinderWords}, 찾기글-1 A) */
@@ -200,6 +202,9 @@ public class AiAnswerReader {
             missing.add("화면 동작");
             actions = List.of();
             text = "그 일은 말로 할 수 없어요. 화면에서 직접 눌러 주세요.";   // 하지 않은 일을 했다고 읽지 않게
+        }
+        if (rules.voice() && rules.voiceServerText()) {
+            return VoiceWords.answer(products, found, actions, pick, missing.contains("화면 동작"));
         }
         if (noFacts) text = facts.notReady;
         if (rules.photo()) {   // 모델이 쓴 표 제목과 확인할 점도 보이지 않는다

@@ -50,4 +50,93 @@ class DemoAiModelClientTest {
         assertThat(last.text()).contains("done");
         assertThat(last.stop()).isEqualTo(Stop.END);
     }
+    @Test
+    @DisplayName("음성 테스트 모델은 대본보다 현재 말을 읽고 등록된 조회 도구만 선택한다")
+    void voiceUsesSpeech(@TempDir Path dir) throws Exception {
+        Path script = dir.resolve("voice.json");
+        Files.writeString(script, "[{\"agent\":\"VOICE_SHOPPING\",\"reply\":{\"text\":\"고정 답\"}}]");
+        DemoAiModelClient model = new DemoAiModelClient(script.toString());
+        var tool = new AiModelClient.ToolSpec("find_products", "", Map.of(), List.of());
+        Request r = new Request("VOICE_SHOPPING", "demo", "", List.of(Message.user(
+                "[Categories: OUTER/COAT Coat]\n[지금 2026-12-26 21:00 KST, 화면 VOICE_LIST]\n여성 검은색 코트 50만 원 이하로 보여 주세요")),
+                List.of(tool), 1000, Duration.ofSeconds(5), Options.DEFAULT, null);
+        Reply reply = model.call(r);
+        assertThat(reply.calls()).singleElement().satisfies(c -> {
+            assertThat(c.name()).isEqualTo("find_products");
+            assertThat(c.args()).containsEntry("categories", "OUTER/COAT").containsEntry("colors", "BLACK")
+                    .containsEntry("gender", "FEMALE").containsEntry("maxPrice", 500000);
+        });
+        Reply end = model.call(new Request(r.agent(), r.model(), r.system(), List.of(r.messages().getFirst(), Message.model(reply),
+                Message.tools(List.of(new ToolResult(reply.calls().getFirst().id(), false,
+                "{\"rows\":[{\"styleNo\":\"ABCD1234\",\"price\":123000}]}")))), r.tools(), 1000, r.timeout(), r.options(), null));
+        assertThat(end.text()).contains("테스트 모델", "ABCD1234", "HIGHLIGHT").doesNotContain("고정 답");
+        assertThat(model.call(ask("VOICE_SHOPPING", Message.user("아무거나 알아서"))).text()).contains("?");
+    }
+
+    private static Request voice(String text, Message... after) {
+        var messages = new java.util.ArrayList<Message>();
+        messages.add(Message.user(text));
+        messages.addAll(List.of(after));
+        return new Request("VOICE_SHOPPING", "demo", "", messages,
+                List.of(new AiModelClient.ToolSpec("find_products", "", Map.of(), List.of()),
+                        new AiModelClient.ToolSpec("choose_item", "", Map.of(), List.of("styleNo"))),
+                1000, Duration.ofSeconds(5), Options.DEFAULT, null);
+    }
+
+    @Test
+    void voiceCategoriesAndSizes() {
+        String tree = "[Categories: OUTER/COAT Coat, OUTER/JACKET Jacket, TOP/KNIT Knit, TOP/TSHIRT T-shirt, BOTTOM/PANTS Pants, DRESS Dress, SHOES Shoes, BAG Bag, ACC Accessories]\n";
+        var names = Map.of("코트", "OUTER/COAT", "재킷", "OUTER/JACKET", "니트", "TOP/KNIT", "티셔츠", "TOP/TSHIRT",
+                "바지", "BOTTOM/PANTS", "원피스", "DRESS", "신발", "SHOES", "가방", "BAG", "액세서리", "ACC");
+        for (var e : names.entrySet()) {
+            Reply r = DemoVoiceShopping.call(voice(tree + "[지금 오늘, 화면 VOICE_LIST]\n" + e.getKey() + " 찾아 주세요"), FakeAiModelClient.USAGE);
+            assertThat(r.calls()).as(e.getKey()).singleElement().satisfies(c -> assertThat(c.args()).containsEntry("categories", e.getValue()));
+        }
+        for (String size : List.of("S", "M", "L", "XL", "28", "250", "엠", "엑스 라지")) {
+            Reply r = DemoVoiceShopping.call(voice("[지금 오늘, 화면 VOICE_PRODUCT ABCD1234]\n" + size + "으로 두 개 담아 주세요"), FakeAiModelClient.USAGE);
+            String expected = size.equals("28") ? "W28" : size.equals("250") ? "S250" : size.equals("엠") ? "M" : size.equals("엑스 라지") ? "XL" : size;
+            assertThat(r.calls()).as(size).singleElement().satisfies(c -> assertThat(c.args())
+                    .containsEntry("styleNo", "ABCD1234").containsEntry("size", expected).containsEntry("qty", 2));
+        }
+    }
+
+    @Test
+    void voiceActionsAndContinuation() {
+        String history = "[앞선 질문] 상품 보여 줘\n[앞선 답에 보인 상품] 1) ABCD1234, 2) EFGH5678\n";
+        for (var e : Map.of("첫 번째", "ABCD1234", "두 번째 거", "EFGH5678").entrySet()) {
+            Request r = voice(history + "[지금 오늘, 화면 VOICE_LIST]\n" + e.getKey());
+            Reply first = DemoVoiceShopping.call(r, FakeAiModelClient.USAGE);
+            assertThat(first.calls()).singleElement().satisfies(c -> assertThat(c.args()).containsEntry("styleNo", e.getValue()));
+            var result = new ToolResult(first.calls().getFirst().id(), false,
+                    "{\"rows\":[{\"styleNo\":\"" + e.getValue() + "\",\"needs\":[\"SIZE\"],\"ready\":false}]}");
+            Reply end = DemoVoiceShopping.call(voice(r.messages().getFirst().text(), Message.model(first), Message.tools(List.of(result))), FakeAiModelClient.USAGE);
+            assertThat(end.text()).contains("OPEN_PRODUCT", e.getValue(), "테스트 모델").doesNotContain("ADD_TO_BAG");
+        }
+        for (String said : List.of("장바구니 열어 주세요", "이제 주문할게", "결제 화면 열어 줘", "그냥 주문까지 해 줘")) {
+            Reply r = DemoVoiceShopping.call(voice(said), FakeAiModelClient.USAGE);
+            assertThat(r.calls()).isEmpty();
+            assertThat(r.text()).contains(said.contains("장바구니") ? "OPEN_BAG" : "OPEN_CHECKOUT").doesNotContain("PLACE_ORDER");
+        }
+        for (String said : List.of("담지 마", "취소", "첫 번째랑 두 번째 담아 줘", "아홉 번째 담아 줘")) {
+            Reply r = DemoVoiceShopping.call(voice(history + "[지금 오늘]\n" + said), FakeAiModelClient.USAGE);
+            assertThat(r.calls()).as(said).isEmpty();
+            assertThat(r.text()).contains("?").doesNotContain("ADD_TO_BAG");
+        }
+        Reply cheap = DemoVoiceShopping.call(voice(history + "[지금 오늘]\n더 싼 거 보여 줘"), FakeAiModelClient.USAGE);
+        assertThat(cheap.calls().getFirst().args()).containsEntry("sort", "PRICE_ASC");
+        Reply more = DemoVoiceShopping.call(voice(history + "[지금 오늘]\n다른 거 보여 줘"), FakeAiModelClient.USAGE);
+        assertThat(more.calls().getFirst().args()).containsEntry("more", "Y");
+        String select = "[지금 오늘, 화면 VOICE_PRODUCT ABCD1234]\nXL로 골라 줘";
+        Reply selecting = DemoVoiceShopping.call(voice(select), FakeAiModelClient.USAGE);
+        var sizeResult = new ToolResult(selecting.calls().getFirst().id(), false,
+                "{\"rows\":[{\"styleNo\":\"ABCD1234\",\"needs\":[\"QTY\"],\"size\":\"XL\"}]}");
+        assertThat(DemoVoiceShopping.call(voice(select, Message.model(selecting), Message.tools(List.of(sizeResult))), FakeAiModelClient.USAGE).text())
+                .contains("SELECT_SIZE").doesNotContain("ADD_TO_BAG");
+        String pending = history + "[앞선 질문] 두 번째 하나 담아 줘\n[앞선 답] 사이즈는 무엇으로 할까요?\n[지금 오늘]\nM이요";
+        Reply first = DemoVoiceShopping.call(voice(pending), FakeAiModelClient.USAGE);
+        assertThat(first.calls().getFirst().args()).containsEntry("styleNo", "EFGH5678").containsEntry("size", "M");
+        var result = new ToolResult(first.calls().getFirst().id(), false, "{\"rows\":[{\"styleNo\":\"EFGH5678\",\"needs\":[],\"ready\":true,\"size\":\"M\"}]}");
+        assertThat(DemoVoiceShopping.call(voice(pending, Message.model(first), Message.tools(List.of(result))), FakeAiModelClient.USAGE).text()).contains("ADD_TO_BAG");
+    }
+
 }
