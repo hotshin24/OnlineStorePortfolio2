@@ -1,3 +1,5 @@
+import { KpiGrid } from "../../components/ui/KpiGrid";
+import { DonutChart } from "../../components/ui/DonutChart";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
@@ -58,6 +60,19 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
         <strong>정해 둔 규칙 {num(built)}개 가운데 {num(sum("normalCnt"))}개 통과</strong>
         위반 {num(sum("defectCnt"))} · 정상 예외 {num(sum("knownExceptionCnt"))} · 실패 {num(sum("failedCnt"))} · 오래된 결과 {num(sum("outdatedCnt"))} · 아직 돌지 않음 {num(sum("notRunCnt"))}. 이와 별도로 필요하지만 아직 만들지 않은 후보 규칙이 {num(sum("notBuiltCnt"))}개 있습니다. 모두 통과해도 돈과 재고가 맞는다는 뜻은 아닙니다.
       </p>
+      <section className={page.block} aria-labelledby="it-summary">
+        <h2 id="it-summary">검증 결과 요약</h2>
+        <KpiGrid colored label="무결성 검증 현황" items={[
+          { key: "passed", label: "통과", value: sum("normalCnt"), unit: "개" },
+          { key: "defect", label: "위반", value: sum("defectCnt"), unit: "개" },
+          { key: "unverified", label: "미검증", value: sum("unverifiedCnt"), unit: "개", sub: "실패·오래된 결과·아직 돌지 않음" },
+          { key: "candidate", label: "미구현 후보", value: sum("notBuiltCnt"), unit: "개", sub: "검증 대상 규칙 수에서 제외" },
+        ]} />
+        {built > 0 ? <DonutChart title="정해 둔 규칙의 결과 구성비" totalLabel="규칙" format={(v) => `${num(v)}개`} parts={[
+          { label: "통과", value: sum("normalCnt") }, { label: "위반", value: sum("defectCnt") },
+          { label: "정상 예외", value: sum("knownExceptionCnt") }, { label: "미검증", value: sum("unverifiedCnt") },
+        ]} /> : <p>정해 둔 검증 규칙이 없어 구성비를 계산하지 않습니다.</p>}
+      </section>
       <section className={page.block} aria-labelledby="it-domain">
         <h2 id="it-domain">도메인</h2>
         <ul className={styles.domains}>
