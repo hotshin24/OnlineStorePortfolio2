@@ -7,6 +7,7 @@ import { num, shortDateTime } from "../../lib/format";
 import { DonutChart } from "../../components/ui/DonutChart";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { DailyTrend } from "./DailyTrend";
+import { HistoryTrend } from "./HistoryTrend";
 import { Loading } from "../../components/ui/Loading";
 import { AccessReasonBar } from "../../components/ui/AccessReasonBar";
 import { label, SALES_CHANNEL } from "../../config/codes";
@@ -29,6 +30,17 @@ export function MembersDashboard() {
         const monthFrom = `${today.slice(0, 8)}01`;
         return (
           <>
+            <div className={d.insights}>
+              <Section id="mbr-grade" title="등급 분포" note="최근 일 회원 통계 기준">
+                {grades.length === 0 || grades.every(g => n(g.cnt) === 0) ? <p className={form.small}>등급 분포 자료가 없습니다.</p> : (
+                  <DonutChart title="회원 등급 구성비" totalLabel="회원" format={(v) => `${num(v)}명`} parts={grades.map((g) => ({ label: String(g.gradeNm), value: n(g.cnt) }))} />
+                )}
+              </Section>
+              <Section id="mbr-today" title="오늘 가입" note={`진행 중 · ${data.baseAt.slice(11, 16)}까지`}>
+                <p className={d.cellNum}><Link to={`/members?from=${today}&to=${today}`}>{num(n(st.joinToday))}명</Link></p>
+                <p>오늘 0시부터 현재까지 · 테스트 계정 제외</p>
+              </Section>
+            </div>
             <Section id="mbr-status" title="회원 현황" note="테스트 계정 제외 · 오늘은 현재 조회, 과거는 일별 집계 · 탈퇴 확정 원장과 집계의 대조가 진행 중입니다" link={<Link to="/members">회원 목록 ›</Link>}>
               <div className={d.memberStatus}>{Object.values(st).every(v => typeof v !== "number" || v === 0) ? <p>회원 현황 집계가 모두 0명입니다. 가입·탈퇴 추이와 조회 기준을 함께 확인하세요.</p> : <KpiGrid showTable={false} colored label="회원 현황" items={[
                 { key: "join", label: "오늘 가입", value: n(st.joinToday), unit: "명", delta: n(st.joinDelta), deltaLabel: "어제 대비", to: `/members?from=${today}&to=${today}` },
@@ -43,32 +55,14 @@ export function MembersDashboard() {
             <Section id="mbr-cumulative" title="최근 14일 가입 누적" note="조회 기간 첫날부터 가입 수를 더한 값 · 전체 회원 수가 아님">
               <DailyTrend title="기간 내 가입 누적" rows={cumulative} today={today} fields={[{ key: "joinCumulative", name: "기간 내 누적 가입" }]} format={(v) => `${num(v)}명`} />
             </Section>
-            <div className={d.insights}>
-              <Section id="mbr-trend" title="최근 14일 가입·탈퇴" note="일 회원 통계 (오늘은 바로 센 값)">
-                <div className={d.stack}>
-                  {trend.every((r) => n(r.joinCnt) === 0 && n(r.withdrawalConfirmedCnt) === 0 && n(r.dormantConvertedCnt) === 0) ? <p className={form.small}>이 기간에는 가입·탈퇴 확정·휴면 전환 기록이 없습니다.</p> : <DailyTrend title="회원 일별 추이" rows={trend} today={today} fields={[{ key: "joinCnt", name: "가입" },{ key: "withdrawalConfirmedCnt", name: "탈퇴 확정" },{ key: "dormantConvertedCnt", name: "휴면 전환" }]} format={(v) => `${num(v)}명`} tick={num} />}
-                  <details><summary>표로 보기</summary><div className={table.wrap}>
-                    <table className={table.table}>
-                      <thead><tr><th>날짜</th><th className={table.num}>가입</th><th className={table.num}>탈퇴 확정</th><th className={table.num}>휴면 전환</th></tr></thead>
-                      <tbody>
-                        {[...trend].reverse().map((r) => (
-                          <tr key={String(r.dt)}>
-                            <td className={table.nowrap}>{String(r.dt)}</td>
-                            <td className={table.num}>{num(n(r.joinCnt))}</td><td className={table.num}>{num(n(r.withdrawalConfirmedCnt))}</td>
-                            <td className={table.num}>{num(n(r.dormantConvertedCnt))}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div></details>
-                </div>
-              </Section>
-              <Section id="mbr-grade" title="등급 분포" note="최근 일 회원 통계 기준">
-                {grades.length === 0 ? <p className={form.small}>등급 분포 자료가 없습니다.</p> : (
-                  <DonutChart title="회원 등급 구성비" totalLabel="회원" format={(v) => `${num(v)}명`} parts={grades.map((g) => ({ label: String(g.gradeNm), value: n(g.cnt) }))} />
-                )}
-              </Section>
-            </div>
+            <Section id="mbr-trend" title="최근 14일 가입·탈퇴·휴면" note="오늘은 과거 선과 분리 · 실제 일 집계">
+              <HistoryTrend title="가입" rows={trend} today={today} fields={[["joinCnt", "가입"]]} format={v => `${num(v)}명`} />
+              <HistoryTrend title="탈퇴 확정·휴면 전환" rows={trend} today={today} fields={[["withdrawalConfirmedCnt", "탈퇴 확정"], ["dormantConvertedCnt", "휴면 전환"]]} format={v => `${num(v)}명`} />
+              <details><summary>표로 보기</summary><div className={table.wrap}><table className={table.table}>
+                <thead><tr><th>날짜</th><th>가입</th><th>탈퇴 확정</th><th>휴면 전환</th></tr></thead>
+                <tbody>{[...trend].reverse().map(r => <tr key={String(r.dt)}><td>{String(r.dt)}{r.dt === today ? " (진행 중)" : ""}</td>{["joinCnt", "withdrawalConfirmedCnt", "dormantConvertedCnt"].map(k => <td key={k}>{typeof r[k] === "number" ? num(r[k] as number) : "미집계"}</td>)}</tr>)}</tbody>
+              </table></div></details>
+            </Section>
             <RecentMembers />
           </>
         );
