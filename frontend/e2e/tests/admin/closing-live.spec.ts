@@ -47,9 +47,19 @@ test("F099 다른 작성자 가마감 → 화면 마감 → 취소 → 잔액·�
     const a = await admin.call<{ adminUserId: number }>("GET", "/api/admin/me");
     const b = await writer.call<typeof a>("GET", "/api/admin/me");
     expect(a.adminUserId).not.toBe(b.adminUserId);
+    // 마감된 달이면 화면에서 마감을 취소해 가마감으로 되돌린 뒤 시작한다(취소도 이 시험이 보는 처리).
+    if ((await read()).settlementClosingStatusCd === "CLOSED") {
+      await page.goto(`/settlement-closings/${settlementYm}`);
+      await page.getByRole("button", { name: "마감 취소", exact: true }).click();
+      const undo = dialog(page, / 마감 취소$/);
+      await undo.getByLabel("취소하는 까닭 (필수)").fill("38-C38-028 다시 마감 준비");
+      await undo.getByRole("button", { name: "마감 취소", exact: true }).click();
+      await expect.poll(async () => (await read()).settlementClosingStatusCd).toBe("PRE_CLOSED");
+    }
     const before = await read();
-    expect(before.settlementClosingStatusCd).toBe("OPEN");
-    await writer.call("POST", `${path}/pre-close`, { rowVer: before.rowVer });
+    // 이미 가마감된 달이면 마감부터 한다. 서버는 PRE_CLOSED를 다시 가마감하지 않는다(409). 작성자와 마감자는 늘 다른 사람이다.
+    expect(["OPEN", "PRE_CLOSED"]).toContain(before.settlementClosingStatusCd);
+    if (before.settlementClosingStatusCd === "OPEN") await writer.call("POST", `${path}/pre-close`, { rowVer: before.rowVer });
     const prepared = await read();
     expect(prepared.settlementClosingStatusCd).toBe("PRE_CLOSED");
     expect(prepared.debitTotalAmt).toBe(prepared.creditTotalAmt);
@@ -64,7 +74,7 @@ test("F099 다른 작성자 가마감 → 화면 마감 → 취소 → 잔액·�
     const saved = await read();
     expect(saved.balances).toEqual(prepared.balances);
     expect(saved.journals).toEqual(prepared.journals);
-    expect(saved.history.filter(x => x.afterStatusCd === "CLOSED")).toHaveLength(1);
+    expect(saved.history.filter(x => x.afterStatusCd === "CLOSED")).toHaveLength(prepared.history.filter(x => x.afterStatusCd === "CLOSED").length + 1);
     await page.reload();
     await expect(page.locator("main")).toContainText("마감");
     expect((await read()).rowVer).toBe(saved.rowVer);

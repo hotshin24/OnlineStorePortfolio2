@@ -11,7 +11,7 @@ const download = async (page: import("@playwright/test").Page) => {
 test("홈 요약 카드: 맨 위, 결제 완료 주문 → 오늘 결제 완료 주문 목록 (IM-933 A, IM-934 A)", async ({ page }) => {
   await page.goto("/");
   const summary = page.getByRole("region", { name: /오늘 요약/ });
-  await expect(summary.getByText(/순매출/)).toBeVisible();
+  await expect(summary.getByText(/순매출/).first()).toBeVisible();
   await summary.getByRole("link", { name: /결제 완료 주문/ }).click();
   await expect(page).toHaveURL(/\/orders\?paidFrom=\d{4}-\d{2}-\d{2}&paidTo=\d{4}-\d{2}-\d{2}&excludeTest=true/);
   await expect(page.getByLabel("결제 완료 시작일")).not.toHaveValue("");
