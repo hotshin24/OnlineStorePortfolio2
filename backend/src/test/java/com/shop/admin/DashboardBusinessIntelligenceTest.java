@@ -34,8 +34,24 @@ class DashboardBusinessIntelligenceTest {
         }
         when(stats.sales(any(), any(), isNull())).thenReturn(rows);
         ZoneId zone = ZoneId.of("Asia/Seoul");
-        return new AdminDashboardService(mock(AdminDashboardMapper.class), authz, null, null, null, null,
-                stats, null, null, null, null, null, null, Clock.fixed(today.atTime(12, 0).atZone(zone).toInstant(), zone));
+        AdminDashboardMapper mapper = mock(AdminDashboardMapper.class);
+        when(mapper.paidHourly(today.minusDays(27).atStartOfDay(), today.plusDays(1).atStartOfDay()))
+                .thenReturn(List.of(Map.of("weekday", 1L, "hour", 9L, "paidAmt", 300L, "paidOrderCnt", 2L)));
+        return new AdminDashboardService(mapper, authz, null, null, null, null,
+                stats, null, null, null, null, null, null, org.mockito.Mockito.mock(com.shop.claim.service.ReturnListService.class, org.mockito.Mockito.RETURNS_DEEP_STUBS), Clock.fixed(today.atTime(12, 0).atZone(zone).toInstant(), zone));
+    }
+
+    @Test
+    void paidHeatmapHasFourWeeksAndAllHours() {
+        Map<String, Object> sections = service(LocalDate.of(2026, 12, 26), null).dashboard(1, "stats", null).sections();
+        Map<String, Object> heatmap = (Map<String, Object>) sections.get("paidHourly4Weeks");
+        assertThat(heatmap).containsEntry("basis", "결제 금액 기준")
+                .containsEntry("from", LocalDate.of(2026, 11, 29)).containsEntry("to", LocalDate.of(2026, 12, 26));
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) heatmap.get("rows");
+        assertThat(rows.get(9)).containsEntry("paidAmt", 300L).containsEntry("paidOrderCnt", 2L);
+        assertThat(rows.getFirst()).containsEntry("paidAmt", 0L);
+        assertThat(rows).hasSize(168).allSatisfy(r -> assertThat(r).containsKeys("weekday", "hour", "paidAmt", "paidOrderCnt")
+                .doesNotContainKeys("netSalesAmt", "refundAmt"));
     }
 
     @Test

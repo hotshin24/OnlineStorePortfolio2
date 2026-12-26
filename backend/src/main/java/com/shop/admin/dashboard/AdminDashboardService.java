@@ -1,6 +1,7 @@
 package com.shop.admin.dashboard;
 
 import com.shop.admin.AdminPolicy;
+import com.shop.claim.service.ReturnListService;
 import com.shop.admin.query.AdminAuditService;
 import com.shop.admin.query.AdminQueryService;
 import com.shop.admin.query.AdminQueryService.Paging;
@@ -86,13 +87,14 @@ public class AdminDashboardService {
     private final PurgeReviewService purge;
     private final AdminPolicy adminPolicy;
     private final Clock clock;
+    private final ReturnListService returns;
     @Value("${shop.stat.annual-target-amt:#{null}}")
     private BigDecimal annualTargetAmt;
 
     public AdminDashboardService(AdminDashboardMapper mapper, AdminAuthorization authz, AdminQueryService queries, SupplyDeadlineService supply,
                                  StyleAdminService styles, PriceChangeService prices, StatService stats, StockExceptionService stockExceptions,
                                  AdminStockMoveQueryService moves, AdminAuditService audit, AdminRoleService roles, PurgeReviewService purge,
-                                 AdminPolicy adminPolicy, Clock clock) {
+                                 AdminPolicy adminPolicy, ReturnListService returns, Clock clock) {
         this.mapper = mapper;
         this.authz = authz;
         this.queries = queries;
@@ -107,6 +109,7 @@ public class AdminDashboardService {
         this.purge = purge;
         this.adminPolicy = adminPolicy;
         this.clock = clock;
+        this.returns = returns;
     }
 
     public record Dashboard(String name, LocalDateTime baseAt, Map<String, Object> sections) {}
@@ -193,6 +196,23 @@ public class AdminDashboardService {
                 List.of("orderAmt", "orderCnt", "paidAmt", "paidCnt", "refundAmt", "refundRequestCompletedCnt"));
         if (!pay) for (Map<String, Object> r : trend) { r.remove("refundAmt"); r.remove("refundRequestCompletedCnt"); }
         out.put("trend", trend);
+        Map<String, Object> flow = new LinkedHashMap<>();
+        flow.put("from", since.toLocalDate());
+        flow.put("orderCounts", mapper.orderStages(since).stream().map(AdminDashboardService::nums).toList());
+        Map<String, Object> delays = new LinkedHashMap<>();
+        delays.put("supplyOverdueItemCnt", (long) sd.overdueCnt());
+        var returnSummary = returns.list(new ReturnListService.Search("WAITING", null, null, null, null, null, null, false, false, null), 1, 1).summary();
+        flow.put("returnWaitingItemCnt", returnSummary.waitingCnt());
+        delays.put("returnArrivalLateItemCnt", returnSummary.lateCnt());
+        flow.put("returnArrivalLateDays", 7);
+        if (shipmentRead) {
+            var stall = queries.shipmentStallCounts(c.warehouses(authz));
+            delays.put("dispatchStalledRequestCnt", stall.dispatchStalledCnt());
+            delays.put("cancelStalledRequestCnt", stall.cancelStalledCnt());
+            flow.put("delayThresholdHours", Map.of("dispatch", stall.dispatchStalledHours(), "cancel", stall.cancelStalledHours()));
+        }
+        flow.put("delays", delays);
+        out.put("stageFlow", flow);
         return out;
     }
 
@@ -367,6 +387,17 @@ public class AdminDashboardService {
             v[3] += lng(r.get("paidOrderCnt"));
         }
         addBusinessIntelligence(out, c, byDay);
+        LocalDate paidFrom = today.minusDays(27);
+        Map<String, Map<String, Object>> hourly = new HashMap<>();
+        for (Map<String, Object> raw : mapper.paidHourly(paidFrom.atStartOfDay(), c.tomorrow())) {
+            Map<String, Object> r = nums(raw);
+            hourly.put(lng(r.get("weekday")) + ":" + lng(r.get("hour")), r);
+        }
+        List<Map<String, Object>> hourlyRows = new ArrayList<>();
+        for (int weekday = 1; weekday <= 7; weekday++) for (int hour = 0; hour < 24; hour++)
+            hourlyRows.add(hourly.getOrDefault(weekday + ":" + hour,
+                    Map.of("weekday", weekday, "hour", hour, "paidAmt", 0L, "paidOrderCnt", 0L)));
+        out.put("paidHourly4Weeks", Map.of("basis", "결제 금액 기준", "from", paidFrom, "to", today, "rows", hourlyRows));
         long[] t = byDay.getOrDefault(today, new long[4]);
         long[] y = byDay.getOrDefault(today.minusDays(1), new long[4]);
         Map<String, Object> items = nums(mapper.todayItemCounts(c.dayStart(), c.tomorrow()));

@@ -93,6 +93,13 @@ class DashboardReadPlanTest {
         assertThat((List<?>) sections.get("kpiTrend")).hasSize(14);
         assertThat((List<?>) sections.get("cumulative")).isNotEmpty();
         assertThat(sections).containsKey("annual");
+        assertThat((List<?>) ((Map<?, ?>) sections.get("paidHourly4Weeks")).get("rows")).hasSize(168);
+        Map<String, Object> paidArgs = new HashMap<>();
+        paidArgs.put("from", LocalDate.now().minusDays(27).atStartOfDay());
+        paidArgs.put("to", LocalDate.now().plusDays(1).atStartOfDay());
+        assertThat(explain("com.shop.admin.dashboard.AdminDashboardMapper.paidHourly", paidArgs))
+                .contains("IX_ORD_ORDER_PAYMENT_COMPLETED_AT");
+        explain("com.shop.admin.dashboard.AdminDashboardMapper.orderStages", Map.of("since", LocalDate.now().minusDays(91).atStartOfDay()));
         Map<String, Object> args = new HashMap<>();
         args.put("from", LocalDate.now().minusDays(90));
         args.put("to", LocalDate.now());
