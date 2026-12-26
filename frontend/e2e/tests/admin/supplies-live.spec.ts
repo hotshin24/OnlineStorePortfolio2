@@ -9,7 +9,7 @@ const btn = (page: Page, name: string) => page.getByRole("button", { name, exact
 const said = (page: Page, text: string | RegExp) => expect(page.getByRole("status").filter({ hasText: text })).toBeVisible();
 
 // 근거: inv_content.py IC-46 A·IC-497 A — 기초 재고와 각 수불을 원장에 남기고 현재고와 합계가 같아야 한다.
-test("운영자재: 등록부터 폐기까지 이어지고 화면의 수량이 원장의 합계와 같다", async ({ page, admin }) => {
+test("운영자재: 등록부터 폐기까지 이어지고 화면의 수량이 원장의 합계와 같다", async ({ page, admin }, testInfo) => {
   test.setTimeout(240_000);
   const name = `화면시험 테이프 ${`${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`}`;
   await page.goto("/supply-items");
@@ -61,8 +61,16 @@ test("운영자재: 등록부터 폐기까지 이어지고 화면의 수량이 �
   await btn(page, "받은 수량 적기").click();
   d = dialog(page, "받은 수량 적기");
   await d.getByLabel("이번에 받은 수량").fill("60");
+  const receiptResponse = page.waitForResponse(r => r.request().method() === "POST" && /\/api\/admin\/supply-purchases\/\d+\/receipts$/.test(new URL(r.url()).pathname));
   await d.getByRole("button", { name: "받기" }).click();
-  await said(page, "60개를 받아 재고에 더했습니다.");
+  const received = await receiptResponse;
+  const responseText = await received.text();
+  await testInfo.attach("부분입고 응답", { body: JSON.stringify({ status: received.status(), body: responseText }), contentType: "application/json" });
+  expect(received.ok(), responseText).toBe(true);
+  // 근거: inv_content.py IC-46 A·IC-49 C — 부분 입고 60개를 응답과 독립 재조회에서 확인한다.
+  expect(JSON.parse(responseText).receivedQty).toBe(60);
+  const purchasePath = new URL(received.url()).pathname.replace(/\/receipts$/, "");
+  expect((await admin.call<{ receivedQty: number }>("GET", purchasePath)).receivedQty).toBe(60);
   await expect(page.getByText("40개", { exact: true })).toBeVisible();   // 남은 수량
 
   // 근거: inv_content.py IC-46 A·IC-49 C — 부분 입고한 60개만 현재고와 원장에 반영한다.
@@ -70,6 +78,8 @@ test("운영자재: 등록부터 폐기까지 이어지고 화면의 수량이 �
   expect(receivedStocks.find(x => String(x.supplyStockId) === stockId)?.normalQty).toBe(110);
   const receivedLedger = await admin.call<{ normalDeltaQty: number }[]>("GET", `/api/admin/supply-stocks/${stockId}/ledgers`);
   expect(receivedLedger.reduce((sum, x) => sum + x.normalDeltaQty, 0)).toBe(110);
+
+  await said(page, "60개를 받아 재고에 더했습니다.");
 
   // 실사: 110개인 장부를 세어 보니 105개
   await page.goto(stockUrl);
