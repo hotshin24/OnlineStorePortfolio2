@@ -36,7 +36,7 @@ case "${1:-}" in
   mem)
     docker stats --no-stream --format 'DB {{.MemUsage}}' "${SEAT_DB:-shop-l2}"; for x in 서버:8199 관리자앱:5199; do for p in $(lsof -nP -t -iTCP:"${x##*:}" -sTCP:LISTEN); do echo "${x%%:*} $(($(ps -o rss= -p "$p") / 1024))MB"; done; done ;;
   down)
-    docker ps -a --format '{{.Names}}' | grep -qx shop-ai-seat && [ "$(docker port shop-ai-seat 2>/dev/null)" ] && { echo "실제 모델 자리가 떠 있습니다. real-seat.sh off로 끄세요 (그 DB는 지우지 않습니다)" >&2; exit 1; }
+    docker ps -a --format '{{.Names}}' | grep -qxE 'shop-ai-seat(-dry)?' && [ "$(docker port shop-ai-seat 2>/dev/null)$(docker port shop-ai-seat-dry 2>/dev/null)" ] && { echo "실제 모델 자리가 떠 있습니다. real-seat.sh off로 끄세요 (그 DB는 지우지 않습니다)" >&2; exit 1; }
     [ -f "$MINE" ] || { echo "이 명령이 띄운 것이 없습니다. 아무것도 끄지 않았습니다"; exit 0; }
     if [ -f "$E/.logs/admin.pid" ]; then kill $(cat "$E/.logs/admin.pid") $(admin_pid) 2>/dev/null; rm -f "$E/.logs/admin.pid"; fi
     bash "$DIR/l2.sh" down; [ -L "$E/../../db/demo/thumbs" ] && rm "$E/../../db/demo/thumbs"; rm -rf "$E/../admin/dist-show"; rm -f "$MINE"; echo "껐습니다" ;;

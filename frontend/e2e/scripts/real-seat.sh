@@ -10,7 +10,9 @@
 set -uo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"; E="$DIR/.."; R="$(cd "$E/../.." && pwd)"; L="$E/.logs"; NAME="${SEAT_NAME:-오후}"; KEY_NAME=monowave-paid-test
 GATE="$R/tools/ai_vc/paid2_gate.mjs"; HTML="$E/../admin/dist-show/index.html"; JAR="$L/seat.jar"; export VC_DATA="${VC_DATA:-$HOME/OnlineStorePortfolio2-data/2026-12-24_ai_scenarios/vc}"
-export SEAT_DB=shop-ai-seat E2E_DB_CONTAINER=shop-ai-seat E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199
+export SEAT_DB="${SEAT_DB:-shop-ai-seat}"   # 맥북의 연습은 shop-ai-seat-dry로 하고, 실제 자리의 DB는 새 것으로 시작한다
+[ "$SEAT_DB" = shop-ai-seat ] || [ "$SEAT_DB" = shop-ai-seat-dry ] || { echo "모르는 DB 이름: $SEAT_DB" >&2; exit 2; }
+export E2E_DB_CONTAINER="$SEAT_DB" E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199
 . "$DIR/env.sh"; set +u
 bye() { echo "켜지 않았습니다: $1" >&2; exit 1; }
 listen() { lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null; }
@@ -26,7 +28,7 @@ agents() { (cd "$E" && CI= SEAT_VENDOR="$1" AI_L2=HACDSREAL npx playwright test 
 # 12번의 판정에 줄 기록 (읽기만). 시작 직전과 끝난 뒤에 같은 SQL을 돌리고, 질문한 차례대로 회의의 응답을 남긴다. 저장소 밖
 OUT() { [ -f "$L/seat.rehearsal" ] && echo "$L/evidence" || echo "${SEAT_OUT:-$HOME/OnlineStorePortfolio2-data/s12/room_pm/오후}"; }
 SQL_FILE="${SEAT_SQL:-$HOME/OnlineStorePortfolio2-data/s12/room_pm/기록.sql}"
-db() { docker exec -i shop-ai-seat mysql -ushop_owner -pe2e-owner -N -B --default-character-set=utf8mb4 shop 2>/dev/null; }
+db() { docker exec -i "$SEAT_DB" mysql -ushop_owner -pe2e-owner -N -B --default-character-set=utf8mb4 shop 2>/dev/null; }
 record() { # before | after
   local o; o="$(OUT)"; mkdir -p "$o"; [ "$1" = before ] && echo "SELECT NOW(6);" | db >"$o/T0.txt"
   [ -s "$o/T0.txt" ] || { echo "기록: 시작 시각이 없어 $1을 남기지 못함" >&2; return 1; }
@@ -51,7 +53,7 @@ P
 back() { stop_port 8199; for p in 8398 8397 5197; do [ -f "$L/seat.pids" ] && stop_port $p; done; rm -f "$L/seat.pids"; [ -f "$HTML.fake" ] && page off; serve FAKE && agents FAKE; }
 case "${1:-}" in
   ready)
-    docker ps -a --format '{{.Names}}' | grep -qx shop-ai-seat && bye "shop-ai-seat가 이미 있습니다. 쓴 DB는 다시 쓰지 않습니다"
+    docker ps -a --format '{{.Names}}' | grep -qx "$SEAT_DB" && bye "${SEAT_DB}가 이미 있습니다. 쓴 DB는 다시 쓰지 않습니다"
     bash "$DIR/show-hacds.sh" up || bye "자리를 띄우지 못했습니다"
     [ -f "$GATE" ] || bye "7번의 문(paid2_gate.mjs)이 이 폴더에 없습니다"
     P=$(listen 8199 | head -1); [ -n "$P" ] || bye "서버(8199)가 없습니다"; ps -o command= -p "$P" | cut -d' ' -f1 >"$L/seat.java"
@@ -63,29 +65,30 @@ case "${1:-}" in
     for p in 8398 8397 5197; do [ -z "$(listen $p)" ] || bye "$p 자리를 다른 프로그램이 쓰고 있습니다"; done
     rm -f "$L/seat.rehearsal"; if [ -n "$REH" ]; then touch "$L/seat.rehearsal"; export VC_DATA="$L/rehearsal-vc"; mkdir -p "$VC_DATA/out"; printf '유료2-자리 %s 0.10 8 96\n' "$NAME" >"$VC_DATA/PAID_OK"; KIND="연습 · 가짜 업체"
     else
+      [ "$SEAT_DB" = shop-ai-seat ] || bye "연습용 DB로는 실제 AI를 켜지 않습니다"
       [ -t 0 ] || bye "이 명령은 사용자가 터미널에서 직접 실행해야 합니다"
       security find-generic-password -s "$KEY_NAME" >/dev/null 2>&1 || bye "열쇠고리에 $KEY_NAME 이름의 키가 없습니다"
       grep -qxE "유료2 claude-haiku-5-5 0\.40" "$VC_DATA/PAID_OK" 2>/dev/null || bye "허가 줄(유료2)이 없습니다. 1번에 알려 주세요"
       grep -qE "^유료2-자리 $NAME " "$VC_DATA/PAID_OK" 2>/dev/null || bye "허가 줄(유료2-자리 $NAME)이 없습니다. 1번에 알려 주세요"
-      grep -E "^유료2-자리 $NAME " "$VC_DATA/PAID_OK" | awk '{print "실제 AI를 켭니다. 돈이 나갑니다: 최대 $" $3 ", 질문 " $4 "번까지."}'; printf '켜려면 네 라고 쓰고 Enter: '; read -r A; [ "$A" = 네 ] || bye "\"네\"가 아니어서 그만두었습니다"
+      grep -E "^유료2-자리 $NAME " "$VC_DATA/PAID_OK" | awk '{print "실제 AI를 켭니다. 돈이 나갑니다: 최대 $" $3 ", 질문 " $4 "번까지."; print "알아 두실 것: 답을 받지 못하고 끊긴 질문도 한 번으로 셉니다. 끊김이 여러 번이면 금액에 닿기 전에 닫힐 수 있고, 고장이 아닙니다."}'; printf '켜려면 네 라고 쓰고 Enter: '; read -r A; [ "$A" = 네 ] || bye "\"네\"가 아니어서 그만두었습니다"
       KIND="실제 AI"
     fi
     touch "$L/seat.pids"; MODE="real $FIRST"; [ -n "$REH" ] && MODE="stub ok-1"
     nohup node "$GATE" $MODE --seat "$NAME" >"$L/seat-gate.log" 2>&1 &
     nohup node "$DIR/seat-side.mjs" "$L/seat-times.jsonl" >"$L/seat-side.log" 2>&1 &
     for _ in $(seq 1 120); do curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' && break; sleep 0.5; done
-    curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' || { tail -2 "$L/seat-gate.log"; back; bye "문이 열리지 않아 가짜 모델로 되돌렸습니다"; }
+    curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' || { M="$(grep -m1 "Error:" "$L/seat-gate.log" | cut -c1-200)"; back; echo "$M" >&2; case "$M" in *"셈 파일이 이미"*) bye "앞서 쓴 기록이 있습니다. --first를 빼고 다시 켜세요" ;; *"셈 파일"*) bye "앞서 쓴 기록 파일을 찾지 못했습니다. 새로 만들지 말고 멈춘 뒤 13번에 알려 주세요 (--first는 맨 처음 한 번만)" ;; esac; bye "문이 열리지 않아 가짜 모델로 되돌렸습니다"; }
     stop_port 8199; serve ANTHROPIC; OK=$?
     [ $OK = 0 ] && agents ANTHROPIC && page "$KIND" || { grep -E "IllegalState|Caused by|문이 아니라" "$L/seat-server.log" | head -2 | cut -c1-200; back; bye "서버를 바꾸지 못해 가짜 모델로 되돌렸습니다"; }
     rm -f "$L/seat-times.jsonl"; record before || echo "기록 없이 켜졌습니다. 13번에 알려 주세요" >&2
     echo "$KIND 켜짐. Chrome에서 http://127.0.0.1:5199/ai/meeting 을 새로고침하세요. 이제 물어도 됩니다. 끝나면: bash $DIR/real-seat.sh off" ;;
   fake) back && echo "실제 AI를 껐습니다. 지금은 가짜 모델입니다. 화면을 새로고침하세요" ;;
   off)
-    docker ps -a --format '{{.Names}}' | grep -qx shop-ai-seat || bye "실제 모델 자리가 없습니다. 아무것도 끄지 않았습니다"
+    docker ps -a --format '{{.Names}}' | grep -qx "$SEAT_DB" || bye "실제 모델 자리가 없습니다. 아무것도 끄지 않았습니다"
     for p in 8398 8397; do [ -f "$L/seat.pids" ] && stop_port $p; done   # 돈이 나가는 문을 먼저 닫는다
     [ -f "$L/seat.pids" ] && record after
     stop_port 8199; stop_port 5197; [ -f "$L/admin.pid" ] && stop_port 5199
-    docker stop shop-ai-seat >/dev/null; rm -f "$L/seat.pids" "$L/admin.pid" "$L/show-hacds.mine"; echo "모두 껐습니다. 더는 돈이 나가지 않습니다. DB(shop-ai-seat)와 기록은 남아 있습니다" ;;
+    docker stop "$SEAT_DB" >/dev/null; rm -f "$L/seat.pids" "$L/admin.pid" "$L/show-hacds.mine"; echo "모두 껐습니다. 더는 돈이 나가지 않습니다. DB($SEAT_DB)와 기록은 남아 있습니다" ;;
   times) python3 - "$L/seat-times.jsonl" <<'P'
 import json, sys, time
 r = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]; prev = None

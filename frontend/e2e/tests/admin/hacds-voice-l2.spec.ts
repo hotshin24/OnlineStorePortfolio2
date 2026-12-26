@@ -266,7 +266,7 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await again.click(); await page.getByRole("button", { name: "끝내고 새 회의" }).click(); }
     for (const text of [FIRST, AGAIN, COMPARE]) {
       if (text === AGAIN) {   // 결론의 링크를 열어 보고 돌아와 말로 이어 묻는다 (사용자의 세 회의가 모두 새 회의였던 일)
-        await result(page).getByRole("link").first().click(); await expect(page).not.toHaveURL(/ai\/meeting/); await page.waitForTimeout(1200); await page.goBack(); await expect(box).toHaveAttribute("data-voice", "idle", { timeout: 30_000 });
+        await page.locator('section[aria-labelledby="insight-h"]').last().getByRole("link").first().click(); await expect(page).not.toHaveURL(/ai\/meeting/); await page.waitForTimeout(1200); await page.goBack(); await expect(box).toHaveAttribute("data-voice", "idle", { timeout: 30_000 });
         await box.getByRole("button", { name: "누르고 말하기" }).click(); await expect(box).toHaveAttribute("data-voice", "listening"); await page.evaluate((x) => (window as unknown as Win).hear(x), text); await expect(box).toHaveAttribute("data-voice", "confirm", { timeout: 15_000 });
       } else await box.getByRole("textbox").fill(text);
       await box.getByRole("button", { name: /^(회의 시작|보내기)$/ }).click();
