@@ -8,7 +8,8 @@ import javax.xml.parsers.SAXParserFactory;
 import java.io.*;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.zip.ZipInputStream;
+import org.apache.commons.compress.archivers.zip.ZipFile;
+import org.apache.commons.compress.utils.SeekableInMemoryByteChannel;
 
 final class ExcelPreflight {
     private static final int ENTRY_BYTES = 8 * 1024 * 1024, TOTAL_BYTES = 32 * 1024 * 1024;
@@ -16,7 +17,8 @@ final class ExcelPreflight {
 
     static void check(byte[] body, int columns, int rows) {
         if (rows < 1 || columns < 1) throw invalid();
-        try (var zip = new ZipInputStream(new ByteArrayInputStream(body))) {
+        try (var channel = new SeekableInMemoryByteChannel(body);
+             var zip = ZipFile.builder().setSeekableByteChannel(channel).get()) {
             var factory = SAXParserFactory.newInstance();
             factory.setNamespaceAware(true);
             factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
@@ -26,12 +28,16 @@ final class ExcelPreflight {
             Set<String> names = new HashSet<>();
             int sheets = 0;
             int[] total = {0};
-            for (var entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
+            var entries = zip.getEntries();
+            while (entries.hasMoreElements()) {
+                var entry = entries.nextElement();
+                if (!zip.canReadEntryData(entry) || entry.getSize() < 0 || entry.getSize() > ENTRY_BYTES) throw invalid();
                 String name = entry.getName();
                 if (names.size() >= 128 || !names.add(name) || name.length() > 256) throw invalid();
                 boolean sheet = name.startsWith("xl/worksheets/") && name.endsWith(".xml");
                 if (sheet && ++sheets > 1) throw invalid();
-                InputStream bounded = new FilterInputStream(zip) {
+                try (InputStream entryStream = zip.getInputStream(entry)) {
+                InputStream bounded = new FilterInputStream(entryStream) {
                     int count;
                     private void add(int n) {
                         if (n > 0 && ((count += n) > ENTRY_BYTES || (total[0] += n) > TOTAL_BYTES)) throw invalid();
@@ -65,7 +71,7 @@ final class ExcelPreflight {
                 }
                 byte[] buffer = new byte[8192];
                 while (bounded.read(buffer) != -1) { /* 항목 끝까지 같은 한도를 적용한다. */ }
-                zip.closeEntry();
+                }
             }
             if (sheets != 1 || !names.contains("[Content_Types].xml") || !names.contains("xl/workbook.xml")) throw invalid();
         } catch (BusinessException e) {
