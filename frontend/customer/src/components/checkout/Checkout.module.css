@@ -200,10 +200,10 @@
 }
 
 .totals {
+  margin-top: var(--sp20);
   display: grid;
   grid-template-columns: 1fr auto;
   gap: var(--sp10);
-  margin: 0;
   font-size: var(--fs14);
   color: var(--c-text-sub);
 }
