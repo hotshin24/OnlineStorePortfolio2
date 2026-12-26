@@ -146,6 +146,17 @@ async function refresh(retry: boolean): Promise<void> {
 
 let renewing: Promise<void> | null = null;
 
+/** 쪽을 막 열어 로그인했는지 아직 모르면 알 때까지(길어야 5초) 기다린다. 토큰 없이 먼저 보내 401을 받고 "쓸 수 없음"으로 남던 것(체크아웃의 결제 설정)을 막는다 */
+function settled(): Promise<void> {
+  if (!started || state.status !== "unknown") return Promise.resolve();
+  return new Promise((done) => {
+    const finish = () => { clearTimeout(timer); listeners.delete(check); done(); };
+    const check = () => { if (state.status !== "unknown") finish(); };
+    const timer = setTimeout(finish, 5000);
+    listeners.add(check);
+  });
+}
+
 /** 토큰의 회원 번호. 읽지 못하면 null */
 export function memberOf(token: string | undefined): string | null {
   try {
@@ -161,6 +172,7 @@ export function memberOf(token: string | undefined): string | null {
  * 다른 탭에서 다른 회원으로 로그인했으면 그 회원의 이름으로 보내지 않는다.
  */
 export async function withToken(request: (token: string | null) => Promise<Response>): Promise<Response> {
+  await settled();
   const used = accessToken();
   const res = await request(used);
   if (!used || res.status !== 401) return res;
