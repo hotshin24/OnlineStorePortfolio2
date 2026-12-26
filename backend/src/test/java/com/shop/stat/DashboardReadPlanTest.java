@@ -86,6 +86,27 @@ class DashboardReadPlanTest {
         System.out.println("[시간] 시즌 12개 " + (System.nanoTime() - t) / 1_000_000 + "ms, 집계 " + jdbc.queryForObject("SELECT COUNT(*) FROM PRD_SKU_SALES_DAILY_STAT", Long.class) + "줄");
     }
 
+    @Test
+    @DisplayName("BI: 일별 KPI·전월 누적·연간 목표를 조회하고 일별 집계의 실행계획을 남긴다")
+    void businessIntelligence() {
+        Map<String, Object> sections = dashboards.dashboard(1, "stats", null).sections();
+        assertThat((List<?>) sections.get("kpiTrend")).hasSize(14);
+        assertThat((List<?>) sections.get("cumulative")).isNotEmpty();
+        assertThat(sections).containsKey("annual");
+        Map<String, Object> args = new HashMap<>();
+        args.put("from", LocalDate.now().minusDays(90));
+        args.put("to", LocalDate.now());
+        String plan = explain("com.shop.stat.mapper.StatMapper.findSales", args);
+        assertThat(plan).contains("SYS_STAT_DAILY_SALES").doesNotContain("ORD_ORDER");
+        long started = System.nanoTime();
+        dashboards.dashboard(1, "stats", null);
+        long millis = (System.nanoTime() - started) / 1_000_000;
+        long orders = jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER", Long.class);
+        System.out.println("[BI 시간] 주문 " + orders + "건, " + millis + "ms");
+        if (orders >= 1_900_000) assertThat(millis).isLessThan(5_000L);
+        else System.out.println("[BI 미검증] 주문 190만 건에 못 미쳐 대용량 5초 판정은 보류");
+    }
+
     private String explain(String id, Map<String, Object> args) {
         var conf = sessions.getConfiguration();
         var bound = conf.getMappedStatement(id).getBoundSql(args);
