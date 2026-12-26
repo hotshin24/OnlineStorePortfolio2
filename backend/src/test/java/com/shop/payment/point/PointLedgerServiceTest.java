@@ -76,6 +76,10 @@ class PointLedgerServiceTest {
     @Autowired MePointController view;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager tm;
+    @Autowired PointLedgerMapper ledger;
+    @Autowired com.shop.common.code.PolicyValues policy;
+    @Autowired org.springframework.beans.factory.ObjectProvider<MemberMergeView> merges;
+    @Autowired java.time.Clock clock;
     long max, m, other;
 
     @BeforeEach
@@ -163,20 +167,171 @@ class PointLedgerServiceTest {
     }
 
     @Test
-    @DisplayName("회수: 그 적립에서 먼저, 모자라면 다른 건에서, 그래도 모자라면 모자란 금액을 알려 준다. 원인이 달라도 처음 준 금액을 넘지 않는다")
+    @DisplayName("회수: 그 적립에서 먼저, 모자라면 다른 건에서, 그래도 모자라면 모자란 금액을 알려 준다. 거둬야 할 합계를 받으므로 나눠 거둬도 두 번 거두지 않고, 환불에서 뺀 것도 뺀다")
     void clawback() {
         long a = grant("A", "OTHER", 1_000, NEXT_YEAR), b = grant("B", "OTHER", 300, TODAY.plusDays(40));
         run(() -> { points.reserveUse(m, ORDER, 1_000); points.confirmUse(ORDER); });   // B 300과 A 700을 씀
         assertThat(List.of(left(a), left(b))).containsExactly(300L, 0L);
         long c = grant("C", "PURCHASE", 200, NEXT_YEAR);
-        Clawback x = tx(() -> points.clawback(a, "PHOTO:1", 400, 0, null, null));
+        Clawback x = claw(a, "PHOTO:1", 400);
         assertThat(List.of(x.takenAmt(), x.shortageAmt())).containsExactly(400L, 0L);
         assertThat(List.of(left(a), left(c))).containsExactly(0L, 100L);
-        assertThat(tx(() -> points.clawback(a, "PHOTO:1", 400, 0, null, null))).isEqualTo(x);
-        Clawback y = tx(() -> points.clawback(a, "CLAIM_ITEM:9:1", 1_000, 0, null, null));
+        assertThat(claw(a, "PHOTO:1", 400)).isEqualTo(x);
+        assertThat(claw(a, "SAME_TOTAL", 400)).as("합계가 늘지 않았으면 원인이 달라도 거둘 것이 없다").isEqualTo(new Clawback(null, 0, 0));
+        assertThat(points.previewClawbackTo(a, 1_000, 0, 250)).as("함께 되돌릴 250원까지").isEqualTo(new Clawback(null, 350, 250));
+        assertThat(points.previewClawbackTo(a, 1_000, 0, 0)).isEqualTo(new Clawback(null, 100, 500));
+        Clawback y = claw(a, "CLAIM_ITEM:9:1", 1_000);
         assertThat(List.of(y.takenAmt(), y.shortageAmt())).as("남은 600 가운데 100만 거둠").containsExactly(100L, 500L);
-        assertThat(tx(() -> points.clawback(a, "RESTRICT:3", 1_000, 500, null, null))).as("환불에서 뺀 500까지 세면 거둘 것이 없음").isEqualTo(new Clawback(null, 0, 0));
+        assertThat(claw(a, "CLAIM_ITEM:9:1", 1_000)).as("같은 요청").isEqualTo(y);
+        assertThat(claw(a, "PHOTO:1", 400)).as("앞 요청이 뒤늦게 다시 와도 처음 결과").isEqualTo(x);
+        assertThat(tx(() -> points.clawbackTo(a, "RESTRICT:3", 1_000, 500, null, null))).as("환불에서 뺀 500까지 세면 거둘 것이 없음").isEqualTo(new Clawback(null, 0, 0));
         assertThat(points.balance(m)).isZero();
+    }
+
+    @Test
+    @DisplayName("사진 삭제 때 환불에서 뺀 금액은 새 적립금이 생긴 뒤 상품평을 지워도 다시 거두지 않는다")
+    void clawbackAfterRefundDeduction() {
+        long a = grant("PHOTO", "OTHER", 500, TODAY.plusDays(1));
+        run(() -> { points.reserveUse(m, ORDER, 400); points.confirmUse(ORDER); });
+        lapse(a);
+        assertThat(claw(a, "PHOTO", 200)).isEqualTo(new Clawback(null, 0, 100));
+
+        long b = grant("NEW", "OTHER", 500, NEXT_YEAR);
+        assertThat(points.previewClawbackTo(a, 500, 100, 0)).isEqualTo(new Clawback(null, 300, 0));
+        assertThat(left(b)).isEqualTo(500);
+        Clawback result = tx(() -> points.clawbackTo(a, "DELETED", 500, 100, null, null));
+        assertThat(result.takenAmt()).isEqualTo(300);
+        assertThat(result.shortageAmt()).isZero();
+        assertThat(tx(() -> points.clawbackTo(a, "DELETED", 500, 100, null, null))).isEqualTo(result);
+        assertThat(points.previewClawbackTo(a, 500, 100, 0)).isEqualTo(new Clawback(null, 0, 0));
+        assertThat(left(b)).isEqualTo(200);
+        assertThat(points.lapsed(b)).isZero();
+    }
+
+    @Test
+    @DisplayName("한 푼도 거두지 못한 요청도 끝난 요청이다: 적립금이 생긴 뒤 같은 요청이 와도, 넷이 함께 와도 거두지 않고 처음 결과를 준다. 고객 내역과 거둔 합계에는 없고, 다른 요청은 전처럼 거둔다 (D23-66)")
+    void nothingTakenIsDone() throws Exception {
+        long a = grant("A", "OTHER", 500, NEXT_YEAR);
+        run(() -> { points.reserveUse(m, ORDER, 500); points.confirmUse(ORDER); });
+        int shown = ledger.findHistory(m, null, null, 50).size();
+        assertThat(claw(a, "DELETED", 500)).isEqualTo(new Clawback(null, 0, 500));
+        assertThat(ledger.findHistory(m, null, null, 50)).as("고객 내역에는 없다").hasSize(shown);
+        long b = grant("B", "OTHER", 1_000, NEXT_YEAR);
+        assertThat(claw(a, "DELETED", 500)).isEqualTo(new Clawback(null, 0, 500));
+        for (Object r : together(4, k -> points.clawbackTo(a, "DELETED", 500, 0, null, null))) assertThat(r).isEqualTo(new Clawback(null, 0, 500));
+        assertThat(left(b)).isEqualTo(1_000);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = ?", Integer.class, "CLAWBACK:" + a + ":DELETED")).isOne();
+        assertThat(points.previewClawbackTo(a, 500, 0, 0)).as("거둔 것으로 세지 않는다").isEqualTo(new Clawback(null, 500, 0));
+        assertThat(claw(a, "OTHER_CAUSE", 500).takenAmt()).isEqualTo(500);
+        assertThat(left(b)).isEqualTo(500);
+    }
+
+    @Test
+    @DisplayName("PYC-256 B의 표 7줄: 받음, 씀, 사라짐, 남음마다 거두는 금액. 소멸 작업 전과 뒤가 같고 미리 본 것과 같으며, 사라진 금액은 모자란 금액이 아니다")
+    void clawbackTable() {
+        //            받음    씀   사라짐  합계   거둠
+        long[][] rows = {{500, 500, 0, 500, 500}, {500, 200, 300, 500, 200}, {500, 200, 300, 100, 0}, {2_000, 500, 1_500, 1_500, 0}, {500, 0, 500, 500, 0}, {500, 0, 0, 500, 500}};
+        for (boolean swept : new boolean[] {false, true}) for (int i = 0; i < rows.length; i++) {
+            long[] w = rows[i];
+            String k = "T" + swept + i;
+            long own = grant(k + ":OWN", "OTHER", 3_000, NEXT_YEAR), a = grant(k, "OTHER", w[0], TODAY.plusDays(1)), order = ORDER + (swept ? 10 : 0) + i, before = points.balance(m);
+            if (w[1] > 0) run(() -> { points.reserveUse(m, order, w[1]); points.confirmUse(order); });   // 기한이 이른 a에서
+            assertThat(left(a)).isEqualTo(w[0] - w[1]);
+            if (w[2] > 0) lapse(a);
+            if (swept) run(() -> points.expire(m));
+            assertThat(points.lapsed(a)).as(k).isEqualTo(w[2]);
+            assertThat(points.previewClawbackTo(a, w[3], 0, 0)).as(k).isEqualTo(new Clawback(null, w[4], 0));
+            Clawback x = claw(a, "R", w[3]);
+            assertThat(List.of(x.takenAmt(), x.shortageAmt())).as(k).containsExactly(w[4], 0L);
+            assertThat(points.balance(m)).as(k).isEqualTo(before - w[1] - w[2] - w[4]);
+            assertThat(claw(a, "AGAIN", w[3])).as(k + " 두 번 거두지 않음").isEqualTo(new Clawback(null, 0, 0));
+            jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.minusDays(1), own);
+            run(() -> points.expire(m));   // 다음 줄에 섞이지 않게
+        }
+        // 7번째 줄: 200원을 쓰고 300원이 남은 데서 100원을 거둔 뒤 200원이 사라짐
+        grant("T7:OWN", "OTHER", 3_000, NEXT_YEAR);
+        long a = grant("T7", "OTHER", 500, TODAY.plusDays(1));
+        run(() -> { points.reserveUse(m, ORDER + 30, 200); points.confirmUse(ORDER + 30); });
+        assertThat(claw(a, "PHOTO", 100).takenAmt()).isEqualTo(100);
+        assertThat(left(a)).isEqualTo(200);
+        lapse(a);
+        run(() -> points.expire(m));
+        assertThat(claw(a, "DELETED", 500).takenAmt()).isEqualTo(200);
+        assertThat(points.balance(m)).isEqualTo(2_800);
+        assertThat(jdbc.queryForObject("SELECT SUM(-POINT_AMT) FROM PAY_POINT_LEDGER WHERE ORIGINAL_POINT_LEDGER_ID = ? AND POINT_TRANSACTION_TYPE_CD IN ('ACCRUAL_CLAWBACK', 'EXPIRATION')", Long.class, a)).as("지급 건에서 거둔 것과 사라진 것을 따라갈 수 있다").isEqualTo(500);
+    }
+
+    @Test
+    @DisplayName("환불, 결제 실패, 계정 합치기 뒤의 회수: 다시 준 건과 옮긴 건에서 먼저 거두고 그 소멸도 이어 센다. 소멸로 적고 바로 다시 준 것은 사라진 것이 아니다")
+    void clawbackFollowsReissued() {
+        long own = grant("OWN", "OTHER", 1_000, TODAY.plusDays(2)), a = grant("Y1", "OTHER", 500, TODAY.plusDays(1));
+        run(() -> { points.reserveUse(m, ORDER, 500); points.confirmUse(ORDER); });
+        lapse(a);
+        assertThat(tx(() -> points.restoreUse(m, ORDER, 81, null, 0, 300))).isEqualTo(new Restored(0, 300));
+        long again = jdbc.queryForObject("SELECT POINT_LEDGER_ID FROM PAY_POINT_LEDGER WHERE RESTORED_FROM_POINT_LEDGER_ID = ?", Long.class, a);
+        assertThat(points.lapsed(a)).as("다시 준 300원은 살아 있고 200원은 썼다").isZero();
+        assertThat(claw(a, "PHOTO", 100).takenAmt()).isEqualTo(100);
+        assertThat(List.of(left(again), left(own))).as("기한이 더 이른 다른 적립금보다 이 지급 건에서 나온 것에서 먼저").containsExactly(200L, 1_000L);
+        lapse(again);
+        run(() -> points.expire(m));
+        assertThat(points.lapsed(a)).isEqualTo(200);
+        assertThat(claw(a, "DELETED", 500).takenAmt()).as("500 − 사라진 200 − 거둔 100").isEqualTo(200);
+        assertThat(left(own)).isEqualTo(800);
+
+        long b = grant("Y2", "OTHER", 400, TODAY.plusDays(1));   // 결제를 기다리는 사이 기한이 지나고 결제가 안 됨
+        run(() -> points.reserveUse(m, ORDER + 1, 400));
+        lapse(b);
+        run(() -> points.releaseUse(ORDER + 1));
+        assertThat(points.lapsed(b)).isZero();
+        run(() -> points.move(m, other));
+        jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE MEMBER_ID = ? AND REMAINING_AMT > 0", TODAY.minusDays(1), other);
+        assertThat(points.lapsed(b)).as("다시 주고 옮긴 뒤 사라짐, 소멸 작업 전").isEqualTo(400);
+        run(() -> points.expire(other));
+        assertThat(points.lapsed(b)).isEqualTo(400);
+        assertThat(claw(b, "DELETED", 400)).isEqualTo(new Clawback(null, 0, 0));
+    }
+
+    @Test
+    @DisplayName("회수와 사용이 동시에, 회수와 소멸 작업이 동시에 와도 거둔 금액은 하나로 정해지고 잔액은 음수가 되지 않는다. 같은 요청 넷이 함께 와도 한 번이다")
+    void clawbackTogether() throws Exception {
+        for (int i = 0; i < 6; i++) {
+            long a = grant("C" + i, "OTHER", 500, TODAY.plusDays(1)), order = ORDER + 50 + i;
+            List<Object> r = together(2, k -> k == 0 ? points.clawbackTo(a, "DELETED", 500, 0, null, null) : points.reserveUse(m, order, 500));
+            long taken = r.getFirst() instanceof Clawback c ? c.takenAmt() : -1;
+            boolean used = r.get(1) instanceof PointLedgerService.Used;
+            assertThat(taken).as("먼저 온 쪽이 500원을 가짐: " + r).isEqualTo(used ? 0 : 500);
+            if (used) {
+                assertThat(((Clawback) r.getFirst()).shortageAmt()).isEqualTo(500);
+                run(() -> points.confirmUse(order));
+            }
+            assertThat(points.balance(m)).isZero();
+        }
+        for (int i = 0; i < 6; i++) {
+            long own = grant("E" + i + ":OWN", "OTHER", 1_000, NEXT_YEAR), a = grant("E" + i, "OTHER", 500, TODAY.plusDays(1)), order = ORDER + 70 + i;
+            run(() -> { points.reserveUse(m, order, 200); points.confirmUse(order); });
+            lapse(a);
+            List<Object> r = together(5, k -> k == 0 ? (Object) points.expire(m) : points.clawbackTo(a, "DELETED", 500, 0, null, null));
+            assertThat(r.getFirst()).isEqualTo(300L);
+            assertThat(r.subList(1, 5).stream().map(x -> ((Clawback) x).takenAmt() + ":" + ((Clawback) x).shortageAmt()).distinct()).as("소멸이 앞이든 뒤든 쓴 200원만").containsExactly("200:0");
+            assertThat(left(own)).isEqualTo(800);
+            jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.minusDays(1), own);
+            run(() -> points.expire(m));
+        }
+    }
+
+    @Test
+    @DisplayName("거두다 서버가 꺼지면 아무것도 남지 않고, 다시 켜서 같은 요청을 보내면 한 번만 거둔다. 저장된 뒤 응답을 못 받고 다시 보내도 같은 결과다")
+    void clawbackAfterRestart() {
+        long a = grant("Z", "OTHER", 500, NEXT_YEAR);
+        assertThatThrownBy(() -> run(() -> { points.clawbackTo(a, "DELETED", 500, 0, null, null); throw new IllegalStateException("서버가 꺼짐"); })).hasMessage("서버가 꺼짐");
+        assertThat(left(a)).isEqualTo(500);
+        Clawback x = claw(a, "DELETED", 500);
+        assertThat(x.takenAmt()).isEqualTo(500);
+        grant("Z2", "OTHER", 700, NEXT_YEAR);
+        PointLedgerService restarted = new PointLedgerService(ledger, policy, merges, clock);   // 기억하는 것이 없는 새 서버
+        assertThat(tx(() -> restarted.clawbackTo(a, "DELETED", 500, 0, null, null))).isEqualTo(x);
+        assertThat(points.balance(m)).isEqualTo(700);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_POINT_LEDGER WHERE ORIGINAL_POINT_LEDGER_ID = ? AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL_CLAWBACK'", Integer.class, a)).isEqualTo(1);
     }
 
     @Test
@@ -388,7 +543,7 @@ class PointLedgerServiceTest {
         assertThat(tx(() -> points.restoreUse(other, ORDER + 1, 91, null, 0, 2_000))).isEqualTo(new Restored(0, 2_000));
         assertThat(List.of(points.balance(m), points.balance(other))).containsExactly(0L, 85_900L);
         assertThat(jdbc.queryForObject("SELECT EXPIRES_DT FROM PAY_POINT_LEDGER WHERE LEDGER_KEY_VAL = ?", LocalDate.class, "REISSUE:91:" + lot)).as("원래 기한이 더 길면 그대로").isEqualTo(NEXT_YEAR);
-        assertThat(tx(() -> points.clawback(plan, "CLAIM_ITEM:1:1", 900, 0, null, null)).takenAmt()).isEqualTo(900);
+        assertThat(tx(() -> points.clawbackTo(plan, "CLAIM_ITEM:1:1", 900, 0, null, null)).takenAmt()).isEqualTo(900);
         code(() -> points.grantByAdmin(new AdminGrant(other, "T:LIMIT2", 5_001, NEXT_YEAR, "보상", "보상", 9, null, null)), ErrorCode.POINT_APPROVAL_REQUIRED);
         assertThat(points.balance(other)).isEqualTo(85_000);
         // 옛 회원 번호로 온 적립도 남는 회원의 것이다. 합치기 전에 처리한 요청을 다시 불러도 한 번이다 (23번)
@@ -448,7 +603,7 @@ class PointLedgerServiceTest {
                     assertThat(e.code()).isEqualTo(ErrorCode.POINT_NOT_ENOUGH);
                 }
                 int kk = k;
-                tx(() -> points.clawback(lots.get(x.nextInt(6)), "MIX:" + t + ":" + kk, x.nextInt(300), 0, null, null));
+                tx(() -> points.clawbackTo(lots.get(x.nextInt(6)), "MIX:" + t + ":" + kk, x.nextInt(300), 0, null, null));
                 assertThat(points.balance(m)).isGreaterThanOrEqualTo(0);
             }
             return "OK";
@@ -471,6 +626,11 @@ class PointLedgerServiceTest {
     }
 
     private AdminGrant admin(String key, long amt, long by, Long approver) { return new AdminGrant(m, "T:" + key, amt, NEXT_YEAR, "배송 지연 보상", "보상", by, approver, null); }
+
+    private Clawback claw(long id, String cause, long total) { return tx(() -> points.clawbackTo(id, cause, total, 0, null, null)); }
+
+    /** 기한이 어제까지였던 것으로 */
+    private void lapse(long id) { jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE POINT_LEDGER_ID = ?", TODAY.minusDays(1), id); }
 
     private long left(long id) { return jdbc.queryForObject("SELECT REMAINING_AMT FROM PAY_POINT_LEDGER WHERE POINT_LEDGER_ID = ?", Long.class, id); }
 

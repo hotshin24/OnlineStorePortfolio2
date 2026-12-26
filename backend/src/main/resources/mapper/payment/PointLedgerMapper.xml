@@ -59,8 +59,20 @@
     </select>
     <select id="sumSpendable" resultType="long">SELECT COALESCE(SUM(REMAINING_AMT), 0) FROM PAY_POINT_LEDGER WHERE MEMBER_ID = #{memberId} AND <include refid="liveExpires"/> &gt;= #{today}</select>
 
+    <!-- 소멸 행의 키가 'EXPIRE:{적립}'인 것만. 'EXPIRE:{적립}:RELEASE:…'는 같은 금액을 바로 새 건으로 다시 준 것이라 사라진 것이 아니고, 그 새 건이 소멸하면 그때 센다 -->
+    <select id="sumLapsed" resultType="long">
+        WITH RECURSIVE lot AS (
+            SELECT POINT_LEDGER_ID AS ID, REMAINING_AMT AS LEFT_AMT, EXPIRES_DT AS EXP FROM PAY_POINT_LEDGER WHERE POINT_LEDGER_ID = #{accrualId}
+            UNION ALL
+            SELECT c.POINT_LEDGER_ID, c.REMAINING_AMT, c.EXPIRES_DT FROM lot JOIN PAY_POINT_LEDGER c
+                ON (c.RESTORED_FROM_POINT_LEDGER_ID = lot.ID AND c.POINT_TRANSACTION_TYPE_CD = 'RESTORE_REISSUE') OR (c.ORIGINAL_POINT_LEDGER_ID = lot.ID AND c.POINT_TRANSACTION_TYPE_CD = 'MOVE_IN')
+        )
+        SELECT COALESCE(SUM(IF(lot.EXP &lt; #{today}, lot.LEFT_AMT, 0)
+                 + COALESCE((SELECT -e.POINT_AMT FROM PAY_POINT_LEDGER e WHERE e.LEDGER_KEY_VAL = CONCAT('EXPIRE:', lot.ID)), 0)), 0)
+          FROM lot
+    </select>
     <select id="sumClawedBack" resultType="long">
-        SELECT COALESCE(-SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE ORIGINAL_POINT_LEDGER_ID = #{accrualId} AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL_CLAWBACK' AND LEDGER_KEY_VAL &lt;&gt; #{exceptKey}
+        SELECT COALESCE(-SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE ORIGINAL_POINT_LEDGER_ID = #{accrualId} AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL_CLAWBACK' AND POINT_LEDGER_ID &lt; #{beforeId}
     </select>
     <select id="sumReissued" resultType="long">
         SELECT COALESCE(SUM(POINT_AMT), 0) FROM PAY_POINT_LEDGER WHERE RESTORED_FROM_POINT_LEDGER_ID = #{accrualId} AND ORDER_ID = #{orderId} AND POINT_TRANSACTION_TYPE_CD = 'RESTORE_REISSUE'
@@ -77,7 +89,7 @@
     <select id="findHistory" resultType="com.shop.payment.point.PointLedgerMapper$HistoryLine">
         SELECT l.POINT_LEDGER_ID, l.POINT_TRANSACTION_TYPE_CD, l.POINT_ACCRUAL_REASON_CD, l.POINT_LEDGER_STATUS_CD, l.POINT_AMT, l.TRANSACTION_DESC, o.ORDER_NO, l.EXPIRES_DT, l.CREATED_AT
           FROM PAY_POINT_LEDGER l LEFT JOIN ORD_ORDER o ON o.ORDER_ID = l.ORDER_ID
-         WHERE l.MEMBER_ID = #{memberId}<if test="before != null"> AND l.POINT_LEDGER_ID &lt; #{before}</if>
+         WHERE l.MEMBER_ID = #{memberId} AND NOT (l.POINT_TRANSACTION_TYPE_CD = 'ACCRUAL_CANCEL' AND l.POINT_LEDGER_STATUS_CD = 'CANCELED')<if test="before != null"> AND l.POINT_LEDGER_ID &lt; #{before}</if>
         <choose>
             <when test="group == 'USED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('USE', 'USE_CANCEL', 'RETURN_SHIPPING_FEE_DEDUCTION')</when>
             <when test="group == 'EXPIRED'">AND l.POINT_TRANSACTION_TYPE_CD IN ('EXPIRATION', 'WITHDRAWAL_FORFEITURE')</when>

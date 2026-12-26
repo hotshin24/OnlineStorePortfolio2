@@ -174,7 +174,7 @@ public class ReviewRewardService {
             taken = w.rewardAmt;
             ledgerId = w.pointLedgerId;
         } else {
-            Clawback c = points.clawback(w.pointLedgerId, "REVIEW:" + reason, more, 0, null, null);
+            Clawback c = points.clawbackTo(w.pointLedgerId, "REVIEW:" + reason, target, 0, null, null);
             taken = c.takenAmt();
             ledgerId = c.pointLedgerId();
         }

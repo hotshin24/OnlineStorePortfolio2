@@ -5,7 +5,8 @@
     <!-- 줄어든 예정은 옛 행이 취소되고 새 행이 생기므로 취소되지 않은 행이 하나뿐이다 -->
     <sql id="earn">
         SELECT i.ORDER_ITEM_ID, i.ORDER_ID, o.MEMBER_ID, o.GUEST_ORDER_YN, i.STYLE_NM, d.EXPECTED_POINT_EARN_AMT AS EXPECTED_AMT, d.ORDER_QTY, d.CANCELED_QTY + d.RETURNED_QTY AS ENDED_QTY,
-               l.POINT_LEDGER_ID AS LEDGER_ID, l.POINT_LEDGER_STATUS_CD AS LEDGER_STATUS_CD
+               d.CANCELED_QTY + (SELECT COALESCE(SUM(c.CONFIRMED_COURIER_LOST_QTY), 0) FROM CLM_CLAIM_ITEM c WHERE c.ORDER_ITEM_ID = i.ORDER_ITEM_ID) AS EXEMPT_QTY,
+               l.POINT_LEDGER_ID AS LEDGER_ID, l.POINT_AMT AS GRANTED_AMT, l.POINT_LEDGER_STATUS_CD AS LEDGER_STATUS_CD
           FROM ORD_ORDER_ITEM i JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
           LEFT JOIN PAY_POINT_LEDGER l ON l.ORDER_ID = i.ORDER_ID AND l.ORDER_ITEM_ID = i.ORDER_ITEM_ID AND l.POINT_TRANSACTION_TYPE_CD = 'ACCRUAL' AND l.POINT_ACCRUAL_REASON_CD = 'PURCHASE'
                AND l.POINT_LEDGER_STATUS_CD != 'CANCELED'
@@ -15,5 +16,16 @@
 
     <select id="findByItems" resultType="com.shop.payment.mapper.PurchasePointMapper$Earn">
         <include refid="earn"/> WHERE i.ORDER_ITEM_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach> ORDER BY i.ORDER_ITEM_ID
+    </select>
+    <!-- 구매 확정 적립은 주문 상품당 한 건. 환불액이 0원이어서 요청 행이 없는 경우도 이력에 남는다. -->
+    <select id="sumDeducted" resultType="long">
+        SELECT COALESCE(SUM(CAST(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.pointShortage') AS SIGNED)), 0)
+          FROM ORD_ORDER_ITEM i
+          JOIN CLM_CLAIM c ON c.ORDER_ID = i.ORDER_ID
+          JOIN CLM_CLAIM_STATUS_HIST h ON h.CLAIM_ID = c.CLAIM_ID
+         WHERE i.ORDER_ITEM_ID = #{orderItemId} AND h.STATUS_CHANGE_REASON_CD = 'REFUND_REQUESTED'
+           AND CASE WHEN JSON_VALID(h.STATUS_CHANGE_DETAIL_DESC)
+                    THEN JSON_UNQUOTE(JSON_EXTRACT(h.STATUS_CHANGE_DETAIL_DESC, '$.refund'))
+                    LIKE CONCAT('WITHDRAW:', i.ORDER_ITEM_ID, ':%') ELSE FALSE END
     </select>
 </mapper>

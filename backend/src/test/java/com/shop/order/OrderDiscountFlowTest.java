@@ -1118,6 +1118,89 @@ class OrderDiscountFlowTest {
     }
 
     @Test
+    @DisplayName("같은 부분 반품을 동시에 확인하고 다시 보내도 한 번만 차감하고 마지막 환불에서는 남은 몫만 거둔다")
+    void concurrentPurchaseRefund() throws Exception {
+        long m = rich(0, 0);
+        long id = order(m, List.of(line(4, 2, null)), null, null, 218_000), it = itemOf(id);
+        pay(m, id);
+        deliver(id, 2, 0);
+        confirmPurchase(m, id);
+        long got = points.balance(m), first = got - got / 2;
+        assertThat(got).isPositive();
+        pointOrder(m, List.of(line(4, 1, null)), got, 109_000 - got);
+        ReturnRequest request = one(it);
+        Callable<String> submit = () -> {
+            ReturnResult r = asWorker(() -> returns.confirm(it, 1L, request));
+            assertThat(r.pointShortageDeductedAmt()).isEqualTo(first);
+            return "OK";
+        };
+        assertThat(together(List.of(submit, submit))).containsExactlyInAnyOrder("OK", "ROW_VERSION_CONFLICT");
+        assertThat(together(List.of(submit))).containsExactly("ROW_VERSION_CONFLICT");
+        assertThat(refunded(id)).isEqualTo(109_000 - first);
+        // 새로 받은 금액에서는 이미 환불에서 차감한 첫 회차 몫을 거두지 않는다.
+        tx.execute(x -> points.grantByAdmin(new com.shop.payment.point.PointLedgerService.AdminGrant(
+                m, "T:" + key(), got, LocalDate.of(2027, 12, 31), "시험", "시험 적립", 7, 1L, null)));
+        assertThat(asWorker(() -> returns.preview(it, one(it))).pointShortageDeductedAmt()).isZero();
+        assertThat(asWorker(() -> returns.confirm(it, 1L, one(it))).pointShortageDeductedAmt()).isZero();
+        assertThat(points.balance(m)).isEqualTo(first);
+        assertThat(refunded(id)).isEqualTo(218_000 - 3_000 - first);
+        assertThat(breakdown.violations()).isEmpty();
+    }
+
+    @Autowired com.shop.delivery.service.WaybillShortageService missingItems;
+
+    @Test
+    @DisplayName("환불에서 빼는 적립은 도착한 반품의 몫뿐이다: 반품 1벌, 못 받은 1벌, 반품 1벌, 반품 1벌. 못 받은 1벌의 몫은 환불에서 빼지 않고 다른 적립금에서만 거두며, 있는 적립금은 도착한 반품의 몫부터 채운다 (D23-65)")
+    void missingShareNeverFromRefund() {
+        long m = rich(0, 0);
+        long id = order(m, List.of(line(4, 4, null)), null, null, 436_000), it = itemOf(id);
+        pay(m, id);
+        deliver(id, 4, 0);
+        confirmPurchase(m, id);
+        long all = points.balance(m), one = all / 4;
+        assertThat(one * 4).as("시험은 딱 나누어지는 금액으로").isEqualTo(all);
+        assertThat(asWorker(() -> returns.confirm(it, 1L, one(it))).pointShortageDeductedAmt()).as("적립금이 있으면 거기서 거둔다").isZero();
+        assertThat(points.balance(m)).isEqualTo(3 * one);
+        pointOrder(m, List.of(line(4, 1, null)), 3 * one, 109_000 - 3 * one);
+
+        Map<String, Object> w = jdbc.queryForMap("SELECT wi.SHIPMENT_WAYBILL_ID AS W, wi.SHIPMENT_REQUEST_ITEM_ID AS I FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ITEM_ID = wi.SHIPMENT_REQUEST_ITEM_ID WHERE ri.ORDER_ITEM_ID = ?", it);
+        long wb = l(w.get("W")), ri = l(w.get("I"));
+        asWorker(() -> missingItems.confirm(wb, List.of(new com.shop.delivery.service.WaybillShortageService.ShortageInput(ri, 1, "WAREHOUSE_OMISSION", 0, null)), "고객 전화"));
+        var q = asWorker(() -> missingItems.quoteMissingRefund(wb, ri, 1));
+        assertThat(q.refundAmt()).isEqualTo(109_000);
+        asWorker(() -> missingItems.refundMissing(wb, new com.shop.delivery.service.WaybillShortageService.MissingRefundInput(ri, 1, q.rowVer(), q.refundAmt(), "문의 전화 12-07",
+                new com.shop.delivery.service.WaybillShortageService.CustomerRequest("PHONE", LocalDateTime.of(2026, 12, 7, 11, 30), "다시 받지 않고 환불을 원함")), r -> {}));
+
+        tx.execute(x -> points.grantByAdmin(new com.shop.payment.point.PointLedgerService.AdminGrant(m, "T:" + key(), one, LocalDate.of(2027, 12, 31), "시험", "시험 적립", 7, 1L, null)));
+        assertThat(asWorker(() -> returns.preview(it, one(it))).pointShortageDeductedAmt()).as("있는 1벌 몫으로 도착한 반품을 채운다").isZero();
+        assertThat(asWorker(() -> returns.confirm(it, 1L, one(it))).pointShortageDeductedAmt()).isZero();
+        assertThat(points.balance(m)).isZero();
+
+        assertThat(asWorker(() -> returns.preview(it, one(it))).pointShortageDeductedAmt()).as("마지막 반품은 그 1벌의 몫만").isEqualTo(one);
+        assertThat(asWorker(() -> returns.confirm(it, 1L, one(it))).pointShortageDeductedAmt()).isEqualTo(one);
+        assertThat(refunded(id)).isEqualTo(436_000 - 3_000 - one);
+        assertThat(breakdown.violations()).isEmpty();
+        pointChecks();
+    }
+
+    @Test
+    @DisplayName("구매 적립이 모두 소멸하면 전량 반품해도 다른 적립과 환불에서 빼지 않는다")
+    void expiredPurchaseRefund() {
+        long m = rich(0, 500);
+        long id = order(m, List.of(line(4, 1, null)), null, null, 109_000), it = itemOf(id);
+        pay(m, id);
+        deliver(id, 1, 0);
+        confirmPurchase(m, id);
+        assertThat(points.balance(m)).isGreaterThan(500);
+        assertThat(jdbc.update("UPDATE PAY_POINT_LEDGER SET EXPIRES_DT = ? WHERE ORDER_ITEM_ID = ? AND POINT_TRANSACTION_TYPE_CD = 'ACCRUAL'",
+                LocalDate.of(2026, 12, 6), it)).isOne();
+        assertThat(asWorker(() -> returns.preview(it, one(it))).pointShortageDeductedAmt()).isZero();
+        assertThat(asWorker(() -> returns.confirm(it, 1L, one(it))).pointShortageDeductedAmt()).isZero();
+        assertThat(points.balance(m)).isEqualTo(500);
+        assertThat(refunded(id)).isEqualTo(109_000 - 3_000);
+    }
+
+    @Test
     @DisplayName("구매 적립: 전체 취소하면 예정이 사라지고, 구매 확정과 다른 주문의 결제가 겹쳐도 교착이 없다")
     void earnCancelAndRace() throws Exception {
         long m = rich(0, 0);
