@@ -4,6 +4,7 @@ import com.shop.ai.model.AiModelClient.ToolCall;
 import com.shop.ai.model.FakeAiModelClient;
 import com.shop.ai.run.AiRunService.Choice;
 import com.shop.ai.run.AiRunService.Start;
+import com.shop.ai.search.ProductSearch;
 import com.shop.ai.search.ProductSearchDesk;
 import com.shop.ai.search.ProductSearchDesk.Request;
 import com.shop.ai.search.ProductSearchDesk.Response;
@@ -178,6 +179,38 @@ class AiFinderFactsTest {
 
     private static final List<String> MATERIALS = List.of("WOOL", "CASHMERE", "COTTON", "POLYESTER", "LINEN", "SILK");
     private final List<String> seen = new java.util.ArrayList<>();
+
+    /** 32번이 코드에서 본 자리 (C32-004 B②): 찾기는 PC 채널로, 다시 찾기의 카드는 요청의 채널로 읽는다 */
+    @Test
+    @DisplayName("모바일에서 숨긴 상품은 모바일의 답과 다시 찾기에 나오지 않고, 건수가 카드와 같다")
+    void hiddenOnMobile() {
+        String no = null;
+        try {
+            for (int round = 0; round < 2; round++) {
+                model.clear();
+                model.thenTools(AGENT, new ToolCall("t1", "find_products", args())).thenText(AGENT, "{\"text\":\"x\",\"products\":[]}");
+                String key = "key-ch-000" + round;
+                String run = (String) as(me, () -> runs.accept(me, SalesChannel.MOBILE_WEB, key, new Start(AGENT, null, "Show me clothes.", null, null, null, null, null))).run().get("runNo");
+                waitUntil(() -> runs.get(me, run).get("finishedAt") != null);
+                waitUntil(() -> engine.load().runs() == 0);
+                tools.jackson.databind.JsonNode a = AiRunStore.JSON.valueToTree(runs.get(me, run)).path("answer");
+                List<String> first = a.path("products").valueStream().map(p -> p.path("styleNo").asString()).toList();
+                Response r = as(me, () -> desk.search(me, SalesChannel.MOBILE_WEB, new Request(a.path("search").path("stateToken").asString(), null, "SORT", null, null, "PRICE_ASC", null)));
+                tools.jackson.databind.JsonNode again = AiRunStore.JSON.valueToTree(r);
+                List<String> second = again.path("products").valueStream().map(p -> p.path("styleNo").asString()).toList();
+                System.out.println("채널 " + round + " 첫 답 " + first + " \"" + a.path("text").asString() + "\" / 다시 찾기 " + second + " " + again.path("search"));
+                assertThat(first).as("견줄 카드").isNotEmpty();
+                if (round == 0) { no = first.getFirst(); jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN='N' WHERE STYLE_NO=?", no); continue; }
+                org.assertj.core.api.SoftAssertions s = new org.assertj.core.api.SoftAssertions();
+                s.assertThat(first).as("첫 답").doesNotContain(no);
+                s.assertThat(second).as("다시 찾기").doesNotContain(no);
+                if (second.size() < ProductSearch.SHOWN) s.assertThat(again.path("search").path("totalCount").asInt()).as("다시 찾기의 건수와 카드").isEqualTo(second.size());
+                s.assertAll();
+            }
+        } finally {
+            if (no != null) jdbc.update("UPDATE PRD_STYLE SET MOBILE_WEB_EXPOSURE_YN='Y' WHERE STYLE_NO=?", no);
+        }
+    }
 
     @Test
     @DisplayName("조건을 섞은 찾기: 건수, 맞는 조건, 맞지 않는 조건이 카드와 DB의 값과 같다")
