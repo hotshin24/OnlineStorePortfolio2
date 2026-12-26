@@ -1,3 +1,4 @@
+import { ScrollTable } from "../../../components/ui/ScrollTable";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { AiRunBadge } from "../../../components/ai/AiRunBadge";
@@ -105,7 +106,7 @@ export function CenterPage() {
 
         <Panel title="최근 실행" to="/ai/runs" link="실행 이력" q={recent}>
           {recent.data && (recent.data.items.length === 0 ? <PanelEmpty>최근 7일간 실행 기록이 없습니다.</PanelEmpty> : (
-            <div className={table.wrap} role="group" aria-label="최근 실행" tabIndex={0}>
+            <ScrollTable label="최근 실행">
               <table className={table.table}>
                 <thead><tr><th scope="col">접수</th><th scope="col">서비스</th><th scope="col">결과</th><th scope="col" className={table.num}>소요 시간</th><th scope="col" className={table.num}>모델 호출</th><th scope="col" className={table.num}>비용</th></tr></thead>
                 <tbody>
@@ -119,7 +120,7 @@ export function CenterPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollTable>
           ))}
           {!!recent.data?.items.length && <PanelNote>소요 시간은 접수부터 종료까지이며 대기 시간을 포함합니다.</PanelNote>}
         </Panel>
