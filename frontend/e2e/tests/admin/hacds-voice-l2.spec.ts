@@ -133,7 +133,7 @@ if (process.env.AI_L2 === "HACDSHIDDEN")
     for (const cd of all) for (const who of ["관리자", "고객"] as const) {
       if (cd === "OPERATIONS_MEETING" && who === "관리자" || cd === "VIRTUAL_CUSTOMER") continue;   // 가상 고객은 글을 보지 않고 열리므로 부르지 않고 아래 목록으로 본다
       const w = await ask(who, cd); seen.push(`${who} ${cd} ${w}`);
-      if (!/ (AI_UNAVAILABLE|AI_NOT_ALLOWED)$/.test(w) && !(cd === "SIZE_HELPER" && who === "고객")) open.push(`${who} ${cd} ${w}`);   // 사이즈 도우미는 숨김을 보기 전에 글을 거절하므로 아래 목록으로 본다
+      if (!/ (AI_UNAVAILABLE|AI_NOT_ALLOWED)$/.test(w) && !(cd === "SIZE_HELPER" && w === "400 AI_INPUT_INVALID")) open.push(`${who} ${cd} ${w}`);   // 사이즈 도우미는 정해진 주제만 받아 숨김을 보기 전에 글을 거절한다. 아래 목록과, 연습에서는 맞는 주제로 끝까지 불러 본다
     }
     const names = async (r: Awaited<ReturnType<typeof root.get>>) => { expect(r.status()).toBe(200); return ((await r.json()) as { code?: string; agentCd?: string }[]).map((x) => x.code ?? x.agentCd); };
     const admins = await names(await root.get("/api/admin/ai/agents")), members = await names(await guest.get("/api/members/ai/agents", { headers: me }));
@@ -144,6 +144,8 @@ if (process.env.AI_L2 === "HACDSHIDDEN")
     if (process.env.SEAT_REHEARSAL) {   // 연습(가짜 업체)에서만 끝까지 불러 본다
       const style = ((await (await guest.get("/api/products?size=1", { headers: H })).json()) as { items: { styleNo: string }[] }).items[0].styleNo;
       expect(await why(await guest.post(`/api/members/ai/products/${style}/fit-notes/HOW_TO_MEASURE`, { headers: { ...me, "Idempotency-Key": randomUUID() } })), "사이즈 도우미").toMatch(/ AI_UNAVAILABLE$/);
+      const direct = [await why(await root.post("/api/admin/ai/runs", { headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() }, data: { agentCd: "SIZE_HELPER", question: "HOW_TO_MEASURE" } })), await why(await guest.post("/api/members/ai/runs", { headers: { ...me, "Idempotency-Key": randomUUID() }, data: { agentCd: "SIZE_HELPER", question: "HOW_TO_MEASURE" } }))];
+      console.log("FACT|사이즈 도우미를 맞는 주제로", JSON.stringify(direct)); for (const w of direct) expect(w, "사이즈 도우미를 맞는 주제로").toMatch(/^[45]\d\d (AI_UNAVAILABLE|AI_NOT_ALLOWED|AI_INPUT_INVALID)$/);
     }
     expect(await door(), "확인하는 동안 문도 실행 기록도 그대로다").toEqual(was);
     await root.dispose(); await guest.dispose();
