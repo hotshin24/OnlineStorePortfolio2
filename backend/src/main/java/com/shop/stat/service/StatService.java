@@ -88,13 +88,75 @@ public class StatService {
         return memberRows(period(from, to, props.maxMemberDays()), channel(channel));
     }
 
+    public record Coverage(List<LocalDate> missingDates, LocalDate liveDate) {
+        public String note() {
+            return missingDates.isEmpty() ? "" : "이 기간 가운데 " + missingDates.size() + "일은 집계가 없어 빠졌습니다";
+        }
+    }
+    public record LateDate(LocalDate statDt, LocalDate createdDt) {}
+    public record Report(List<Map<String, Object>> rows, Coverage coverage, List<LateDate> lateDates) {}
+
+    @Transactional
+    public Report salesReport(LocalDate from, LocalDate to, String channel) {
+        return new Report(sales(from, to, channel), salesCoverage(from, to), List.of());
+    }
+
+    @Transactional
+    public Report membersReport(LocalDate from, LocalDate to, String channel) {
+        List<Map<String, Object>> rows = members(from, to, channel);
+        LocalDate end = storedEnd(to);
+        List<Map<String, Object>> dates = from.isAfter(end) ? List.of() : mapper.memberDates(from, end).stream().map(StatService::camel).toList();
+        List<LateDate> late = dates.stream().map(r -> new LateDate((LocalDate) r.get("statDt"), (LocalDate) r.get("createdDt")))
+                .filter(d -> d.createdDt() != null && d.createdDt().isAfter(d.statDt().plusDays(1))).sorted(Comparator.comparing(LateDate::statDt)).toList();
+        return new Report(rows, coverage(from, to, dates.stream().map(r -> (LocalDate) r.get("statDt")).toList()), late);
+    }
+
+    @Transactional
+    public Report productsReport(LocalDate from, LocalDate to, String groupBy, Integer limit) {
+        return new Report(products(from, to, groupBy, limit), productCoverage(from, to), List.of());
+    }
+
+    @Transactional(readOnly = true)
+    public Coverage salesCoverage(LocalDate from, LocalDate to) {
+        period(from, to, props.maxSalesDays());
+        LocalDate end = storedEnd(to);
+        return coverage(from, to, from.isAfter(end) ? List.of() : mapper.salesDates(from, end));
+    }
+
+    @Transactional(readOnly = true)
+    public Coverage memberCoverage(LocalDate from, LocalDate to) {
+        period(from, to, props.maxMemberDays());
+        LocalDate end = storedEnd(to);
+        List<LocalDate> dates = from.isAfter(end) ? List.of() : mapper.memberDates(from, end).stream().map(StatService::camel).map(r -> (LocalDate) r.get("statDt")).toList();
+        return coverage(from, to, dates);
+    }
+
+    @Transactional(readOnly = true)
+    public Coverage productCoverage(LocalDate from, LocalDate to) {
+        period(from, to, props.maxProductDays());
+        LocalDate end = storedEnd(to);
+        return coverage(from, to, from.isAfter(end) ? List.of() : mapper.productDates(from, end));
+    }
+
+    private LocalDate storedEnd(LocalDate to) { return to.isBefore(LocalDate.now(clock)) ? to : LocalDate.now(clock).minusDays(1); }
+
+    /** 빠진 날짜를 세는 유일한 곳. 채널 필터 전의 저장 행만으로 어제까지 판단하며 오늘은 별도로 알린다. */
+    private Coverage coverage(LocalDate from, LocalDate to, Collection<LocalDate> present) {
+        return new Coverage(missingDates(from, storedEnd(to), present), to.equals(LocalDate.now(clock)) ? to : null);
+    }
+
+    private static List<LocalDate> missingDates(LocalDate from, LocalDate end, Collection<LocalDate> present) {
+        Set<LocalDate> dates = new HashSet<>(present);
+        return from.isAfter(end) ? List.of() : from.datesUntil(end.plusDays(1)).filter(d -> !dates.contains(d)).toList();
+    }
+
     /**
      * 상품 판매 집계가 다 됐는지 확인하지 못한 날 수. 상품 집계는 팔린 상품만 줄이 있어 빠진 날과 안 팔린 날이 같아 보이므로,
      * 따로 도는 매출 집계의 상품 금액과 날마다 견준다. 둘 다 같은 주문(결제 완료, 테스트 계정 제외)의 할인 전 금액이다
      */
     @Transactional(readOnly = true)
     public int unconfirmedProductDays(LocalDate from, LocalDate to) {
-        return (int) (java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1) - mapper.confirmedProductDates(from, to).size();
+        return missingDates(from, to, mapper.confirmedProductDates(from, to)).size();
     }
 
     /**

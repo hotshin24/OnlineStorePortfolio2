@@ -59,6 +59,18 @@ class AiBusinessToolTest {
     private final StyleAdminService styles = mock(StyleAdminService.class);
     private final ProductQueryService products = mock(ProductQueryService.class);
 
+    @org.junit.jupiter.api.BeforeEach
+    void coverageFixture() {
+        // 기존 서비스 대역의 날짜 자료를 실제 서비스의 공통 누락 계산에 연결한다. 숫자 기대값은 유지한다.
+        com.shop.stat.mapper.StatMapper mapper = mock(com.shop.stat.mapper.StatMapper.class);
+        when(mapper.salesDates(any(), any())).thenAnswer(a -> stats.sales(a.getArgument(0), a.getArgument(1), null).stream()
+                .map(r -> (LocalDate) r.get("salesDt")).distinct().toList());
+        StatService coverage = new StatService(mapper, new StatProperties(366, 366, 92, 500), null, null, null, CLOCK);
+        when(stats.salesCoverage(any(), any())).thenAnswer(a -> coverage.salesCoverage(a.getArgument(0), a.getArgument(1)));
+        when(stats.productCoverage(any(), any())).thenReturn(new StatService.Coverage(List.of(), null));
+        when(stats.memberCoverage(any(), any())).thenReturn(new StatService.Coverage(List.of(), null));
+    }
+
     private static final AiTool.Brands BRAND_1 = new AiTool.Brands(false, List.of(1L));
 
     private static Map<String, Object> args(Object... kv) {
