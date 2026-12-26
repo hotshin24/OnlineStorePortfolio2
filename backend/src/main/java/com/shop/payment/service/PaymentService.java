@@ -523,7 +523,7 @@ public class PaymentService {
         if (!amountMismatch && abnormalReason == null && !paidAsPromised(orders.paymentCondition(o.orderId), p, pr, r)) abnormalReason = "PAYMENT_METHOD_MISMATCH";
         if (r.easyPay() != null) {
             p.paymentMethodCd = "EASY_PAY";
-            pr.easyPayProviderCd = mapper.findCodeMapping(p.pgCd, "EASY_PAY_PROVIDER", r.easyPay().provider());
+            pr.easyPayProviderCd = easyPayProviderCode(p.pgCd, r.easyPay().provider());
         } else if ("카드".equals(r.method())) {
             p.paymentMethodCd = "CARD";
             pr.easyPayProviderCd = null;
@@ -584,11 +584,16 @@ public class PaymentService {
         }
     }
 
+    private String easyPayProviderCode(String pgCd, String provider) {
+        return EasyPayProviderCodes.resolve(pgCd, provider,
+                mapper.findCodeMapping(pgCd, "EASY_PAY_PROVIDER", provider));
+    }
+
     /** PG가 알려 준 수단과 카드사가 할인 조건에 맞는가. 우리 코드로 바꿀 수 없는 값은 맞는 것으로 보지 않는다 */
     private boolean paidAsPromised(com.shop.order.domain.PaymentCondition c, PaymentRow p, PaymentProcessingRow pr, PgPayment r) {
         if (c == null) return true;
         if (!c.choice().allowsStart(p.paymentMethodCd, pr.easyPayProviderCd) || "EASY_PAY".equals(c.methodCd) != (r.easyPay() != null)) return false;
-        if (c.easyPayProviderCd != null && !c.easyPayProviderCd.equals(mapper.findCodeMapping(p.pgCd, "EASY_PAY_PROVIDER", r.easyPay().provider()))) return false;
+        if (c.easyPayProviderCd != null && !c.easyPayProviderCd.equals(easyPayProviderCode(p.pgCd, r.easyPay().provider()))) return false;
         return c.cardCompanyCd == null || r.card() != null && c.cardCompanyCd.equals(mapper.findCodeMapping(p.pgCd, "CARD_COMPANY", r.card().issuerCode()));
     }
 
