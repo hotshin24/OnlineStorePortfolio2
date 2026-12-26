@@ -38,6 +38,11 @@ public class Outfits {
         return search.search(s.search(part, softToo), false, false, Integer.MAX_VALUE).hits().stream().filter(h -> !sets.contains(h.styleNo())).toList();
     }
 
+    List<Hit> candidates(OutfitState s, String part, boolean softToo, List<String> refusedColors, List<String> refusedMaterials) {
+        java.util.Set<String> sets = products.setStyleNos();
+        return search.candidates(s.search(part, softToo), refusedColors, refusedMaterials).stream().filter(h -> !sets.contains(h.styleNo())).toList();
+    }
+
     static List<Piece> pieces(List<Hit> hits) { return hits.stream().map(h -> new Piece(h.styleNo(), h.price().longValueExact())).toList(); }
 
     /** 지금의 한 줄. price가 null이면 지금 살 수 없다 */

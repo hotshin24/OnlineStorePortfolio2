@@ -29,6 +29,9 @@ import java.util.Set;
 @Service
 public class ProductSearch {
 
+    /** 스타일리스트가 색을 나눠 읽던 차례. 같은 가격의 후보와 대표 컬러가 바뀌지 않게 유지한다. */
+    public static final List<String> COLOR_FAMILIES = List.of("BLACK", "WHITE", "GRAY", "BEIGE", "BROWN", "NAVY", "BLUE", "GREEN", "KHAKI", "RED", "PINK", "PURPLE", "YELLOW", "ORANGE", "MULTI");
+
     /**
      * 끝까지 읽는다(AI-124 A: 일치 상품과 건수가 빠지지 않게). 이 수는 서버 메모리를 지키는 마지막 선이고, 걸리면 exact=false로 밝힌다.
      * ponytail: 분류와 성별만 SQL로 거르고 나머지는 카드에서 고른다. SQL로 옮기는 기준은 검토서 01_기술설계의 AI-124
@@ -119,6 +122,26 @@ public class ProductSearch {
         else if (used.sort() == Sort.MATCH) rows.sort(Comparator.comparing(Hit::seen).thenComparing(Hit::liningOnly));   // 정렬을 골랐으면 그 차례를 지킨다
         return new Result(used, List.copyOf(relaxed), all.size(), remaining, List.copyOf(rows.subList(0, Math.min(limit, rows.size()))), !read.cut, sold.size(),
                 withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories(channel), List.of(), withoutPrice(read, used), List.of());
+    }
+
+    /** 코디의 제외 조건. 원천은 한 번만 읽고 기존 색 묶음의 대표 값과 동률 차례는 그대로 계산한다. */
+    public List<Hit> candidates(SearchState asked, Collection<String> refusedColors, Collection<String> refusedMaterials) {
+        Read read = read(SalesChannel.PC, asked);
+        List<ProductCard> allowed = read.cards().stream().filter(p -> {
+            SearchText text = read.texts().get(p.styleId);
+            return text == null || refusedMaterials.stream().noneMatch(m -> Materials.find(text.materials(), m) != null);
+        }).toList();
+        Read filtered = new Read(allowed, read.families(), read.texts(), read.cut(), read.channel());
+        List<Hit> all = match(filtered, asked, true);
+        if (refusedColors.isEmpty() || asked.has(Kind.COLOR)) return all;
+        List<String> rest = COLOR_FAMILIES.stream().filter(c -> !refusedColors.contains(c)).toList();
+        Set<String> kept = new HashSet<>(all.stream().map(Hit::styleNo).toList());
+        Map<String, Hit> out = new LinkedHashMap<>();
+        for (int i = 0; i < rest.size(); i += SearchState.MAX_VALUES) {
+            SearchState colors = asked.set(Kind.COLOR, rest.subList(i, Math.min(rest.size(), i + SearchState.MAX_VALUES)), true);
+            match(filtered, colors, true).stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a));
+        }
+        return out.values().stream().sorted(Comparator.comparing(Hit::price)).toList();
     }
 
     private static Integer withoutPrice(Read read, SearchState s) {

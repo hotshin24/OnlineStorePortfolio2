@@ -19,9 +19,15 @@ import java.util.Map;
  * @param now       지금 코디. 부위의 차례
  * @param refused   싫다고 한 색과 소재. "COLOR=BLACK"은 모든 부위, "SHOES:COLOR=BLACK"은 그 부위 (STB-160)
  * @param current   이 답에서 새로 고른 코디인가. 아니면 앞의 것을 이어 적은 것이라 화면에 다시 보이지 않는다
+ * @param notApplied 고객이 말했지만 거르지 못한 조건의 이름. 검색 조건과 별개로 답에 보존한다
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record OutfitState(String gender, List<String> anyGender, List<String> parts, Long maxTotal, boolean below, List<Want> wants, List<Item> now, List<String> excluded, boolean current, List<String> refused) {
+public record OutfitState(String gender, List<String> anyGender, List<String> parts, Long maxTotal, boolean below, List<Want> wants, List<Item> now, List<String> excluded, boolean current, List<String> refused, List<String> notApplied) {
+
+    /** 앞서 저장한 답과 기존 호출은 적용하지 못한 조건이 없던 형태다. */
+    public OutfitState(String gender, List<String> anyGender, List<String> parts, Long maxTotal, boolean below, List<Want> wants, List<Item> now, List<String> excluded, boolean current, List<String> refused) {
+        this(gender, anyGender, parts, maxTotal, below, wants, now, excluded, current, refused, List.of());
+    }
 
     /** 부위 → 상품 분류. 모자와 스카프는 같은 분류에 있어 따로 둔다 */
     public static final Map<String, String> PARTS = new LinkedHashMap<>();
@@ -51,6 +57,7 @@ public record OutfitState(String gender, List<String> anyGender, List<String> pa
     public record Item(String part, String styleNo, String colorCd) {}
 
     public OutfitState {
+        notApplied = notApplied == null ? List.of() : List.copyOf(new LinkedHashSet<>(notApplied));
         anyGender = anyGender == null ? List.of() : List.copyOf(anyGender);
         parts = parts == null ? List.of() : List.copyOf(parts);
         wants = wants == null ? List.of() : List.copyOf(wants);
@@ -68,18 +75,20 @@ public record OutfitState(String gender, List<String> anyGender, List<String> pa
         return parts;
     }
 
-    OutfitState gender(String g) { return new OutfitState(g, anyGender, parts, maxTotal, below, wants, now, excluded, current, refused); }
-    OutfitState anyGender(String part) { return new OutfitState(gender, plus(anyGender, part), parts, maxTotal, below, wants, now, excluded, current, refused); }
-    OutfitState parts(List<String> p) { return new OutfitState(gender, anyGender, checked(p), maxTotal, below, wants.stream().filter(w -> p.contains(w.part)).toList(), now, excluded, current, refused); }
-    OutfitState budget(Long max, boolean under) { return new OutfitState(gender, anyGender, parts, max, under, wants, now, excluded, current, refused); }
-    OutfitState wants(List<Want> w) { return new OutfitState(gender, anyGender, parts, maxTotal, below, w, now, excluded, current, refused); }
+    OutfitState gender(String g) { return new OutfitState(g, anyGender, parts, maxTotal, below, wants, now, excluded, current, refused, notApplied); }
+    OutfitState anyGender(String part) { return new OutfitState(gender, plus(anyGender, part), parts, maxTotal, below, wants, now, excluded, current, refused, notApplied); }
+    OutfitState parts(List<String> p) { return new OutfitState(gender, anyGender, checked(p), maxTotal, below, wants.stream().filter(w -> p.contains(w.part)).toList(), now, excluded, current, refused, notApplied); }
+    OutfitState budget(Long max, boolean under) { return new OutfitState(gender, anyGender, parts, max, under, wants, now, excluded, current, refused, notApplied); }
+    OutfitState wants(List<Want> w) { return new OutfitState(gender, anyGender, parts, maxTotal, below, w, now, excluded, current, refused, notApplied); }
     OutfitState exclude(List<String> nos) {
         List<String> all = new ArrayList<>(excluded);
         all.addAll(nos);
-        return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, all, current, refused);
+        return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, all, current, refused, notApplied);
     }
 
-    OutfitState refused(List<String> all) { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, excluded, current, all); }
+    OutfitState refused(List<String> all) { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, excluded, current, all, notApplied); }
+
+    OutfitState notApplied(List<String> notes) { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, excluded, current, refused, notes); }
 
     boolean refuses(String part, Kind k, String v) { return refused.contains(k + "=" + v) || refused.contains(part + ":" + k + "=" + v); }
 
@@ -87,17 +96,17 @@ public record OutfitState(String gender, List<String> anyGender, List<String> pa
     OutfitState start(Item item) {
         List<Item> all = new ArrayList<>(now.stream().filter(i -> !i.part.equals(item.part)).toList());
         all.add(item);
-        return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, all, excluded, current, refused);
+        return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, all, excluded, current, refused, notApplied);
     }
 
     /** 분류 경로가 속한 부위, 없으면 null (벨트, 장갑) */
     static String partOf(String path) { return PARTS.entrySet().stream().filter(e -> path != null && (path.equals(e.getValue()) || path.startsWith(e.getValue() + "/"))).map(Map.Entry::getKey).findFirst().orElse(null); }
 
     /** 새로 고른 코디 */
-    public OutfitState pick(List<Item> items) { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, items, excluded, true, refused); }
+    public OutfitState pick(List<Item> items) { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, items, excluded, true, refused, notApplied); }
 
     /** 이어 적기 */
-    public OutfitState carried() { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, excluded, false, refused); }
+    public OutfitState carried() { return new OutfitState(gender, anyGender, parts, maxTotal, below, wants, now, excluded, false, refused, notApplied); }
 
     private static List<String> plus(List<String> l, String x) {
         List<String> all = new ArrayList<>(l);

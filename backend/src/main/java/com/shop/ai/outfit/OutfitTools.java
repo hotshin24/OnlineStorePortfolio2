@@ -63,7 +63,7 @@ public class OutfitTools {
 
     public AiTool sets() {
         return new AiTool("outfit_sets", "Build complete outfits from products that can be bought now. Every set keeps the budget; the total is calculated here. Give only what the shopper just added or changed; the rest stays as it was. "
-                + "\"sets\" lists the choices like \"S3: styleNo + styleNo = total\". The rows describe each product once. If there are no sets, \"problem\" says why and the shopper gets buttons. \"notApplied\" lists values you gave that the shopper did not say; they were ignored.",
+                + "\"sets\" lists the choices like \"S3: styleNo + styleNo = total\". The rows describe each product once. If there are no sets, \"problem\" says why and the shopper gets buttons. \"notApplied\" lists shopper conditions that could not be applied and values you gave that the shopper did not say.",
                 List.of(Param.code("gender", "MALE for men, FEMALE for women, only if the shopper said it", false, Set.of("MALE", "FEMALE")).notKept(),
                         Param.no("parts", "2-6 of " + PART.replace("|", ", ") + ". DRESS replaces TOP and BOTTOM. First call: required. Things the shopper already owns are not parts", false, some(PART, 6)),
                         Param.number("maxTotal", "Total price at most, in won (\"up to\", \"around\")", false, 1, WON).notKept(), Param.number("totalBelow", "Total price less than, in won (\"under\")", false, 2, WON).notKept(),
@@ -81,7 +81,9 @@ public class OutfitTools {
         List<String> notApplied = new ArrayList<>(), keep = new ArrayList<>(list(c, "keep"));
         OutfitState s;
         try {
-            s = change(c, memo.state, new OutfitSaid(new Said(c.talk().said(), () -> products.categories(SalesChannel.PC))), notApplied);
+            OutfitSaid told = new OutfitSaid(new Said(c.talk().said(), () -> products.categories(SalesChannel.PC)));
+            s = change(c, memo.state, told, notApplied);
+            s = s.notApplied(told.notApplied(s));
             if (c.code("startWithThis") != null && c.talk().screen().styleNo() != null) {
                 var d = products.detail(SalesChannel.PC, c.talk().screen().styleNo());
                 String part = OutfitState.partOf(d.categoryPathKeyVal);
@@ -94,7 +96,8 @@ public class OutfitTools {
             throw new BadArgument(e.getMessage());
         }
         Map<String, Object> summary = new LinkedHashMap<>();
-        if (!notApplied.isEmpty()) summary.put("notApplied", notApplied);
+        notApplied.addAll(s.notApplied());
+        if (!notApplied.isEmpty()) summary.put("notApplied", notApplied.stream().distinct().toList());
         if (s.gender() == null) return none(c, memo.failed(s), summary, "ASK_GENDER", new Choices("Is this for men or women?", List.of(new Button(1, "SET", "GENDER", "MALE", "Men", null), new Button(2, "SET", "GENDER", "FEMALE", "Women", null)), ""));
 
         List<List<Piece>> parts = new ArrayList<>();
@@ -125,7 +128,7 @@ public class OutfitTools {
         if (!relaxed.isEmpty()) summary.put("relaxed", relaxed);
         if (!soldOut.isEmpty()) summary.put("soldOutParts", soldOut);
 
-        Map<String, List<Item>> before = s.equals(memo.state) && keep.equals(memo.keep) ? memo.sets : Map.of();
+        Map<String, List<Item>> before = s.notApplied(List.of()).equals(memo.state.notApplied(List.of())) && keep.equals(memo.keep) ? memo.sets : Map.of();
         boolean more = c.code("more") != null;
         Set<List<String>> given = new HashSet<>();
         if (more) {
@@ -247,30 +250,10 @@ public class OutfitTools {
 
     /** 이 부위에서 살 수 있는 상품. 싫다고 한 소재는 빼고, 싫다고 한 색은 다른 색으로만 고른다 */
     private List<Hit> find(OutfitState s, String part, boolean softToo) {
-        List<Hit> all = outfits.candidates(s, part, softToo);
-        for (String m : com.shop.ai.search.Materials.names().split("\\|")) if (s.refuses(part, Kind.MATERIAL, m)) {
-            Set<String> with = new HashSet<>(outfits.candidates(s.wants(plus(s.wants(), new Want(part, Kind.MATERIAL, m, true), Kind.MATERIAL)), part, softToo).stream().map(Hit::styleNo).toList());
-            all = all.stream().filter(h -> !with.contains(h.styleNo())).toList();
-        }
-        if (COLORS.stream().noneMatch(v -> s.refuses(part, Kind.COLOR, v)) || s.wants().stream().anyMatch(w -> w.part().equals(part) && w.kind() == Kind.COLOR && (w.must() || softToo))) return all;
-        List<String> rest = COLORS.stream().filter(v -> !s.refuses(part, Kind.COLOR, v)).toList();
-        Set<String> kept = new HashSet<>(all.stream().map(Hit::styleNo).toList());
-        Map<String, Hit> out = new LinkedHashMap<>();
-        for (int i = 0; i < rest.size(); i += SearchState.MAX_VALUES) {
-            List<Want> wants = new ArrayList<>(s.wants().stream().filter(w -> !(w.part().equals(part) && w.kind() == Kind.COLOR)).toList());
-            rest.subList(i, Math.min(rest.size(), i + SearchState.MAX_VALUES)).forEach(v -> wants.add(new Want(part, Kind.COLOR, v, true)));
-            outfits.candidates(s.wants(wants), part, softToo).stream().filter(h -> kept.contains(h.styleNo())).forEach(h -> out.merge(h.styleNo(), h, (a, b) -> b.price().compareTo(a.price()) < 0 ? b : a));
-        }
-        return out.values().stream().sorted(java.util.Comparator.comparing(Hit::price)).toList();
+        List<String> colors = com.shop.ai.search.ProductSearch.COLOR_FAMILIES.stream().filter(v -> s.refuses(part, Kind.COLOR, v)).toList();
+        List<String> materials = Arrays.stream(com.shop.ai.search.Materials.names().split("\\|")).filter(v -> s.refuses(part, Kind.MATERIAL, v)).toList();
+        return outfits.candidates(s, part, softToo, colors, materials);
     }
-
-    private static List<Want> plus(List<Want> wants, Want w, Kind only) {
-        List<Want> all = new ArrayList<>(wants.stream().filter(x -> !(x.part().equals(w.part()) && x.kind() == only)).toList());
-        all.add(w);
-        return all;
-    }
-
-    private static final List<String> COLORS = List.of("BLACK", "WHITE", "GRAY", "BEIGE", "BROWN", "NAVY", "BLUE", "GREEN", "KHAKI", "RED", "PINK", "PURPLE", "YELLOW", "ORANGE", "MULTI");
 
     /** 한 부위에 살 상품이 없다. 모자와 스카프는 공용이라 성별을 가리면 없을 수 있다: 넣지 않고 단추로 묻는다 */
     private Rows empty(Call c, Memo m, Map<String, Object> summary, String part) {
