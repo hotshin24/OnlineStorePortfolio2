@@ -59,10 +59,17 @@ const storage = {
 const res = (block: string, o: object = {}) => ({ block, result: "PASS", passed: true, accelerated: false, commit: "3873aa7b", at: "2026-12-25 08:42", env: "격리 DB, 맥북 한 대", model: "테스트 모델", runs: 3, values: {}, recordedCnt: 1, failedCnt: 0, ...o });
 const tests = { enabled: true, unreadableLineCnt: 0, items: [res("DUPLICATE", { values: { together: 20, orders: 1, payments: 1 }, recordedCnt: 3, failedCnt: 1 }), res("MODEL_ERRORS", { result: "FAIL", values: { calls429: 2, calls529: 2, calls500: 1, callsCut: 1 } }), res("RESTART_TOOL", { values: { kills: 1, closedWithinMin: 5.43, modelCalledAgain: 0 } }), res("RESTART", { accelerated: true, values: { kills: 3 } }), res("RACE", { result: "UNDECIDED" }), res("CANCEL_POOL", { result: "FAIL" })] };
 const PATHS: [string, string, unknown][] = [["ai", "**/api/admin/ops/ai", ai], ["ai/AAAAAAAA-1", "**/api/admin/ops/ai/runs/*", tree], ["system", "**/api/admin/ops/system?*", system], ["integrity", "**/api/admin/ops/integrity", integrity], ["storage", "**/api/admin/ops/storage", storage], ["tests", "**/api/admin/ops/test-results", tests]];
-async function open(page: Page, path: string, over: Record<string, unknown> = {}) {
+async function open(page: Page, path: string, over: Record<string, unknown> = {}, expandTables = true) {
   await adminSession(page, PERMS, [], 200, true);
   for (const [k, url, body] of PATHS) await page.route(url, (r) => json(r, over[k] ?? body));
   await page.goto(`${ADMIN}/ops-center/${path}`);
+  const selected = (over[path] ?? PATHS.find(([k]) => k === path)?.[2]) as { enabled?: boolean; value?: unknown } | undefined;
+  if (expandTables && ["system", "integrity", "storage", "tests"].includes(path) && selected?.enabled !== false) {
+    // 세부 값 시험은 사용자가 표를 편 뒤의 상태에서 확인한다.
+    const summaries = page.locator("main summary").filter({ hasText: /^표로 보기$/ });
+    await expect(summaries.first()).toBeVisible();
+    await summaries.evaluateAll(nodes => nodes.forEach(n => n.parentElement?.setAttribute("open", "")));
+  }
 }
 
 test("AI: 자식은 부모 바로 아래, 물은 때와 읽은 때가 따로, 없는 값은 0이 아니다", async ({ page }) => {
@@ -331,7 +338,7 @@ test("장애 시험: 지금 상태가 아니라고 맨 위에 적고, 두 시험
   await expect(line("F8")).toContainText("판정 불가");
   await expect(line("F1")).toContainText("미검증");
   await expect(page.getByRole("group", { name: "그 밖의 시험" }).getByRole("row", { name: /CANCEL_POOL/ })).toContainText("실패");
-  await expect(page.getByRole("list", { name: "장애 시험 요약" }).getByRole("listitem")).toContainText([/통과.*1줄/, /실패.*1줄/, /판정 불가.*1줄/, /미검증.*5줄/]);
+  await expect(page.getByRole("list", { name: "장애 시험 판정 구성" })).toContainText(/통과 1.*실패 1.*판정 불가 1.*미검증 5/);
   await expect(page.locator("main").getByRole("button")).toHaveCount(0);
   await open(page, "tests", { tests: { enabled: false, items: [], unreadableLineCnt: 0 } });
   await expect(page.getByText("시험 기록을 읽지 않게 되어 있습니다.")).toBeVisible();
@@ -367,4 +374,16 @@ for (const [path] of PATHS) test(`접근성과 가로 넘침: ${path}`, async ({
   const axe = await new AxeBuilder({ page }).include("main").analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 200)}`)).toEqual([]);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/${path.replace("/", "_")}-${test.info().project.name}.png`, fullPage: true });
+});
+
+for (const path of ["system", "integrity", "storage", "tests"]) test(`관제 상세 표는 처음 접혀 있다: ${path}`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, path, {}, false);
+  const summary = page.locator("main summary").filter({ hasText: /^표로 보기$/ }).first();
+  await expect(summary).toBeVisible();
+  const details = summary.locator("..");
+  await expect(details).not.toHaveAttribute("open", "");
+  await summary.click();
+  await expect(details).toHaveAttribute("open", "");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
