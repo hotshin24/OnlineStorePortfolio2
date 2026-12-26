@@ -1,0 +1,22 @@
+# 백엔드와 같은 컴퓨터(리눅스)에서 띄운다. 켜기: docker compose -f infra/pdf-render/compose.yaml up -d --build
+# 백엔드에는 SHOP_INQUIRY_PDF_RENDERER_URL=http://172.31.225.10:8080 을 준다. 비우면 PDF를 받지 않는다
+services:
+  pdf-render:
+    build: .
+    container_name: shop-pdf-render
+    restart: unless-stopped
+    read_only: true
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 900m
+    memswap_limit: 900m
+    cpus: 1
+    pids_limit: 40
+    networks:
+      pdf-render: { ipv4_address: 172.31.225.10 }
+networks:
+  # 바깥으로 나가는 길이 없는 망. 포트를 열지 않으므로 같은 컴퓨터에서만 부를 수 있다
+  pdf-render:
+    internal: true
+    ipam: { config: [{ subnet: 172.31.225.0/28 }] }
