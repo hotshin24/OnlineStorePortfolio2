@@ -27,4 +27,16 @@ public class PaymentView {
     public String orderName;
     public LocalDateTime approvedAt;
     public String orderStatusCd;
+
+    /**
+     * 승인됐지만 주문에 쓰지 못해 전액 취소하는 결제의 취소 상태 (PYC-254 A): PROCESSING 처리 중, CANCELED 취소됨, FAILED 실패, UNKNOWN 결과를 확인하지 못함.
+     * 승인되지 않았거나 주문에 쓴 결제는 null. 까닭은 paymentFailureReasonCd
+     */
+    public String autoCancelStatusCd;
+    /** 이 주문을 지금 다시 결제할 수 있는가 */
+    public boolean payAgain;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean blocked;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public LocalDateTime paymentDueAt;
 }

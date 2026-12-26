@@ -43,6 +43,10 @@ public interface OrderDiscountMapper {
         public String firstPurchaseOnlyYn;
         public Integer newMemberJoinDayCnt;
         public String rejoinRestrictionAppliedYn;
+        /** 결제 수단 할인의 조건 (PM-27 A) */
+        public String conditionPaymentMethodCd;
+        public String conditionEasyPayProviderCd;
+        public String conditionCardCompanyCd;
     }
 
     class TargetRow {
@@ -92,7 +96,7 @@ public interface OrderDiscountMapper {
     List<BudgetLeft> findBudgets(@Param("policyIds") Collection<Long> policyIds, @Param("lock") boolean lock);
     List<AppliedDiscount> findApplied(@Param("orderId") long orderId);
     List<StyleKeys> findStyleKeys(@Param("styleIds") Collection<Long> styleIds);
-    List<PolicyRow> findOpenPolicies(@Param("now") LocalDateTime now, @Param("notEmployee") boolean notEmployee);
+    List<PolicyRow> findOpenPolicies(@Param("now") LocalDateTime now, @Param("notEmployee") boolean notEmployee, @Param("paymentMethod") boolean paymentMethod);
     List<TargetRow> findTargets(@Param("policyIds") Collection<Long> policyIds, @Param("now") LocalDateTime now);
     MemberFacts findMemberFacts(@Param("memberId") long memberId, @Param("now") LocalDateTime now);
     /** 지금 쓸 수 있는 기간의 쿠폰. 먼저 끝나는 것부터 */

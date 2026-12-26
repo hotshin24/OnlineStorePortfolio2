@@ -121,6 +121,8 @@ public enum ErrorCode {
     TEMPLATE_IN_USE(HttpStatus.CONFLICT),                  // 발송 행이 가리켜 지울 수 없음 (NT-10 A)
     NOTIFICATION_SEND_NOT_FOUND(HttpStatus.NOT_FOUND),     // 없는 발송이거나 관리자 알림 (IM-476 A)
     PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT),              // 승인 요청 중·결과 불명·승인된 결제가 있어 새 시도를 받지 않음 (PYC-102 B)
+    PAYMENT_METHOD_NOT_ALLOWED(HttpStatus.CONFLICT),       // 결제 수단 할인을 받은 주문을 조건과 다른 수단으로 내려 함 (PYC-254 A)
+    PAYMENT_CANCEL_UNCONFIRMED(HttpStatus.CONFLICT),       // 조건과 다른 수단으로 낸 앞 결제의 취소가 아직 확인되지 않음 (PYC-254 A)
     PAYMENT_ATTEMPT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),   // 주문별 결제 시도 상한 초과 (9-2 A, IM-59 A)
     PAYMENT_FAIL_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS), // 회원·IP·카드별 반복 실패 제한 (9-2 A, IM-873 A~IM-876 A)
     PG_SETTING_NOT_FOUND(HttpStatus.NOT_FOUND),            // 없거나 삭제된 PG 설정 행 (IM-839 A)

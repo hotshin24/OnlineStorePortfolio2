@@ -31,7 +31,14 @@ public record OrderCreateRequest(
         Boolean makeDefaultAddress,
         Long cartMemberCouponId,
         Long deliveryFeeMemberCouponId,
-        /* 쓸 적립금. 비우면 0 */ @Min(0) Long pointUseAmt) {
+        /* 쓸 적립금. 비우면 0 */ @Min(0) Long pointUseAmt,
+        /* 고른 결제 수단 (PYC-255 A). 비우면 결제 수단 할인 없이 */ @Valid com.shop.order.discount.PaymentChoice payment) {
+
+    /** 결제 수단을 고르지 않은 주문 */
+    public OrderCreateRequest(String orderEntryPath, String osCd, List<Line> items, Long expectedPaymentAmt, Address address, String appliedTermsVer,
+                              Long deliveryAddressId, Boolean saveAddress, Boolean makeDefaultAddress, Long cartMemberCouponId, Long deliveryFeeMemberCouponId, Long pointUseAmt) {
+        this(orderEntryPath, osCd, items, expectedPaymentAmt, address, appliedTermsVer, deliveryAddressId, saveAddress, makeDefaultAddress, cartMemberCouponId, deliveryFeeMemberCouponId, pointUseAmt, null);
+    }
 
     /** 적립금을 쓰지 않는 주문 */
     public OrderCreateRequest(String orderEntryPath, String osCd, List<Line> items, Long expectedPaymentAmt, Address address, String appliedTermsVer,

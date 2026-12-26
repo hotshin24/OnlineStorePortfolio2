@@ -83,6 +83,9 @@ public class OrderPaymentSupport {
         return o;
     }
 
+    /** 결제 수단 할인의 조건 (PYC-254 A). 받지 않은 주문이면 null */
+    public com.shop.order.domain.PaymentCondition paymentCondition(long orderId) { return mapper.findPaymentCondition(orderId); }
+
     /** 고른 결제 수단의 결제 기한 = 주문 일시 + 수단별 정책값 (주문 3-4 A, CM-41 A, 구현 IM-963 A) */
     public LocalDateTime paymentDueAt(OrderPaymentState o, String paymentMethodCd) {
         return o.orderedAt.plus(policy.paymentDue(paymentMethodCd));

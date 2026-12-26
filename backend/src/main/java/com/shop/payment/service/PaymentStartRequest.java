@@ -8,5 +8,8 @@ import jakarta.validation.constraints.Pattern;
  */
 public record PaymentStartRequest(
         @NotBlank @Pattern(regexp = "CARD|EASY_PAY") String paymentMethodCd,
-        @Pattern(regexp = "NAVER_PAY|KAKAO_PAY|TOSS_PAY|PAYCO|SAMSUNG_PAY|APPLE_PAY") String easyPayProviderCd) {
+        @Pattern(regexp = "NAVER_PAY|KAKAO_PAY|TOSS_PAY|PAYCO|SAMSUNG_PAY|APPLE_PAY") String easyPayProviderCd,
+        /* 화면에 보인 결제 금액. 보내면 주문 금액과 다를 때 결제를 시작하지 않는다 (결제 수단 할인 화면, 2026-12-25) */ Long expectedPaymentAmt) {
+
+    public PaymentStartRequest(String paymentMethodCd, String easyPayProviderCd) { this(paymentMethodCd, easyPayProviderCd, null); }
 }

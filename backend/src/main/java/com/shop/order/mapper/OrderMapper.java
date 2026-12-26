@@ -37,6 +37,12 @@ public interface OrderMapper {
 
     int insertOrderItemDetail(OrderItemDetailRow row);
 
+    /** 결제 수단 할인을 준 주문의 조건 (OC-392 B) */
+    int insertPaymentCondition(@Param("orderId") long orderId, @Param("c") com.shop.order.discount.PaymentChoice condition, @Param("row") com.shop.common.persistence.Audited row);
+
+    /** 결제 수단 할인의 조건. 받지 않은 주문이면 null */
+    com.shop.order.domain.PaymentCondition findPaymentCondition(@Param("orderId") long orderId);
+
     int insertStatusHist(OrderItemStatusHistRow row);
 
     List<OrderSummary> findMemberOrders(@Param("memberId") long memberId, @Param("from") LocalDateTime from,

@@ -61,6 +61,8 @@ public class OrderQueryService {
             v.recipientMobilePhoneMasked = maskPhone(cipher.decryptToString(v.recipientMobilePhoneNumberEnc));
         if (v.detailAddressEnc != null) v.detailAddress = cipher.decryptToString(v.detailAddressEnc);
         v.items = mapper.findOrderItems(v.orderId);
+        v.paymentCondition = mapper.findPaymentCondition(v.orderId);
+        if (v.paymentCondition != null) v.cancelingPaymentNo = refunds.cancelingPaymentNo(v.orderId);
         v.refunds = refunds.ofOrder(v.orderId, LocalDate.now(clock));
         v.waybills = waybills(v.orderId, v.items);
         // 취소 가능 (IM-512 A): 취소 서비스(OrderCancelService)와 같은 조건을 잠그지 않고 읽는다

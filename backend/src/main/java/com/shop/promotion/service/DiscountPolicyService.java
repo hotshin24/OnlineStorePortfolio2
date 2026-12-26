@@ -16,6 +16,7 @@ import com.shop.promotion.mapper.PromotionMapper;
 import com.shop.promotion.mapper.PromotionMapper.PolicySearch;
 import com.shop.promotion.rule.CouponRules;
 import com.shop.promotion.rule.DiscountRules.Benefit;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -60,9 +61,11 @@ public class DiscountPolicyService {
     private final DiscountBudgetService budget;
     private final TransactionTemplate tx;
     private final Clock clock;
+    private final boolean paymentMethodOpen;
 
     public DiscountPolicyService(MemberLockSupport members, PromotionMapper mapper, PromotionPolicy limits, NamedLock names, DataChangeLog changes, ActionLogWriter actions,
-                                 CouponRecorder recorder, DiscountBudgetService budget, TransactionTemplate tx, Clock clock) {
+                                 CouponRecorder recorder, DiscountBudgetService budget, TransactionTemplate tx, Clock clock,
+                                 @Value("${shop.order.payment-method-discount-enabled:false}") boolean paymentMethodOpen) {
         this.members = members;
         this.mapper = mapper;
         this.limits = limits;
@@ -73,11 +76,16 @@ public class DiscountPolicyService {
         this.budget = budget;
         this.tx = tx;
         this.clock = clock;
+        this.paymentMethodOpen = paymentMethodOpen;
     }
 
-    /** 지금 만들 수 있는 유형. 결제 수단 행사는 주문에 조건을 남길 칸이 생긴 뒤, 사은품과 적립은 그 표가 생긴 뒤에 연다 (OC-392 B) */
+    /** 언제나 만들 수 있는 유형. 결제 수단 할인은 주문과 결제가 쓰는 스위치가 켜졌을 때만(PYC-254 A), 사은품과 적립은 그 표가 생긴 뒤에 연다 */
     static final Set<String> OPEN_TYPES = Set.of("PRODUCT_COUPON", "CART_COUPON", "DELIVERY_FEE_COUPON", "INSTANT_DISCOUNT", "BUNDLE_DISCOUNT");
-    static final String GROUP = "BUNDLE_GROUP", BUNDLE = "BUNDLE_DISCOUNT";
+    static final String GROUP = "BUNDLE_GROUP", BUNDLE = "BUNDLE_DISCOUNT", PAYMENT_METHOD = "PAYMENT_METHOD_DISCOUNT";
+    /** 1차에 결제할 수 있는 수단만. DB는 원클릭과 휴대폰도 받지만 그 결제가 아직 없어 지켜지지 않는 조건이 된다 (PYC-228 A) */
+    private static final Set<String> CONDITION_METHODS = Set.of("CARD", "EASY_PAY");
+    private static final Set<String> CARD_COMPANIES = Set.of("SHINHAN", "SAMSUNG", "KB_KOOKMIN", "HYUNDAI", "LOTTE", "HANA", "WOORI", "BC", "NH_NONGHYUP");
+    private static final Set<String> EASY_PAYS = Set.of("NAVER_PAY", "KAKAO_PAY", "TOSS_PAY", "PAYCO", "SAMSUNG_PAY", "APPLE_PAY");
 
     /**
      * 대상 한 줄. targetId는 유형에 맞는 표의 ID.
@@ -90,13 +98,27 @@ public class DiscountPolicyService {
         }
     }
 
-    /** @param requestReason 결재가 필요할 때 꼭 적는 요청 사유 */
+    /**
+     * @param requestReason 결재가 필요할 때 꼭 적는 요청 사유
+     * @param conditionPaymentMethodCd 결제 수단 할인에만. 카드사는 카드일 때, 간편결제사는 간편결제일 때만 적고 비우면 아무거나
+     */
     public record PolicyInput(String typeCd, String managementNm, String customerDisplayNm, String noticeDesc, String benefitMethodCd, Long discountAmt,
                               BigDecimal discountRt, Long maxDiscountAmt, long minPurchaseAmt, LocalDateTime startAt, LocalDateTime endAt,
                               boolean gradeStackable, boolean employeeStackable, Integer newMemberJoinDayCnt, boolean firstPurchaseOnly, boolean employeeExcluded,
                               boolean rejoinRestrictionApplied, String usagePeriodMethodCd, LocalDateTime usageEndAt, Integer usageDayCnt, String issueMethodCd,
                               String publicCouponCd, Integer maxIssueQty, Integer perMemberLimitQty, String perMemberLimitPeriodCd, Long budgetAmt,
-                              List<TargetInput> targets, String requestReason) {}
+                              List<TargetInput> targets, String requestReason, String conditionPaymentMethodCd, String conditionCardCompanyCd, String conditionEasyPayProviderCd) {
+        public PolicyInput(String typeCd, String managementNm, String customerDisplayNm, String noticeDesc, String benefitMethodCd, Long discountAmt,
+                           BigDecimal discountRt, Long maxDiscountAmt, long minPurchaseAmt, LocalDateTime startAt, LocalDateTime endAt,
+                           boolean gradeStackable, boolean employeeStackable, Integer newMemberJoinDayCnt, boolean firstPurchaseOnly, boolean employeeExcluded,
+                           boolean rejoinRestrictionApplied, String usagePeriodMethodCd, LocalDateTime usageEndAt, Integer usageDayCnt, String issueMethodCd,
+                           String publicCouponCd, Integer maxIssueQty, Integer perMemberLimitQty, String perMemberLimitPeriodCd, Long budgetAmt,
+                           List<TargetInput> targets, String requestReason) {
+            this(typeCd, managementNm, customerDisplayNm, noticeDesc, benefitMethodCd, discountAmt, discountRt, maxDiscountAmt, minPurchaseAmt, startAt, endAt, gradeStackable, employeeStackable,
+                    newMemberJoinDayCnt, firstPurchaseOnly, employeeExcluded, rejoinRestrictionApplied, usagePeriodMethodCd, usageEndAt, usageDayCnt, issueMethodCd, publicCouponCd, maxIssueQty,
+                    perMemberLimitQty, perMemberLimitPeriodCd, budgetAmt, targets, requestReason, null, null, null);
+        }
+    }
 
     /** @param availableCouponCnt 지금 중지하며 회수하면 회수될 쿠폰 수 */
     public record Detail(Policy policy, List<Target> targets, List<Approval> approvals, int availableCouponCnt) {}
@@ -499,7 +521,17 @@ public class DiscountPolicyService {
     // ---------------------------------------------------------------- 입력
 
     private Policy fill(Policy p, PolicyInput in, LocalDateTime now) {
-        if (in.typeCd() == null || !OPEN_TYPES.contains(in.typeCd())) throw invalid("지금은 쿠폰, 즉시 할인, 함께 구매 할인만 만들 수 있습니다.");
+        boolean payment = PAYMENT_METHOD.equals(in.typeCd());
+        if (payment && !paymentMethodOpen) throw invalid("결제 수단 할인은 아직 열지 않았습니다.");
+        if (!payment && (in.typeCd() == null || !OPEN_TYPES.contains(in.typeCd()))) throw invalid("지금은 쿠폰, 즉시 할인, 함께 구매 할인만 만들 수 있습니다.");
+        String method = blankToNull(in.conditionPaymentMethodCd()), card = blankToNull(in.conditionCardCompanyCd()), easy = blankToNull(in.conditionEasyPayProviderCd());
+        if (!payment && (method != null || card != null || easy != null)) throw invalid("결제 수단 조건은 결제 수단 할인에만 적습니다.");
+        if (payment && !CONDITION_METHODS.contains(String.valueOf(method))) throw invalid("결제 수단은 카드와 간편결제 중에서 고르세요.");
+        if (card != null && (!"CARD".equals(method) || !CARD_COMPANIES.contains(card))) throw invalid("카드사는 카드일 때만, 목록에서 고릅니다.");
+        if (easy != null && (!"EASY_PAY".equals(method) || !EASY_PAYS.contains(easy))) throw invalid("간편결제사는 간편결제일 때만, 목록에서 고릅니다.");
+        p.conditionPaymentMethodCd = method;
+        p.conditionCardCompanyCd = card;
+        p.conditionEasyPayProviderCd = easy;
         boolean coupon = COUPON_TYPES.contains(in.typeCd());
         if (in.startAt() == null || in.endAt() == null || !in.endAt().isAfter(in.startAt())) throw invalid("끝나는 때는 시작보다 뒤여야 합니다.");
         if (!in.startAt().isAfter(now)) throw invalid("시작은 지금보다 뒤여야 합니다.");
@@ -624,7 +656,8 @@ public class DiscountPolicyService {
     private static boolean enlarged(Approval a, Policy p, List<TargetInput> targets) {
         if (a == null) return true;
         Map<String, String> was = JSON.readValue(a.ruleJson, Map.class), now = rule(p);
-        for (String k : List.of("benefitMethodCd", "usagePeriodMethodCd", "defaultIssueMethodCd", "publicCouponCd", "perMemberLimitPeriodCd"))
+        for (String k : List.of("benefitMethodCd", "usagePeriodMethodCd", "defaultIssueMethodCd", "publicCouponCd", "perMemberLimitPeriodCd",
+                "conditionPaymentMethodCd", "conditionCardCompanyCd", "conditionEasyPayProviderCd"))
             if (!Objects.equals(was.get(k), now.get(k))) return true;
         for (String k : List.of("firstPurchaseOnlyYn", "rejoinRestrictionAppliedYn")) if ("Y".equals(was.get(k)) && "N".equals(now.get(k))) return true;
         for (String k : List.of("gradeDiscountStackableYn", "employeeDiscountStackableYn")) if ("N".equals(was.get(k)) && "Y".equals(now.get(k))) return true;
@@ -701,6 +734,9 @@ public class DiscountPolicyService {
         m.put("perMemberIssueLimitQty", p.perMemberIssueLimitQty);
         m.put("perMemberLimitPeriodCd", p.perMemberLimitPeriodCd);
         m.put("budgetAmt", p.budgetAmt);
+        m.put("conditionPaymentMethodCd", p.conditionPaymentMethodCd);
+        m.put("conditionCardCompanyCd", p.conditionCardCompanyCd);
+        m.put("conditionEasyPayProviderCd", p.conditionEasyPayProviderCd);
         List<String> ts = new ArrayList<>();
         for (TargetInput t : targets == null ? List.<TargetInput>of() : targets) ts.add(t.toString());
         if (!ts.isEmpty()) m.put("targets", ts.stream().sorted().toList());
@@ -760,6 +796,8 @@ public class DiscountPolicyService {
         if (t == null) throw invalid(name + "을 적으세요.");
         return t;
     }
+
+    private static String blankToNull(String v) { return v == null || v.isBlank() ? null : v; }
 
     private static String text(String v, int max, String name) {
         if (v == null || v.isBlank()) return null;

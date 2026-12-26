@@ -55,6 +55,10 @@ public final class PromotionRows {
         public Long budgetAmt;
         public Long budgetExhaustionBaseAmt;
         public LocalDateTime budgetExhaustedAt;
+        // 결제 수단 할인의 조건. 카드사와 간편결제사는 비우면 아무거나 (PM-27 A)
+        public String conditionPaymentMethodCd;
+        public String conditionCardCompanyCd;
+        public String conditionEasyPayProviderCd;
         public String registeredByAdminNm;
         /** 화면에 보일 상태 하나. 칸이 아니라 조회할 때 지금 시각으로 정한다 (목록과 상세에서만 채움) */
         public String displayStatusCd;

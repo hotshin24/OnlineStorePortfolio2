@@ -61,7 +61,12 @@ public class OrderDiscountService {
     private final OrderDiscountMapper mapper;
     private final PromotionMapper promotions;
 
-    public OrderDiscountService(OrderDiscountMapper mapper, PromotionMapper promotions) {
+    private final boolean paymentMethod;
+
+    /** @param paymentMethod 결제 수단 할인. PG 계약과 지원 범위를 확인하고 매출 통계가 이 할인을 나눠 셀 때까지 끈다 (PYC-254 A, PYC-255 A) */
+    public OrderDiscountService(OrderDiscountMapper mapper, PromotionMapper promotions,
+                                @org.springframework.beans.factory.annotation.Value("${shop.order.payment-method-discount-enabled:false}") boolean paymentMethod) {
+        this.paymentMethod = paymentMethod;
         this.mapper = mapper;
         this.promotions = promotions;
     }
@@ -75,7 +80,7 @@ public class OrderDiscountService {
 
         MemberFacts who = mapper.findMemberFacts(m.memberId, now);
         boolean test = "Y".equals(m.testAccountYn);   // 테스트 계정은 할인 정책의 대상이 아니다 (PM-19 A)
-        List<PolicyRow> instants = test ? List.of() : mapper.findOpenPolicies(now, employee.judged() && !employee.employee()).stream().filter(p -> memberOk(p, who, now)).toList();
+        List<PolicyRow> instants = test ? List.of() : mapper.findOpenPolicies(now, employee.judged() && !employee.employee(), paymentMethod).stream().filter(p -> memberOk(p, who, now)).toList();
         Map<Long, PromotionRows.Coupon> coupons = new HashMap<>();
         Map<Long, PromotionRows.Policy> policies = new HashMap<>();
         if (!chosen.isEmpty()) {
@@ -108,6 +113,12 @@ public class OrderDiscountService {
                     "Y".equals(r.gradeDiscountStackableYn), "Y".equals(r.employeeDiscountStackableYn), r.policyEndAt);
             if ("BUNDLE_DISCOUNT".equals(r.discountPolicyTypeCd)) {
                 p.bundles.add(bundle(policy, rows.stream().filter(t -> t.discountPolicyId == r.discountPolicyId).toList(), products));
+                continue;
+            }
+            if (r.conditionPaymentMethodCd != null) {
+                Set<Integer> at = new TreeSet<>();
+                for (int i = 0; i < skus.size(); i++) if (PolicyMatcher.matches(ts, products.get(i))) at.add(i);
+                if (!at.isEmpty()) p.offers.add(new Offer(r, new PaymentChoice(r.conditionPaymentMethodCd, r.conditionEasyPayProviderCd, r.conditionCardCompanyCd), new DiscountResolver.PaymentOffer(policy, at)));
                 continue;
             }
             for (int i = 0; i < skus.size(); i++) if (PolicyMatcher.matches(ts, products.get(i))) p.instants.get(i).add(policy);
@@ -238,6 +249,14 @@ public class OrderDiscountService {
     /** 한 정책이 이 주문에서 깎은 금액. 쿠폰이면 그 번호(여러 장이면 가장 작은 번호) */
     public record Used(long amt, Long memberCouponId) {}
 
+    private record Offer(PolicyRow row, PaymentChoice condition, DiscountResolver.PaymentOffer offer) {}
+
+    /** 결제 수단 할인이 지금 주문에서 어떤 상태인가. LESS_BENEFICIAL은 다른 할인이 더 커서 쓰지 않은 것 */
+    public enum OfferState { APPLIED, MIN_PURCHASE, BUDGET_EXHAUSTED, LESS_BENEFICIAL }
+
+    /** @param shortAmt 최소 구매 금액까지 모자란 금액 */
+    public record OfferResult(long policyId, String name, PaymentChoice condition, CouponWalletService.Benefit benefit, long minPurchaseAmt, OfferState state, long shortAmt) {}
+
     /** 읽어 둔 정책과 쿠폰. 여기서부터는 DB를 보지 않는다 */
     public static final class Prepared {
         private final List<OrderableSku> skus;
@@ -252,12 +271,43 @@ public class OrderDiscountService {
         private final Map<Long, Used> used = new java.util.TreeMap<>();
         private Map<Long, Unused> before;   // items를 부르기 전에 이미 쓰지 못한 것
         private long[] sale;
+        private final List<Offer> offers = new ArrayList<>();
+        private PaymentChoice payment;
+        private Set<Long> exhausted = Set.of();
+        private Long paymentPolicyId;
 
         private Prepared(List<OrderableSku> skus, Selection sel) {
             this.skus = skus;
             this.sel = sel;
             this.couponAllowed = new boolean[skus.size()];
             skus.forEach(k -> instants.add(new ArrayList<>()));
+        }
+
+        /** 고른 결제 수단. 바꾸고 {@link #items}를 다시 부르면 그 수단으로 셈한다. null이면 결제 수단 할인 없이 */
+        public Prepared pay(PaymentChoice choice) {
+            payment = choice;
+            return this;
+        }
+
+        /** 이 상품들에 걸 수 있는 결제 수단 할인의 조건. 같은 조건은 한 번만 */
+        public List<PaymentChoice> paymentConditions() { return offers.stream().map(Offer::condition).distinct().toList(); }
+
+        /** 건 결제 수단 할인의 조건. 없으면 null */
+        public PaymentChoice appliedCondition() {
+            return paymentPolicyId == null ? null : offers.stream().filter(o -> o.row.discountPolicyId == paymentPolicyId).findFirst().orElseThrow().condition;
+        }
+
+        /** 마지막 셈에서 고른 수단에 맞는 할인 하나의 결과: 걸린 것, 없으면 가장 가까운 것. 맞는 할인이 없으면 null */
+        public OfferResult paymentOffer() {
+            List<OfferResult> all = offers.stream().filter(o -> o.condition.allows(payment)).map(o -> {
+                long base = o.offer.targets().stream().mapToLong(i -> sale[i]).sum(), min = o.row.minPurchaseAmt;
+                OfferState st = Objects.equals(paymentPolicyId, o.row.discountPolicyId) ? OfferState.APPLIED : !DiscountRules.meetsMinimum(min, base) ? OfferState.MIN_PURCHASE
+                        : exhausted.contains(o.row.discountPolicyId) ? OfferState.BUDGET_EXHAUSTED : OfferState.LESS_BENEFICIAL;
+                java.math.BigDecimal value = o.row.discountRt != null ? o.row.discountRt : java.math.BigDecimal.valueOf(o.row.discountAmt);
+                return new OfferResult(o.row.discountPolicyId, o.row.customerDisplayNm, o.condition, new CouponWalletService.Benefit(o.row.benefitMethodCd, value, o.row.maxDiscountAmt), min, st,
+                        st == OfferState.MIN_PURCHASE ? min - base : 0);
+            }).toList();
+            return all.stream().min(java.util.Comparator.comparing(OfferResult::state).thenComparing(OfferResult::shortAmt).thenComparing(OfferResult::policyId)).orElse(null);
         }
 
         /** 고객에게 보일 할인 이름 */
@@ -297,16 +347,20 @@ public class OrderDiscountService {
                 List<Line> now = lines.stream().map(l -> new Line(l.saleAmt(), l.qty(), l.gradeAmt(), l.instants().stream().filter(p -> !out.contains(p.policyId())).toList(),
                         l.coupon() != null && out.contains(l.coupon().policy().policyId()) ? null : l.coupon(), l.couponAllowed(), l.employee())).toList();
                 CartCoupon c = cart != null && out.contains(cart.coupon().policy().policyId()) ? null : cart;
-                Resolved r = DiscountResolver.resolve(now, c, bundles.stream().filter(b -> !out.contains(b.policy().policyId())).toList());
+                Resolved r = DiscountResolver.resolve(now, c, bundles.stream().filter(b -> !out.contains(b.policy().policyId())).toList(),
+                        offers.stream().filter(o -> o.condition.allows(payment) && !out.contains(o.row.discountPolicyId)).map(Offer::offer).toList());
                 used.clear();
                 for (int i = 0; i < now.size(); i++) {
                     OrderDiscounts.LineResult x = r.amounts().lines().get(i);
                     if (r.instantPolicyId().get(i) != null) use(r.instantPolicyId().get(i), x.promotionAmt(), null);
                     if (x.couponAmt() > 0) use(now.get(i).coupon().policy().policyId(), x.couponAmt(), now.get(i).coupon().memberCouponId());
+                    if (x.paymentMethodAmt() > 0) use(r.paymentPolicyId(), x.paymentMethodAmt(), null);
                     if (x.cartCouponAmt() > 0) use(c.coupon().policy().policyId(), x.cartCouponAmt(), c.coupon().memberCouponId());
                 }
                 List<Long> over = used.entrySet().stream().filter(e -> left.containsKey(e.getKey()) && e.getValue().amt > left.get(e.getKey())).map(Map.Entry::getKey).toList();
                 if (over.isEmpty()) {
+                    exhausted = out;
+                    paymentPolicyId = r.paymentPolicyId();
                     r.unused().putAll(short_);
                     return r;
                 }

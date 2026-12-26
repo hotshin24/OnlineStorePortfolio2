@@ -51,6 +51,12 @@ public class OrderView {
 
     public List<Item> items = new ArrayList<>();
 
+    /** 결제 수단 할인의 조건 (PYC-254 A). 받지 않은 주문이면 null. 할인액은 promotionDiscountAmt에 이미 들어 있다 */
+    public PaymentCondition paymentCondition;
+
+    /** 조건과 다른 수단으로 내서 취소하고 있는 결제. 이것이 취소됐다고 확인되기 전에는 다시 결제할 수 없다. 없으면 null */
+    public String cancelingPaymentNo;
+
     /** 고객 출고 전 주문 취소를 받는가 (구현 IM-512 A, 취소 서비스와 같은 판정: 남은 주문 상품이 모두 출고 요청이고 출고 요청이 모두 출고 대기·재고 입고 대기) */
     public boolean cancelable;
 
@@ -106,6 +112,7 @@ public class OrderView {
         public String promotionNm;
         public long itemProductCouponDiscountAmt;
         public long itemCartCouponDiscountAmt;
+        public long itemPaymentMethodDiscountAmt;
         public long itemPointUsedAmt;
         public long itemPaymentAmt;
         @JsonProperty("expectedPointAmt")
