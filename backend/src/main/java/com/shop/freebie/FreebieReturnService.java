@@ -43,7 +43,7 @@ public class FreebieReturnService {
                 q.paidAmt(), q.alreadyRefundedAmt(), q.returnShippingFeeDeductedAmt(), q.points(), q.pointShortageDeductedAmt(), q.qty(), p.deduction);
     }
     /** 판매 상품 반품 재고 뒤에 사은품 재고를 처리한다. 주문 잠금으로 같은 최종 반품의 중복 저장을 막는다. */
-    public void record(long orderId, long orderItemId, Plan p, String refundKey, LocalDateTime now) {
+    public void record(long orderId, long orderItemId, long warehouseId, Plan p, String refundKey, LocalDateTime now) {
         if (p.qty == 0) return;
         var gift = gifts.findGift(orderId);
         var row = new FreebieReturnMapper.Returned(); row.orderId = orderId; row.claimId = claims.findLastClaim(orderItemId);
@@ -54,7 +54,10 @@ public class FreebieReturnService {
                 Math.multiplyExact(gift.freebieUnitValueAmt, p.normal + p.defective), "ORDER_RETURNED", now);
         if (p.normal > 0) ledger.requireOpen(now.toLocalDate(), "RETURN_INBOUND_NORMAL");
         if (p.defective > 0) ledger.requireOpen(now.toLocalDate(), "RETURN_INBOUND_DEFECTIVE");
-        var stock = stocks.lockStock(gift.freebieStockId);
+        Long stockId = mapper.receivingStock(gift.freebieItemId, warehouseId);
+        if (stockId == null) throw FreebieItemService.invalid("반품 도착 창고에 사은품 현재고 행을 먼저 등록하세요.");
+        if (stocks.usesShelf(stockId)) throw FreebieItemService.invalid("선반 재고 창고의 사은품 반품은 선반 입고 경로 연결이 필요합니다.");
+        var stock = stocks.lockStock(stockId);
         if (p.normal > 0) post(stock, row, p.normal, 0, "RETURN_INBOUND_NORMAL");
         if (p.defective > 0) post(stock, row, 0, p.defective, "RETURN_INBOUND_DEFECTIVE");
     }

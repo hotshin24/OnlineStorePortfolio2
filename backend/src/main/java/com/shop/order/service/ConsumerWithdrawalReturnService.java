@@ -238,7 +238,7 @@ public class ConsumerWithdrawalReturnService {
         summary.resummarize(o, items);
         // 반품 신청 (클레임 CL-115 A): 진행 중 신청 상품에 도착 수량을 채우고, 없으면 관리자 대리 신청(CL-114 A)
         ReturnRequestService.ReasonChange change = claims.onArrival(p.orderId(), o.memberId, orderItemId, in.qty(), in.sentByCustomer(), p.left(), in.receivedAt(), in.decision(), new ReturnRequestService.Refunded(seq, q.refundAmt(), p.refundAmtByRequestedReason()), now);
-        if (freebies != null) freebies.record(p.orderId(), orderItemId, p.gift(), withdrawKey(orderItemId, seq), now);
+        if (freebies != null) freebies.record(p.orderId(), orderItemId, warehouseId, p.gift(), withdrawKey(orderItemId, seq), now);
         if (giftReservations != null) giftReservations.releaseIfAllEnded(p.orderId(), now);
         // 환불
         RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, q, in.arrivedDt(), now);
@@ -316,7 +316,7 @@ public class ConsumerWithdrawalReturnService {
         summary.resummarize(o, items);
         refunds.createLostWithdrawal(orderItemId, claimItemId, reviewed, loss == null ? 0 : loss.refundedLostQty, q, now);
         claims.recordLoss(claimItemId, qty, loss == null ? null : loss.resolvedByAdminUserId, now);
-        if (freebies != null) freebies.record(orderId, orderItemId, giftPlan, "WITHDRAW_LOST:" + claimItemId + (reviewed ? ":REVIEW" : loss != null && loss.refundedLostQty > 0 ? ":" + loss.refundedLostQty : ""), now);
+        if (freebies != null) freebies.record(orderId, orderItemId, 0, giftPlan, "WITHDRAW_LOST:" + claimItemId + (reviewed ? ":REVIEW" : loss != null && loss.refundedLostQty > 0 ? ":" + loss.refundedLostQty : ""), now);
         if (giftReservations != null) giftReservations.releaseIfAllEnded(orderId, now);   // 환불 금액이 앞 회차를 이 표에서도 읽으므로 환불 뒤에 적는다
         shipments.itemsChanged(List.of(orderItemId), now);   // 클레임에 적은 뒤에: 상품평 적립이 회사 잘못의 반품인지를 클레임에서 읽는다 (D23-61)
     }

@@ -13,6 +13,7 @@ public interface FreebieReturnMapper {
         public int qty, normal, defective;
         public LocalDateTime now;
     }
+    Long receivingStock(@Param("itemId") long itemId, @Param("warehouseId") long warehouseId);
     int returnedQty(@Param("orderId") long orderId);
     int insertReturn(Returned row);
     int recordDeduction(@Param("row") Returned row, @Param("refundKey") String refundKey);
