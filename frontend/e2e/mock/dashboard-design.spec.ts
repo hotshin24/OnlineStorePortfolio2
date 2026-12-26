@@ -4,7 +4,7 @@ import { ADMIN, adminSession, json } from "./lib";
 
 // 시험 응답만 사용. 실제 집계 정확도는 연동 시험에서 확인한다.
 async function open(page: Page, name: string, sections: object) {
-  await adminSession(page, ["ORD_ORDER:READ", "SYS_NOTIFICATION:READ", "SYS_STAT_SALES:READ"], []);
+  await adminSession(page, ["ORD_ORDER:READ", "PRD_STYLE:READ", "SYS_NOTIFICATION:READ", "SYS_STAT_SALES:READ"], []);
   await page.route(`**/api/admin/dashboards/${name}**`, r => json(r, { name, baseAt: "2026-12-26T15:00:00", sections }));
   await page.goto(`${ADMIN}/dashboards/${name}`);
 }
