@@ -1,6 +1,5 @@
 import { StackBars } from "../../components/ui/StackBars";
 import { useQuery } from "@tanstack/react-query";
-import { KpiGrid } from "../../components/ui/KpiGrid";
 import { fetchOpsTests, type TestResult } from "../../lib/opsCenter";
 import { num } from "../../lib/format";
 import form from "../../components/ui/Form.module.css";
@@ -93,11 +92,10 @@ function Body({ d }: { d: NonNullable<Awaited<ReturnType<typeof fetchOpsTests>>>
       <section className={page.block} aria-labelledby="test-sum">
         <h2 id="test-sum">시험 기록 요약</h2>
         <StackBars label="장애 시험 판정 구성" unit="줄" empty="기록 없음" bars={[{ key: "faults", name: "장애 시험 F1~F9", parts: (["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ name: OUTCOME[o], value: count(o) })) }]} />
-        <KpiGrid colored label="장애 시험 요약" items={(["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ key: o, label: OUTCOME[o], value: count(o), format: (n: number) => `${num(n)}줄` }))} />
       </section>
       <section className={page.block} aria-labelledby="test-fault">
         <h2 id="test-fault">장애 시험 F1~F9</h2>
-        <div className={table.wrap} role="group" aria-label="장애 시험" tabIndex={0}>
+        <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="장애 시험" tabIndex={0}>
           <table className={table.table}>
             <Head first="번호" />
             <tbody>{faults.map((f) => f.rows.length === 0
@@ -109,18 +107,18 @@ function Body({ d }: { d: NonNullable<Awaited<ReturnType<typeof fetchOpsTests>>>
                 </tr>
               )))}</tbody>
           </table>
-        </div>
+        </div></details>
         <p className={form.small}>미검증은 이 시험을 아직 마치지 않았다는 뜻입니다. 결함이 없다는 뜻이 아닙니다. 고치기 전의 실패는 다시 재어 통과할 때까지 실패로 보입니다. 통과는 적힌 기준 커밋에서 확인했다는 뜻이고, 그 커밋이 이 서버에 들어 있다는 뜻은 아닙니다.</p>
       </section>
       <section className={page.block} aria-labelledby="test-other">
         <h2 id="test-other">그 밖의 시험</h2>
         {others.length === 0 ? <p>기록이 없습니다.</p> : (
-          <div className={table.wrap} role="group" aria-label="그 밖의 시험" tabIndex={0}>
+          <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="그 밖의 시험" tabIndex={0}>
             <table className={table.table}>
               <Head first="이름" />
               <tbody>{others.map((r) => <tr key={r.block + r.accelerated}><th scope="row"><code>{r.block}</code></th><td>{OTHERS[r.block] ?? "-"}</td><td><Mark o={r.result} /></td><Cells r={r} /></tr>)}</tbody>
             </table>
-          </div>
+          </div></details>
         )}
       </section>
     </>

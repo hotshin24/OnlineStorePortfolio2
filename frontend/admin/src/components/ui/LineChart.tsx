@@ -21,8 +21,8 @@ function runs(values: (number | null)[]): number[][] {
 
 const COLOR = (i: number) => `var(--c-series-${(i % 5) + 1})`;
 
-export function LineChart({ title, labels, series, format, tick, empty = "자료 없음", hint = "마우스를 올리거나 ←/→를 누르면 그날 값이 모두 보입니다" }: {
-  title: string; labels: string[]; series: LineSeries[]; format: (n: number) => string; tick?: (n: number) => string; empty?: string; hint?: string;
+export function LineChart({ title, labels, series, format, tick, bars, empty = "자료 없음", hint = "마우스를 올리거나 ←/→를 누르면 그날 값이 모두 보입니다" }: {
+  bars?: LineSeries; title: string; labels: string[]; series: LineSeries[]; format: (n: number) => string; tick?: (n: number) => string; empty?: string; hint?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width } = useChartWidth();
@@ -38,7 +38,7 @@ export function LineChart({ title, labels, series, format, tick, empty = "자료
     setHover(Math.max(0, Math.min(n - 1, to)));
   };
   const W = width, H = 220, L = 64, R = 12, T = 12, B = 26;
-  const all = series.flatMap((s) => s.values).filter((v) => v !== null);
+  const all = [...series, ...(bars ? [bars] : [])].flatMap((s) => s.values).filter((v) => v !== null);
   const lo = Math.min(0, ...all), hi = Math.max(0, ...all);
   const step = niceStep(hi - lo || 1, 4);
   const min = Math.floor(lo / step) * step, max = Math.ceil(hi / step) * step || step;
@@ -56,9 +56,9 @@ export function LineChart({ title, labels, series, format, tick, empty = "자료
         {title}
         <span className={styles.value}>{hint}</span>
       </figcaption>
-      {series.length > 1 && (
+      {(series.length > 1 || bars) && (
         <ul className={styles.legend} aria-label="범례">
-          {series.map((s, i) => <li key={s.name}><span className={styles.dot} style={{ background: COLOR(i) }} />{s.name}</li>)}
+          {[...series, ...(bars ? [bars] : [])].map((s, i) => <li key={s.name}><span className={styles.dot} style={{ background: COLOR(i) }} />{s.name}</li>)}
         </ul>
       )}
       <div ref={ref}>
@@ -72,6 +72,7 @@ export function LineChart({ title, labels, series, format, tick, empty = "자료
         ))}
         {labels.map((l, i) => i % every === 0 || i === labels.length - 1 ? <text key={i} x={x(i)} y={H - 6} className={styles.tick}>{l}</text> : null)}
         {at !== null && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} className={styles.cross} />}
+        {bars && bars.values.map((v, i) => v !== null && <rect key={`bar-${i}`} x={x(i) - Math.min(16, colW * .6) / 2} y={Math.min(y(v), y(0))} width={Math.min(16, colW * .6)} height={Math.abs(y(v) - y(0))} fill={COLOR(series.length)}><title>{labels[i]} · {bars.name} {format(v)}</title></rect>)}
         {series.map((s, si) => (
           <g key={s.name}>
             {runs(s.values).map((at) => at.length > 1
@@ -93,7 +94,7 @@ export function LineChart({ title, labels, series, format, tick, empty = "자료
         {at !== null && (
           <>
             <b>{labels[at]}</b>
-            {series.map((s, i) => (
+            {[...series, ...(bars ? [bars] : [])].map((s, i) => (
               <span key={s.name} style={{ display: "contents" }}>
                 <span className={styles.dot} style={{ background: COLOR(i) }} />
                 <span>{s.name}</span>

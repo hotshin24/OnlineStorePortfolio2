@@ -1,4 +1,3 @@
-import { StackBars } from "../../components/ui/StackBars";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
@@ -61,7 +60,6 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
       </p>
       <section className={page.block} aria-labelledby="it-domain">
         <h2 id="it-domain">도메인</h2>
-        <StackBars label="도메인별 검증 결과" unit="개" empty="검증 자료 없음" bars={v.domains.map((x) => ({ key: x.domain, name: label(DOMAIN, x.domain), parts: [{ name: "통과", value: x.normalCnt }, { name: "위반", value: x.defectCnt }, { name: "정상 예외", value: x.knownExceptionCnt }, { name: "미검증", value: x.unverifiedCnt }] }))} />
         <ul className={styles.domains}>
           {v.domains.map((x) => (
             <li key={x.domain}>
@@ -86,7 +84,7 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
       </section>
       <section className={page.block} aria-labelledby="it-stock">
         <h2 id="it-stock">재고 대사와 예외</h2>
-        <div className={table.wrap} role="group" aria-label="마지막 재고 대사" tabIndex={0}>
+        <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="마지막 재고 대사" tabIndex={0}>
           <table className={table.table}>
             <thead><tr><th scope="col">대사</th><th scope="col">기준일</th><th scope="col">상태</th><th scope="col" className={table.num}>비교</th><th scope="col" className={table.num}>비교 못 함</th><th scope="col" className={table.num}>차이</th><th scope="col" className={table.num}>새 예외</th></tr></thead>
             <tbody>
@@ -99,8 +97,8 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
               ))}
             </tbody>
           </table>
-        </div>
-        <div className={`${table.wrap} ${page.gapTop}`} role="group" aria-label="재고 예외 표" tabIndex={0}>
+        </div></details>
+        <details><summary>표로 보기</summary><div className={`${table.wrap} ${page.gapTop}`} role="group" aria-label="재고 예외 표" tabIndex={0}>
           <table className={table.table}>
             <thead><tr><th scope="col">재고 예외</th><th scope="col" className={table.num}>확인 중 (결함)</th><th scope="col" className={table.num}>조정 없음 (정상 예외)</th><th scope="col" className={table.num}>조정·처리 완료</th></tr></thead>
             <tbody>
@@ -108,12 +106,12 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
               {types.map((t) => <tr key={t}><td>{label(STOCK_EXCEPTION_TYPE, t)}</td><td className={table.num}>{num(cnt(t, (s) => s === "CHECKING"))}</td><td className={table.num}>{num(cnt(t, (s) => s === "NO_ADJUSTMENT"))}</td><td className={table.num}>{num(cnt(t, (s) => s !== "CHECKING" && s !== "NO_ADJUSTMENT"))}</td></tr>)}
             </tbody>
           </table>
-        </div>
+        </div></details>
         <p className={form.small}><Link to="/stock-exceptions">재고 예외 ›</Link></p>
       </section>
       <section className={page.block} aria-labelledby="it-job">
         <h2 id="it-job">검증 작업</h2>
-        <div className={table.wrap} role="group" aria-label="검증 작업" tabIndex={0}>
+        <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="검증 작업" tabIndex={0}>
           <table className={table.table}>
             <thead><tr><th scope="col">작업</th><th scope="col">주기</th><th scope="col">마지막 실행</th><th scope="col">마지막 성공</th><th scope="col">기록과 해설</th></tr></thead>
             <tbody>{v.jobs.map((j) => (
@@ -125,19 +123,19 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
               </tr>
             ))}</tbody>
           </table>
-        </div>
+        </div></details>
       </section>
       <section className={page.block} aria-labelledby="it-plan">
         <h2 id="it-plan">2~4차 설계에만 있는 규칙</h2>
         <p className={page.muted}>아직 만들지 않은 기능의 규칙입니다. 지금 쇼핑몰의 결함이나 미검증으로 세지 않습니다. 통합 검토에서 고른 것만 있고 전체가 아닙니다.</p>
         <details>
           <summary>{num(v.planned.length)}개 펼치기</summary>
-          <div className={table.wrap} role="group" aria-label="2~4차 규칙" tabIndex={0}>
+          <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="2~4차 규칙" tabIndex={0}>
             <table className={table.table}>
               <thead><tr><th scope="col">차수</th><th scope="col">맞아야 하는 것</th><th scope="col">설계</th></tr></thead>
               <tbody>{v.planned.map((p) => <tr key={p.ruleCd}><td className={table.nowrap}>{p.phase}차 예정</td><td>{p.meaning}<div className={page.muted}>{p.ruleCd}</div></td><td className={table.nowrap}>{p.designStatus}</td></tr>)}</tbody>
             </table>
-          </div>
+          </div></details>
         </details>
       </section>
     </>
@@ -155,7 +153,7 @@ function Extent({ e }: { e: NonNullable<Rule["extent"]> }) {
 
 function Rules({ rules, now, empty }: { rules: Rule[]; now: string; empty: string }) {
   return (
-    <div className={table.wrap} role="group" aria-label="규칙 목록" tabIndex={0}>
+    <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="규칙 목록" tabIndex={0}>
       <table className={table.table}>
         <thead><tr><th scope="col">결과</th><th scope="col">규칙</th><th scope="col" className={table.num}>위반</th><th scope="col">결과가 나온 때</th><th scope="col">할 일</th><th scope="col">볼 곳</th></tr></thead>
         <tbody>
@@ -172,6 +170,6 @@ function Rules({ rules, now, empty }: { rules: Rule[]; now: string; empty: strin
           ))}
         </tbody>
       </table>
-    </div>
+    </div></details>
   );
 }

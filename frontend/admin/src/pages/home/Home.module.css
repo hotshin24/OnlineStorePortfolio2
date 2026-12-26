@@ -96,3 +96,5 @@
   display: block;
   color: var(--c-text-sub);
 }
+
+.main > section, .side > section { border-radius: 16px; box-shadow: 0 10px 28px rgb(20 35 65 / 7%); min-width: 0; }

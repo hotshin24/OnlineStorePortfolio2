@@ -3,7 +3,7 @@ import { expect, test, choose } from "../../lib/adminFixtures";
 // 관리자 33 대시보드 8개 (IM-951~IM-953): 메뉴에서 열기, 구역이 보이는지, 숫자 칸 → 조건 목록, 애널리틱스 기간, 최근 가입 회원 열람 사유.
 
 const DASHBOARDS: [string, string, RegExp][] = [
-  ["주문 대시보드", "orders", /실시간 매출 현황/],
+  ["주문 대시보드", "orders", /최근 14일 결제·환불/],
   ["상품 대시보드", "products", /상품 현황/],
   ["회원 대시보드", "members", /회원 현황/],
   ["메시지 대시보드", "notifications", /오늘 발송 현황/],
@@ -58,6 +58,7 @@ test("회원 대시보드: 최근 가입 회원은 열람 사유를 고르면 �
   await page.goto("/dashboards/members");
   const recent = page.getByRole("region", { name: /최근 가입 회원/ });
   await expect(recent).toBeVisible({ timeout: 30_000 });
+  await recent.locator("summary").click();
   await expect(recent.locator("tbody tr").first()).toBeVisible({ timeout: 30_000 });
   const name = await recent.locator("tbody tr td:nth-child(3)").first().textContent();
   expect(name ?? "").toMatch(/\*|^-$/);

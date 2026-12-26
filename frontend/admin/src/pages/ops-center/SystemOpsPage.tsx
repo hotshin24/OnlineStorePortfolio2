@@ -1,3 +1,4 @@
+import styles from "./OpsCenter.module.css";
 import { RatioGauge } from "../../components/ui/RatioGauge";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -45,13 +46,13 @@ export function SystemOpsPage() {
             <>
               <section className={page.block} aria-labelledby="sys-now">
                 <h2 id="sys-now">지금</h2>
-                <div className={page.grid2}>
+                <div className={`${page.grid2} ${styles.gauges}`}>
                   {n.processCpuPct !== null && <RatioGauge used={n.processCpuPct} limit={100} label="서버 CPU 사용률" description={`${one(n.processCpuPct)}%`} />}
                   {n.heapUsedMb !== null && d.heapMaxMb !== null && <RatioGauge used={n.heapUsedMb} limit={d.heapMaxMb} label="Heap 사용률" description={`${num(n.heapUsedMb)} / ${num(d.heapMaxMb)} MB`} />}
                   {n.dbActive !== null && d.db.max !== null && <RatioGauge used={n.dbActive} limit={d.db.max} label="DB 연결 사용률" description={`${num(n.dbActive)} / ${num(d.db.max)}개`} />}
                 </div>
                 <KpiGrid colored label="서버 상태" items={[
-                  { key: "cpu", label: "이 서버의 CPU", value: n.processCpuPct, unit: "%", format: one, empty: CANT }, { key: "sys", label: `컴퓨터 전체 CPU (${d.cpuCount}개)`, value: n.systemCpuPct, unit: "%", format: one, empty: CANT },
+                  { key: "sys", label: `컴퓨터 전체 CPU (${d.cpuCount}개)`, value: n.systemCpuPct, unit: "%", format: one, empty: CANT },
                   { key: "heap", label: "Heap", value: n.heapUsedMb, unit: "MB", empty: CANT, sub: d.heapMaxMb === null ? "상한은 잴 수 없음" : `상한 ${num(d.heapMaxMb)}MB` },
                   { key: "gc", label: `GC (최근 ${Math.round(n.seconds)}초)`, value: n.gcCount, unit: "번", empty: CANT, sub: n.gcMs === null ? undefined : `멈춘 시간 ${one(n.gcMs)}ms` },
                   { key: "th", label: "스레드", value: n.threads, unit: "개", empty: CANT },
@@ -61,7 +62,7 @@ export function SystemOpsPage() {
               </section>
               <section className={page.block} aria-labelledby="sys-area">
                 <h2 id="sys-area">업무와 AI 나눠 보기</h2>
-                <div className={table.wrap} role="group" aria-label="업무와 AI" tabIndex={0}>
+                <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="업무와 AI" tabIndex={0}>
                   <table className={table.table}>
                     <thead><tr><th scope="col">구역</th><th scope="col" className={table.num}>초당 요청</th><th scope="col" className={table.num}>오류 (5xx)</th><th scope="col" className={table.num}>거절 (4xx)</th><th scope="col" className={table.num}>p50</th><th scope="col" className={table.num}>p95</th><th scope="col" className={table.num}>p99</th></tr></thead>
                     <tbody>{AREAS.map((a) => {
@@ -69,7 +70,7 @@ export function SystemOpsPage() {
                       return <tr key={a}><th scope="row">{label(AREA, a)}</th><td className={table.num}>{one(v.requests / n.seconds)}</td><td className={table.num}>{num(v.serverErrors)}</td><td className={table.num}>{num(v.clientErrors)}</td>{[v.p50, v.p95, v.p99].map((p, i) => <td key={i} className={table.num}>{p === null ? "요청 없음" : ms(p)}</td>)}</tr>;
                     })}</tbody>
                   </table>
-                </div>
+                </div></details>
                 <p className={form.small}>요청과 오류는 최근 {Math.round(n.seconds)}초, 응답 시간은 최근 {d.windowSeconds}초의 값입니다. CPU와 메모리는 업무와 AI로 나눠 잴 수 없습니다.</p>
               </section>
             </>
@@ -88,7 +89,7 @@ export function SystemOpsPage() {
           </section>
           <section className={page.block} aria-labelledby="sys-slow">
             <h2 id="sys-slow">평균이 긴 주소 10개 (서버를 켠 뒤)</h2>
-            <div className={table.wrap} role="group" aria-label="평균이 긴 주소" tabIndex={0}>
+            <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="평균이 긴 주소" tabIndex={0}>
               <table className={table.table}>
                 <thead><tr><th scope="col">구역</th><th scope="col">주소 틀</th><th scope="col" className={table.num}>요청</th><th scope="col" className={table.num}>평균</th><th scope="col" className={table.num}>최근 가장 긴 것</th><th scope="col" className={table.num}>오류 (5xx)</th></tr></thead>
                 <tbody>
@@ -96,16 +97,16 @@ export function SystemOpsPage() {
                   {d.slowest.map((s) => <tr key={s.method + s.uri}><td>{label(AREA, s.area)}</td><td>{s.method} {s.uri}</td><td className={table.num}>{num(s.requests)}</td><td className={table.num}>{ms(s.avgMs)}</td><td className={table.num}>{s.recentMaxMs === null ? "최근 요청 없음" : ms(s.recentMaxMs)}</td><td className={table.num}>{num(s.serverErrors)}</td></tr>)}
                 </tbody>
               </table>
-            </div>
+            </div></details>
           </section>
           <section className={page.block} aria-labelledby="sys-total">
             <h2 id="sys-total">켠 뒤 합계</h2>
-            <div className={table.wrap} role="group" aria-label="켠 뒤 합계" tabIndex={0}>
+            <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="켠 뒤 합계" tabIndex={0}>
               <table className={table.table}>
                 <thead><tr><th scope="col">구역</th><th scope="col" className={table.num}>요청</th><th scope="col" className={table.num}>거절 (4xx)</th><th scope="col" className={table.num}>오류 (5xx)</th></tr></thead>
                 <tbody>{[...AREAS, "OPS" as Area].map((a) => <tr key={a}><th scope="row">{label(AREA, a)}</th><td className={table.num}>{num(d.sinceStart[a].requests)}</td><td className={table.num}>{num(d.sinceStart[a].clientErrors)}</td><td className={table.num}>{num(d.sinceStart[a].serverErrors)}</td></tr>)}</tbody>
               </table>
-            </div>
+            </div></details>
           </section>
         </>
       )}

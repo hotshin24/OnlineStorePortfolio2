@@ -1,9 +1,10 @@
-import { StageBars } from "../../components/ui/StageBars";
+import { DonutChart } from "../../components/ui/DonutChart";
+import { RatioGauge } from "../../components/ui/RatioGauge";
+import { StackBars } from "../../components/ui/StackBars";
 import { Link } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num } from "../../lib/format";
 import { can, useMe } from "../../lib/session";
-import { BarChart } from "../../components/ui/BarChart";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { RankTable } from "../../components/ui/RankTable";
 import { TodoGrid, type TodoCell } from "../../components/ui/TodoGrid";
@@ -48,16 +49,23 @@ export function ProductsDashboard() {
                   help: "판매 중 상품의 SKU 중 두 창고 일반 주문 가능 수량 합계가 0", to: can(me, "INV_STOCK") ? "/stocks?soldOut=true&saleStatus=ON_SALE" : undefined },
               ]} />
             </Section>
+            <div className={d.insights}>
+              <Section id="prd-mix" title="판매 상태 구성" note="전체 등록 상품 중 판매 상태의 몫">
+                <DonutChart title="상품 판매 상태" format={(v) => `${num(v)}개`} parts={[["ON_SALE", "판매 중"], ["READY", "판매 예정"], ["SUSPENDED", "판매 중지"], ["DISCONTINUED", "단종"]].filter(([k]) => typeof st[k] === "number").map(([k, label]) => ({ label, value: n(st[k]) }))} />
+              </Section>
+              <Section id="prd-ratio" title="품절 비율" note="판매 중 SKU · 두 창고 주문 가능 합계 0">
+                <RatioGauge used={n(st.SOLD_OUT_SKU)} limit={n(st.ON_SALE_SKU)} label="품절 SKU 비율" description={`${num(n(st.SOLD_OUT_SKU))} / ${num(n(st.ON_SALE_SKU))}개`} />
+                <p>{num(n(st.SOLD_OUT_SKU))} / {num(n(st.ON_SALE_SKU))}개</p>
+              </Section>
+            </div>
             <Section id="prd-todo" title="처리할 일" note="지금 남은 건">
-              <StageBars label="상품 등록 단계" unit="개" stages={cells.filter((c) => ["DRAFT", "REVIEW_REQUESTED", "MODIFICATION_REQUESTED", "REJECTED"].includes(c.key)).map((c) => ({ key: c.key, name: c.label, count: c.count, to: c.to }))} />
-              <TodoGrid label="상품 처리할 일" cells={cells} />
+              <TodoGrid label="상품 처리할 일 · 반려와 검수 우선" cells={[...cells].sort((a, b) => ["REJECTED", "MODIFICATION_REQUESTED", "REVIEW_REQUESTED", "MEDIA_PENDING", "PRICE_APPROVAL", "PRICE_SCHEDULED", "DRAFT"].indexOf(a.key) - ["REJECTED", "MODIFICATION_REQUESTED", "REVIEW_REQUESTED", "MEDIA_PENDING", "PRICE_APPROVAL", "PRICE_SCHEDULED", "DRAFT"].indexOf(b.key))} />
             </Section>
             <div className={d.two}>
               <Section id="prd-season" title="시즌별 상품" note="최근 시즌 8개">
                 <div className={d.stack}>
-                  <BarChart title="시즌별 판매 중 상품 수" format={(v) => `${num(v)}개`}
-                    bars={[...seasons].reverse().map((s) => ({ label: String(s.seasonCd), value: n(s.onSale) }))} />
-                  <div className={table.wrap}>
+                  <StackBars label="시즌별 판매 상태 비교" unit="개" empty="시즌 자료 없음" bars={[...seasons].reverse().map((s) => ({ key: String(s.seasonId), name: String(s.seasonCd), parts: [{ name: "판매 중", value: n(s.onSale) }, { name: "판매 예정", value: n(s.ready) }, { name: "중지·단종", value: n(s.stopped) }] }))} />
+                  <details><summary>표로 보기</summary><div className={table.wrap}>
                     <table className={table.table}>
                       <thead>
                         <tr><th>시즌</th><th>운영 상태</th><th className={table.num}>판매 중</th><th className={table.num}>판매 예정</th>
@@ -75,12 +83,12 @@ export function ProductsDashboard() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </div></details>
                 </div>
               </Section>
               {low !== undefined && (
-                <Section id="prd-low" title="품절 임박 SKU" note="판매 중 · 두 창고 일반 주문 가능 1~5개 · 막대는 5개 기준">
-                  <RankTable label="품절 임박 SKU" valueLabel="주문 가능" format={(v) => `${num(v)}개`} empty="품절 임박 SKU가 없습니다." max={5}
+                <Section id="prd-low" title="품절 임박 SKU" note="판매 중 · 두 창고 일반 주문 가능 1~5개 · 수량 / 임박 기준 5개">
+                  <RankTable label="품절 임박 SKU" valueLabel="주문 가능" format={(v) => `${num(v)} / 5개`} empty="품절 임박 SKU가 없습니다." max={5} showBars={false}
                     rows={rows(low).map((r, i) => ({ key: `${r.styleId}-${i}`, name: String(r.styleNm), sub: `${r.colorNm} / ${r.sizeCd}`,
                       to: `/products/styles/${r.styleId}`, value: n(r.orderableQty) }))} />
                   <p className={d.moreLink}><Link to="/stocks?saleStatus=ON_SALE&sort=ORDERABLE">재고 목록에서 보기 ›</Link></p>

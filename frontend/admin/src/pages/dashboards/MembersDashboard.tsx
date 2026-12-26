@@ -47,7 +47,7 @@ export function MembersDashboard() {
                       { name: "탈퇴 확정", values: trend.map((r) => n(r.withdrawalConfirmedCnt)) },
                       { name: "휴면 전환", values: trend.map((r) => n(r.dormantConvertedCnt)) },
                     ]} />
-                  <div className={table.wrap}>
+                  <details><summary>표로 보기</summary><div className={table.wrap}>
                     <table className={table.table}>
                       <thead><tr><th>날짜</th><th className={table.num}>가입</th><th className={table.num}>탈퇴 확정</th><th className={table.num}>휴면 전환</th></tr></thead>
                       <tbody>
@@ -60,7 +60,7 @@ export function MembersDashboard() {
                         ))}
                       </tbody>
                     </table>
-                  </div>
+                  </div></details>
                 </div>
               </Section>
               <Section id="mbr-grade" title="등급 분포" note="최근 일 회원 통계 기준">
@@ -95,7 +95,7 @@ function RecentMembers() {
       {q.isLoading && ready && <Loading />}
       {q.error && <p className={form.alert} role="alert">{errorText(q.error)}</p>}
       {q.data && (
-        <div className={table.wrap}>
+        <details><summary>표로 보기</summary><div className={table.wrap}>
           <table className={table.table}>
             <thead><tr><th>가입 일시</th><th>회원번호</th><th>이름</th><th>등급</th><th>가입 채널</th><th>가입 유입 출처</th></tr></thead>
             <tbody>
@@ -112,7 +112,7 @@ function RecentMembers() {
               ))}
             </tbody>
           </table>
-        </div>
+        </div></details>
       )}
     </Section>
   );
