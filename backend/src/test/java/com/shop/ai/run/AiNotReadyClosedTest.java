@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
- * 27일 판에서 닫아 둔 고객 도우미 셋 (STB-165). 목록에 없고, 직접 불러도 거절되고, 아무것도 저장하거나 부르지 않는다. 배포 설정이 비었거나 하나가 빠져도 같다.
+ * 27일 판에서 닫아 둔 고객 도우미 셋 (STB-165). 목록에 없고, 직접 불러도 거절되고, 아무것도 저장하거나 부르지 않는다. 배포 설정이 비었거나 잘못 적혔을 때도 같다.
  * 닫혀 있다는 것만 본다: 셋이 검증되었다는 뜻이 아니다. 켜기 전의 필수 조건은 12번의 AiNoModelTextTest다
  */
 @SpringBootTest(properties = "shop.ai.hidden-chats=")
@@ -58,10 +58,10 @@ class AiNotReadyClosedTest {
     }
 
     @Test
-    @DisplayName("배포 설정의 값마다: 없음, 빈 값, 관리자 도우미만, 셋 가운데 하나를 빠뜨림, 모르는 이름")
+    @DisplayName("배포 설정의 값마다: 없음, 빈 값, 모르는 이름")
     void anySetting() throws Exception {
         List<Map<String, Object>> given = new ArrayList<>(List.of(Map.of()));
-        for (String v : List.of("", " ", "OPERATIONS_ASSISTANT,SALES_ANALYST", STYLIST + "," + VOICE, STYLIST + "," + SIZE, VOICE + "," + SIZE, "none", "NONE,STYLIST", "X")) given.add(Map.of("SHOP_AI_HIDDEN_CHATS", v));
+        for (String v : List.of("", " ", "none", "NONE,STYLIST", "X")) given.add(Map.of("SHOP_AI_HIDDEN_CHATS", v));
         Object was = ReflectionTestUtils.getField(runs, "props");
         try {
             for (Map<String, Object> g : given) {
@@ -74,10 +74,26 @@ class AiNotReadyClosedTest {
     }
 
     @Test
+    @DisplayName("선택한 도우미만 목록과 접수에 열린다")
+    void selectedAgent() throws Exception {
+        Object was = ReflectionTestUtils.getField(runs, "props");
+        String hidden = String.join(",", AiProperties.HIDDEN.stream().filter(a -> !a.equals(VOICE)).toList());
+        ReflectionTestUtils.setField(runs, "props", AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", hidden)).closed(engine.definitions().keySet()));
+        try {
+            assertThat(names()).contains(FINDER, VOICE).doesNotContain(STYLIST, SIZE);
+            assertThat(runs.accept(me(), SalesChannel.PC, "key-selected-voice", new AiRunService.Start(VOICE, null, "Show me coats.", null))).isNotNull();
+            assertThat(refused(me(), () -> runs.accept(me(), SalesChannel.PC, "key-selected-stylist", new AiRunService.Start(STYLIST, null, "Show me coats.", null)))).isEqualTo(ErrorCode.AI_UNAVAILABLE);
+            for (String topic : engine.definitions().get(SIZE).topics().keySet()) assertThat(refused(me(), () -> runs.ask(me(), SalesChannel.PC, "key-selected-size", SIZE, "MW26FWCT001", topic))).isEqualTo(ErrorCode.AI_UNAVAILABLE);
+        } finally {
+            ReflectionTestUtils.setField(runs, "props", was);
+        }
+    }
+
+    @Test
     @DisplayName("이 시험이 닫힘을 가려낸다: 모두 연 시험 자리(NONE)에서는 셋이 목록에 있다")
     void opened() throws Exception {
         Object was = ReflectionTestUtils.getField(runs, "props");
-        ReflectionTestUtils.setField(runs, "props", AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", "NONE")).closed(engine.definitions().keySet()));
+        ReflectionTestUtils.setField(runs, "props", AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", "NONE", "SHOP_AI_MODEL_MODE", "FAKE")).closed(engine.definitions().keySet()));
         try {
             assertThat(names()).contains(FINDER, STYLIST, VOICE, SIZE);
         } finally {
@@ -91,10 +107,9 @@ class AiNotReadyClosedTest {
         java.util.Set<String> known = engine.definitions().keySet();
         for (String v : List.of("", " ", "none", "NONE,", "None", "NONE,STYLIST", "OPERATIONS_ASISTANT", "SALES_ANALYST,X", "operations_assistant")) {
             List<String> hide = AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", v)).closed(known).hiddenChats();
-            if (v.equals("NONE,") && hide.isEmpty()) continue;   // 끝의 쉼표는 설정을 읽는 쪽이 버려 NONE과 같다
             assertThat(hide).as("\"" + v + "\"").containsAll(AiProperties.HIDDEN);
         }
-        assertThat(AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", "SALES_ANALYST")).closed(known).hiddenChats()).containsExactly("SALES_ANALYST", STYLIST, VOICE, SIZE);
+        assertThat(AiClosedByDefaultTest.read(Map.of("SHOP_AI_HIDDEN_CHATS", "SALES_ANALYST")).closed(known).hiddenChats()).containsExactly("SALES_ANALYST");
     }
 
     private AiSubject me() { return new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class)); }

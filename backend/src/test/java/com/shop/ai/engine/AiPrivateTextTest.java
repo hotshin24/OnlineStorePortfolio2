@@ -27,6 +27,19 @@ class AiPrivateTextTest {
     }
 
     @Test
+    @DisplayName("접수와 전송의 개인정보 검사를 함께 확인한다")
+    void privacyBoundaries() {
+        for (String text : new String[]{"비밀번호: 1234", "비번 1234", "비밀번호 qwerasdf", "password=qwerasdf", "테헤란로 152", "역삼동 12-3", "ｈｏｎｇ＠ｅｘａｍｐｌｅ．ｃｏｍ"}) {
+            assertThat(in(text)).isTrue();
+            assertThat(AiPrivateText.hide(text)).containsAnyOf(AiPrivateText.SECRET_HIDDEN, AiPrivateText.EMAIL_HIDDEN, AiPrivateText.ADDRESS_HIDDEN);
+        }
+        for (String text : new String[]{"비밀번호 변경 방법", "비밀번호 2026년 변경 건수", "비밀번호 1234자 규칙", "password reset help", "코트 1234원"}) {
+            assertThat(in(text)).isFalse();
+            assertThat(AiPrivateText.hide(text)).isEqualTo(text);
+        }
+    }
+
+    @Test
     @DisplayName("키 모양: 앞 글자와 뒤 글자를 이어 만든 가짜 값으로 본다 (키처럼 보이는 글자를 저장소에 두지 않는다)")
     void keyShapes() {
         for (String head : new String[]{"sk-", "ghp_", "xoxb-"}) assertThat(in("이 값 " + head + "abcdefgh".repeat(3))).as(head).isTrue();

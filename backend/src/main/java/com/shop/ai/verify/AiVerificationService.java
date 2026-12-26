@@ -98,6 +98,7 @@ public class AiVerificationService {
         Map<String, String> out = new LinkedHashMap<>();
         all.forEach((code, d) -> out.put(code, hash(HexFormat.of().formatHex(d.contentHash()) + switch (code) {
             case "PRODUCT_FINDER" -> "\nfinderServerText=" + props.finderServerText();
+            case "VOICE_SHOPPING" -> "\nvoiceServerText=" + props.voiceServerText();
             case "IMAGE_PRODUCT_FINDER" -> "\nphotoExternalEnabled=" + props.photoExternalEnabled();
             default -> "";
         })));

@@ -50,6 +50,7 @@ export async function getProducts(
   channel: SalesChannel,
   q: { gender?: Gender; category?: string; sort?: "NEW" | "PRICE_ASC"; size?: number },
 ): Promise<ProductCardData[]> {
+  await connection(); // 빌드 중 실패를 정적 빈 화면으로 굳히지 않는다.
   try {
     return await fetchProducts(channel, q);
   } catch {
@@ -140,6 +141,7 @@ export type DeliveryPolicy = {
 };
 
 export async function getDeliveryPolicy(): Promise<DeliveryPolicy | null> {
+  await connection(); // 빌드 중 실패를 정적 빈 화면으로 굳히지 않는다.
   try {
     return await fetchDeliveryPolicy();
   } catch {

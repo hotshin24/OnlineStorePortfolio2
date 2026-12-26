@@ -311,14 +311,15 @@ public class AdminWarehouseController {
         return shortages.missingRefunds(id);
     }
 
-    /** 이 주문 상품의 주문에서 확인한 반품마다 상품 몫, 뺀 면제 배송비, 돌려준 처음 배송비, 실제 환불액 (구현 IM-981) */
+    /** 이 주문 상품에서 확인한 반품마다 상품 몫, 뺀 면제 배송비, 돌려준 처음 배송비, 실제 환불액 (구현 IM-981) */
     @GetMapping("/order-items/{id}/withdrawal-returns")
     @AdminPermission(menu = "DLV_SHIPMENT", action = "READ")
     public List<com.shop.order.service.ReturnRefundBreakdown.Line> withdrawalReturns(@AuthenticationPrincipal AdminPrincipal p, @PathVariable long id) {
         Long shipmentId = returns.shipmentOf(id);
         if (shipmentId == null) return List.of();
         authz.requireWarehouses(p.adminUserId(), one(warehouses.ofShipment(shipmentId)));
-        return breakdown.ofOrder(returns.orderOf(id));
+        return breakdown.ofOrder(returns.orderOf(id)).stream()
+                .filter(line -> line.orderItemId() == id).toList();
     }
 
     @PostMapping("/order-items/{id}/withdrawal-returns/preview")

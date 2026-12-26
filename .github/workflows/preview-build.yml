@@ -25,8 +25,8 @@ jobs:
       SITE_URL: http://localhost:3401
       NEXT_PUBLIC_AI_ASSISTANT: 'on'
       NEXT_PUBLIC_AI_SIZE: 'off'
-      NEXT_PUBLIC_AI_STUDIO: 'find=demo,photo=demo'
-      NEXT_PUBLIC_AI_VOICE: 'off'
+      NEXT_PUBLIC_AI_STUDIO: 'find=demo,photo=demo,voice=demo'
+      NEXT_PUBLIC_AI_VOICE: 'on'
       NEXT_PUBLIC_COUPONS: 'on'
       NEXT_PUBLIC_DISPLAY_MENU: 'on'
       NEXT_PUBLIC_EXHIBITIONS: 'on'

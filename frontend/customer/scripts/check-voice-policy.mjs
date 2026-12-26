@@ -1,0 +1,13 @@
+import ts from 'typescript';
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const path = new URL('../src/lib/voiceAnswer.ts', import.meta.url);
+const code = ts.transpileModule(fs.readFileSync(path, 'utf8'), {compilerOptions: {module: ts.ModuleKind.CommonJS}}).outputText;
+const exported = {};
+new Function('exports', code)(exported);
+const {voiceAnswerText: text, VOICE_CHECKOUT_NOTICE: notice} = exported;
+for (const claim of ['주문했습니다.', '결제가 완료되었습니다.', '구매 완료', 'Your order has been placed.', 'Payment completed.', 'Paid successfully.', 'ｏｒｄｅｒ placed.']) assert.equal(text(claim, {}), notice);
+for (const type of ['PLACE_ORDER', 'PAY']) assert.equal(text('처리했습니다.', {actions: [{type}]}), notice);
+for (const raw of [undefined, null, {actions: [null, 4, {}, {type: 'ADD_TO_BAG'}]}]) assert.equal(text('코트 두 개를 찾았어요.', raw), '코트 두 개를 찾았어요.');
+assert.equal(text('', {}), '');
+console.log('PASS: 거래 주장 7종, 금지 동작 2종, 정상/잘못된 자료/빈 답');
