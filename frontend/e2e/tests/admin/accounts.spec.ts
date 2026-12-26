@@ -61,6 +61,9 @@ test("관리자 계정: 발급 → 역할 부여 → 회수 → 정지 → 잠�
   await q.getByRole("textbox", { name: `확인: 로그인 ID ${id}를 그대로 적으세요` }).fill(id);
   await ok(page, /퇴사 처리$/, "퇴사");
   await expect(card(page, "계정 상태")).toContainText("퇴사");
+  // 근거: adm_content.py AD-2 A(퇴사 계정 보존), C34-003 1항 — 퇴사 결과는 재조회에도 남는다.
+  await page.reload();
+  await expect(card(page, "계정 상태")).toContainText("퇴사");
 });
 
 test("역할: 만들기 → 권한 표 바꾸기 → 사용 중지 → 다시 사용", async ({ page }) => {
@@ -81,6 +84,8 @@ test("역할: 만들기 → 권한 표 바꾸기 → 사용 중지 → 다시 �
   await card(page, "권한 표").getByRole("button", { name: "저장…" }).click();
   await reason(dialog(page, `${nm} 권한 표 저장`));
   await ok(page, `${nm} 권한 표 저장`, "저장");
+  // 근거: adm_content.py 역할·권한, C34-003 1항 — 저장한 역할 권한을 새로 읽는다.
+  await page.reload();
   await expect(card(page, "권한 표")).toContainText("●");   // 저장하면 보기 모드, 가진 권한은 ●
 
   await card(page, "역할 정보").getByRole("button", { name: "사용 중지" }).click();
@@ -89,6 +94,7 @@ test("역할: 만들기 → 권한 표 바꾸기 → 사용 중지 → 다시 �
   await card(page, "역할 정보").getByRole("button", { name: "다시 사용" }).click();
   await reason(dialog(page, `${nm} 다시 사용`));
   await ok(page, `${nm} 다시 사용`, "다시 사용");
+  await page.reload();
   await expect(card(page, "역할 정보").getByRole("button", { name: "사용 중지" })).toBeVisible();
 });
 
