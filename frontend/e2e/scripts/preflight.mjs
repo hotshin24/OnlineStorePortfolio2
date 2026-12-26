@@ -53,7 +53,7 @@ if (result.status !== 0 || report.errors?.length) {
     const probe = run([require.resolve('@playwright/test/cli'), 'test', file, '--list', '--reporter=json']);
     let errors;
     try { errors = JSON.parse(probe.stdout).errors; } catch { errors = null; }
-    if (errors?.every(error => error.message?.startsWith('Error: No tests found'))) continue;
+    if (errors?.length && errors.every(error => error.message?.startsWith('Error: No tests found'))) continue;
     if (probe.status !== 0 || errors?.length) {
       console.error(`전체 읽기 실패: ${file}: ${clean(errors?.[0]?.message ?? probe.stderr ?? probe.stdout)}`);
       located = true;
