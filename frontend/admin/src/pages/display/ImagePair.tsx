@@ -25,6 +25,7 @@ export function ImagePair({ kind = "exhibitions", name, value, onChange, onBusy 
 /** 이미지 하나 */
 export function ImageField({ kind, label, path, onPath, onBusy }: { kind: ImageKind; label: string; path: string; onPath: (v: string) => void; onBusy: (n: 1 | -1) => void }) {
   const [busy, setBusy] = useState(false);
+  const [failedPath, setFailedPath] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const pick = async (file: File | undefined) => {
     if (!file) return;
@@ -48,7 +49,7 @@ export function ImageField({ kind, label, path, onPath, onBusy }: { kind: ImageK
       </label>
       {busy && <p className={form.small} role="status">올리는 중…</p>}
       {error != null && <p className={form.alert} role="alert">{errorText(error)}</p>}
-      {path && <><img src={mediaSrc(path)} alt={`${label} 이미지`} /><button type="button" className={styles.toolSmall} disabled={busy} onClick={() => onPath("")}>{label} 빼기</button></>}
+      {path && <><img src={mediaSrc(path)} alt={`${label} 이미지`} onLoad={() => setFailedPath(null)} onError={() => setFailedPath(path)} />{failedPath === path && <p className={form.alert} role="alert">{label}: 사진을 불러오지 못했습니다. 사진을 다시 올려 주세요.</p>}<button type="button" className={styles.toolSmall} disabled={busy} onClick={() => onPath("")}>{label} 빼기</button></>}
     </div>
   );
 }
