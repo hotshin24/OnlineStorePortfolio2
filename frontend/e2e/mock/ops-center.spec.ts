@@ -102,6 +102,21 @@ test("AI: 읽지 못하면 0건이 아니라 읽을 수 없다고, 끊기면 옛
   expect(gets).toBe(n);
 });
 
+/** 실제 서버는 DB의 값이 비면 null을 보내지 않고 그 칸을 뺀다 */
+const bare = (x: unknown) => JSON.parse(JSON.stringify(x, (_, v) => (v === null ? undefined : v))) as Record<string, unknown>;
+
+test("비어 있는 칸이 답에서 빠져도 undefined나 NaN이 나오지 않는다", async ({ page }) => {
+  const v = bare(tree), run = (v.value as { run: { calls: Record<string, unknown>[] } }).run;
+  run.calls = run.calls.map((c) => { const { askedBySn: _, durationMs: __, endedAt: ___, ...rest } = c; return rest; });
+  for (const [path, , body] of PATHS.filter(([p]) => p !== "tests")) {
+    await open(page, path, { [path]: path.startsWith("ai/") ? v : bare(body) });
+    await expect(page.locator("main").getByRole("heading").first()).toBeVisible();
+    await page.waitForTimeout(400);
+    await expect(page.locator("main"), path).not.toContainText(/undefined|NaN/);
+    await page.unrouteAll();
+  }
+});
+
 test("실행 한 건: 시간 넷이 따로, 합계는 한 번씩, 부모와 자식이 나뉜다", async ({ page }) => {
   let gets = 0;
   page.on("request", (r) => r.url().includes("/ops/ai/runs/") && gets++);

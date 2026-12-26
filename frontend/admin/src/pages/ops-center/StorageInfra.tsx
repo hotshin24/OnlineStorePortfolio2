@@ -35,7 +35,7 @@ export function VirtualDisks({ d }: { d: OpsStorage }) {
             <thead><tr><th scope="col">장비</th><th scope="col">무엇</th><th scope="col">들어 있는 디스크</th><th scope="col" className={table.num}>크기</th><th scope="col">무엇을 잰 값</th></tr></thead>
             <tbody>{rows.map((x) => (
               <tr key={x.device + x.code}><td>{x.device}</td><th scope="row">{label(VIRTUAL, x.code)}</th><td>{label(DISK, x.disk)}</td>
-                {x.available ? <><td className={table.num}>{bytes(x.fileBytes ?? x.usedBytes)}</td><td>{x.fileBytes !== null ? "파일의 크기" : "안에서 쓴 양"}</td></> : <td colSpan={2}>모름 (꺼져 있거나 재지 못함)</td>}</tr>
+                {x.available ? <><td className={table.num}>{bytes(x.fileBytes ?? x.usedBytes)}</td><td>{x.fileBytes != null ? "파일의 크기" : "안에서 쓴 양"}</td></> : <td colSpan={2}>모름 (꺼져 있거나 재지 못함)</td>}</tr>
             ))}</tbody>
           </table>
         </div>
@@ -61,7 +61,7 @@ export function Sessions({ d }: { d: OpsStorage }) {
             <table className={table.table}>
               <thead><tr><th scope="col">세션</th><th scope="col" className={table.num}>크기</th><th scope="col" className={table.num}>기준</th><th scope="col">상태</th></tr></thead>
               <tbody>{[...s.items].sort((a, b) => (b.bytes ?? -1) - (a.bytes ?? -1)).map((x) => (
-                <tr key={x.session}><th scope="row">{num(x.session)}번</th><td className={table.num}>{x.bytes === null ? "모름" : bytes(x.bytes)}</td><td className={table.num}>{bytes(quota(x.session))}</td><td>{x.bytes === null ? "○ 재지 못함" : x.bytes > quota(x.session) ? "▲ 기준을 넘음" : "✓ 기준 안"}</td></tr>
+                <tr key={x.session}><th scope="row">{num(x.session)}번</th><td className={table.num}>{x.bytes == null ? "모름" : bytes(x.bytes)}</td><td className={table.num}>{bytes(quota(x.session))}</td><td>{x.bytes == null ? "○ 재지 못함" : x.bytes > quota(x.session) ? "▲ 기준을 넘음" : "✓ 기준 안"}</td></tr>
               ))}</tbody>
             </table>
           </div>

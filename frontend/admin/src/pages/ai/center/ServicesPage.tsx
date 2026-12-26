@@ -86,7 +86,7 @@ function Service({ s, st, v, running, cnt, customer, spent, meeting }: { s: AiSe
       <dl className={styles.states}>
         <div><dt>운영 상태</dt><dd className={!st ? styles.unknown : st.running ? (spent ? styles.spent : styles.run) : styles.stop}>{!st ? "? 확인 불가" : st.running ? `● 운영 중${spent ? " · 오늘 예산 소진" : ""}` : "❚❚ 중지"}</dd></div>
         <div><dt>검증 상태</dt><dd className={v && !paused ? styles[v.state] : styles.unknown}>{mark} {text}</dd></div>
-        <div><dt>현재 실행</dt><dd>{running === null ? "? 확인 불가" : running > 0 ? <b>▶ {num(running)}건 처리 중</b> : "대기 중"}</dd></div>
+        <div><dt>현재 실행</dt><dd>{running == null ? "? 확인 불가" : running > 0 ? <b>▶ {num(running)}건 처리 중</b> : "대기 중"}</dd></div>
       </dl>
       {st?.running && spent && <p className={styles.why}>오늘 예산이 소진되어 신규 요청이 거절됩니다. 예산은 다음 날 초기화됩니다.</p>}
       {st && !st.running && <p className={styles.why}>중지 사유: {st.reasons.length ? st.reasons.map((r) => label(STOP_REASON, r)).join(", ") : "확인 불가"}</p>}
@@ -97,7 +97,7 @@ function Service({ s, st, v, running, cnt, customer, spent, meeting }: { s: AiSe
       {customer && <p className={styles.place}>쇼핑몰 노출 여부는 쇼핑몰 배포 설정에 따르며 이 화면에서 확인할 수 없습니다.</p>}
       {v && (v.state !== "UNVERIFIED" || v.result || v.unverifiedItems.length > 0 || v.limits.length > 0) && <Detail v={v} />}
       <footer>
-        <Link to={`/ai/runs?agentCd=${s.agentCd}`}>실행 이력{cnt === null ? "" : ` ${num(cnt)}건`}</Link>
+        <Link to={`/ai/runs?agentCd=${s.agentCd}`}>실행 이력{cnt == null ? "" : ` ${num(cnt)}건`}</Link>
         {s.to && (!enter || meeting) && <Link to={s.to} aria-label={`${s.name} ${s.go ?? "서비스 바로가기"}`}>{s.go ?? "서비스 바로가기"} ›</Link>}
       </footer>
     </li>
@@ -105,8 +105,8 @@ function Service({ s, st, v, running, cnt, customer, spent, meeting }: { s: AiSe
 }
 
 function Detail({ v }: { v: Verification }) {
-  const rows: [string, string | null][] = [["검증 모델", v.fake === null ? null : `${v.fake ? "테스트 모델" : "실제 AI"}${v.modelNm ? ` (${v.modelNm})` : ""}`], ["대상 버전", v.agentVer === null ? null : String(v.agentVer)], ["대상 커밋", v.commit && v.commit.slice(0, 9)],
-    ["프롬프트 버전", v.promptVer === null ? null : String(v.promptVer)], ["검증 결과", v.result], ["검증 일시", v.verifiedDt], ["담당자", v.verifiedBy], ["재검증 사유", v.recheckReason]];
+  const rows: [string, string | null][] = [["검증 모델", v.fake == null ? null : `${v.fake ? "테스트 모델" : "실제 AI"}${v.modelNm ? ` (${v.modelNm})` : ""}`], ["대상 버전", v.agentVer == null ? null : String(v.agentVer)], ["대상 커밋", v.commit && v.commit.slice(0, 9)],
+    ["프롬프트 버전", v.promptVer == null ? null : String(v.promptVer)], ["검증 결과", v.result], ["검증 일시", v.verifiedDt], ["담당자", v.verifiedBy], ["재검증 사유", v.recheckReason]];
   return (
     <details className={styles.detail}>
       <summary>검증 내역</summary>

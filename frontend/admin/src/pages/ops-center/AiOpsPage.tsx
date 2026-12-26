@@ -129,7 +129,7 @@ function Cost({ t }: { t: OpsToday }) {
 }
 
 function Used({ t }: { t: OpsToday }) {
-  const rows: [string, string, string?][] = [["모델 호출", `${num(t.calls.modelCallCnt)}회`, `재시도 ${num(t.calls.retryCnt)}, 실패 ${num(t.calls.failedCallCnt)}`], ["입력 토큰", num(t.calls.inputTokens)], ["출력 토큰", num(t.calls.outputTokens)], ["최대 호출 대기 시간", t.calls.maxPermitWaitMs === null ? "호출 없음" : ms(t.calls.maxPermitWaitMs)]];
+  const rows: [string, string, string?][] = [["모델 호출", `${num(t.calls.modelCallCnt)}회`, `재시도 ${num(t.calls.retryCnt)}, 실패 ${num(t.calls.failedCallCnt)}`], ["입력 토큰", num(t.calls.inputTokens)], ["출력 토큰", num(t.calls.outputTokens)], ["최대 호출 대기 시간", t.calls.maxPermitWaitMs == null ? "호출 없음" : ms(t.calls.maxPermitWaitMs)]];
   return <dl className={center.quality} aria-label="오늘의 사용량">{rows.map(([k, v, s]) => <div key={k}><dt>{k}</dt><dd>{v}{s && <small className={center.guess}>{s}</small>}</dd></div>)}</dl>;
 }
 

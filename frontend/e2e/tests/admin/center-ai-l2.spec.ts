@@ -22,6 +22,7 @@ if ((process.env.AI_L2 ?? "").includes("CENTER")) {
       await page.screenshot({ path: `${DIR}/${name}-${width}.png`, fullPage: true });
       const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (over > 0) bad.push(`${name} ${width}: 가로 넘침 ${over}px`);
+      if (/undefined|NaN/.test(await page.locator("main").innerText())) bad.push(`${name} ${width}: undefined나 NaN이 보임`);
       const failed = await page.locator("main p, main li, main strong").filter({ hasText: /불러오지 못|제공하지 않는 서버|읽을 수 없습니다/ }).allTextContents();
       if (failed.length) bad.push(`${name} ${width}: ${failed.join(" / ").slice(0, 200)}`);
     }
