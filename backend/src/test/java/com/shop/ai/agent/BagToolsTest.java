@@ -86,6 +86,38 @@ class BagToolsTest {
     private static final String ADD = "{\"text\":\"담을게요.\",\"actions\":[{\"type\":\"ADD_TO_BAG\",\"styleNo\":null}]}";
 
     @Test
+    void spokenProductColorsAndPending() {
+        ProductDetail d = ALL.get(COAT);
+        var saved = List.copyOf(d.colors);
+        try {
+            d.colors.clear();
+            d.colors.addAll(List.of(color(101, "I", "Indigo", "W28", true, "W30", true),
+                    color(111, "O", "Bright Orange", "W28", true), color(121, "B", "Mid Blue", "W28", true),
+                    color(131, "W", "Off White", "W28", true), color(141, "G", "Washed Green", "W28", true)));
+            for (var e : Map.of("인디고", "I", "미드 블루", "B", "중간 파랑", "B", "오프 화이트", "W",
+                    "아이보리", "W", "오렌지", "O", "주황", "O", "초록", "G").entrySet()) {
+                BagPick b = pick(e.getKey() + " 색 28 사이즈로 한 벌 담아 줘", SearchState.EMPTY, on(COAT), COAT, "size", "W28");
+                assertThat(b.ready()).as(e.getKey() + b.needs()).isTrue();
+                assertThat(b.colorCd()).isEqualTo(e.getValue());
+            }
+            BagPick first = pick("28 사이즈로 두 벌 담아 줘", SearchState.EMPTY, on(COAT), COAT, "size", "W28");
+            assertThat(first.pending()).isEqualTo(new BagPick.Pending(COAT, null, "W28", 2));
+            BagPick again = pick("네", SearchState.EMPTY, new Screen(COAT, null, first.pending()), COAT);
+            assertThat(again.pending()).isEqualTo(first.pending());
+            assertThat(again.ready()).isFalse();
+            BagPick done = pick("인디고", SearchState.EMPTY, new Screen(COAT, null, again.pending()), COAT);
+            assertThat(done.ready()).isTrue();
+            assertThat(done.qty()).isEqualTo(2);
+            assertThat(done.skuId()).isEqualTo(101);
+            assertThat(pick("하나 더", SearchState.EMPTY, new Screen(COAT, new Screen.Sku(COAT, "I", "W28"), null), COAT).ready()).isTrue();
+            d.colors.add(color(151, "G2", "Dark Green", "W28", true));
+            d.colors.add(color(161, "B2", "Light Blue", "W28", true));
+            assertThat(pick("미드 블루 28 사이즈 한 벌 담아 줘", SearchState.EMPTY, on(COAT), COAT, "size", "W28").colorCd()).isEqualTo("B");
+            assertThat(pick("초록 한 벌 담아 줘", SearchState.EMPTY, on(COAT), COAT).ready()).isFalse();
+        } finally { d.colors.clear(); d.colors.addAll(saved); }
+    }
+
+    @Test
     @DisplayName("넷을 모두 말했거나 하나뿐이면 바로 담는다")
     void ready() {
         BagPick p = pick("검은색 M으로 하나 담아 줘", SHOWN, on(COAT), COAT, "color", "Black", "size", "M", "qty", 1);

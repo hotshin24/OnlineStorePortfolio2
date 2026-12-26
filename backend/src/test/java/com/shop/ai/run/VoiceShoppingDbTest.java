@@ -250,7 +250,10 @@ class VoiceShoppingDbTest {
         Map<String, Object> asked = demoSay(shown, "이거 담아 줘", sku.styleNo, sku.skuId);
         assertThat(answer(asked).path("text").asString()).isEqualTo("몇 개 담을까요?");
         assertThat(model.requests().getLast().messages().getFirst().text()).contains("[고른 상품", "이거 담아 줘");
-        JsonNode addedAnswer = answer(demoSay(asked, "하나", sku.styleNo));
+        Map<String, Object> acknowledged = demoSay(asked, "네", sku.styleNo);
+        assertThat(answer(acknowledged).path("text").asString()).isEqualTo("몇 개 담을까요?");
+        Map<String, Object> addedRun = demoSay(acknowledged, "하나", sku.styleNo);
+        JsonNode addedAnswer = answer(addedRun);
         assertThat(addedAnswer.path("actions")).hasSize(1);
         JsonNode added = addedAnswer.path("actions").get(0);
         assertThat(addedAnswer.path("text").asString()).isEqualTo("담을게요.");
@@ -258,6 +261,11 @@ class VoiceShoppingDbTest {
         assertThat(added.path("skuId").asLong()).isEqualTo(sku.skuId);
         assertThat(added.path("qty").asInt()).isEqualTo(1);
         assertThat(added.path("needs")).isEmpty();
+        JsonNode more = answer(demoSay(addedRun, "하나 더", sku.styleNo));
+        assertThat(more.path("actions")).hasSize(1);
+        assertThat(more.path("actions").get(0).path("type").asString()).isEqualTo("ADD_TO_BAG");
+        assertThat(more.path("actions").get(0).path("skuId").asLong()).isEqualTo(sku.skuId);
+        assertThat(more.path("actions").get(0).path("qty").asInt()).isEqualTo(1);
         assertThat(answer(demoSay(shown, "담지 마", sku.styleNo)).path("actions")).isEmpty();
         assertThat(business()).isEqualTo(before);
     }
