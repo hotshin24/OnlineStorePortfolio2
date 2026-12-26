@@ -239,6 +239,11 @@ def apply_scope(gc, k):
 def scope_tsv(): return ''.join(f'{g}\t{k}\t{s}\n' for (g, k), s in sorted(SCOPE.items()))
 # 승인 목록(공통 명명 정책 2026-12-21 NS-106)이 설명 전체를 확정한 키: 허용 범위 문장을 붙이지 않는다 (범위는 ATTR4·ATTR5 칸 그대로)
 DESC_FIXED = {('ADMIN_POLICY', 'AUTHENTICATION_FAILURE_LIMIT'), ('SYSTEM_POLICY', 'PII_ACCESS_REVIEW_AUTHENTICATION_FAILURE_COUNT')}
+# C33-076: 계산 기준은 파일을 쓰지만 정산 생성 때 DB 값과의 불일치를 판정한다.
+# JournalService.java:63~64 / JournalPolicy.java:61~62 / JournalMapper.xml:102.
+SCOPE.update({('SETTLEMENT_POLICY', k): 'NEXT_DECISION' for k in (
+    'PG_FEE_ON_PAYOUT_MONTH_YN', 'RETURN_REVENUE_ON_REFUND_YN', 'VAT_ROUND_HALF_UP_YN')})
+
 def note(gc, k, known=False):
     """설명 끝에 붙는 문장"""
     if (gc, k) in EDIT_N_992: return ' 화면에서 고칠 수 없고 Flyway로만 바꾼다. 이 기능을 구현하는 차수에 수정 허용을 다시 검토한다 (구현 IM-992 A).'
