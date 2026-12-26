@@ -110,7 +110,7 @@ class FabricClaimTest {
         maxSend = max("SYS_NOTIFICATION_SEND", "NOTIFICATION_SEND_ID");
         storage.delete("claims/1/report.pdf");   // 앞 시험이 두고 간 파일
         storage.put("claims/1/report.pdf", PDF);
-        jdbc.update("UPDATE PRD_STYLE_FUNCTIONAL_CLAIM SET TEST_REPORT_FILE_SHA256_HASH = UNHEX(SHA2(?, 256)) WHERE STYLE_FUNCTIONAL_CLAIM_ID = 1", new String(PDF, StandardCharsets.UTF_8));
+        jdbc.update("UPDATE PRD_STYLE_FUNCTIONAL_CLAIM SET TEST_REPORT_FILE_SHA256_HASH = ? WHERE STYLE_FUNCTIONAL_CLAIM_ID = 1", java.security.MessageDigest.getInstance("SHA-256").digest(PDF));
     }
 
     @AfterEach
