@@ -46,19 +46,25 @@ export function SystemOpsPage() {
             <>
               <section className={page.block} aria-labelledby="sys-now">
                 <h2 id="sys-now">지금</h2>
-                <div className={`${page.grid2} ${styles.gauges}`}>
-                  {n.processCpuPct !== null && <RatioGauge used={n.processCpuPct} limit={100} label="서버 CPU 사용률" description={`${one(n.processCpuPct)}%`} />}
-                  {n.heapUsedMb !== null && d.heapMaxMb !== null && <RatioGauge used={n.heapUsedMb} limit={d.heapMaxMb} label="Heap 사용률" description={`${num(n.heapUsedMb)} / ${num(d.heapMaxMb)} MB`} />}
-                  {n.dbActive !== null && d.db.max !== null && <RatioGauge used={n.dbActive} limit={d.db.max} label="DB 연결 사용률" description={`${num(n.dbActive)} / ${num(d.db.max)}개`} />}
-                </div>
+
                 <div className={styles.systemKpis}><KpiGrid colored label="서버 상태" items={[
-                  { key: "sys", label: `컴퓨터 전체 CPU (${d.cpuCount}개)`, value: n.systemCpuPct, unit: "%", format: one, empty: CANT },
-                  { key: "heap", label: "Heap", value: n.heapUsedMb, unit: "MB", empty: CANT, sub: d.heapMaxMb === null ? "상한은 잴 수 없음" : `상한 ${num(d.heapMaxMb)}MB` },
-                  { key: "gc", label: `GC (최근 ${Math.round(n.seconds)}초)`, value: n.gcCount, unit: "번", empty: CANT, sub: n.gcMs === null ? undefined : `멈춘 시간 ${one(n.gcMs)}ms` },
+                  { key: "sys", label: "서버 CPU", value: n.processCpuPct, unit: "%", format: one, empty: CANT },
+                  { key: "heap", label: "힙 메모리(Heap)", value: n.heapUsedMb, unit: "MB", empty: CANT, sub: d.heapMaxMb === null ? "상한은 잴 수 없음" : `상한 ${num(d.heapMaxMb)}MB` },
+                  { key: "gc", label: `메모리 정리(GC, 최근 ${Math.round(n.seconds)}초)`, value: n.gcCount, unit: "번", empty: CANT, sub: n.gcMs === null ? undefined : `멈춘 시간 ${one(n.gcMs)}ms` },
                   { key: "th", label: "스레드", value: n.threads, unit: "개", empty: CANT },
                   { key: "db", label: "쓰는 DB 연결", value: n.dbActive, unit: "개", empty: CANT, sub: d.db.max === null ? undefined : `최대 ${num(d.db.max)}개${n.ai ? `, AI가 ${num(n.ai.dbAccesses)}개` : ""}` },
                   { key: "wait", label: "연결을 기다리는 요청", value: n.dbWaiting, unit: "개", empty: CANT }, { key: "to", label: "연결을 못 얻은 횟수", value: d.db.timeouts, unit: "번", empty: CANT, sub: "서버를 켠 뒤" },
-                ]} /></div>
+                ].filter((item) => ["sys", "heap", "db", "wait"].includes(item.key))} /></div>
+              </section>
+              <section className={`${page.block} ${styles.primary}`} aria-labelledby="sys-resources">
+                <h2 id="sys-resources">최근 15분 자원 사용률</h2>
+                {!!h.error && <p role="alert">자원 이력 갱신 실패 · 마지막 수신 자료입니다.</p>}
+                <LineChart height={300} title="서버 CPU · Heap · DB 연결 사용률" labels={(h.data?.points ?? []).map((p) => clock(p.at))} format={(v) => `${one(v)}%`} series={[
+                  { name: '서버 CPU', values: (h.data?.points ?? []).map((p) => p.processCpuPct) },
+                  { name: 'Heap', values: (h.data?.points ?? []).map((p) => p.heapUsedMb !== null && d.heapMaxMb !== null && d.heapMaxMb > 0 ? p.heapUsedMb / d.heapMaxMb * 100 : null) },
+                  { name: 'DB 연결', values: (h.data?.points ?? []).map((p) => p.dbActive !== null && d.db.max !== null && d.db.max > 0 ? p.dbActive / d.db.max * 100 : null) },
+                ]} />
+                <p className={form.small}>서버가 수집한 이력 · Heap과 DB는 현재 상한 기준 · 재시작하면 이력이 초기화됩니다.</p>
               </section>
               <section className={page.block} aria-labelledby="sys-area">
                 <h2 id="sys-area">업무와 AI 나눠 보기</h2>
@@ -75,6 +81,17 @@ export function SystemOpsPage() {
               </section>
             </>
           )}
+                {n && <div className={`${page.grid2} ${styles.gauges}`}>
+                  {n.processCpuPct !== null && <RatioGauge used={n.processCpuPct} limit={100} label="서버 CPU 사용률" description={`${one(n.processCpuPct)}%`} />}
+                  {n.heapUsedMb !== null && d.heapMaxMb !== null && <RatioGauge used={n.heapUsedMb} limit={d.heapMaxMb} label="힙 메모리(Heap) 사용률" description={`${num(n.heapUsedMb)} / ${num(d.heapMaxMb)} MB`} />}
+                  {n.dbActive !== null && d.db.max !== null && <RatioGauge used={n.dbActive} limit={d.db.max} label="DB 연결 사용률" description={`${num(n.dbActive)} / ${num(d.db.max)}개`} />}
+                </div>}
+          {n && <KpiGrid colored label="시스템 보조 지표" items={[
+            { key: 'systemCpu', label: `컴퓨터 전체 CPU (${d.cpuCount}개)`, value: n.systemCpuPct, unit: '%', format: one, empty: CANT },
+            { key: 'gc', label: '메모리 정리(GC)', value: n.gcCount, unit: '번', sub: n.gcMs === null ? undefined : `멈춘 시간 ${one(n.gcMs)}ms` },
+            { key: 'threads', label: '스레드', value: n.threads, unit: '개' },
+            { key: 'timeouts', label: '연결을 못 얻은 횟수', value: d.db.timeouts, unit: '번', sub: '서버를 켠 뒤' },
+          ]} />}
           <section className={page.block} aria-labelledby="sys-flow">
             <h2 id="sys-flow">최근 15분</h2>
             {h.error ? <p className={form.alert} role="alert">흐름을 읽지 못했습니다.</p> : (
@@ -82,7 +99,7 @@ export function SystemOpsPage() {
                 <LineChart hint={HINT} title="응답 시간 p95 (ms)" labels={at} series={three((x, a) => biggest(x, (p) => p.api[a].p95))} format={one} empty="요청 없음" />
                 <LineChart hint={HINT} title="초당 요청" labels={at} series={three(rate)} format={one} empty={CANT} />
                 <LineChart hint={HINT} title="DB 연결 (개)" labels={at} series={[{ name: "쓰는 연결", values: g.map((x) => biggest(x, (p) => p.dbActive)) }, { name: "기다리는 요청", values: g.map((x) => biggest(x, (p) => p.dbWaiting)) }]} format={one} empty={CANT} />
-                <LineChart hint={HINT} title="Heap (MB)" labels={at} series={[{ name: "쓰는 양", values: g.map((x) => biggest(x, (p) => p.heapUsedMb)) }]} format={(v) => num(Math.round(v))} empty={CANT} />
+                <LineChart hint={HINT} title="힙 메모리(Heap, MB)" labels={at} series={[{ name: "쓰는 양", values: g.map((x) => biggest(x, (p) => p.heapUsedMb)) }]} format={(v) => num(Math.round(v))} empty={CANT} />
               </div>
             )}
             {g.length < 2 && <p className={form.small}>서버를 켠 뒤 기록이 아직 두 구간 미만이라 추세를 판단할 수 없습니다. 수집이 쌓이면 선으로 이어집니다.</p>}

@@ -1,6 +1,7 @@
 package com.shop.admin.dashboard;
 
 import com.shop.admin.AdminPolicy;
+import com.shop.claim.service.ReturnListService;
 import com.shop.admin.query.AdminAuditService;
 import com.shop.admin.query.AdminQueryService;
 import com.shop.admin.query.AdminQueryService.Paging;
@@ -17,8 +18,12 @@ import com.shop.order.service.SupplyDeadlineService;
 import com.shop.product.service.PriceChangeService;
 import com.shop.product.service.StyleAdminService;
 import com.shop.stat.service.StatService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -82,11 +87,14 @@ public class AdminDashboardService {
     private final PurgeReviewService purge;
     private final AdminPolicy adminPolicy;
     private final Clock clock;
+    private final ReturnListService returns;
+    @Value("${shop.stat.annual-target-amt:#{null}}")
+    private BigDecimal annualTargetAmt;
 
     public AdminDashboardService(AdminDashboardMapper mapper, AdminAuthorization authz, AdminQueryService queries, SupplyDeadlineService supply,
                                  StyleAdminService styles, PriceChangeService prices, StatService stats, StockExceptionService stockExceptions,
                                  AdminStockMoveQueryService moves, AdminAuditService audit, AdminRoleService roles, PurgeReviewService purge,
-                                 AdminPolicy adminPolicy, Clock clock) {
+                                 AdminPolicy adminPolicy, ReturnListService returns, Clock clock) {
         this.mapper = mapper;
         this.authz = authz;
         this.queries = queries;
@@ -101,6 +109,7 @@ public class AdminDashboardService {
         this.purge = purge;
         this.adminPolicy = adminPolicy;
         this.clock = clock;
+        this.returns = returns;
     }
 
     public record Dashboard(String name, LocalDateTime baseAt, Map<String, Object> sections) {}
@@ -187,6 +196,23 @@ public class AdminDashboardService {
                 List.of("orderAmt", "orderCnt", "paidAmt", "paidCnt", "refundAmt", "refundRequestCompletedCnt"));
         if (!pay) for (Map<String, Object> r : trend) { r.remove("refundAmt"); r.remove("refundRequestCompletedCnt"); }
         out.put("trend", trend);
+        Map<String, Object> flow = new LinkedHashMap<>();
+        flow.put("from", since.toLocalDate());
+        flow.put("orderCounts", mapper.orderStages(since).stream().map(AdminDashboardService::nums).toList());
+        Map<String, Object> delays = new LinkedHashMap<>();
+        delays.put("supplyOverdueItemCnt", (long) sd.overdueCnt());
+        var returnSummary = returns.list(new ReturnListService.Search("WAITING", null, null, null, null, null, null, false, false, null), 1, 1).summary();
+        flow.put("returnWaitingItemCnt", returnSummary.waitingCnt());
+        delays.put("returnArrivalLateItemCnt", returnSummary.lateCnt());
+        flow.put("returnArrivalLateDays", 7);
+        if (shipmentRead) {
+            var stall = queries.shipmentStallCounts(c.warehouses(authz));
+            delays.put("dispatchStalledRequestCnt", stall.dispatchStalledCnt());
+            delays.put("cancelStalledRequestCnt", stall.cancelStalledCnt());
+            flow.put("delayThresholdHours", Map.of("dispatch", stall.dispatchStalledHours(), "cancel", stall.cancelStalledHours()));
+        }
+        flow.put("delays", delays);
+        out.put("stageFlow", flow);
         return out;
     }
 
@@ -360,6 +386,18 @@ public class AdminDashboardService {
             v[2] += lng(r.get("refundTotalAmt"));
             v[3] += lng(r.get("paidOrderCnt"));
         }
+        addBusinessIntelligence(out, c, byDay);
+        LocalDate paidFrom = today.minusDays(27);
+        Map<String, Map<String, Object>> hourly = new HashMap<>();
+        for (Map<String, Object> raw : mapper.paidHourly(paidFrom.atStartOfDay(), c.tomorrow())) {
+            Map<String, Object> r = nums(raw);
+            hourly.put(lng(r.get("weekday")) + ":" + lng(r.get("hour")), r);
+        }
+        List<Map<String, Object>> hourlyRows = new ArrayList<>();
+        for (int weekday = 1; weekday <= 7; weekday++) for (int hour = 0; hour < 24; hour++)
+            hourlyRows.add(hourly.getOrDefault(weekday + ":" + hour,
+                    Map.of("weekday", weekday, "hour", hour, "paidAmt", 0L, "paidOrderCnt", 0L)));
+        out.put("paidHourly4Weeks", Map.of("basis", "결제 금액 기준", "from", paidFrom, "to", today, "rows", hourlyRows));
         long[] t = byDay.getOrDefault(today, new long[4]);
         long[] y = byDay.getOrDefault(today.minusDays(1), new long[4]);
         Map<String, Object> items = nums(mapper.todayItemCounts(c.dayStart(), c.tomorrow()));
@@ -418,6 +456,49 @@ public class AdminDashboardService {
             out.put("ranks", ranks);
         }
         return out;
+    }
+
+    private void addBusinessIntelligence(Map<String, Object> out, Ctx c, Map<LocalDate, long[]> byDay) {
+        LocalDate today = c.today(), month = today.withDayOfMonth(1), previous = month.minusMonths(1);
+        List<Map<String, Object>> daily = new ArrayList<>(), cumulative = new ArrayList<>();
+        for (LocalDate d = today.minusDays(13); !d.isAfter(today); d = d.plusDays(1)) {
+            long[] v = byDay.get(d);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("dt", d.toString());
+            String[] keys = {"netSalesAmt", "paidAmt", "refundAmt", "paidCnt"};
+            for (int i = 0; i < keys.length; i++) row.put(keys[i], v == null ? null : v[i]);
+            row.put("perOrderAmt", v == null ? null : v[3] == 0 ? 0L : v[0] / v[3]);
+            daily.add(row);
+        }
+        for (LocalDate d = month; !d.isAfter(today); d = d.plusDays(1)) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("dt", d.toString());
+            row.put("netSalesAmt", netSum(byDay, month, d));
+            row.put("prevNetSalesAmt", netSum(byDay, previous,
+                    previous.withDayOfMonth(Math.min(d.getDayOfMonth(), previous.lengthOfMonth()))));
+            cumulative.add(row);
+        }
+        Long annualAmt = netSum(byDay, today.withDayOfYear(1), today);
+        BigDecimal target = annualTargetAmt != null && annualTargetAmt.signum() > 0 ? annualTargetAmt : null;
+        Map<String, Object> annual = new LinkedHashMap<>();
+        annual.put("year", today.getYear());
+        annual.put("netSalesAmt", annualAmt);
+        annual.put("targetAmt", target);
+        annual.put("achievementRt", target == null || annualAmt == null ? null :
+                BigDecimal.valueOf(annualAmt).multiply(BigDecimal.valueOf(100)).divide(target, 2, RoundingMode.HALF_UP));
+        out.put("kpiTrend", daily);
+        out.put("cumulative", cumulative);
+        out.put("annual", annual);
+    }
+
+    private static Long netSum(Map<LocalDate, long[]> byDay, LocalDate from, LocalDate to) {
+        long sum = 0;
+        for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
+            long[] v = byDay.get(d);
+            if (v == null) return null;
+            sum += v[0];
+        }
+        return sum;
     }
 
     // ================================================================== 6. 애널리틱스

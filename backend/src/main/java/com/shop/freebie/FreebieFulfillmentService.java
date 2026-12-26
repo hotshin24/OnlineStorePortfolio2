@@ -16,10 +16,11 @@ public class FreebieFulfillmentService {
         this.mapper = mapper; this.stocks = stocks; this.ledger = ledger;
     }
     /** 주문 잠금을 가진 호출자가 판매 상품 현재고를 모두 처리한 뒤 부른다. */
-    public void release(long orderId, LocalDateTime now) {
+    public void release(long orderId, LocalDateTime now) { release(orderId, now, false); }
+    private void release(long orderId, LocalDateTime now, boolean allEnded) {
         var gift = mapper.findGift(orderId);
         if (gift == null || !"RESERVED".equals(gift.freebieReservationStatusCd)) return;
-        if (mapper.giftWorkStarted(orderId)) throw FreebieItemService.invalid("사은품 창고 작업을 먼저 취소한 뒤 주문의 취소·반품을 확인하세요.");
+        if (allEnded ? mapper.giftPacked(orderId) : mapper.giftWorkStarted(orderId)) throw FreebieItemService.invalid("사은품 창고 작업을 먼저 취소한 뒤 주문의 취소·반품을 확인하세요.");
         mapper.cancelGiftLines(orderId, now, new Audited() {});
         mapper.canceledGiftHistory(orderId, now, new Audited() {});
         mapper.cancelGiftRequests(orderId, now, new Audited() {});
@@ -28,7 +29,7 @@ public class FreebieFulfillmentService {
         stock.normalDelta = 0; stock.defectiveDelta = 0; stock.reservedDelta = -gift.freebieQty;
         if (stocks.addQty(stock) != 1) throw FreebieItemService.invalid("사은품 예약 해제 수량이 장부와 맞지 않습니다.");
     }
-    public void releaseIfAllEnded(long orderId, LocalDateTime now) { if (mapper.allEnded(orderId)) release(orderId, now); }
+    public void releaseIfAllEnded(long orderId, LocalDateTime now) { if (mapper.allEnded(orderId)) release(orderId, now, true); }
     public void attach(long orderId, long requestId) { mapper.insertGiftLine(orderId, requestId, new Audited() {}); }
     public void ship(long orderId, long warehouseId, long shipmentId, long waybillId, int qty, LocalDateTime now) {
         var gift = mapper.findGift(orderId);

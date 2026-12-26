@@ -7,9 +7,10 @@ import { fetchFailedSends, fetchOrderFlow, fetchTodo, TODO_GROUPS } from "../../
 import { fetchSales, fetchMembers, n0, byDate, MEMBER_SUM_KEYS, SALES_SUM_KEYS, type Row } from "../../lib/stats";
 import { fetchSupplyDeadlines } from "../../lib/orders";
 import { fetchStallCounts } from "../../lib/shipments";
-import { fetchRuns } from "../../lib/batches";
+import { fetchJobs, fetchRuns } from "../../lib/batches";
 import { label, NOTIFICATION_CHANNEL, NOTIFICATION_FAILURE_REASON, NOTIFICATION_TYPE } from "../../config/codes";
 import { daysAgo, num, shortDateTime, shortWon, won } from "../../lib/format";
+import { BarChart } from "../../components/ui/BarChart";
 import { LineChart } from "../../components/ui/LineChart";
 import { SectionCard } from "../../components/ui/SectionCard";
 import { Loading } from "../../components/ui/Loading";
@@ -152,9 +153,18 @@ function FlowPanel({ me }: { me: Me }) {
         {current.error && <PanelFailed retry={current.refetch} />}
         {tab.rows && (
           <div className={h.flow}>
-            <LineChart title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
+            <div className={h.charts}>
+            <LineChart height={300} title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
               labels={tab.rows.slice(-14).map((r) => String(r[tab.dateKey]).slice(5))}
-              series={tab.lines.map(([k, name]) => ({ name, values: tab.rows!.slice(-14).map((r) => n0(r[k])) }))} />
+              series={tab.lines.map(([k, name]) => ({ name, values: tab.rows!.slice(-14).map((r) => typeof r[k] === "number" ? r[k] as number : null) }))} />
+            {flow.data && flow.data.length > 0 && <BarChart showValues title="최근 집계일 처리량 · 독립 단위" format={num} bars={[
+              { label: "결제 주문(건)", value: n0(flow.data.at(-1)?.paidOrderCnt) },
+              { label: "출고(건)", value: n0(flow.data.at(-1)?.shippedCnt) },
+              { label: "배송 상품(개)", value: n0(flow.data.at(-1)?.deliveredItemCnt) },
+              { label: "확정 상품(개)", value: n0(flow.data.at(-1)?.confirmedItemCnt) },
+            ]} />}
+            </div>
+            <p className={page.muted}>오늘은 진행 중입니다. 처리량은 주문·출고·상품의 개별 집계로 단계 전환율이 아닙니다. {flow.data?.at(-1)?.flowDt as string}</p>
             <PeriodTable tab={tab} today={today} />
           </div>
         )}
@@ -167,6 +177,7 @@ function FlowPanel({ me }: { me: Me }) {
 function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined }) {
   const supply = useQuery({ queryKey: ["supplyDeadlines", "summary"], queryFn: () => fetchSupplyDeadlines(new URLSearchParams({ size: "1" })), enabled: can(me, "ORD_ORDER"), staleTime: 60_000 });
   const stall = useQuery({ queryKey: ["shipmentStallCounts"], queryFn: fetchStallCounts, enabled: can(me, "DLV_SHIPMENT"), staleTime: 60_000 });
+  const jobs = useQuery({ queryKey: ["homeBatchJobs"], queryFn: fetchJobs, enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
   const runs = useQuery({ queryKey: ["homeFailedRuns"], queryFn: () => fetchRuns(new URLSearchParams({ status: "FAILED", size: "5" })), enabled: can(me, "SYS_BATCH"), staleTime: 60_000 });
   const sends = useQuery({ queryKey: ["homeFailedSends"], queryFn: fetchFailedSends, enabled: can(me, "SYS_NOTIFICATION"), staleTime: 60_000 });
   const scopes = me.warehouseScopes.includes(-1) ? "전체 창고" : me.warehouseScopes.map((w) => WAREHOUSE[w] ?? `창고 ${w}`).join(", ") || "없음";
@@ -210,7 +221,7 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
           <ul className={h.sideList}>
             {runs.data.items.length === 0 && <li className={page.muted}>없습니다.</li>}
             {runs.data.items.map((r) => (
-              <li key={r.batchRunId}><Link to={`/batches/runs/${r.batchRunId}`}>{r.jobCd}</Link> <small>{shortDateTime(r.startedAt)}</small></li>
+              <li key={r.batchRunId}><Link to={`/batches/runs/${r.batchRunId}`}>{jobs.data?.find(j => j.jobCd === r.jobCd)?.jobNm ?? (r.jobCd === "ORD_PAYMENT_EXPIRY" ? "미결제 주문 만료 처리" : "배치 작업")} <small>({r.jobCd})</small></Link> <small>{shortDateTime(r.startedAt)}</small></li>
             ))}
           </ul>
         </SectionCard>
@@ -236,10 +247,10 @@ export function HomeTab({ me, statCards }: { me: Me; statCards: React.ReactNode 
   const todo = useQuery({ queryKey: ["homeTodo"], queryFn: fetchTodo, staleTime: 60_000 });
   return (
     <div className={h.fit}>
+      {statCards}
+      <FlowPanel me={me} />
       <div className={h.grid}>
         <div className={h.main}>
-          {statCards}
-          <FlowPanel me={me} />
           <TodoPanel />
         </div>
         <SidePanel me={me} roleNms={todo.data?.roleNms} />

@@ -244,3 +244,8 @@
   .systemKpis > ul > li { grid-column: span 3; }
   .systemKpis > ul > li:nth-child(n + 5) { grid-column: span 4; }
 }
+
+.primary { min-height: 400px; min-width: 0; }
+@media (max-width: 767px) { .layout ul[aria-label="무결성 검증 현황"], .layout ul[aria-label="장애 시험 판정 수"], .layout ul[aria-label="저장 공간 요약"], .systemKpis > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+@media (min-width: 1024px) { .systemKpis > ul { grid-template-columns: repeat(4, minmax(0, 1fr)); } .systemKpis > ul > li, .systemKpis > ul > li:nth-child(n + 5), .systemKpis > ul > li:last-child { grid-column: auto; } }

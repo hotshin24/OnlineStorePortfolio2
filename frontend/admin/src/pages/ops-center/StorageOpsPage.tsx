@@ -61,13 +61,17 @@ export function StorageOpsPage() {
           <RefreshLine seconds={SECONDS} asked={clock(d.respondedAt)} measured={`DB에서 읽은 때 ${shortDateTime(d.database.readAt)} (${num(d.database.everyMinutes)}분마다) · 맥북에서 잰 때 ${shortDateTime(d.outside.collectedAt)}${d.home.state === "OFF" ? "" : ` · 홈서버에서 잰 때 ${shortDateTime(d.home.collectedAt)}`}`} stale={d.database.outdated || d.outside.state === "OUTDATED"} error={!!q.error}
             note="크기와 예상 행 수는 MySQL의 어림값입니다. 표가 크게 바뀌기 전에는 며칠 앞의 값일 수 있습니다" paused={paused} onPause={() => setPaused(!paused)} />
           {!d.enabled && <p className={form.notice} role="note">저장 용량 읽기가 꺼져 있습니다. 표 크기와 하루 기록은 보이지 않습니다. 넉넉하다는 뜻이 아닙니다.</p>}
+          <KpiGrid colored label="저장 공간 요약" items={[
+            { key: 'db', label: 'DB 논리 크기', value: d.database.total?.totalBytes ?? null, format: bytes },
+            ...(d.outside.disks ?? []).filter((x) => x.available).map((x) => ({ key: x.code, label: `${label(DISK, x.code)} 여유`, value: x.freeBytes, format: bytes })),
+          ]} />
+          <Trend d={d} />
           <Alarms d={d} />
           <Disks d={d} />
           <Collect d={d} />
           <VirtualDisks d={d} />
           <Sizes d={d} />
           <Files d={d} />
-          <Trend d={d} />
           <Keep d={d} />
           <Backup d={d} />
           <Sessions d={d} />
@@ -131,7 +135,7 @@ function DiskCard({ x, d }: { x: StorageDisk; d: OpsStorage }) {
   return (
     <li>
       <b>{name} {level ? <Badge level={level} /> : <span className={table.badge}><span aria-hidden="true">✓ </span>기준 안</span>}</b>
-      <RatioGauge used={used} limit={x.totalBytes} label={`${name} 사용률`} description={`${bytes(used)} / ${bytes(x.totalBytes)}`} />
+      <RatioGauge status={level} used={used} limit={x.totalBytes} label={`${name} 사용률`} description={`${bytes(used)} / ${bytes(x.totalBytes)}`} />
       <p>{bytes(used)} 씀 / {bytes(x.totalBytes)} · 남은 것 {bytes(x.freeBytes)} ({pct}%)</p>
       {mine.length > 0 && <p>걸린 기준: {mine.map((a) => reason(a, d)).join(", ")}</p>}
       <p className={page.muted}>절대 기준: {least ? `남은 양 ${gib(least)} 이하면 위험` : d.limits.warnFreeBytes[x.code] ? `남은 양 ${gib(d.limits.warnFreeBytes[x.code])} 이하면 주의` : "기준 없음 (비율만 봄)"}</p>
@@ -282,7 +286,7 @@ function Trend({ d }: { d: OpsStorage }) {
       <h2 id="st-trend">늘어난 양</h2>
       {d.history == null ? <p>{d.enabled ? "하루 기록을 아직 읽지 못했습니다." : "읽기가 꺼져 있어 값이 없습니다."}</p> : h.length === 0 ? <p>하루 기록이 아직 없습니다. 매일 06:40에 하나씩 쌓입니다.</p> : (
         <>
-          {days.length > 1 && <LineChart title="하루마다 DB 크기 (논리 크기)" labels={days.map((s) => s.slice(5))} format={bytes} empty="기록 없음"
+          {days.length > 0 && <LineChart height={300} title="하루마다 DB 크기 (논리 크기)" labels={days.map((s) => s.slice(5))} format={bytes} empty="기록 없음"
             series={[{ name: "전체", values: days.map((s) => at(s)?.totalBytes ?? null) }, ...big.map((k) => ({ name: label(STORAGE_DOMAIN, k), values: days.map((s) => at(s)?.domains[k] ?? null) }))]} />}
           <DiskTrend d={d} />
           <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="하루마다 크기" tabIndex={0}>

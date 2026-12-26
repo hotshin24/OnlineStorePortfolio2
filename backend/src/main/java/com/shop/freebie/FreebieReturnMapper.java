@@ -18,6 +18,7 @@ public interface FreebieReturnMapper {
         public Long pickupRequestId, inspectedBy;
         public String pickupStatus, itemResultCd;
     }
+    long claimIdOf(@Param("claimItemId") long claimItemId);
     int allocatedQty(@Param("orderId") long orderId);
     Integer intakeQty(@Param("claimId") long claimId);
     int recordIntake(@Param("claimId") long claimId, @Param("qty") int qty, @Param("now") LocalDateTime now, @Param("w") Audited w);

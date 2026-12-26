@@ -1,3 +1,4 @@
+import { StackBars } from "../../components/ui/StackBars";
 import { DonutChart } from "../../components/ui/DonutChart";
 import { KpiGrid } from "../../components/ui/KpiGrid";
 import { Link } from "react-router";
@@ -94,7 +95,8 @@ function Body({ d }: { d: NonNullable<Awaited<ReturnType<typeof fetchOpsTests>>>
       <section className={page.block} aria-labelledby="test-sum">
         <h2 id="test-sum">시험 기록 요약</h2>
         <KpiGrid colored label="장애 시험 판정 수" items={(["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ key: o, label: OUTCOME[o], value: count(o), unit: "묶음" }))} />
-        <DonutChart title="장애 시험 판정 구성" totalLabel="시험 묶음" format={(v) => `${num(v)}묶음`} parts={(["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ label: OUTCOME[o], value: count(o) }))} />
+        <div className={styles.primary}><StackBars label="장애 유형별 판정" unit="묶음" empty="시험 기록 없음" bars={faults.map((f) => ({ key: f.no, name: `${f.no} · ${f.what}`, parts: (["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ name: OUTCOME[o], value: f.outcome === o ? 1 : 0 })) }))} /></div>
+        <details><summary>전체 구성비 보기</summary><DonutChart title="장애 시험 판정 구성" totalLabel="시험 묶음" format={(v) => `${num(v)}묶음`} parts={(["PASS", "FAIL", "UNDECIDED", "NONE"] as const).map((o) => ({ label: OUTCOME[o], value: count(o) }))} /></details>
         <p className={form.small}>번호가 함께 묶인 시험은 하나의 판정으로 셉니다. 필요한 실제 시간 시험 기록이 모두 있어야 통과로 판정합니다.</p>
       </section>
       <section className={page.block} aria-labelledby="test-fault">

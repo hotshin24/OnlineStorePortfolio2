@@ -126,6 +126,7 @@ class MixedFaultDeliveryFeeTest {
     record Order(long id, String no, long requestId, long paymentId, String paymentNo, long paid, List<Item> items) {}
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.shop.settlement.RevenueMapper revenueMapper;
     @Autowired MovableClock clock;
     @Autowired NotificationSender ntfSender;
     @Autowired FieldCipher ntfCipher;
@@ -167,6 +168,8 @@ class MixedFaultDeliveryFeeTest {
 
     @AfterEach
     void cleanRows() {
+        // 근거: V322 FK·V340 정리 순서 — 정정 자식부터 지워 환불·반품·출고 부모를 보호한다.
+        jdbc.update("DELETE FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID IN (SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > ?) ORDER BY CORRECTION_SN DESC", maxOrderId);
         clock.set(NOW);
         // C42-008에서 서비스가 만든 원장·상세를 참조 순서대로 정리한다.
         jdbc.update("DELETE FROM SCM_SETTLEMENT_REVENUE_LEDGER WHERE ORDER_ID > ? ORDER BY REVENUE_LEDGER_ID DESC", maxOrderId);
@@ -425,6 +428,60 @@ class MixedFaultDeliveryFeeTest {
         assertThat(refunded(edge)).as("남은 금액 = 기준이면 그대로").isEqualTo(edge.items().get(0).pay());
         act(edge, second);
         settled(edge, edge.paid() - FEE);   // 셈: 낸 돈 − 3,000 (두 번째 반품에서 한 번)
+    }
+
+    @Test
+    @DisplayName("신청 두 건이 한 번에 도착하면 첫 신청을 가리키는 상세 하나로 전체 수량을 담는다")
+    void postSaleTwoClaimsOneArrival() {
+        Order o = order(false, 2);
+        threshold(o, false, List.of(new Step(DEFECT, 0)));
+        ship(o, List.of());
+        tick(); prepare(o, new Step(CHANGE, 0));
+        long first = jdbc.queryForObject("SELECT CLAIM_ITEM_ID FROM CLM_CLAIM_ITEM WHERE ORDER_ITEM_ID=?", Long.class, o.items().get(0).id());
+        tick(); prepare(o, new Step(DEFECT, 0));
+        tick(); giveBack(o, 0, 1, 1, version(o, 0));
+        var row = jdbc.queryForMap("SELECT * FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID=?", o.items().get(0).id());
+        assertThat(((Number) row.get("CLAIM_ITEM_ID")).longValue()).isEqualTo(first);
+        assertThat(((Number) row.get("REFUNDED_QTY")).intValue()).isEqualTo(2);
+        assertThat(revenueMapper.findItems(o.id())).allSatisfy(i -> assertThat(i.missingClaimAt).isNull());
+        settled(o, o.paid());
+    }
+
+    @Test
+    @DisplayName("판매 후 반품: 환불 요청과 승인된 금액 상세가 함께 저장된다")
+    void postSaleArrivalDetail() {
+        Order o = order(true, 1, 1);
+        playOnly(o, List.of(new Step(DEFECT, 0), new Step(DEFECT, 1)));
+        var rows = jdbc.queryForList("SELECT d.* FROM CLM_POST_SALE_REFUND_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID=d.ORDER_ITEM_ID WHERE i.ORDER_ID=? ORDER BY d.POST_SALE_REFUND_DETAIL_ID", o.id());
+        assertThat(rows).hasSize(2);
+        assertThat(rows.get(0)).containsEntry("REFUND_PROCESS_TYPE_CD", "ARRIVAL");
+        assertThat(((Number) rows.get(1).get("ORIGINAL_DELIVERY_FEE_REFUND_AMT")).longValue()).isEqualTo(FEE);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_POST_SALE_REFUND_DETAIL d JOIN PAY_REFUND_REQUEST r ON r.REFUND_REQUEST_ID=d.REFUND_REQUEST_ID WHERE r.ORDER_ID=? AND d.PAYMENT_REFUND_AMT=r.PAYMENT_REFUND_AMT AND d.POINT_RESTORE_AMT=r.POINT_RESTORE_AMT AND d.GROSS_SALES_AMT-d.COUPON_DISCOUNT_AMT-d.OTHER_DISCOUNT_AMT-d.POINT_RESTORE_AMT-d.DEPOSIT_RESTORE_AMT-d.ROUNDING_DIFF_AMT=d.ITEM_REFUND_AMT", Integer.class, o.id())).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("구매 확정 뒤 미수령만 상세를 저장하고 원래 운송장과 상품을 잇는다")
+    void postSaleMissingDetail() {
+        Order o = order(true, 2);
+        ship(o, List.of());
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD='PURCHASE_CONFIRMED' WHERE ORDER_ITEM_ID=?", o.items().get(0).id());
+        act(o, new Step(MISSING, 0));
+        var rows = jdbc.queryForList("SELECT * FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID=?", o.items().get(0).id());
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).containsEntry("REFUND_PROCESS_TYPE_CD", "MISSING_AFTER_PURCHASE_CONFIRM");
+        assertThat(((Number) rows.get(0).get("SOURCE_SHIPMENT_WAYBILL_ID")).longValue()).isEqualTo(boxes.get(o.id()));
+        assertThat(((Number) rows.get(0).get("SOURCE_SHIPMENT_REQUEST_ITEM_ID")).longValue()).isEqualTo(o.items().get(0).requestItemId());
+        assertThat(rows.get(0).get("CLAIM_ITEM_ID")).isNull();
+    }
+
+    @Test
+    @DisplayName("뒤늦은 판매자 귀책으로 돌려준 면제 배송비는 승인 전까지 상세에 숨겨 적지 않는다")
+    void postSaleUnapprovedWaivedReturn() {
+        Order o = order(false, 1, 1);
+        play(o, false, List.of(new Step(CHANGE, 0), new Step(DEFECT, 1)));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID=?", Integer.class, o.items().get(0).id())).isOne();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM CLM_POST_SALE_REFUND_DETAIL WHERE ORDER_ITEM_ID=?", Integer.class, o.items().get(1).id())).isZero();
+        settled(o, o.paid());
     }
 
     // ---------------------------------------------------------------- 배송비를 낸 주문 (배송비-1 A)

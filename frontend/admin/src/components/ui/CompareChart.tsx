@@ -13,8 +13,8 @@ export type ComparePoint = { label: string; name?: string; value: number | null;
 const path = (vs: (number | null)[], x: (i: number) => number, y: (v: number) => number) =>
   vs.map((v, i) => (v === null ? "" : `${i > 0 && vs[i - 1] !== null ? "L" : "M"}${x(i)},${y(v)}`)).join("");
 
-export function CompareChart({ title, points, name, prevName, open, atLeast, format, tick, empty = "집계 없음" }: {
-  title: string; points: ComparePoint[]; name: string; prevName?: string; open?: { label: string; value: number; note: string }; /** 같은 단위의 다른 그래프와 눈금을 맞출 때 함께 볼 최댓값 */ atLeast?: number; format: (n: number) => string; tick: (n: number) => string; empty?: string;
+export function CompareChart({ title, points, name, prevName, open, atLeast, height = 260, format, tick, empty = "집계 없음" }: {
+  height?: number; title: string; points: ComparePoint[]; name: string; prevName?: string; open?: { label: string; value: number; note: string }; /** 같은 단위의 다른 그래프와 눈금을 맞출 때 함께 볼 최댓값 */ atLeast?: number; format: (n: number) => string; tick: (n: number) => string; empty?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width: W } = useChartWidth();
@@ -23,7 +23,7 @@ export function CompareChart({ title, points, name, prevName, open, atLeast, for
   const last = points.length - 1 + (open ? 1 : 0), at = hover === null ? null : Math.min(hover, last);
   const cur = points.map((p) => p.value), prev = points.map((p) => p.prev ?? null);
   const all = [...cur, ...(prevName ? prev : []), open?.value ?? null, atLeast ?? null].filter((v) => v !== null);
-  const H = 260, L = 58, R = 16, T = 26, B = 28;
+  const H = height, L = 58, R = 16, T = 26, B = 28;
   const lo = Math.min(0, ...all), hi = Math.max(0, ...all), step = niceStep(hi - lo || 1, 4);
   const min = Math.floor(lo / step) * step, max = Math.ceil(hi / step) * step || step;
   const gapW = (W - L - R) / Math.max(1, last), y = (v: number) => T + ((max - v) / (max - min)) * (H - T - B);

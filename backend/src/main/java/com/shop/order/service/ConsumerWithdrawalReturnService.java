@@ -90,6 +90,7 @@ public class ConsumerWithdrawalReturnService {
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
     private final StockConsumerWithdrawalReturnService stock;
+    private final com.shop.payment.service.PostSaleRefundDetails refundDetails;
     private final RefundRequestService refunds;
     private final Clock clock;
     private final ReturnRequestService claims;
@@ -105,7 +106,8 @@ public class ConsumerWithdrawalReturnService {
     public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
                                    RefundRequestService refunds, Clock clock, ReturnRequestService claims,
                                     com.shop.order.discount.OrderPoints points, OrderShipmentSupport shipments,
-                                    com.shop.order.discount.OrderCoupons coupons, ReturnShippingFee fees, ReturnReasonNotice reasonNotice, com.shop.member.service.MemberLockSupport memberLocks, DeliveryFeeRefundRule feeRule) {
+                                    com.shop.order.discount.OrderCoupons coupons, ReturnShippingFee fees, ReturnReasonNotice reasonNotice, com.shop.member.service.MemberLockSupport memberLocks, DeliveryFeeRefundRule feeRule, com.shop.payment.service.PostSaleRefundDetails refundDetails) {
+        this.refundDetails = refundDetails;
         this.reasonNotice = reasonNotice;
         this.fees = fees;
         this.shipments = shipments;
@@ -237,13 +239,15 @@ public class ConsumerWithdrawalReturnService {
         long ledgerId = stock.returnWithdrawal(orderItemId, seq, p.skuId(), warehouseId, p.shipmentId(), in.normalQty(), in.defectiveQty(), cut(note, 167), now);
         summary.resummarize(o, items);
         // 반품 신청 (클레임 CL-115 A): 진행 중 신청 상품에 도착 수량을 채우고, 없으면 관리자 대리 신청(CL-114 A)
-        ReturnRequestService.ReasonChange change = claims.onArrival(p.orderId(), o.memberId, orderItemId, in.qty(), in.sentByCustomer(), p.left(), in.receivedAt(), in.decision(), new ReturnRequestService.Refunded(seq, q.refundAmt(), p.refundAmtByRequestedReason()), now);
+        ReturnRequestService.Arrival arrival = claims.onArrival(p.orderId(), o.memberId, orderItemId, in.qty(), in.sentByCustomer(), p.left(), in.receivedAt(), in.decision(), new ReturnRequestService.Refunded(seq, q.refundAmt(), p.refundAmtByRequestedReason()), now);
+        ReturnRequestService.ReasonChange change = arrival.reasonChange();
         if (freebies != null) freebies.record(p.orderId(), orderItemId, warehouseId, p.gift(), withdrawKey(orderItemId, seq), now);
         if (giftReservations != null) giftReservations.releaseIfAllEnded(p.orderId(), now);
         // 환불
         RefundRequestRow r = refunds.createWithdrawal(orderItemId, seq, q, in.arrivedDt(), now);
         fees.record(p.fee(), q.returnShippingFeeDeductedAmt(), withdrawKey(orderItemId, seq), now);
         if (q.pointShortageDeductedAmt() > 0) fees.recordPointShortage(orderItemId, q.pointShortageDeductedAmt(), withdrawKey(orderItemId, seq), now);
+        refundDetails.arrival(orderItemId, seq, arrival.firstClaimItemId(), q, r, in.arrivedDt(), now);
         shipments.itemsChanged(List.of(orderItemId), now);
         if (change != null && o.memberId != null) reasonNotice.request(o, orderItemId, seq, change, in.decision(), q);
         settleLosses(orderItemId);   // 택배사가 잃어버린 수량이 이 확인을 기다리고 있었으면 이어서 환불한다 (CL-219 A)
@@ -305,7 +309,7 @@ public class ConsumerWithdrawalReturnService {
         WithdrawalQuote q;
         com.shop.freebie.FreebieReturnService.Plan giftPlan;
         try {
-            giftPlan = freebies == null ? new com.shop.freebie.FreebieReturnService.Plan(0, 0, 0, 0) : freebies.plan(orderId, items, orderItemId, qty, 0, 0);
+            giftPlan = freebies == null ? new com.shop.freebie.FreebieReturnService.Plan(0, 0, 0, 0) : freebies.planLost(orderId, items, orderItemId, qty, claimItemId);
             q = quote(o, items, it, 0, qty, claims.sellerFault(claimItemId) ? qty : 0, 0);
             if (freebies != null) q = freebies.deduct(q, giftPlan);
         } catch (BusinessException e) {   // 결제에 남은 금액이 모자라는 등. 아직 아무것도 쓰지 않았다
@@ -315,10 +319,13 @@ public class ConsumerWithdrawalReturnService {
         }
         apply(o, items, it, qty, q, (reviewed ? "오지 않은 반품 상품을 심사에서 받아들여 환불 (수량 " : "회수 중 택배사 분실 환불 (수량 ") + qty + ")", basis == null ? "" : " 판단 근거: " + basis.strip(), now);
         summary.resummarize(o, items);
-        refunds.createLostWithdrawal(orderItemId, claimItemId, reviewed, loss == null ? 0 : loss.refundedLostQty, q, now);
-        claims.recordLoss(claimItemId, qty, loss == null ? null : loss.resolvedByAdminUserId, now);
+        int refundedBefore = loss == null ? 0 : loss.refundedLostQty;
+        RefundRequestRow refund = refunds.createLostWithdrawal(orderItemId, claimItemId, reviewed, refundedBefore, q, now);
         if (freebies != null) freebies.record(orderId, orderItemId, 0, giftPlan, "WITHDRAW_LOST:" + claimItemId + (reviewed ? ":REVIEW" : loss != null && loss.refundedLostQty > 0 ? ":" + loss.refundedLostQty : ""), now);
+        // 사은품 심사 대기 행을 먼저 남겨 본품 처리만으로 신청 전체가 종료되지 않게 한다.
+        claims.recordLoss(claimItemId, qty, loss == null ? null : loss.resolvedByAdminUserId, now);
         if (giftReservations != null) giftReservations.releaseIfAllEnded(orderId, now);   // 환불 금액이 앞 회차를 이 표에서도 읽으므로 환불 뒤에 적는다
+        refundDetails.loss(orderItemId, claimItemId, reviewed, refundedBefore, q, refund, now);
         shipments.itemsChanged(List.of(orderItemId), now);   // 클레임에 적은 뒤에: 상품평 적립이 회사 잘못의 반품인지를 클레임에서 읽는다 (D23-61)
     }
 
