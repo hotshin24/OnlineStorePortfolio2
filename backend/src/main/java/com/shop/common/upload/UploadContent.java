@@ -40,7 +40,7 @@ public class UploadContent {
                 default -> throw invalid();
             };
             if (!actual.equals(mime)) throw invalid();
-            reader.setInput(in, false, true);
+            reader.setInput(in, false, !"gif".equals(format));
             // 프레임 수를 구하려고 전체 파일을 먼저 훑지 않는다.
             int count = 0, width = 0, height = 0;
             long pixels = 0;
@@ -71,7 +71,17 @@ public class UploadContent {
                         Node tree = metadata.getAsTree(name);
                         for (Node n = tree.getFirstChild(); n != null;) {
                             Node next = n.getNextSibling();
-                            if (!Set.of("ImageDescriptor", "GraphicControlExtension", "LocalColorTable").contains(n.getNodeName())) tree.removeChild(n);
+                            if ("ApplicationExtensions".equals(n.getNodeName())) {
+                                for (Node app = n.getFirstChild(); app != null;) {
+                                    Node nextApp = app.getNextSibling();
+                                    boolean keep = app instanceof javax.imageio.metadata.IIOMetadataNode m
+                                            && "NETSCAPE".equals(m.getAttribute("applicationID"))
+                                            && "2.0".equals(m.getAttribute("authenticationCode"))
+                                            && m.getUserObject() instanceof byte[] data && data.length == 3 && data[0] == 1;
+                                    if (!keep) n.removeChild(app);
+                                    app = nextApp;
+                                }
+                            } else if (!Set.of("ImageDescriptor", "GraphicControlExtension", "LocalColorTable").contains(n.getNodeName())) tree.removeChild(n);
                             n = next;
                         }
                         metadata.setFromTree(name, tree);
