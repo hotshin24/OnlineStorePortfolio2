@@ -178,7 +178,7 @@ function SeasonTable({ x, link }: { x: NonNullable<Awaited<ReturnType<typeof fet
       <div className={table.wrap} role="group" aria-label="시즌 목표와 판매" tabIndex={0}>
         <table className={table.table}>
           <thead><tr><th scope="col">시즌</th><th scope="col" className={table.num}>목표 금액</th><th scope="col" className={table.num}>판매 금액</th></tr></thead>
-          <tbody>{x.seasons.map((v) => <tr key={v.seasonId}><td>{link ? <Link to={`/products/masters/seasons?id=${v.seasonId}`}>{v.seasonNm}</Link> : v.seasonNm}</td><td className={table.num}>{v.targetAmt !== null ? won(v.targetAmt) : x.targetVisible ? "목표 없음" : "볼 권한 없음"}</td><td className={table.num}>{won(v.actualAmt)}</td></tr>)}</tbody>
+          <tbody>{x.seasons.map((v) => <tr key={v.seasonId}><td>{link ? <Link to={`/products/masters/seasons?id=${v.seasonId}`}>{v.seasonNm}</Link> : v.seasonNm}</td><td className={table.num}>{v.targetAmt !== null ? won(v.targetAmt) : x.targetVisible ? "목표 없음" : "볼 권한 없음"}</td><td className={table.num}>{v.actualAmt === null ? "판매 자료 없음" : won(v.actualAmt)}</td></tr>)}</tbody>
         </table>
       </div>
       <dl className={s.bases}><div><dt>목표</dt><dd>기준 미확정</dd></div><div><dt>판매</dt><dd>할인 전 금액 − 취소·반품{x.recordedFromDt && `, ${x.recordedFromDt}부터의 집계`}</dd></div></dl>

@@ -54,7 +54,7 @@ export function salesSteps(t: Row): { ok: boolean; steps: SalesStep[] } {
 }
 
 /** 시즌 목표와 판매 (18번, GET /api/admin/stats/seasons). 목표의 기준이 정해지지 않아 달성률과 차이는 서버도 화면도 만들지 않는다 */
-export type Season = { seasonId: number; seasonCd: string; seasonNm: string; seasonStatusCd: string; targetAmt: number | null; actualAmt: number; returnsMissingToDt: string | null };
+export type Season = { seasonId: number; seasonCd: string; seasonNm: string; seasonStatusCd: string; targetAmt: number | null; /** null = 판매 자료가 한 줄도 없음. 0은 자료가 있고 합이 0 */ actualAmt: number | null; returnsMissingToDt: string | null };
 export type Seasons = { readAt: string; recordedFromDt: string | null; recordedToDt: string | null; targetVisible: boolean; seasons: Season[] };
 /** 이 조회가 없는 서버(404)는 null */
 export const fetchSeasons = () => adminCall<Seasons>("/api/admin/stats/seasons?limit=4").catch((e: unknown) => { if ((e as { status?: number }).status === 404) return null; throw e; });

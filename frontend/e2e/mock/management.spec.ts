@@ -21,7 +21,7 @@ const sku = (styleNm: string, i: number) => ({ styleId: i, styleNm, colorNm: "Bl
 const NAMES = ["Belted Wool Coat", "Cable Knit Sweater", "Quilted Down Jacket", "Wide Leg Trousers", "Mono Shoulder Bag"];
 const today = (o: Row = {}) => ({ netSalesAmt: 712480000, yesterdaySameTimeAmt: 684930000, deltaAmt: 27550000, paidAmt: 748120000, refundAmt: 35640000, paidCnt: 1068, cancelReturnQty: 97, shippedCnt: 912, deliveredCnt: 1204, ...o });
 const SEASONS = { readAt: "2026-12-26T16:20:01", recordedFromDt: "2026-01-01", recordedToDt: "2026-12-26", actualBasis: "BEFORE_DISCOUNT_LESS_CANCEL_RETURN", targetBasis: "UNDECIDED", targetVisible: true, seasons: [
-  { seasonId: 4, seasonCd: "27SS", seasonNm: "2027 봄여름", seasonStatusCd: "PLANNING", targetAmt: null, orderAmt: 0, canceledAmt: 0, returnedAmt: 0, actualAmt: 0, returnsMissingToDt: null },
+  { seasonId: 4, seasonCd: "27SS", seasonNm: "2027 봄여름", seasonStatusCd: "PLANNING", targetAmt: null, orderAmt: null, canceledAmt: null, returnedAmt: null, actualAmt: null, returnsMissingToDt: null },
   { seasonId: 3, seasonCd: "26FW", seasonNm: "2026 가을겨울", seasonStatusCd: "OPERATING", targetAmt: 230000000000, orderAmt: 176000000000, canceledAmt: 1800000000, returnedAmt: 0, actualAmt: 174200000000, returnsMissingToDt: "2026-12-01" }] };
 
 type Opt = { baseAt?: string; rows?: (from: string, to: string) => Row[]; today?: Row; perms?: string[]; seasons?: unknown; seasonStatus?: number; catsFail?: boolean };
@@ -136,7 +136,7 @@ test("오늘은 따로: 어제 같은 시각과 견주고, 그래프에서 끝�
 test("시즌: 금액만 따로, 목표 없음과 반품 미반영을 적는다. 조회가 없는 서버면 그렇다고 적는다", async ({ page }) => {
   await open(page, { seasons: SEASONS });
   const box = region(page, "시즌 목표와 판매");
-  await expect(box.getByRole("row", { name: /2027 봄여름/ })).toContainText("목표 없음");
+  await expect(box.getByRole("row", { name: /2027 봄여름/ })).toContainText("목표 없음판매 자료 없음");
   await expect(box.getByRole("row", { name: /2026 가을겨울/ })).toContainText("230,000,000,000원174,200,000,000원");
   await expect(box).toContainText("12월 1일까지 반품 미반영");
   await expect(box).toContainText("기준 미확정");
