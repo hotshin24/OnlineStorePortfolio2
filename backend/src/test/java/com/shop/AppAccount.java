@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.core.env.Environment;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
@@ -23,7 +24,8 @@ import java.sql.Statement;
 /**
  * 서버를 운영과 같은 제한된 앱 계정으로 돌리는 시험 (STB-117). 테이블은 컨테이너의 기본 계정(소유 계정 몫)이 만들고, 서버의 연결은 db/callback이 권한을 준 계정만 쓴다.
  * 정리·집계 프로시저의 주인도 운영처럼 작업 계정이다(DbAccounts). 운영 조회 계정도 함께 만든다.
- * 새 DB가 아니라 이미 쓰던 DB에서 시작한다: V41까지, 앞의 콜백이 준 옛 권한, 자료까지 든 DB를 먼저 만들고({@link #USED_VERSION}), 서버가 켜지면서 그 위에 새 V 파일과 새 콜백을 올린다.
+ * 업그레이드 시험(shop.test.upgraded=1)은 이미 쓰던 DB에서 시작한다: V41까지, 앞의 콜백이 준 옛 권한, 자료까지 든 DB를 먼저 만들고({@link #USED_VERSION}), 서버가 켜지면서 그 위에 새 V 파일과 새 콜백을 올린다.
+ * 나머지 제한 계정 시험은 일반 시험과 같은 최신 testdata를 빈 DB에 넣는다. V41 자료와 겹쳐 넣지 않는다.
  * 시험이 자료를 준비하고 지우는 JdbcTemplate만 문장마다 역할을 켰다 끈다. 같은 연결과 트랜잭션을 쓰므로 원래 시험과 순서가 달라지지 않는다.
  */
 @Target(ElementType.TYPE)
@@ -31,7 +33,7 @@ import java.sql.Statement;
 @Import(AppAccount.Config.class)
 @TestPropertySource(properties = {
         "spring.flyway.placeholders.appUser=" + AppAccount.USER, "shop.db.job.user=" + AppAccount.JOB, "shop.db.job.password=" + AppAccount.PASSWORD, "shop.db.reader.user=" + AppAccount.READER,
-        "spring.flyway.locations=classpath:db/migration,classpath:db/callback"})   // 자료는 쓰던 DB를 만들 때 이미 넣었다
+        "spring.flyway.locations=${shop.test.app-account.locations:classpath:db/migration,classpath:db/callback,classpath:db/testdata}"})
 public @interface AppAccount {
 
     String USER = "app_flow_test";
@@ -45,7 +47,7 @@ public @interface AppAccount {
     class Config {
 
         @Bean
-        static BeanPostProcessor appAccountPool(ObjectProvider<MySQLContainer> mysql) {
+        static BeanPostProcessor appAccountPool(ObjectProvider<MySQLContainer> mysql, Environment environment) {
             return new BeanPostProcessor() {
                 @Override
                 public Object postProcessBeforeInitialization(Object bean, String name) {
@@ -55,7 +57,7 @@ public @interface AppAccount {
                                 + " GRANT ALL PRIVILEGES ON shop.* TO shop_test_owner; GRANT shop_test_owner TO '" + USER + "'@'%';"
                                 // 컨테이너의 기본 계정이 소유 계정 몫을 한다. 권한은 db/init/01-accounts.sh와 같게
                                 + " GRANT ALL PRIVILEGES ON shop.* TO '" + mysql.getObject().getUsername() + "'@'%' WITH GRANT OPTION;");
-                        used(mysql.getObject());
+                        if ("1".equals(environment.getProperty("shop.test.upgraded"))) used(mysql.getObject());
                         pool.setUsername(USER);
                         pool.setPassword(PASSWORD);
                     }

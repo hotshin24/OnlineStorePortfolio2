@@ -81,13 +81,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("testdata")
-@Import({TestcontainersConfiguration.class, NotificationInsertHook.class, PurchaseToStockTest.FixedClock.class})
+@Import({com.shop.fixtures.DomainEvidenceConfiguration.class, TestcontainersConfiguration.class, NotificationInsertHook.class, PurchaseToStockTest.FixedClock.class})
 class PurchaseToStockTest {
 
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
     static final long WRITER = 7, APPROVER = 1, M = 1, L = 2, ICH = 1;
-    static final byte[] PDF = "%PDF-1.4 test".getBytes(StandardCharsets.US_ASCII);
-    static final byte[] JPG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3};
+    // 근거: C34-041·C34-049 — 정상 증빙은 공용 정제 고정점 자료로 올리고 재조회 바이트를 비교한다.
+    static final byte[] PDF = com.shop.fixtures.DomainEvidenceConfiguration.document();
+    static final byte[] JPG = com.shop.fixtures.DomainEvidenceConfiguration.photo();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClock {

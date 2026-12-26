@@ -29,8 +29,9 @@
           FROM (
             SELECT DATE(o.PAYMENT_COMPLETED_AT) AS dt, COUNT(*) AS paid, 0 AS shipped, 0 AS delivered, 0 AS confirmed
               FROM ORD_ORDER o
+              LEFT JOIN ORD_MEMBER_ORDER_DETAIL t ON t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y'
              WHERE o.PAYMENT_COMPLETED_AT &gt;= #{from} AND o.PAYMENT_COMPLETED_AT &lt; #{to}
-               AND NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL t WHERE t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y')
+               AND t.ORDER_ID IS NULL
              GROUP BY DATE(o.PAYMENT_COMPLETED_AT)
             UNION ALL
             SELECT DATE(s.SHIPPED_AT), 0, COUNT(*), 0, 0

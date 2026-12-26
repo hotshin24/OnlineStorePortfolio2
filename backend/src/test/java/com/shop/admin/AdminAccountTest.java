@@ -431,14 +431,20 @@ class AdminAccountTest {
         assertThat(u.get("UPDATED_BY")).isEqualTo("SYS_ADMIN_RETIRED_PII_PURGE");
         assertThat(u.get("ADMIN_NM")).isEqualTo("시험 관리자");
 
-        // 다른 연결이 잠금을 쥐고 있으면 건너뜀 행만 (BT-4 A)
+        // 근거: BT-4 A·V346 — 현재 DB와 작업 코드로 만든 잠금을 다른 연결이 쥐면 건너뜀 행만 남긴다.
         try (Connection other = ds.getConnection(); Statement st = other.createStatement()) {
-            st.execute("SELECT GET_LOCK('BAT:SYS_RETENTION_PURGE', 0)");
-            jdbc.execute("CALL SYS_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
-            Map<String, Object> skipped = lastRun("SYS_RETENTION_PURGE");
-            assertThat(skipped.get("BATCH_RUN_STATUS_CD")).isEqualTo("SKIPPED");
-            assertThat(skipped.get("ERROR_SUMMARY_CN").toString()).contains("GET_LOCK");
-            st.execute("SELECT RELEASE_LOCK('BAT:SYS_RETENTION_PURGE')");
+            try (var locked = st.executeQuery("SELECT GET_LOCK(CONCAT('BAT:', LEFT(SHA2(CONCAT(DATABASE(), ':', 'SYS_RETENTION_PURGE'), 256), 60)), 0)")) {
+                assertThat(locked.next()).isTrue();
+                assertThat(locked.getInt(1)).as("다른 연결이 현재 DB 작업 잠금을 획득").isEqualTo(1);
+            }
+            try {
+                jdbc.execute("CALL SYS_RETENTION_PURGE_RUN('SCHEDULED', NULL, CURDATE(), NULL)");
+                Map<String, Object> skipped = lastRun("SYS_RETENTION_PURGE");
+                assertThat(skipped.get("BATCH_RUN_STATUS_CD")).isEqualTo("SKIPPED");
+                assertThat(skipped.get("ERROR_SUMMARY_CN").toString()).contains("GET_LOCK");
+            } finally {
+                st.execute("SELECT RELEASE_LOCK(CONCAT('BAT:', LEFT(SHA2(CONCAT(DATABASE(), ':', 'SYS_RETENTION_PURGE'), 256), 60)))");
+            }
         }
         jdbc.update("DELETE FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID > ?", maxRun);   // 같은 기준 일자 건너뜀을 피함
         // 지울 행 수: 이 테스트의 행 1 + 실제 DB 시각으로 7일이 지난 테스트 데이터 인증번호 행 (인증번호 행 1, 알림 IM-233 A 테스트 데이터)

@@ -30,6 +30,16 @@ def rows():
 
 
 class V41FixtureTest(unittest.TestCase):
+    def test_no_point_use_before_ledger_exists(self):
+        # V69에서 생기는 원장을 V41 자료에는 넣을 수 없다. 사용액만 남기지도 않는다.
+        data = rows()
+        self.assertNotIn("PAY_POINT_LEDGER", data)
+        for order in data["ORD_ORDER"]:
+            self.assertEqual(int(order["POINT_USED_AMT"]), 0, order["ORDER_ID"])
+        for detail in data["ORD_ORDER_ITEM_DETAIL"]:
+            self.assertEqual(int(detail["ITEM_PURCHASE_POINT_USED_AMT"])
+                             + int(detail["ITEM_OTHER_POINT_USED_AMT"]), 0, detail["ORDER_ITEM_ID"])
+
     def test_all_upgrade_preconditions(self):
         # V212의 SIGNAL은 마이그레이션 검사 대신 이후 집계 프로시저의 실행 중 검사다.
         migrations = Path(__file__).resolve().parents[4] / "db/migration"

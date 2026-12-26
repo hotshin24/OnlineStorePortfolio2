@@ -2,6 +2,7 @@ package com.shop.demo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -69,9 +70,63 @@ class ExpoOrdersTest {
         assertThrows(ArithmeticException.class, () -> ExpoOrders.channelIndex(2, 3, new long[]{Long.MAX_VALUE}));
     }
 
+    @Test void globalMembersAddressesAndTimesAreUniqueAndResumeStable() {
+        var ordinals = new java.util.HashSet<Integer>();
+        var addresses = new java.util.HashSet<String>();
+        for (var e : entries()) {
+            int n = ExpoOrders.ordinal(e);
+            assertTrue(ordinals.add(n));
+            assertTrue(addresses.add(ExpoOrders.member(n + 1L, n).address().detailAddress()));
+            var at = ExpoOrders.orderedAt(e);
+            assertEquals(LocalDate.parse(e.day()), at.toLocalDate());
+            assertEquals(LocalDate.parse(e.day()), at.plusMinutes(40).toLocalDate());
+            if (e.sequence() == ExpoOrders.dayCount(e) - 1) assertEquals(23, at.getHour());
+        }
+        assertEquals(14996, ordinals.size());
+        assertTrue(ordinals.contains(0)); assertTrue(ordinals.contains(14995));
+    }
+    @Test void weightedAlternativesAndChannelPeriodBoundaries() {
+        var start = java.time.LocalDateTime.of(2026, 12, 20, 0, 0);
+        var a = new ExpoOrders.Product(1, 1, 1, start, start.plusDays(1), true, false, false);
+        var b = new ExpoOrders.Product(2, 2, 100, start, null, true, true, true);
+        assertTrue(a.visible(com.shop.common.web.SalesChannel.PC, start));
+        assertFalse(a.visible(com.shop.common.web.SalesChannel.PC, start.minusSeconds(1)));
+        assertFalse(a.visible(com.shop.common.web.SalesChannel.PC, start.plusDays(1)));
+        assertFalse(a.visible(com.shop.common.web.SalesChannel.APP, start));
+        int popular = 0;
+        for (int n = 0; n < 14996; n++) if (ExpoOrders.pick(List.of(a, b), java.util.Set.of(), n, 0).skuId() == 2) popular++;
+        assertTrue(popular > 14000);
+        assertEquals(a, ExpoOrders.pick(List.of(a, b), java.util.Set.of(2L), 0, 1));
+        assertThrows(IllegalStateException.class, () -> ExpoOrders.pick(List.of(a), java.util.Set.of(1L), 0, 2));
+        var plan = entries();
+        for (int workers = 1; workers <= 4; workers++) {
+            for (int n = 0; n < 14996; n++) assertEquals(n % workers, ExpoOrders.ordinal(plan.get(n)) % workers);
+        }
+    }
+    @Test void checkpointNeverSkipsFailureOrOutOfOrderWorker() {
+        boolean[] completed = new boolean[4];
+        assertEquals(50, ExpoOrders.checkpoint(completed, 50, 53));
+        assertEquals(51, ExpoOrders.checkpoint(completed, 50, 50));
+        assertEquals(51, ExpoOrders.checkpoint(completed, 50, 52));
+        assertEquals(54, ExpoOrders.checkpoint(completed, 50, 51));
+    }
+    @Test void parallelClockDoesNotChangeOtherWorker() throws Exception {
+        var initial = java.time.Instant.parse("2026-12-20T00:00:00Z");
+        var clock = new DemoOrders.MovableClock(initial, true);
+        var changed = java.time.LocalDateTime.of(2026, 12, 21, 9, 0);
+        var thread = new Thread(() -> { clock.set(changed); assertEquals(changed.atZone(DemoOrders.KST).toInstant(), clock.instant()); });
+        thread.setUncaughtExceptionHandler((t, e) -> failure = e);
+        thread.start(); thread.join();
+        assertNull(failure); assertEquals(initial, clock.instant());
+    }
+    static volatile Throwable failure;
+
     // DB 없는 javac 확인 환경에서도 같은 단언을 실행한다.
     public static void main(String[] args) throws Exception {
         var t = new ExpoOrdersTest();
+        t.globalMembersAddressesAndTimesAreUniqueAndResumeStable();
+        t.checkpointNeverSkipsFailureOrOutOfOrderWorker();
+        t.weightedAlternativesAndChannelPeriodBoundaries(); t.parallelClockDoesNotChangeOtherWorker();
         t.roundedAllocationIsStableAcrossResumeAndSkipsZeroWeights(); t.rejectsInvalidChannelBoundariesAndOverflow();
         t.channelsFollowObservedWeights(); t.acceptsFullPlanAndSmallRun(); t.rejectsUnsafeRange();
         t.rejectsDuplicateAndChangedOutcome(); t.rejectsReorderedAndOutOfPlanSequence();
@@ -82,6 +137,6 @@ class ExpoOrdersTest {
             ExpoOrders.validate(generated, 0, 50);
             assertEquals(entries(), generated);
         }
-        System.out.println("ExpoOrdersTest: 7 tests passed; manifest checked=" + (args.length == 1));
+        System.out.println("ExpoOrdersTest: 11 tests passed; manifest checked=" + (args.length == 1));
     }
 }

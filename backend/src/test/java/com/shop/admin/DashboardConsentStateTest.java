@@ -21,8 +21,15 @@ class DashboardConsentStateTest {
 
     @Test
     void comparesLastMemberChoicesAtBothBoundaries() throws Exception {
-        assertThat(sql()).contains("ROW_NUMBER() OVER", "PARTITION BY c.MEMBER_ID, c.CONSENT_ITEM_CD",
-                "ORDER BY c.CONSENT_CHANGED_AT DESC, c.CONSENT_ID DESC", "previousChoice", "latestChoice",
-                "m.TEST_ACCOUNT_YN = 'N'", "COALESCE(p.AGREED_YN, 'N')");
+        assertThat(sql()).contains("ORDER BY c.CONSENT_CHANGED_AT DESC, c.CONSENT_ID DESC", "previousChoice", "latestChoice",
+                "m.TEST_ACCOUNT_YN = 'N'", "COALESCE(p.previousAgreedYn, 'N')");
+    }
+    @Test
+    void currentChoicesAndChangedKeysAvoidSortingTheWholeHistory() throws Exception {
+        assertThat(sql()).contains("changedKeys AS", "c.CURRENT_YN = 'Y'",
+                "c.CONSENT_CHANGED_AT >= (SELECT fromAt FROM bounds)",
+                "c.CONSENT_CHANGED_AT < (SELECT toAt FROM bounds)",
+                "LIMIT 1", "UNION ALL");
+        assertThat(sql()).doesNotContain("ROW_NUMBER()", "SELECT c.*");
     }
 }

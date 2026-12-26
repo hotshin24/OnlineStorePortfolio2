@@ -132,13 +132,20 @@ public final class DemoOrders {
     /** 옮길 수 있는 시계 (KST) */
     static final class MovableClock extends Clock {
         private volatile Instant now;
+        private final ThreadLocal<Instant> local;
 
         MovableClock(Instant now) {
+            this(now, false);
+        }
+
+        MovableClock(Instant now, boolean perThread) {
             this.now = now;
+            local = perThread ? ThreadLocal.withInitial(() -> now) : null;
         }
 
         void set(LocalDateTime t) {
-            now = t.atZone(KST).toInstant();
+            if (local == null) now = t.atZone(KST).toInstant();
+            else local.set(t.atZone(KST).toInstant());
         }
 
         @Override
@@ -153,7 +160,7 @@ public final class DemoOrders {
 
         @Override
         public Instant instant() {
-            return now;
+            return local == null ? now : local.get();
         }
     }
 

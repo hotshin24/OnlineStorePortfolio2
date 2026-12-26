@@ -36,6 +36,25 @@ class DemoAiModelClientTest {
     }
 
     @Test
+    void voiceSelectionWithSearchStateKeepsCustomerRequest() {
+        var state = new com.shop.ai.search.SearchState(List.of(), List.of("MW26FWCT101"),
+                List.of("MW26FWCT101"), List.of(), com.shop.ai.search.SearchState.Sort.MATCH);
+        for (String note : List.of(state.describe(), "[Current filters: COLOR=BLACK. Products on screen in order: 1) MW26FWCT101]",
+                "[Not wanted: MW26FWCT102]")) {
+            for (String screen : List.of("VOICE_PRODUCT MW26FWCT101", "VOICE_LIST")) {
+                String prompt = "[고른 담기 상품] MW26FWCT101\n[지금 오늘, 화면 " + screen + "]\n"
+                        + note + "\n[고른 상품 MW26FWCT101, 코트 26, Black, M]\n";
+                Reply ask = DemoVoiceShopping.call(voice(prompt + "이거 담아 줘"), FakeAiModelClient.USAGE);
+                assertThat(ask.calls()).singleElement().satisfies(c -> assertThat(c.args())
+                        .containsEntry("styleNo", "MW26FWCT101").doesNotContainKeys("size", "color", "qty"));
+                Reply explicit = DemoVoiceShopping.call(voice(prompt + "라지 두 개 담아 줘"), FakeAiModelClient.USAGE);
+                assertThat(explicit.calls()).singleElement().satisfies(c -> assertThat(c.args())
+                        .containsEntry("size", "L").containsEntry("qty", 2).doesNotContainKey("color"));
+            }
+        }
+    }
+
+    @Test
     void voicePendingColorReplies() {
         for (String text : List.of("인디고", "스몰", "네", "미드 블루")) {
             Reply r = DemoVoiceShopping.call(voice("[담기 대기 상품] ABCD1234\n[앞선 질문] 28 사이즈로 한 벌 담아 줘\n[앞선 답] \n[지금 오늘, 화면 VOICE_PRODUCT ABCD1234]\n" + text), FakeAiModelClient.USAGE);

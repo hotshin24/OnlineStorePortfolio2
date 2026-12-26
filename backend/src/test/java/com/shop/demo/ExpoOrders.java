@@ -12,32 +12,40 @@ import com.shop.payment.service.PaymentStartRequest;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
+import com.shop.common.web.BusinessException;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** 컨테이너 shop-expo, DB shop_expo. C42-012: 오너 승인 뒤 1번이 격리된 shop_expo에서만 실행하는 시험 소스 도구. */
+/** 오너 승인 뒤 1번이 격리된 shop_big에서만 실행하는 시험 자료 도구. */
 public final class ExpoOrders {
     public record Entry(String day, int sequence, String key, String outcome) {}
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 4 || !args[3].equals("OWNER_APPROVED_SHOP_EXPO"))
-            throw new IllegalArgumentException("manifest.json offset limit OWNER_APPROVED_SHOP_EXPO 필요");
+        if ((args.length != 4 && args.length != 5) || !args[3].equals("OWNER_APPROVED_SHOP_EXPO"))
+            throw new IllegalArgumentException("manifest.json offset limit OWNER_APPROVED_SHOP_EXPO [workers:1~4] 필요");
         var mapper = new ObjectMapper();
         List<Entry> entries = mapper.readValue(Path.of(args[0]).toFile(),
                 mapper.getTypeFactory().constructCollectionType(List.class, Entry.class));
         int offset = Integer.parseInt(args[1]), limit = Integer.parseInt(args[2]);
         validate(entries, offset, limit);
+        int workers = args.length == 5 ? Integer.parseInt(args[4]) : 1;
+        if (workers < 1 || workers > 4) throw new IllegalArgumentException("workers 1~4 필요");
         // 외부 업체를 사용하는 설정은 명령행으로도 받지 않는다. DB 접속 설정은 1번의 격리 환경에서 공급.
-        try (var ctx = new SpringApplicationBuilder(ShopApplication.class, DemoOrders.Config.class)
+        try (var ctx = new SpringApplicationBuilder(ShopApplication.class, Config.class)
                 .properties("spring.config.location=classpath:/application.yml", "server.port=0",
                         "shop.batch.scheduling.enabled=false", "spring.main.banner-mode=off")
                 .initializers(c -> c.getBeanFactory().registerSingleton("demoTestClassExclude", new DemoOrders.TestClassExclude()))
                 .run("--spring.flyway.enabled=false", "--shop.payment.pg.client=fake", "--shop.delivery.courier.client=fake",
                         "--shop.notification.vendor.client=fake")) {
             var s = new DemoOrders.Scenario(ctx);
-            if (!"shop_expo".equals(s.jdbc.queryForObject("SELECT DATABASE()", String.class)))
-                throw new IllegalStateException("shop_expo DB만 허용");
+            if (!"shop_big".equals(s.jdbc.queryForObject("SELECT DATABASE()", String.class)))
+                throw new IllegalStateException("shop_big DB만 허용 (옛 사본 shop_expo에는 쓰지 않음)");
             if (ctx.getBeansOfType(PgClient.class).values().stream().anyMatch(p -> !"FAKE".equals(p.environmentCode())))
                 throw new IllegalStateException("FAKE PG만 허용");
             if (s.jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version REGEXP '^[0-9]+$' AND CAST(version AS UNSIGNED) >= 344 AND success = 1", Integer.class) < 1)
@@ -50,9 +58,16 @@ public final class ExpoOrders {
                 weights[i] = s.jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT >= '2026-12-13' AND ORDERED_AT < '2026-12-20' AND SALES_CHANNEL_CD = ?", Long.class, channels[i].name());
             channelIndex(0, 2400, weights); // 관측 주문이 없으면 임의 비율을 만들지 않고 중단
             System.out.println("EXPO_CHANNEL_WEIGHTS " + java.util.Arrays.toString(weights));
-            var members = s.members();
-            if (members.isEmpty()) throw new IllegalStateException("성인 데모 회원 필요");
-            var tx = new TransactionTemplate(ctx.getBean(PlatformTransactionManager.class));
+            // 식별자만 읽는다. 이름·전화·주소 등 다른 회원의 개인정보는 조회하지 않는다.
+            var members = s.jdbc.queryForList("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_STATUS_CD = 'ACTIVE'"
+                    + " AND TEST_ACCOUNT_YN = 'N' AND BIRTH_DT <= ? ORDER BY MEMBER_ID LIMIT 500000",
+                    Long.class, LocalDate.of(2026, 12, 20).minusYears(19));
+            if (members.size() < entries.size()) throw new IllegalStateException("겹치지 않는 정상 성인 회원 부족: " + members.size());
+            var pool = products(s);
+            var failed = new AtomicInteger();
+            var done = new AtomicInteger();
+            var completed = new boolean[Math.min(limit, entries.size() - offset)];
+            var nextOffset = new AtomicInteger(offset);
             // 단일 실행만 허용. 같은 JVM/다른 프로세스의 겹친 구간 실행도 차단.
             try (var connection = ctx.getBean(javax.sql.DataSource.class).getConnection();
                  var lock = connection.createStatement()) {
@@ -60,15 +75,131 @@ public final class ExpoOrders {
                     if (!result.next() || result.getInt(1) != 1) throw new IllegalStateException("다른 실행기 동작 중");
                 }
                 try {
-                    for (int i = offset; i < Math.min(entries.size(), offset + limit); i++) {
-                        Entry e = entries.get(i);
-                        int count = e.day().equals("2026-12-20") ? 2400 : e.day().equals("2026-12-26") ? 2596 : 2000;
-                        run(s, tx, members, e, channels[channelIndex(e.sequence(), count, weights)]);
-                        System.out.println("EXPO_DONE next-offset=" + (i + 1) + " key=" + e.key());
+                    try (var executor = Executors.newFixedThreadPool(workers)) {
+                        var futures = new ArrayList<Future<?>>();
+                        for (int worker = 0; worker < workers; worker++) {
+                            final int lane = worker;
+                            futures.add(executor.submit(() -> {
+                                var scenario = new DemoOrders.Scenario(ctx);
+                                var transaction = new TransactionTemplate(ctx.getBean(PlatformTransactionManager.class));
+                                for (int i = offset; i < Math.min(entries.size(), offset + limit); i++) {
+                                    if (i % workers != lane) continue;
+                                    Entry e = entries.get(i);
+                                    try {
+                                        run(scenario, transaction, members, e, channels[channelIndex(e.sequence(), dayCount(e), weights)], pool, lane, workers);
+                                        done.incrementAndGet();
+                                        synchronized (completed) {
+                                            nextOffset.set(checkpoint(completed, offset, i));
+                                            System.out.println("EXPO_DONE next-offset=" + nextOffset.get() + " key=" + e.key());
+                                        }
+                                    } catch (RuntimeException ex) {
+                                        failed.incrementAndGet();
+                                        System.err.println("EXPO_FAILED offset=" + i + " key=" + e.key() + " reason=" + DemoOrders.Scenario.message(ex));
+                                    }
+                                }
+                            }));
+                        }
+                        for (var future : futures) future.get();
                     }
+                    System.out.println("EXPO_RESULT succeeded=" + done.get() + " failed=" + failed.get() + " next-offset=" + nextOffset.get());
+                    if (failed.get() > 0) throw new IllegalStateException("실패 " + failed.get() + "건: EXPO_FAILED offset 재실행 필요");
                 } finally { lock.executeQuery("SELECT RELEASE_LOCK('expo-orders-v1')").close(); }
             }
         }
+    }
+
+    @org.springframework.boot.test.context.TestConfiguration(proxyBeanMethods = false)
+    static class Config {
+        @org.springframework.context.annotation.Bean
+        @org.springframework.context.annotation.Primary
+        DemoOrders.MovableClock demoClock() { return new DemoOrders.MovableClock(java.time.Instant.now(), true); }
+    }
+
+    static int checkpoint(boolean[] completed, int offset, int finished) {
+        completed[finished - offset] = true;
+        int next = 0;
+        while (next < completed.length && completed[next]) next++;
+        return offset + next;
+    }
+
+    static int dayCount(Entry e) { return e.day().equals("2026-12-20") ? 2400 : e.day().equals("2026-12-26") ? 2596 : 2000; }
+    static int ordinal(Entry e) {
+        int day = (int) java.time.temporal.ChronoUnit.DAYS.between(LocalDate.of(2026, 12, 20), LocalDate.parse(e.day()));
+        return (day == 0 ? 0 : 2400 + (day - 1) * 2000) + e.sequence();
+    }
+    static LocalDateTime orderedAt(Entry e) {
+        // 마지막 주문의 40분 후 처리도 그날 안에 둔다.
+        return LocalDate.parse(e.day()).atStartOfDay().plusSeconds(e.sequence() * (86400L - 2400) / dayCount(e));
+    }
+    static DemoOrders.Member member(long id, int ordinal) {
+        String name = "가상자료 수령인", phone = "010-0000-0000";
+        String[] a = DemoOrders.Scenario.ADDRESSES[ordinal % DemoOrders.Scenario.ADDRESSES.length];
+        return new DemoOrders.Member(id, name, phone, new OrderCreateRequest.Address(name, phone, a[0], a[1], a[2],
+                "가상자료 " + ordinal + "호, 실제 배송 금지", "DOOR", "FREE_ACCESS", null, null, a[4]));
+    }
+    record Product(long skuId, long styleId, long weight, LocalDateTime start, LocalDateTime end,
+                   boolean pc, boolean mobile, boolean app, LocalDateTime noticeStart, LocalDateTime noticeEnd) {
+        Product(long skuId, long styleId, long weight, LocalDateTime start, LocalDateTime end, boolean pc, boolean mobile, boolean app) {
+            this(skuId, styleId, weight, start, end, pc, mobile, app, start, end);
+        }
+        boolean visible(SalesChannel c, LocalDateTime at) {
+            return !at.isBefore(start) && (end == null || at.isBefore(end))
+                    && !at.isBefore(noticeStart) && (noticeEnd == null || at.isBefore(noticeEnd))
+                    && switch (c) { case PC -> pc; case MOBILE_WEB -> mobile; case APP -> app; };
+        }
+    }
+    static Product pick(List<Product> pool, java.util.Set<Long> used, int ordinal, int attempt) {
+        long total = 0;
+        for (var p : pool) if (!used.contains(p.skuId())) total = Math.addExact(total, p.weight());
+        if (total == 0) throw new IllegalStateException("판매 가능 대체 SKU 부족");
+        long position = new java.util.Random(20261220L + ordinal * 31L + attempt).nextLong(total);
+        for (var p : pool) if (!used.contains(p.skuId())) {
+            if (position < p.weight()) return p;
+            position -= p.weight();
+        }
+        throw new IllegalStateException("상품 선택 실패");
+    }
+    static List<Product> products(DemoOrders.Scenario s) {
+        // 한 번 읽는 후보 자료. 실제 quote/create가 가격·고시·재고·회원 조건을 다시 검증한다.
+        return s.jdbc.query("""
+            SELECT k.SKU_ID, s.STYLE_ID, 1 + COALESCE(sold.qty, 0) AS WEIGHT,
+                   GREATEST(s.SALE_START_AT, COALESCE(c.SALE_START_AT, s.SALE_START_AT),
+                       COALESCE(k.SALE_START_AT, c.SALE_START_AT, s.SALE_START_AT),
+                       COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT),
+                       COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT)) AS START_AT,
+                   LEAST(COALESCE(s.SALE_END_AT, '9999-12-31'), COALESCE(c.SALE_END_AT, '9999-12-31'),
+                       COALESCE(k.SALE_END_AT, '9999-12-31'), COALESCE(c.DISPLAY_END_AT, '9999-12-31')) AS END_AT,
+                   s.PC_EXPOSURE_YN, s.MOBILE_WEB_EXPOSURE_YN, s.APP_EXPOSURE_YN,
+                   h.DISPLAY_START_AT AS NOTICE_START, h.DISPLAY_END_AT AS NOTICE_END
+            FROM PRD_SKU k JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+            JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+            JOIN PRD_STYLE_SALE_DETAIL d ON d.STYLE_ID = s.STYLE_ID
+            JOIN PRD_STYLE_DISPLAY_CONTENT_HIST h ON h.STYLE_ID = s.STYLE_ID
+                AND h.STYLE_DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE' AND h.STYLE_COLOR_ID IS NULL
+            LEFT JOIN (SELECT i.SKU_ID, SUM(i.ORDER_QTY) qty FROM ORD_ORDER_ITEM i
+                JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+                WHERE o.ORDERED_AT >= '2026-11-22' AND o.ORDERED_AT < '2026-12-20'
+                AND o.PAYMENT_COMPLETED_AT IS NOT NULL GROUP BY i.SKU_ID) sold ON sold.SKU_ID = k.SKU_ID
+            WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION'
+              AND s.SALE_STATUS_CD = 'ON_SALE' AND c.SALE_STATUS_CD = 'ON_SALE'
+              AND k.SALE_STATUS_CD = 'ON_SALE'
+              AND s.FIRST_DISPLAYED_AT IS NOT NULL AND c.FIRST_DISPLAYED_AT IS NOT NULL
+              AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y' AND k.DISPLAY_YN = 'Y'
+              AND c.PREORDER_YN = 'N' AND s.STYLE_COMPOSITION_TYPE_CD <> 'SET'
+              AND k.PER_ORDER_LIMIT_QTY IS NULL AND d.PER_ORDER_LIMIT_QTY IS NULL
+              AND d.DAILY_LIMIT_QTY IS NULL AND d.PER_MEMBER_TOTAL_LIMIT_QTY IS NULL
+              AND d.PURCHASE_TARGET_CD <> 'EMPLOYEE' AND d.MIN_PURCHASE_GRADE_CD IS NULL
+              AND EXISTS (SELECT 1 FROM PRD_PRICE_HIST sp JOIN PRD_PRICE_HIST lp ON lp.STYLE_ID = s.STYLE_ID
+                  AND lp.PRICE_ROW_TYPE_CD = 'LIST_PRICE' AND lp.APPLIED_AT IS NOT NULL AND lp.ENDED_AT IS NULL
+                  WHERE sp.PRICE_HIST_ID = c.CURRENT_PRICE_HIST_ID AND sp.STYLE_ID = s.STYLE_ID
+                  AND sp.SALE_PRICE_AMT <= lp.LIST_PRICE_AMT)
+              AND EXISTS (SELECT 1 FROM INV_STOCK stock WHERE stock.SKU_ID = k.SKU_ID
+                  AND stock.WAREHOUSE_ID = 1 AND stock.GENERAL_ORDERABLE_QTY > 0)
+            ORDER BY k.SKU_ID
+            """, (r, n) -> new Product(r.getLong("SKU_ID"), r.getLong("STYLE_ID"), r.getLong("WEIGHT"),
+                r.getTimestamp("START_AT").toLocalDateTime(), r.getTimestamp("END_AT").toLocalDateTime(),
+                "Y".equals(r.getString("PC_EXPOSURE_YN")), "Y".equals(r.getString("MOBILE_WEB_EXPOSURE_YN")), "Y".equals(r.getString("APP_EXPOSURE_YN")), r.getTimestamp("NOTICE_START").toLocalDateTime(),
+                r.getTimestamp("NOTICE_END") == null ? null : r.getTimestamp("NOTICE_END").toLocalDateTime()));
     }
 
     static void validate(List<Entry> entries, int offset, int limit) {
@@ -93,29 +224,36 @@ public final class ExpoOrders {
         }
     }
 
-    static void run(DemoOrders.Scenario s, TransactionTemplate tx, List<DemoOrders.Member> members, Entry e, SalesChannel channel) {
-        var at = LocalDate.parse(e.day()).atTime(9, 0).plusSeconds(e.sequence() * 10L);
+    static void run(DemoOrders.Scenario s, TransactionTemplate tx, List<Long> members, Entry e, SalesChannel channel, List<Product> pool, int lane, int workers) {
+        var at = orderedAt(e);
         s.clock.set(at);
         var existing = s.jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_REQUEST_KEY_VAL = ?", Long.class, e.key());
         DemoOrders.Order o;
         if (existing.isEmpty()) {
-            var original = members.get(e.sequence() % members.size());
-            var a = original.address();
-            String name = "가상자료 수령인";
-            var address = new OrderCreateRequest.Address(name, "010-0000-0000", a.postalCode(), a.roadAddr(), a.lotNumberAddr(),
-                    "가상자료 배송지 (실제 배송 금지)", "DOOR", "FREE_ACCESS", null, null, a.legalDongCd());
-            o = new DemoOrders.Order(new DemoOrders.Member(original.id(), name, "010-0000-0000", address), channel);
-            var picked = s.lines().getFirst();
-            var lines = List.of(new OrderCreateRequest.Line(picked.skuId(), 1));
-            var q = s.quote(o, lines);
-            var request = new OrderCreateRequest("CART", "MACOS", lines, q.paymentAmt(), address, q.appliedTermsVer());
-            o.orderNo = ActorContext.callAs(Actor.member(o.member.id()), () -> s.orders.create(o.member.id(), o.channel, e.key(), "127.0.0.1", request)).orderNo();
+            var member = member(members.get(ordinal(e)), ordinal(e));
+            o = new DemoOrders.Order(member, channel);
+            var candidates = pool.stream().filter(p -> p.styleId() % workers == lane && p.visible(channel, at)).toList();
+            var used = new java.util.HashSet<Long>();
+            for (int attempt = 0; attempt < 3; attempt++) {
+                Product picked = pick(candidates, used, ordinal(e), attempt);
+                used.add(picked.skuId());
+                try {
+                    var lines = List.of(new OrderCreateRequest.Line(picked.skuId(), 1));
+                    var q = s.quote(o, lines);
+                    var request = new OrderCreateRequest("CART", "MACOS", lines, q.paymentAmt(), member.address(), q.appliedTermsVer());
+                    o.orderNo = ActorContext.callAs(Actor.member(member.id()), () -> s.orders.create(member.id(), channel, e.key(), "127.0.0.1", request)).orderNo();
+                    break;
+                } catch (BusinessException ex) {
+                    System.err.println("EXPO_ATTEMPT_FAILED key=" + e.key() + " attempt=" + (attempt + 1) + " sku=" + picked.skuId() + " reason=" + DemoOrders.Scenario.message(ex));
+                    if (attempt == 2) throw ex;
+                }
+            }
             o.orderId = s.jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, o.orderNo);
         } else {
             long id = existing.getFirst();
             var row = s.jdbc.queryForMap("SELECT ORDER_NO, MEMBER_ID, SALES_CHANNEL_CD FROM ORD_ORDER WHERE ORDER_ID = ?", id);
             long memberId = ((Number) row.get("MEMBER_ID")).longValue();
-            var member = members.stream().filter(m -> m.id() == memberId).findFirst().orElseThrow();
+            var member = member(memberId, ordinal(e));
             o = new DemoOrders.Order(member, SalesChannel.valueOf((String) row.get("SALES_CHANNEL_CD")));
             o.orderId = id;
             o.orderNo = (String) row.get("ORDER_NO");

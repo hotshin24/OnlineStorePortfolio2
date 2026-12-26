@@ -288,6 +288,10 @@ class VoiceShoppingDbTest {
         Map<String, Object> asked = demoSay(shown, "이거 담아 줘", sku.styleNo, sku.skuId);
         assertThat(answer(asked).path("text").asString()).isEqualTo("몇 개 담을까요?");
         assertThat(model.requests().getLast().messages().getFirst().text()).contains("[고른 상품", "이거 담아 줘");
+        assertThat(model.requests().getLast().messages().getFirst().text()).contains("[Products on screen in order:");
+        assertThat(model.requests().getLast().messages().stream().flatMap(m -> m.calls().stream())
+                .filter(c -> c.name().equals("choose_item")).toList()).singleElement()
+                .satisfies(c -> assertThat(c.args()).doesNotContainKeys("color", "size", "qty"));
         Map<String, Object> acknowledged = demoSay(asked, "네", sku.styleNo);
         assertThat(answer(acknowledged).path("text").asString()).isEqualTo("몇 개 담을까요?");
         Map<String, Object> addedRun = demoSay(acknowledged, "하나", sku.styleNo);
