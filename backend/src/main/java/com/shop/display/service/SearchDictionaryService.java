@@ -3,6 +3,7 @@ package com.shop.display.service;
 import com.shop.admin.web.AdminWorkLog;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
+import com.shop.common.persistence.LockConflictRetry;
 import com.shop.display.domain.BannedWords;
 import com.shop.display.domain.DictionaryRow;
 import com.shop.display.mapper.SearchDictionaryMapper;
@@ -10,7 +11,9 @@ import com.shop.display.service.ExhibitionService.Page;
 import com.shop.review.domain.PersonalInfoPatterns;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
@@ -43,11 +46,13 @@ public class SearchDictionaryService {
     private final SearchDictionaryMapper mapper;
     private final AdminWorkLog workLog;
     private final Clock clock;
+    private final TransactionTemplate tx;
 
-    public SearchDictionaryService(SearchDictionaryMapper mapper, AdminWorkLog workLog, Clock clock) {
+    public SearchDictionaryService(SearchDictionaryMapper mapper, AdminWorkLog workLog, Clock clock, PlatformTransactionManager tm) {
         this.mapper = mapper;
         this.workLog = workLog;
         this.clock = clock;
+        this.tx = new TransactionTemplate(tm);
     }
 
     // ---------------------------------------------------------------- 조회
@@ -93,8 +98,12 @@ public class SearchDictionaryService {
 
     // ---------------------------------------------------------------- 바꾸기
 
-    @Transactional
     public long create(Input in, long adminUserId) {
+        // 같은 단어의 고유 키 충돌이 교착으로 끝나도, 되돌린 트랜잭션 밖에서 처음부터 다시 읽는다.
+        return LockConflictRetry.run("검색 사전 등록", () -> tx.execute(status -> createInTransaction(in, adminUserId)));
+    }
+
+    private long createInTransaction(Input in, long adminUserId) {
         DictionaryRow r = row(in);
         LocalDateTime now = now();
         boolean blocked = BLOCKED.equals(r.dictionaryTypeCd);

@@ -65,7 +65,13 @@ public class NoticeService {
     /** 유출 공지는 "개인정보 유출 대응"에 등록된 사고에만 쓴다. 고객의 모든 쪽 위에 띠가 뜨기 때문이다 */
     private List<Map<String, Object>> requireIncident(String incidentNo, boolean mustBeOpen) {
         if (incidentNo == null) return List.of();
-        List<Map<String, Object>> steps = breaches.detail(incidentNo).steps();   // 없는 번호면 비어 있다
+        List<Map<String, Object>> steps;
+        try {
+            steps = breaches.detail(incidentNo).steps();
+        } catch (BusinessException e) {
+            if (e.code() != ErrorCode.AUDIT_LOG_NOT_FOUND) throw e;
+            throw DisplayFlowService.invalid("등록되지 않은 유출 사고 번호입니다. 개인정보 유출 대응에서 먼저 등록해 주세요.");
+        }
         if (steps.stream().noneMatch(s -> "DETECTED".equals(s.get("step"))))
             throw DisplayFlowService.invalid("등록되지 않은 유출 사고 번호입니다. 개인정보 유출 대응에서 먼저 등록해 주세요.");
         if (mustBeOpen && steps.stream().anyMatch(s -> "CLOSED".equals(s.get("step")))) throw DisplayFlowService.state("이미 끝난 사고입니다.");

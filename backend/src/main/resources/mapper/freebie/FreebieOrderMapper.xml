@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.freebie.FreebieOrderMapper">
+    <sql id="openGiftRequest">
+        FROM DLV_SHIPMENT_REQUEST r
+        JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+        WHERE ri.FREEBIE_ORDER_ID = s.ORDER_ID
+          AND r.ORDER_ID = s.ORDER_ID
+          AND r.SHIPMENT_REQUEST_STATUS_CD NOT IN ('CANCELED', 'SHIPPED')
+          AND ri.REQUEST_QTY &gt; ri.SHIPPED_QTY + ri.OUT_OF_STOCK_QTY + ri.CANCELED_QTY
+        <if test="requestId != null">AND r.SHIPMENT_REQUEST_ID = #{requestId}</if>
+    </sql>
+    <sql id="gift">
+        SELECT s.ORDER_ID, f.DISPLAY_NM AS name, s.FREEBIE_QTY AS qty,
+               s.FREEBIE_RESERVATION_STATUS_CD AS reservationStatusCd,
+               EXISTS (SELECT 1 <include refid="openGiftRequest"/>) AS preparing,
+               EXISTS (SELECT 1 <include refid="openGiftRequest"/>
+                         AND r.SHIPMENT_REQUEST_REASON_CD = 'FREEBIE_FOLLOW_UP') AS followUpPending
+          FROM ORD_ORDER_SUPPLEMENT s
+          JOIN SCM_FREEBIE_ITEM f ON f.FREEBIE_ITEM_ID = s.FREEBIE_ITEM_ID
+    </sql>
+    <select id="findOrder" resultType="com.shop.freebie.FreebieOrderMapper$Row">
+        <bind name="requestId" value="null"/>
+        <include refid="gift"/>
+        WHERE s.ORDER_ID = #{orderId}
+    </select>
+    <select id="findForRequest" resultType="com.shop.freebie.FreebieOrderMapper$Row">
+        <include refid="gift"/>
+        WHERE s.ORDER_ID = (SELECT r.ORDER_ID FROM DLV_SHIPMENT_REQUEST r WHERE r.SHIPMENT_REQUEST_ID = #{requestId})
+          AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST r
+                       JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+                      WHERE r.SHIPMENT_REQUEST_ID = #{requestId} AND r.ORDER_ID = s.ORDER_ID
+                        AND ri.FREEBIE_ORDER_ID = s.ORDER_ID)
+    </select>
+    <select id="findWaybills" resultType="com.shop.freebie.FreebieOrderQuery$Waybill">
+        SELECT DISTINCT w.TRACKING_NO AS trackingNo, w.SHIPMENT_WAYBILL_STATUS_CD AS statusCd, sh.SHIPPED_AT AS shippedAt
+          FROM DLV_SHIPMENT_REQUEST r
+          JOIN DLV_SHIPMENT_REQUEST_ITEM ri ON ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID
+          JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+          JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
+          JOIN DLV_SHIPMENT sh ON sh.SHIPMENT_ID = w.SHIPMENT_ID
+         WHERE r.ORDER_ID = #{orderId} AND ri.FREEBIE_ORDER_ID = #{orderId} AND wi.PACKED_QTY &gt; 0
+           AND sh.SHIPPED_AT IS NOT NULL
+           AND sh.SHIPMENT_STATUS_CD NOT IN ('DISPATCH_VOIDED', 'CANCELED_BEFORE_DISPATCH')
+           AND w.SHIPMENT_WAYBILL_STATUS_CD &lt;&gt; 'WAYBILL_CANCELED'
+        <if test="requestId != null">AND r.SHIPMENT_REQUEST_ID = #{requestId}</if>
+         ORDER BY shippedAt, trackingNo
+    </select>
+</mapper>

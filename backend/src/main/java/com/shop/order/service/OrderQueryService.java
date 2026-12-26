@@ -29,9 +29,11 @@ public class OrderQueryService {
     private final RefundQueryService refunds;
     private final CustomerShipmentQuery shipments;
     private final Clock clock;
+    private final com.shop.freebie.FreebieOrderQuery freebies;
 
     public OrderQueryService(OrderMapper mapper, FieldCipher cipher, OrderPolicy props, RefundQueryService refunds,
-                             CustomerShipmentQuery shipments, Clock clock) {
+                             CustomerShipmentQuery shipments, Clock clock, com.shop.freebie.FreebieOrderQuery freebies) {
+        this.freebies = freebies;
         this.mapper = mapper;
         this.shipments = shipments;
         this.refunds = refunds;
@@ -61,6 +63,7 @@ public class OrderQueryService {
             v.recipientMobilePhoneMasked = maskPhone(cipher.decryptToString(v.recipientMobilePhoneNumberEnc));
         if (v.detailAddressEnc != null) v.detailAddress = cipher.decryptToString(v.detailAddressEnc);
         v.items = mapper.findOrderItems(v.orderId);
+        v.freebie = freebies.ofOrder(v.orderId);
         v.paymentCondition = mapper.findPaymentCondition(v.orderId);
         if (v.paymentCondition != null) v.cancelingPaymentNo = refunds.cancelingPaymentNo(v.orderId);
         v.refunds = refunds.ofOrder(v.orderId, LocalDate.now(clock));

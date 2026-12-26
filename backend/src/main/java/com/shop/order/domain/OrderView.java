@@ -51,6 +51,9 @@ public class OrderView {
 
     public List<Item> items = new ArrayList<>();
 
+    /** 사은품 예약 기록이 없으면 null. 고객 표시 이름과 배송 상태만 공개한다. */
+    public com.shop.freebie.FreebieOrderQuery.View freebie;
+
     /** 결제 수단 할인의 조건 (PYC-254 A). 받지 않은 주문이면 null. 할인액은 promotionDiscountAmt에 이미 들어 있다 */
     public PaymentCondition paymentCondition;
 
