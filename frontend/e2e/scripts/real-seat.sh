@@ -86,7 +86,8 @@ back() {
 # 켜는 도중에 Ctrl-C, 창 닫기, 오류로 끝나면: 문부터 닫고 가짜 모델로 되돌린다. 이 프로그램이 강제로 꺼져도(kill -9) guard가 같은 일을 한다
 undo() {
   local c=$?; [ -f "$L/seat.starting" ] && [ "$(cat "$L/seat.starting")" = $$ ] || return $c
-  trap '' INT TERM HUP; exec >>"$L/seat-undo.log" 2>&1; echo "$(date '+%F %T') 켜는 도중에 끝남($c)"
+  trap : INT TERM HUP   # 무시('')로 두면 여기서 띄우는 서버까지 끄는 신호를 듣지 않게 된다
+  exec >>"$L/seat-undo.log" 2>&1; echo "$(date '+%F %T') 켜는 도중에 끝남($c)"
   if close_door; then echo "$(date +%T) 문 닫힘"; else echo "$(date +%T) $STUCK"; fi
   back; echo "$(date +%T) 되돌림 $? 8398=[$(listen 8398)]"; return $c
 }
@@ -95,7 +96,7 @@ seal() { { shasum -a 256 "$JAR" "$DIR/real-seat.sh" "$DIR/seat-side.mjs" "$DIR/s
 trap undo EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
 case "${1:-}" in
   guard)   # <켜는 프로그램의 번호>
-    trap '' INT TERM HUP; trap - EXIT; while kill -0 "$2" 2>/dev/null; do [ -f "$L/seat.starting" ] || exit 0; sleep 1; done
+    trap : INT TERM HUP; trap - EXIT; while kill -0 "$2" 2>/dev/null; do [ -f "$L/seat.starting" ] || exit 0; sleep 1; done
     sleep 1; [ "$(cat "$L/seat.starting" 2>/dev/null)" = "$2" ] || exit 0; echo "$(date '+%F %T') 켜던 프로그램이 없어져 guard가 되돌림"
     if close_door; then echo "$(date +%T) 문 닫힘"; else echo "$(date +%T) $STUCK"; fi; back; echo "$(date +%T) 되돌림 $? 8398=[$(listen 8398)]" ;;
   seal)    # 13번만: 준비한 뒤 통과한 문의 번호를 적었을 때. 실행 파일과 코드는 그대로여야 한다
