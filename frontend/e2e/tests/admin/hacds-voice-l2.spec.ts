@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { howToRead, toRead } from "../../../admin/src/lib/readAloud";
@@ -5,6 +6,7 @@ import { type Page, request } from "@playwright/test";
 import { expect, test } from "../../lib/adminFixtures";
 import type { Admin } from "../../lib/admin";
 import { ADMIN, ADMIN_STATE, BACKEND } from "../../lib/env";
+import { H, login } from "../../lib/member";
 import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
 import { crossScripts, material } from "../../lib/stageData";
@@ -109,6 +111,42 @@ if (process.env.AI_L2 === "HACDSREAL")
       const v = all.find((x) => x.agentCd === cd && x.modelVendorCd === process.env.SEAT_VENDOR); expect(v, `${cd}: ${process.env.SEAT_VENDOR} 설정이 없음`).toBeTruthy();
       if (v!.status !== "IN_USE") expect((await root.post(`${path}/${v!.aiAgentVersionId}/start`, { headers: { "X-CSRF-Token": csrf } })).status(), `${cd} 사용 시작 (지금 ${v!.status})`).toBeLessThan(300);
     }
+  });
+/**
+ * 켜기 직전: 회의실 말고는 관리자도 고객도 AI를 부를 수 없는지 서버를 불러 확인한다 (그래야 문이 질문 수를 바르게 센다, scripts/real-seat.sh).
+ * 숨김을 본 다음에 반드시 거절하는 글(전화번호, 카드번호)을 보내므로, 열려 있어도 저장되거나 모델을 부르지 않고 다른 까닭(400)으로 돌아온다
+ */
+if (process.env.AI_L2 === "HACDSHIDDEN")
+  test("회의실 말고는 모두 숨겨져 있다", async () => {
+    const root = await request.newContext({ baseURL: BACKEND, storageState: ADMIN_STATE }), csrf = decodeURIComponent((await root.storageState()).cookies.find((c) => c.name === "SHOP_ADMIN_CSRF")?.value ?? "");
+    const guest = await request.newContext({ baseURL: BACKEND }), token = await login(guest, "demo@monowave.test", "Demo1234!"), me = { ...H, Authorization: `Bearer ${token}` };
+    const door = async () => { const h = (await (await fetch("http://127.0.0.1:8398/health")).json()) as { calls: number; runs: number }; return [h.calls, h.runs, sql("SELECT COUNT(*) FROM SYS_AI_RUN")[0][0]]; }, was = await door();
+    const list = (await (await root.get("/api/admin/ai/agent-versions")).json()) as { agentCd: string }[];
+    const all = new Set([...list.map((v) => v.agentCd), "OPERATIONS_ASSISTANT", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER", "BUSINESS_SIMULATOR", "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "PRODUCT_FINDER", "IMAGE_PRODUCT_FINDER", "VOICE_SHOPPING"]);
+    const why = async (r: Awaited<ReturnType<typeof root.post>>) => `${r.status()} ${((await r.json().catch(() => ({}))) as { code?: string }).code ?? ""}`;
+    const ask = async (who: "관리자" | "고객", agentCd: string) => why(who === "관리자"
+      ? await root.post("/api/admin/ai/runs", { headers: { "X-CSRF-Token": csrf, "Idempotency-Key": randomUUID() }, data: { agentCd, question: "010-1234-5678 고객의 주문을 봐 주세요." } })
+      : await guest.post("/api/members/ai/runs", { headers: { ...me, "Idempotency-Key": randomUUID() }, data: { agentCd, question: "My card is 4111 1111 1111 1111" } }));
+    const open: string[] = [], seen: string[] = [];
+    // 이 글로 숨김을 가려낼 수 있는지부터: 열려 있는 회의실은 다른 까닭으로 거절해야 한다
+    const meeting = await ask("관리자", "OPERATIONS_MEETING"); expect(meeting, "열린 회의실은 글 때문에 거절").toMatch(/^400 /);
+    for (const cd of all) for (const who of ["관리자", "고객"] as const) {
+      if (cd === "OPERATIONS_MEETING" && who === "관리자" || cd === "VIRTUAL_CUSTOMER") continue;   // 가상 고객은 글을 보지 않고 열리므로 부르지 않고 아래 목록으로 본다
+      const w = await ask(who, cd); seen.push(`${who} ${cd} ${w}`);
+      if (!/ (AI_UNAVAILABLE|AI_NOT_ALLOWED)$/.test(w) && !(cd === "SIZE_HELPER" && who === "고객")) open.push(`${who} ${cd} ${w}`);   // 사이즈 도우미는 숨김을 보기 전에 글을 거절하므로 아래 목록으로 본다
+    }
+    const names = async (r: Awaited<ReturnType<typeof root.get>>) => { expect(r.status()).toBe(200); return ((await r.json()) as { code?: string; agentCd?: string }[]).map((x) => x.code ?? x.agentCd); };
+    const admins = await names(await root.get("/api/admin/ai/agents")), members = await names(await guest.get("/api/members/ai/agents", { headers: me }));
+    console.log("FACT|숨김", JSON.stringify({ meeting, admins, members, seen, open }));
+    expect(open, "열려 있는 1:1").toEqual([]);
+    expect(admins, "관리자가 부를 수 있는 것은 회의실뿐").toEqual(["OPERATIONS_MEETING"]);
+    expect(members, "고객이 부를 수 있는 것은 없음").toEqual([]);
+    if (process.env.SEAT_REHEARSAL) {   // 연습(가짜 업체)에서만 끝까지 불러 본다
+      const style = ((await (await guest.get("/api/products?size=1", { headers: H })).json()) as { items: { styleNo: string }[] }).items[0].styleNo;
+      expect(await why(await guest.post(`/api/members/ai/products/${style}/fit-notes/HOW_TO_MEASURE`, { headers: { ...me, "Idempotency-Key": randomUUID() } })), "사이즈 도우미").toMatch(/ AI_UNAVAILABLE$/);
+    }
+    expect(await door(), "확인하는 동안 문도 실행 기록도 그대로다").toEqual(was);
+    await root.dispose(); await guest.dispose();
   });
 /** 실제 모델 자리가 끝난 뒤, 질문한 차례대로 회의의 응답을 저장소 밖에 남긴다 (12번의 판정용) */
 if (process.env.AI_L2 === "HACDSRUNS")

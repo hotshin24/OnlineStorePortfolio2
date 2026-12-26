@@ -31,6 +31,8 @@ serve() { # <방식>
     exec nohup "$(cat "$L/seat.java")" -Xmx768m -jar "$JAR" --server.port=8199 --shop.batch.scheduling.enabled=false >"$L/seat-server.log" 2>&1 ) &
   for _ in $(seq 1 120); do curl -s -o /dev/null -m 2 http://127.0.0.1:8199/ && return 0; sleep 1; done; return 1; }
 agents() { (cd "$E" && CI= SEAT_VENDOR="$1" AI_L2=HACDSREAL npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line >"$L/seat-agents.log" 2>&1); }
+# 회의실 말고는 관리자도 고객도 부를 수 없는지 이 서버를 불러 본다. 하나라도 열려 있거나 확인하지 못하면 켜지 않는다. 돈이 들지 않는 글로만 부른다
+hidden_ok() { (cd "$E" && CI= SEAT_REHEARSAL="$REH" AI_L2=HACDSHIDDEN npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line >"$L/seat-hidden.log" 2>&1) && grep -q "1 passed" "$L/seat-hidden.log"; }
 # 12번의 판정에 줄 기록 (읽기만). 시작 직전과 끝난 뒤에 같은 SQL을 돌리고, 질문한 차례대로 회의의 응답을 남긴다. 저장소 밖
 OUT() { [ -f "$L/seat.rehearsal" ] && echo "$L/evidence" || echo "${SEAT_OUT:-$HOME/OnlineStorePortfolio2-data/s12/room_pm/오후}"; }
 SQL_FILE="${SEAT_SQL:-$HOME/OnlineStorePortfolio2-data/s12/room_pm/기록.sql}"
@@ -106,7 +108,7 @@ case "${1:-}" in
     for _ in $(seq 1 120); do curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' && break; sleep 0.5; done
     curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' || { M="$(grep -m1 "Error:" "$L/seat-gate.log" | cut -c1-200)"; back; echo "$M" >&2; case "$M" in *"처음이 아님"*) bye "앞서 쓴 기록이 있습니다. --first를 빼고 다시 켜세요" ;; *셈*) bye "앞서 쓴 돈의 기록을 확인할 수 없어 켜지 않았습니다. 파일을 만들거나 지우지 말고 13번에 알려 주세요" ;; esac; bye "문이 열리지 않아 가짜 모델로 되돌렸습니다"; }
     stop_port 8199; serve ANTHROPIC; OK=$?
-    [ $OK = 0 ] && agents ANTHROPIC && page "$KIND" || { grep -E "IllegalState|Caused by|문이 아니라" "$L/seat-server.log" | head -2 | cut -c1-200; back; bye "서버를 바꾸지 못해 가짜 모델로 되돌렸습니다"; }
+    [ $OK = 0 ] && agents ANTHROPIC && { hidden_ok || { back; bye "회의실 말고도 부를 수 있는 AI가 있거나 확인하지 못해 켜지 않았습니다. 13번에 알려 주세요 ($L/seat-hidden.log)"; }; } && page "$KIND" || { grep -E "IllegalState|Caused by|문이 아니라" "$L/seat-server.log" | head -2 | cut -c1-200; back; bye "서버를 바꾸지 못해 가짜 모델로 되돌렸습니다"; }
     rm -f "$L/seat-times.jsonl"; record before || echo "기록 없이 켜졌습니다. 13번에 알려 주세요" >&2
     echo "$KIND 켜짐. Chrome에서 http://127.0.0.1:5199/ai/meeting 을 새로고침하세요. 이제 물어도 됩니다. 끝나면: bash $DIR/real-seat.sh off" ;;
   fake) back && echo "실제 AI를 껐습니다. 지금은 가짜 모델입니다. 화면을 새로고침하세요" ;;
