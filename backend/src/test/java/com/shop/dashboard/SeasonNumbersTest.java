@@ -31,7 +31,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 시즌 목표와 실적(GET /api/admin/stats/seasons)을 주문 상품과 취소에서 손으로 센 값과 대조한다. 조회를 만든 18번이 아니라 14번이 쓴 독립 확인이고,
- * 기대값은 18번이 알려 준 칸의 뜻(실적 = 할인 전 주문 금액 - 취소 - 반품, 시즌 날짜로 자르지 않음, 집계가 한 줄도 없으면 null)과 판매 집계의 결정(PC-335~337 A)에서만 정했다. 조회의 SQL은 보지 않았다.
+ * 기대값은 18번이 알려 준 칸의 뜻(실적 = 할인 전 주문 금액 - 취소 - 반품, 시즌 날짜로 자르지 않음, 집계가 한 줄도 없으면 null)과 판매 집계의 결정(PC-335~337 A, PC-363 A, 구현 IM-983 A)에서만 정했다. 시즌 조회의 SQL은 보지 않았다.
+ * 고객 반품은 환불이 끝난 날의 반품으로, 못 받은 상품의 환불은 환불이 끝난 날의 취소로 센다(상품 정책명세 판매 집계 조). 금액은 돌려준 돈이 아니라 수량 x 판매가다.
+ * 자료의 모양(환불 요청 키, 재고 원장 키)은 V42의 집계 프로시저를 보고 맞췄다.
  * 코트(1번 스타일)는 26FW, 니트(2번 스타일)는 이 시험 동안만 26SS에 둔다. 시계는 다른 주문이 없는 2026-10-28 낮 12시.
  */
 @SpringBootTest
@@ -76,6 +78,7 @@ class SeasonNumbersTest {
     @AfterEach
     void clean() {
         jdbc.update("UPDATE PRD_STYLE SET SEASON_ID = 1 WHERE STYLE_ID = 2");
+        for (String t : List.of("PAY_REFUND_REQUEST", "INV_STOCK_LEDGER", "DLV_SHIPMENT_REQUEST_ITEM", "DLV_SHIPMENT_REQUEST")) jdbc.update("DELETE FROM " + t + " WHERE CREATED_BY = ?", BY);
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT_EVENT WHERE CREATED_BY = ?", BY);
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE CREATED_BY = ?", BY);
         String mine = " WHERE ORDER_ID IN (SELECT ORDER_ID FROM ORD_ORDER WHERE CREATED_BY = '" + BY + "')";
@@ -146,6 +149,40 @@ class SeasonNumbersTest {
                 c, "DLV_REQ:" + BY + ":" + (++seq), all ? "CLOSED" : "ALLOCATED", qty, bought, bought - qty, BY, at);
     }
 
+    private long itemOf(long orderId) { return jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Long.class, orderId); }
+
+    /** 환불 요청. done이 null이면 아직 처리 중. 결제 행을 만들지 않으려고 예치금으로 돌려준 모양으로 넣는다(집계는 수단을 가리지 않는다) */
+    private void refund(long orderId, String key, String reason, Long requestItem, long amt, LocalDateTime requested, LocalDateTime done) {
+        jdbc.update("INSERT INTO PAY_REFUND_REQUEST (ORDER_ID, REFUND_REQUEST_KEY_VAL, PAYMENT_REFUND_REASON_CD, SOURCE_SHIPMENT_REQUEST_ITEM_ID, OUT_OF_STOCK_PROCESS_KEY_VAL, REFUND_TOTAL_AMT, DEPOSIT_RESTORE_AMT,"
+                        + " DEPOSIT_RESTORE_COMPLETED_AMT, REFUND_REQUEST_STATUS_CD, REFUND_REQUEST_STATUS_CHANGED_AT, REQUESTED_AT, COMPLETED_AT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SYSTEM', ?, ?)",
+                orderId, key, reason, requestItem, requestItem == null ? null : key, amt, amt, done == null ? 0 : amt, done == null ? "PROCESSING" : "COMPLETED", done == null ? requested : done, requested, done, BY, requested);
+    }
+
+    /** 고객 반품: 창고가 받은 수량(정상 + 불량)과 그 환불. 돌려준 돈 amt는 할인이나 배송비 때문에 판매가 합계와 다를 수 있다 */
+    private void giveBack(long orderId, long source, int sn, int normal, int defective, long amt, LocalDateTime received, LocalDateTime refunded) {
+        long stock = source == COAT ? 1 : 4, item = itemOf(orderId);
+        jdbc.update("INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, DEFECTIVE_DELTA_QTY, SHIPMENT_ID, REASON_NOTE_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                        + " VALUES (?, 'CONSUMER_WITHDRAWAL_RETURN', ?, ?, ?, ?, 4, '시즌 시험의 반품', 'ADMIN', ?, ?)",
+                stock, "WITHDRAW_RETURN:" + item + ":" + sn + ":" + stock, received.toLocalDate(), normal, defective, BY, received);
+        refund(orderId, "WITHDRAW:" + item + ":" + sn, "CUSTOMER_WITHDRAWAL_REFUND", null, amt, received, refunded);
+    }
+
+    /** 모두 출고된 출고 요청 한 줄. 못 받은 상품의 환불이 이 줄을 가리킨다 */
+    private long shipped(long orderId, int qty, LocalDateTime at) {
+        jdbc.update("INSERT INTO DLV_SHIPMENT_REQUEST (SHIPMENT_REQUEST_REASON_CD, SHIPMENT_REQUEST_KEY_VAL, ORDER_ID, SHIPMENT_REQUEST_STATUS_CD, REQUESTED_AT, STATUS_CHANGED_AT, WAREHOUSE_RELEASED_AT, REQUEST_COMPLETED_AT,"
+                + " LEGAL_SHIP_DUE_BASE_DT, LEGAL_SHIP_DUE_DT, DELIVERY_SERVICE_TYPE_CD, WAREHOUSE_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES ('ORDER', ?, ?, 'SHIPPED', ?, ?, ?, ?, ?, ?, 'STANDARD', 1, 'SYSTEM', ?, ?)",
+                BY + ":" + orderId, orderId, at, at, at, at, at.toLocalDate(), at.toLocalDate().plusDays(3), BY, at);
+        jdbc.update("INSERT INTO DLV_SHIPMENT_REQUEST_ITEM (SHIPMENT_REQUEST_ID, SHIPMENT_REQUEST_REASON_CD, ORDER_ITEM_ID, SKU_ID, REQUEST_QTY, PACKED_TOTAL_QTY, SHIPPED_QTY, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)"
+                + " SELECT r.SHIPMENT_REQUEST_ID, 'ORDER', i.ORDER_ITEM_ID, i.SKU_ID, ?, ?, ?, 'SYSTEM', ?, ? FROM DLV_SHIPMENT_REQUEST r JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = r.ORDER_ID WHERE r.ORDER_ID = ?", qty, qty, qty, BY, at, orderId);
+        return jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ITEM_ID FROM DLV_SHIPMENT_REQUEST_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, itemOf(orderId));
+    }
+
+    /** 못 받은 상품의 환불. 키의 끝은 그 줄에서 지금까지 환불한 수량이다 */
+    private void missing(long orderId, long requestItem, int total, long amt, LocalDateTime done) {
+        refund(orderId, "MISSING_REFUND:900001:" + requestItem + ":" + total, "OUT_OF_STOCK_REFUND", requestItem, amt, done.minusMinutes(5), done);
+    }
+
     /** 매일 밤의 상품 판매 집계를 그 날짜를 기준으로 돌린다. 앞 7일까지 다시 센다 */
     private void night(LocalDate... bases) {
         for (LocalDate base : bases) {
@@ -163,8 +200,10 @@ class SeasonNumbersTest {
     private static Map<String, Object> season(Map<String, Object> r, String cd) { return rows(r).stream().filter(s -> cd.equals(s.get("seasonCd"))).findFirst().orElseThrow(() -> new AssertionError(cd + " 시즌이 없음")); }
 
     /** 네 금액을 한 번에. 뺄셈이 맞는지도 함께 본다 */
-    private static void amounts(Map<String, Object> s, long order, long canceled) {
-        assertThat(List.of(won(s, "orderAmt"), won(s, "canceledAmt"), won(s, "returnedAmt"), won(s, "actualAmt"))).as("주문, 취소, 반품, 실적: " + s.get("seasonCd")).containsExactly(order, canceled, 0L, order - canceled);
+    private static void amounts(Map<String, Object> s, long order, long canceled) { amounts(s, order, canceled, 0); }
+
+    private static void amounts(Map<String, Object> s, long order, long canceled, long returned) {
+        assertThat(List.of(won(s, "orderAmt"), won(s, "canceledAmt"), won(s, "returnedAmt"), won(s, "actualAmt"))).as("주문, 취소, 반품, 실적: " + s.get("seasonCd")).containsExactly(order, canceled, returned, order - canceled - returned);
     }
 
     private static void nothing(Map<String, Object> s) {
@@ -266,11 +305,50 @@ class SeasonNumbersTest {
     }
 
     @Test
-    @DisplayName("반품을 아직 집계하지 않는 판에서는, 반품이 빠진 마지막 날을 알려 준다")
-    void returnsNotCountedYet() {
-        sold(DAY.minusDays(3).atTime(10, 0), COAT, 1);
+    @DisplayName("고객 반품은 환불이 끝난 것만 반품으로 뺀다. 불량으로 받은 것도 세고, 금액은 돌려준 돈이 아니라 판매가다")
+    void returned() {
+        long coat = sold(DAY.minusDays(7).atTime(10, 0), COAT, 3, 100_000, false), knit = sold(DAY.minusDays(7).atTime(11, 0), KNIT, 2);
+        giveBack(coat, COAT, 1, 1, 1, 600_000, DAY.minusDays(3).atTime(14, 0), DAY.minusDays(2).atTime(9, 0));   // 2벌: 359,000 x 2 = 718,000
+        giveBack(knit, KNIT, 1, 1, 0, 109_000, DAY.minusDays(2).atTime(14, 0), null);                             // 환불이 끝나지 않음
         night(DAY.minusDays(1));
-        assertThat(season(read(SUPER, 12), "26FW").get("returnsMissingToDt")).as("반품 0원을 확정처럼 보이지 않게").isNotNull();
+        Map<String, Object> r = read(SUPER, 12);
+        amounts(season(r, "26FW"), 1_077_000, 0, 718_000);
+        amounts(season(r, "26SS"), 218_000, 0, 0);
+        assertThat(season(r, "26FW").get("returnsMissingToDt")).as("반품이 빠진 날이 없다").isNull();
+    }
+
+    @Test
+    @DisplayName("못 받은 상품의 환불은 반품이 아니라 취소다. 나눠 환불하면 그때마다 늘어난 수량만 센다")
+    void missingItemRefundIsCancel() {
+        long knit = sold(DAY.minusDays(7).atTime(10, 0), KNIT, 4), line = shipped(knit, 4, DAY.minusDays(6).atTime(15, 0));
+        missing(knit, line, 1, 109_000, DAY.minusDays(4).atTime(10, 0));
+        missing(knit, line, 3, 218_000, DAY.minusDays(2).atTime(10, 0));   // 지금까지 3장, 이번은 2장
+        night(DAY.minusDays(1));
+        amounts(season(read(SUPER, 12), "26SS"), 436_000, 327_000, 0);
+    }
+
+    @Test
+    @DisplayName("오늘 끝난 반품과 못 받은 상품의 환불도 바로 빠지고, 지금(낮 12시)보다 뒤에 끝난 것은 세지 않는다")
+    void returnedToday() {
+        long a = sold(DAY.minusDays(5).atTime(10, 0), COAT, 4), line = shipped(a, 4, DAY.minusDays(4).atTime(15, 0));
+        night(DAY.minusDays(1));
+        giveBack(a, COAT, 1, 1, 0, 359_000, DAY.atTime(9, 0), DAY.atTime(10, 0));
+        giveBack(a, COAT, 2, 1, 0, 359_000, DAY.atTime(9, 30), DAY.atTime(13, 0));
+        missing(a, line, 1, 359_000, DAY.atTime(11, 0));
+        amounts(season(read(SUPER, 12), "26FW"), 4 * 359_000, 359_000, 359_000);
+    }
+
+    @Test
+    @DisplayName("반품을 세기 전(V42 앞)에 집계한 날이 남아 있으면, 그 마지막 날을 알려 준다")
+    void returnsMissingToOldDay() {
+        sold(DAY.minusDays(120).atTime(10, 0), COAT, 1);
+        sold(DAY.minusDays(100).atTime(10, 0), COAT, 1);
+        sold(DAY.minusDays(3).atTime(10, 0), COAT, 1);
+        night(DAY.minusDays(120), DAY.minusDays(100), DAY.minusDays(1));
+        assertThat(jdbc.update("UPDATE PRD_SKU_SALES_DAILY_STAT SET AGGREGATED_AT = '2020-01-01 01:20:00', CREATED_AT = '2020-01-01 01:20:00' WHERE SALES_DT <= ?", DAY.minusDays(100))).isEqualTo(2);
+        Map<String, Object> s = season(read(SUPER, 12), "26FW");
+        amounts(s, 3 * 359_000, 0);
+        assertThat(day(s, "returnsMissingToDt")).isEqualTo("2026-07-20");
     }
 
     @Test
