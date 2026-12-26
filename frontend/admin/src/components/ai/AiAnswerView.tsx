@@ -13,11 +13,12 @@ export type DraftTarget = { put: (field: string, value: string) => void; filled:
 /** 테스트 모델은 외부 AI를 호출하지 않는다는 안내를 이름 곁에 늘 둔다 (용어-1 A) */
 export const FAKE = "테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답";
 
-export function AiAnswerView({ answer, missing, drafts, agentCd }: { answer: AiAnswer; missing?: string[] | null; drafts?: DraftTarget; agentCd?: string }) {
+export function AiAnswerView({ answer, missing, drafts, agentCd, asOf }: { /** 언제의 자료로 쓴 답인지. 때를 따로 적는 자리(회의실)에서는 주지 않는다 */ asOf?: string | null; answer: AiAnswer; missing?: string[] | null; drafts?: DraftTarget; agentCd?: string }) {
   const own = agentCd ? AI_BADGE[agentCd] : undefined;
   return (
     <article className={styles.answer} aria-label="AI 답">
       <span className={styles.badge}>{own ? own + (answer.fake ? ` · ${FAKE}` : "") : answer.fake ? FAKE : "AI 제안 · 확정 전"}</span>
+      {asOf && <p className={form.small}>{asOf}</p>}
       {answer.execution && <Execution e={answer.execution} />}
       {answer.text && <p>{answer.text}</p>}
       <AnswerTables tables={answer.tables} />

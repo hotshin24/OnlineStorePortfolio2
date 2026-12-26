@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { aiApi, canRetry, examplesOf, failureText, sendErrorText, type AiAgent } from "../../lib/ai";
-import { isDone, readAnswer, useAiConversation, type AiContext, type AiTurn } from "../../lib/aiRun";
+import { isDone, readAnswer, useAiConversation, type AiAnswer, type AiContext, type AiTurn } from "../../lib/aiRun";
+import { shortDateTime } from "../../lib/format";
 import { AiAnswerView, type DraftTarget } from "./AiAnswerView";
 import form from "../ui/Form.module.css";
 import page from "../ui/Page.module.css";
@@ -71,6 +72,13 @@ export function AiConversation({ agent, context, examples, drafts, ask }: {
   );
 }
 
+/** 답이 남아 있는 동안 요청이나 상품 글이 바뀔 수 있어, 언제의 자료인지 늘 보인다 (HX-54). 조회한 때를 서버가 주지 않았으면 답이 끝난 때 */
+function asOfText(a: AiAnswer, finishedAt?: string): string | null {
+  const at = a.sources.flatMap((s) => (s.readAt ? [s.readAt] : [])).sort(), from = shortDateTime(at[0]), to = shortDateTime(at.at(-1));
+  if (!at.length) return finishedAt ? `${shortDateTime(finishedAt)}에 답했습니다. 그 뒤에 바뀐 내용은 들어 있지 않습니다.` : null;
+  return `${from === to ? `${from}에` : `${from}부터 ${to} 사이에`} 조회한 자료로 답했습니다. 그 뒤에 바뀐 내용은 들어 있지 않습니다.`;
+}
+
 function TurnState({ turn: t, busy, onRetry, onCancel, drafts, agentCd }: {
   turn: AiTurn; busy: boolean; onRetry: () => void; onCancel: () => void; drafts?: DraftTarget; agentCd: string;
 }) {
@@ -87,7 +95,7 @@ function TurnState({ turn: t, busy, onRetry, onCancel, drafts, agentCd }: {
     if (r.status === "CANCELED") return <p className={form.small}>취소했습니다. <button type="button" className={form.textLink} disabled={busy} onClick={onRetry}>다시 묻기</button></p>;
     const answer = readAnswer(r.answer);
     if (!answer) return fail("답의 형식이 잘못되어 보여 드릴 수 없습니다.", "다시 묻기");
-    return <AiAnswerView answer={answer} missing={r.status === "PARTIALLY_SUCCEEDED" ? (r.missingParts?.length ? r.missingParts : ["일부 자료를 읽지 못했습니다."]) : null} drafts={drafts} agentCd={agentCd} />;
+    return <AiAnswerView answer={answer} missing={r.status === "PARTIALLY_SUCCEEDED" ? (r.missingParts?.length ? r.missingParts : ["일부 자료를 읽지 못했습니다."]) : null} drafts={drafts} agentCd={agentCd} asOf={asOfText(answer, r.finishedAt)} />;
   }
   const step = r?.progress?.step;
   const cnt = r?.progress?.toolCallCnt ?? 0;
