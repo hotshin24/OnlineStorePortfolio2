@@ -172,7 +172,7 @@ class StatTest {
                 + " WHERE o.PAYMENT_COMPLETED_AT IS NOT NULL AND COALESCE(md.ORDER_TEST_ACCOUNT_YN, 'N') = 'N'")) {
             LocalDate d = ts(r.get("PAYMENT_COMPLETED_AT")).toLocalDate();
             if (d.isBefore(from) || d.isAfter(to)) continue;
-            long[] a = m.computeIfAbsent(d + "|" + r.get("SKU_ID"), k -> new long[4]);
+            long[] a = m.computeIfAbsent(d + "|" + r.get("SKU_ID"), k -> new long[6]);
             a[0] += n(r.get("ORDER_QTY"));
             a[1] += n(r.get("ORDER_QTY")) * n(r.get("UNIT_PRICE_AMT"));
         }
@@ -186,9 +186,20 @@ class StatTest {
             if (at.isBefore(ts(r.get("PAYMENT_COMPLETED_AT")))) continue;
             LocalDate d = at.toLocalDate();
             if (d.isBefore(from) || d.isAfter(to)) continue;
-            long[] a = m.computeIfAbsent(d + "|" + r.get("SKU_ID"), k -> new long[4]);
+            long[] a = m.computeIfAbsent(d + "|" + r.get("SKU_ID"), k -> new long[6]);
             a[2] += n(r.get("EVENT_QTY"));
             a[3] += n(r.get("EVENT_QTY")) * n(r.get("UNIT_PRICE_AMT"));
+        }
+        // 반품: 환불이 끝난 날, 수량은 재고 원장 (STB-111)
+        for (Map<String, Object> r : jdbc.queryForList("SELECT r.COMPLETED_AT, r.REFUND_REQUEST_KEY_VAL AS K FROM PAY_REFUND_REQUEST r WHERE r.REFUND_REQUEST_KEY_VAL LIKE 'WITHDRAW:%' AND r.COMPLETED_AT IS NOT NULL")) {
+            LocalDate d = ts(r.get("COMPLETED_AT")).toLocalDate();
+            String[] key = ((String) r.get("K")).split(":");
+            Map<String, Object> it = jdbc.queryForMap("SELECT SKU_ID, UNIT_PRICE_AMT FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", key[1]);
+            long qty = jdbc.queryForObject("SELECT SUM(PHYSICAL_TOTAL_DELTA_QTY) FROM INV_STOCK_LEDGER WHERE LEDGER_KEY_VAL LIKE ?", Long.class, "WITHDRAW\\_RETURN:" + key[1] + ":" + key[2] + ":%");
+            if (d.isBefore(from) || d.isAfter(to)) continue;
+            long[] a = m.computeIfAbsent(d + "|" + it.get("SKU_ID"), x -> new long[6]);
+            a[4] += qty;
+            a[5] += qty * n(it.get("UNIT_PRICE_AMT"));
         }
         return m;
     }
@@ -221,9 +232,10 @@ class StatTest {
         }
         // 상품 판매 일 집계: 결제 완료 주문 상품과 결제 뒤 취소 해제 (IM-219 재확인 B)
         Map<String, long[]> pe = expectedProducts(FROM, TO);
+        assertThat(pe.values().stream().mapToLong(x -> x[4]).sum()).as("테스트 데이터에 반품이 있어야 시험이 뜻이 있다").isPositive();
         Map<String, long[]> pa = new HashMap<>();
         for (Map<String, Object> r : jdbc.queryForList("SELECT * FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ?", FROM, TO))
-            pa.put(r.get("SALES_DT") + "|" + r.get("SKU_ID"), new long[]{n(r.get("ORDER_QTY")), n(r.get("ORDER_AMT")), n(r.get("CANCELED_QTY")), n(r.get("CANCELED_AMT"))});
+            pa.put(r.get("SALES_DT") + "|" + r.get("SKU_ID"), new long[]{n(r.get("ORDER_QTY")), n(r.get("ORDER_AMT")), n(r.get("CANCELED_QTY")), n(r.get("CANCELED_AMT")), n(r.get("RETURNED_QTY")), n(r.get("RETURNED_AMT"))});
         assertThat(pa.keySet()).isEqualTo(pe.keySet());
         pe.forEach((k, v) -> assertThat(pa.get(k)).as(k).containsExactly(v));
         // 일 회원: 가입 수는 원천, 기준 일자 행의 상태별 수는 집계 시각의 회원 수
@@ -252,7 +264,7 @@ class StatTest {
         run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);
         run("PRD_SALES_AGGREGATE_RUN", TO);
         String q = "SELECT SALES_DT, SALES_CHANNEL_CD, PAID_ORDER_CNT, PAID_AMT, REFUND_TOTAL_AMT, NET_SALES_AMT FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
-        String qp = "SELECT SALES_DT, SKU_ID, ORDER_QTY, ORDER_AMT, CANCELED_QTY, CANCELED_AMT FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
+        String qp = "SELECT SALES_DT, SKU_ID, ORDER_QTY, ORDER_AMT, CANCELED_QTY, CANCELED_AMT, RETURNED_QTY, RETURNED_AMT FROM PRD_SKU_SALES_DAILY_STAT WHERE SALES_DT BETWEEN ? AND ? ORDER BY 1, 2";
         List<Map<String, Object>> first = jdbc.queryForList(q, TO.minusDays(7), TO), firstP = jdbc.queryForList(qp, TO.minusDays(7), TO);
         // 같은 기준 일자 정기 실행은 UK로 건너뜀 (BT-14 A)
         run("SYS_STAT_DAILY_AGGREGATE_RUN", TO);

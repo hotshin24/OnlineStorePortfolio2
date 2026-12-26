@@ -316,29 +316,126 @@ class PaymentBatchTest {
                 + " JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ?", String.class, orderNo);
     }
 
+    /** 주문 시각과 결제 기한을 옮긴다 (고정 시계라 시간이 지난 것을 이렇게 만든다) */
+    private void dueAt(String orderNo, LocalDateTime due) {
+        jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = ?, PAYMENT_DUE_AT = ? WHERE ORDER_NO = ?", due.minusMinutes(30), due, orderNo);
+    }
+
+    private void inquiryDue(String paymentNo) {
+        jdbc.update("UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, paymentNo);
+    }
+
+    private List<String> refundRequests(String paymentNo) {
+        return jdbc.queryForList("SELECT CONCAT(r.REFUND_REQUEST_KEY_VAL, '/', r.REFUND_REQUEST_STATUS_CD) FROM PAY_REFUND_REQUEST r JOIN PAY_PAYMENT p ON p.PAYMENT_ID = r.TARGET_PAYMENT_ID WHERE p.PAYMENT_NO = ?",
+                String.class, paymentNo);
+    }
+
     @Test
-    @DisplayName("결과를 끝내 모르는 결제 (대기-59 A ③): 조회 한도에 닿고 기한이 사흘 지나도 재고는 잡힌 채 남고, 그 뒤 승인으로 확인되면 정상 결제가 된다 (지금 동작)")
-    void unknownHoldsStockUntilResolved() {
+    @DisplayName("재고 풀기 (재고풀기 A): 결제 기한 뒤 24시간 전에는 재고를 지키고, 24시간이 되면 주문을 끝내고 재고를 푼다. 결제는 결과 불명 그대로이고 조회 한도 뒤에도 1시간마다 묻는다")
+    void unknownReleasesStockAfterADay() {
         String orderNo = newOrder(), no = startCard(orderNo);
         String pk = unknownPayment(no);
-        jdbc.update("UPDATE ORD_ORDER SET ORDERED_AT = ?, PAYMENT_DUE_AT = ? WHERE ORDER_NO = ?", NOW.minusDays(3), NOW.minusDays(3).plusMinutes(30), orderNo);
         pg.prepareInquiry(pk, req -> { throw new PgUnknownResultException("timeout"); });
         jdbc.update("UPDATE PAY_PAYMENT SET INQUIRY_CNT = 9, NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
         batch.inquireUnknownApprovals();
+
+        dueAt(orderNo, NOW.minusHours(24).plusSeconds(1));
         batch.expireOverdueOrders();
-        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("NEXT_INQUIRY_AT", null).containsEntry("MANUAL_CHECK_REASON_CD", "INQUIRY_LIMIT_EXCEEDED");
         assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
         assertThat(commitment(orderNo)).isEqualTo("RESERVED");
-        batch.inquireUnknownApprovals();   // 한도 뒤에는 자동으로 다시 묻지 않는다
-        assertThat(pg.inquiries(pk)).isEqualTo(1);
 
-        pg.prepareInquiry(pk, req -> approval(pk, no));
-        jdbc.update("UPDATE PAY_PAYMENT SET NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no);
+        dueAt(orderNo, NOW.minusHours(24));
+        BatchRunRow r = batch.expireOverdueOrders();
+        assertThat((String) run(r).get("RESULT_SUMMARY_JSON")).contains("\"released_unknown_orders\": 1");
+        assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_EXPIRED");
+        assertThat(commitment(orderNo)).isEqualTo("CLOSED");
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("FAILED_AT", null).containsEntry("EXPIRED_AT", null)
+                .containsEntry("NEXT_INQUIRY_AT", NOW.plusHours(1)).containsEntry("MANUAL_CHECK_REQUIRED_YN", "Y");
+        assertThat(refundRequests(no)).isEmpty();
+        batch.expireOverdueOrders();   // 다시 돌아도 재고를 두 번 풀지 않는다
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID"
+                + " JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = c.ORDER_ITEM_ID JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE o.ORDER_NO = ?", Integer.class, orderNo)).isEqualTo(1);
+        // 끝난 주문에서 PG가 실패라고 답하면 결제만 실패로
+        pg.prepareInquiry(pk, req -> { throw new com.shop.payment.pg.PgNotFoundException("없음"); });
+        inquiryDue(no);
         batch.inquireUnknownApprovals();
-        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("ABNORMAL_APPROVAL_YN", "N");
-        assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
-        assertThat(commitment(orderNo)).isEqualTo("ALLOCATED");
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "FAILED");
+        assertThat(refundRequests(no)).isEmpty();
     }
+
+    @Test
+    @DisplayName("재고를 푼 뒤 다른 주문이 그 상품을 샀는데 늦은 승인이 오면: 뒤에 산 주문은 그대로, 늦은 승인은 전액 자동 취소 1건. 취소가 끝나기 전에는 완료로 적지 않고, 같은 웹훅이 거듭 와도 1건")
+    void lateApprovalAfterStockResold() throws Exception {
+        // 창고마다 팔 수 있는 수량을 합쳐 1장으로: 풀리지 않으면 뒤 주문이 품절로 막힌다
+        jdbc.update("UPDATE INV_STOCK SET SOLD_OUT_AT = COALESCE(SOLD_OUT_AT, NOW(6)), RESERVED_QTY = 0, ALLOCATED_QTY = 0, NORMAL_QTY = 0 WHERE SKU_ID = 1");
+        long stock = jdbc.queryForObject("SELECT s.STOCK_ID FROM INV_STOCK s JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = s.WAREHOUSE_ID WHERE s.SKU_ID = 1 AND w.CUSTOMER_SHIPMENT_YN = 'Y'", Long.class);
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = SAFETY_STOCK_QTY + 1, SOLD_OUT_AT = NULL WHERE STOCK_ID = ?", stock);
+        String first = newOrder(), no = startCard(first), pk = unknownPayment(no);
+        org.assertj.core.api.Assertions.assertThatThrownBy(this::newOrder).isInstanceOfSatisfying(com.shop.common.web.BusinessException.class,
+                e -> assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.OUT_OF_STOCK));
+        dueAt(first, NOW.minusHours(24));
+        batch.expireOverdueOrders();
+
+        String second = newOrder(), no2 = startCard(second), pk2 = "pk-" + key();
+        assertThat(payments.confirm(MEMBER, no2, new PaymentConfirmRequest(pk2, AMOUNT)).paymentStatusCd).isEqualTo("APPROVED");
+
+        String cancelNo = no + "-C001";
+        pg.prepareCancel(cancelNo, q -> { throw new PgUnknownResultException("응답 지연"); });
+        pg.prepareInquiry(pk, req -> approval(pk, no));
+        postWebhook(webhookBody(pk, no, "DONE", "2026-12-06T11:59:00.000+09:00"));
+        postWebhook(webhookBody(pk, no, "DONE", "2026-12-06T11:59:00.000+09:00"));
+        postWebhook(webhookBody(pk, no, "DONE", "2026-12-06T11:59:30.000+09:00"));
+        webhooks.processInbox();
+
+        long id = ((Number) payment(no).get("PAYMENT_ID")).longValue();
+        assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "APPROVED").containsEntry("ABNORMAL_APPROVAL_YN", "Y").containsEntry("PAYMENT_FAILURE_REASON_CD", "ORDER_EXPIRED");
+        assertThat(refundRequests(no)).hasSize(1).allMatch(x -> x.startsWith("ABNORMAL:" + id + "/") && !x.endsWith("/COMPLETED"));   // 응답을 못 받은 취소는 완료가 아니다
+        assertThat(orderStatus(first)).isEqualTo("PAYMENT_EXPIRED");
+        assertThat(commitment(first)).isEqualTo("CLOSED");
+        assertThat(orderStatus(second)).isEqualTo("SHIPMENT_REQUESTED");
+        assertThat(commitment(second)).isEqualTo("ALLOCATED");
+
+        // 다시 켜진 서버의 취소 조회 배치가 이어서 끝낸다
+        pg.prepareCancelInquiry(cancelNo, q -> new com.shop.payment.pg.PgCancel("DONE", "tx-" + cancelNo, AMOUNT, null, 0, 0, 0, null, null));
+        jdbc.update("UPDATE PAY_PAYMENT_REFUND SET NEXT_INQUIRY_AT = ? WHERE CANCEL_NO = ?", NOW, cancelNo);
+        refunds.inquireCancel(jdbc.queryForObject("SELECT PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND WHERE CANCEL_NO = ?", Long.class, cancelNo));
+        assertThat(refundRequests(no)).containsExactly("ABNORMAL:" + id + "/COMPLETED");
+        assertThat(n(payment(no).get("PG_CANCELED_AMT"))).isEqualTo(AMOUNT);
+        assertThat(jdbc.queryForObject("SELECT NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY - SAFETY_STOCK_QTY FROM INV_STOCK WHERE STOCK_ID = ?", Integer.class, stock)).isZero();
+    }
+
+    @Test
+    @DisplayName("동시성: 재고를 푸는 배치와 승인을 확인하는 조회가 동시에 돌면 둘 중 하나만: 정상 결제(재고 할당, 환불 없음) 아니면 주문 종료(재고 해제, 전액 자동 취소 1건)")
+    void releaseVsInquiry() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            String orderNo = newOrder(), no = startCard(orderNo), pk = unknownPayment(no);
+            dueAt(orderNo, NOW.minusHours(24));
+            pg.prepareInquiry(pk, req -> approval(pk, no));
+            inquiryDue(no);
+            CountDownLatch go = new CountDownLatch(1);
+            ExecutorService ex = Executors.newFixedThreadPool(2);
+            try {
+                Future<BatchRunRow> a = ex.submit(() -> { go.await(); return batch.expireOverdueOrders(); });
+                Future<BatchRunRow> b = ex.submit(() -> { go.await(); return batch.inquireUnknownApprovals(); });
+                go.countDown();
+                a.get(60, TimeUnit.SECONDS);
+                b.get(60, TimeUnit.SECONDS);
+            } finally {
+                ex.shutdown();
+            }
+            assertThat(payment(no)).containsEntry("PAYMENT_STATUS_CD", "APPROVED");
+            if ("PAYMENT_EXPIRED".equals(orderStatus(orderNo))) {
+                assertThat(commitment(orderNo)).isEqualTo("CLOSED");
+                assertThat(refundRequests(no)).hasSize(1);
+            } else {
+                assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
+                assertThat(commitment(orderNo)).isEqualTo("ALLOCATED");
+                assertThat(refundRequests(no)).isEmpty();
+            }
+        }
+    }
+
+    @Autowired com.shop.payment.service.RefundProcessor refunds;
 
     @Test
     @DisplayName("실행기: 작업이 사용 중지면 건너뜀 실행 행만 남기고 대상을 처리하지 않는다")
@@ -400,12 +497,12 @@ class PaymentBatchTest {
         assertThat(n(run.get("FAILURE_CNT"))).isEqualTo(1);
         assertThat((String) run.get("FAILED_ITEM_JSON")).contains("PAYMENT:" + no2).contains("PG_NO_RESPONSE");
 
-        // 한도: 9번 조회한 행이 10번째에도 응답이 없으면 조회를 멈추고 예외 수동 처리
+        // 한도: 9번 조회한 행이 10번째에도 응답이 없으면 예외 수동 처리로 넘기고 1시간마다 조회
         jdbc.update("UPDATE PAY_PAYMENT SET INQUIRY_CNT = 9, NEXT_INQUIRY_AT = ? WHERE PAYMENT_NO = ?", NOW, no2);
         batch.inquireUnknownApprovals();
         p2 = payment(no2);
         assertThat(n(p2.get("INQUIRY_CNT"))).isEqualTo(10);
-        assertThat(p2.get("NEXT_INQUIRY_AT")).isNull();
+        assertThat(p2.get("NEXT_INQUIRY_AT")).isEqualTo(NOW.plusHours(1));   // 넘긴 뒤에도 1시간마다 (재고풀기 A)
         assertThat(p2.get("MANUAL_CHECK_REQUIRED_YN")).isEqualTo("Y");
         assertThat(p2.get("MANUAL_CHECK_REASON_CD")).isEqualTo("INQUIRY_LIMIT_EXCEEDED");
     }
@@ -490,7 +587,7 @@ class PaymentBatchTest {
     }
 
     @Test
-    @DisplayName("결과 불명 조회: PG 답은 받았는데 반영이 거듭 실패하면 결제와 주문은 그대로 두고, 조회 한도에 닿으면 예외 수동 처리로 올린다")
+    @DisplayName("결과 불명 조회: PG 답은 받았는데 반영이 거듭 실패하면 결제와 주문은 그대로 두고, 조회 한도에 닿으면 예외 수동 처리로 올리고 1시간마다 다시 묻는다")
     void inquiryApplyErrorReachesLimit() {
         String orderNo = newOrder();
         String no = startCard(orderNo);
@@ -505,7 +602,7 @@ class PaymentBatchTest {
         Map<String, Object> p = payment(no);
         assertThat(n(p.get("INQUIRY_CNT"))).isEqualTo(10);
         assertThat(p).containsEntry("PAYMENT_STATUS_CD", "UNKNOWN").containsEntry("MANUAL_CHECK_REQUIRED_YN", "Y").containsEntry("MANUAL_CHECK_REASON_CD", "INQUIRY_LIMIT_EXCEEDED")
-                .containsEntry("NEXT_INQUIRY_AT", null);
+                .containsEntry("NEXT_INQUIRY_AT", NOW.plusHours(1));
         assertThat(orderStatus(orderNo)).isEqualTo("PAYMENT_PENDING");
     }
 

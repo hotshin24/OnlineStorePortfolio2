@@ -12,11 +12,16 @@ const sale = { ...detail, styleId: 2, styleNo: "MOCK002", styleNm: "Knit </scrip
   { ...color, styleColorId: 2, colorCd: "BL", colorDisplayNm: "Blue", salePriceAmt: 80000, discountRt: 20, compareBasePriceAmt: 100000, compareBaseFromAt: "2026-12-01T00:00:00", priceApplyEndAt: "2026-12-31T23:59:59", skus: [sku(21, "M", 80000, false), sku(22, "XXL", 85000, true)] },
   { ...color, styleColorId: 3, colorCd: "RD", colorDisplayNm: "Red", salePriceAmt: 100000, preorderYn: "Y", skus: [sku(23, "M", 100000, false)] }] };
 const ended = { ...detail, styleId: 3, styleNo: "MOCK003", saleState: "ENDED", colors: [{ ...color, saleState: "ENDED", skus: [sku(31, "M", 199000, false, "ENDED")] }] };
+// 컬러마다 다른 실측 (STB-106): Navy는 이 컬러만의 표, Cream은 없어서 스타일의 표
+const fit = { ...detail, styleId: 6, styleNo: "MOCK006", styleNm: "Mock Knit", sizeMeasurementJson: { XL: { TOTAL_LENGTH: 68 } }, itemNotice: { 제조국: "포르투갈" }, colors: [
+  { ...color, styleColorId: 61, colorCd: "NV", colorDisplayNm: "Navy", sizeMeasurementJson: { XL: { TOTAL_LENGTH: 66 } }, skus: [sku(60, "L", 199000, false), { ...sku(61, "XL", 199000, false), sizeNoticeCn: "5cm longer than L" }] },
+  { ...color, styleColorId: 62, colorCd: "CR", colorDisplayNm: "Cream", sizeMeasurementJson: null, skus: [{ ...sku(62, "XL", 199000, false), sizeNoticeCn: "기본보다 5cm 깁니다" }] }] };
 const cat = (pathKey, name, styleCnt, children = []) => ({ categoryId: 1, level: 1, pathKey, name, styleCnt, children });
 const routes = [
   [/^\/api\/products\/MOCK002/, sale], [/^\/api\/products\/MOCK003/, ended],
   [/^\/api\/products\?.*size=100.*cursor=next/, { items: [{ styleNo: "MOCK002" }], nextCursor: null }],
   [/^\/api\/products\/delivery-policy/, { freeDeliveryThresholdAmt: 50000, baseDeliveryFeeAmt: 3000, returnDeliveryFeeAmt: 3000 }],
+  [/^\/api\/products\/MOCK006/, fit],
   [/^\/api\/products\/MOCK001/, detail],
   [/^\/api\/products\?/, { items: [], nextCursor: null, totalCnt: 0 }],
   [/^\/api\/categories/, [cat("OUTER", "Outerwear", 2, [cat("OUTER/COAT", "Coats", 2)]), cat("DRESS", "Dresses", 0)]],

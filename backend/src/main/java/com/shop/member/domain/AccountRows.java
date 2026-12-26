@@ -29,8 +29,8 @@ public final class AccountRows {
     public static class GuardState {
         public String memberStatusCd;
         public String identityReverificationRequiredYn;
-        /** 이 기기의 마지막 리프레시 토큰을 관리자가 폐기했으면 Y (IM-885 B) */
-        public String adminLoggedOutYn;
+        /** 이 토큰의 로그인을 회원이 로그아웃했거나(STB-118) 관리자가 끊었거나(IM-885 B) 비밀번호를 바꾸거나 재설정해 끊겼으면 Y */
+        public String loggedOutYn;
     }
 
     /** 이메일 로그인 행: 비밀번호·재설정 토큰·잠금 (구현 IM-371 A~IM-375 A) */

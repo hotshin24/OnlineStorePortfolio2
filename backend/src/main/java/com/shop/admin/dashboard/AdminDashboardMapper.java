@@ -24,7 +24,7 @@ public interface AdminDashboardMapper {
     long mediaPending(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
     long scheduledPrices(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now, @Param("until") LocalDateTime until);
     List<Map<String, Object>> productSeasons(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
-    List<Map<String, Object>> lowStockSkus(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now);
+    List<Map<String, Object>> lowStockSkus(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now, @Param("warehouseIds") List<Long> warehouseIds);
 
     // 3. 고객
     Map<String, Object> memberCounts(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);

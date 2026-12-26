@@ -1,15 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
 import { errorText, seenErrorText } from "../../lib/errors";
+import { useRefresh } from "./useRefresh";
 import { reasonReady, useAccessReason } from "../../lib/accessReason";
 import type { Row } from "../../lib/orders";
 import {
   cancelNonOrder, cancelWarehouseWork, confirmDispatchCancel, confirmShortage, createShipment, dispatchShipment, fetchShipment, fetchShipments, issueWaybill, markDelivered,
   reissueWaybill, releaseRequest, reportPickShortage, requestDispatchCancel, requestMissingReship, revertDelivered, unmaskShipment, verifyPack,
-  sendDelayNotice, withdrawDispatchCancel, itemName, toPack, resolveShipmentCheck, resolveWaybillCheck, returnFoundItem, foundLeft, voidDispatch, correctShippedAt, type VoidResult, type CancelResult, type ShipmentUnmasked, type WorkResult,
+  sendDelayNotice, withdrawDispatchCancel, itemName, toPack, resolveShipmentCheck, resolveWaybillCheck, returnFoundItem, foundLeft, shortageLeft, voidDispatch, correctShippedAt, type VoidResult, type CancelResult, type ShipmentUnmasked, type WorkResult,
 } from "../../lib/shipments";
 import {
   ACCESS_REASON, BOX_SIZE, DAMAGE_CAUSE, label, PACK_VERIFICATION_METHOD, SHIPMENT_CANCEL_REASON, SHIPMENT_MANUAL_CHECK_REASON, SHIPMENT_REQUEST_STATUS,
@@ -24,13 +25,6 @@ import { Select } from "../../components/ui/Select";
 // 관리자 04 출고 작업·배송 처리 창 (IM-576 A·IM-577 A·IM-580 A). 관리자 03 처리 창(IM-574 A)과 같은 모양:
 // 첫 줄 요약 + API가 요구하는 근거·사유 칸, 성공·실패 모두 출고 상세·목록을 다시 읽는다. 막힌 처리(done = false)는 사유를 보이고 닫지 않는다.
 const FORM = "shipment-dialog-form";
-
-function useRefresh() {
-  const qc = useQueryClient();
-  return () => {
-    for (const k of ["shipment", "shipments", "order", "orders", "payments", "refunds", "paymentExceptions"]) qc.invalidateQueries({ queryKey: [k] });
-  };
-}
 
 function Blocked({ r }: { r: WorkResult | null }) {
   if (!r || r.done) return null;
@@ -274,7 +268,7 @@ export function DispatchDialog({ shipment, waybillCnt, onClose }: { shipment: Ro
 }
 
 /** ⑥ 피킹 결품 (IM-81 A~IM-84 A): 결품 수량만 주문 취소·부분 환불 */
-export function PickShortageDialog({ item, onClose }: { item: Row; onClose: () => void }) {
+export function PickShortageDialog({ item, reship, onClose }: { item: Row; reship: boolean; onClose: () => void }) {
   const refresh = useRefresh();
   const [qty, setQty] = useState("1");
   const [notice, setNotice] = useState("");
@@ -287,7 +281,10 @@ export function PickShortageDialog({ item, onClose }: { item: Row; onClose: () =
         <p className={styles.lead}>
           {itemName(item)} · 남은 출고 {left}개
         </p>
-        <p className={form.small}>결품 수량만큼 재고 확보를 풀고 실사 조정·현장 발견 예외를 남기며, 주문 상품을 그만큼 취소하고 부분 환불을 요청합니다.</p>
+        <p className={form.small}>
+          결품 수량만큼 재고 확보를 풀고 실사 조정·현장 발견 예외를 남기며,{" "}
+          {reship ? "보낼 상품이 남지 않으면 재발송을 닫습니다. 환불은 만들지 않고, 재고가 생기면 원래 박스에서 다시 재발송할 수 있습니다." : "주문 상품을 그만큼 취소하고 부분 환불을 요청합니다."}
+        </p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <div className={styles.pair}>
           <label className={form.field}>
@@ -323,7 +320,7 @@ export function DeliverDialog({ waybill, shippedAt, onClose }: { waybill: Row; s
         <p className={styles.lead}>
           송장 {String(waybill.TRACKING_NO)} · 출고 {dateTime(shippedAt)}
         </p>
-        <p className={form.small}>주문 상품은 받은 수량이 필요 수량에 닿으면 배송 완료가 되고, 고객에게 배송 완료 안내가 갑니다. 7일 뒤 자동 구매 확정됩니다.</p>
+        <p className={form.small}>주문 상품은 받은 수량이 필요 수량에 닿으면 배송 완료가 되고, 고객에게 배송 완료 안내가 갑니다. 배송 완료 7일 뒤에 자동 구매 확정됩니다. 늦게 입력했으면 입력한 때부터 적어도 48시간은 기다립니다.</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <label className={form.field}>
           <span>배송 완료 일시 (출고 일시 ~ 지금)</span>
@@ -439,7 +436,7 @@ export function ShortageDialog({ waybill, lines, items, onClose }: { waybill: Ro
 /** ⑪ 출고 누락 재발송 (IM-133 A~IM-136 A): 확정 미수령 − 이미 재발송한 수량까지, 새 출고 요청(출고 센터에서 바로 할당) */
 export function ReshipDialog({ waybill, lines, items, onClose }: { waybill: Row; lines: Row[]; items: Row[]; onClose: () => void }) {
   const refresh = useRefresh();
-  const avail = (l: Row) => Math.max(0, Number(l.CONFIRMED_SHORTAGE_QTY ?? 0) - Number(l.SHORTAGE_RESHIPMENT_REQUEST_QTY ?? 0));
+  const avail = shortageLeft;
   const open = lines.filter((l) => avail(l) > 0);
   const [qty, setQty] = useState<Record<number, string>>(() => Object.fromEntries(open.map((l) => [Number(l.SHIPMENT_REQUEST_ITEM_ID), String(avail(l))])));
   const body = open.map((l) => ({ shipmentRequestItemId: Number(l.SHIPMENT_REQUEST_ITEM_ID), qty: Number(qty[Number(l.SHIPMENT_REQUEST_ITEM_ID)] || 0), rowVer: Number(l.ROW_VER) })).filter((x) => x.qty > 0);

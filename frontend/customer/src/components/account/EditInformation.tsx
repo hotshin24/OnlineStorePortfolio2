@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { changeNickname, changePassword, confirmEmailChange, requestEmailChange, updateIdentity } from "@/lib/account";
 import type { ApiError } from "@/lib/auth";
 import type { IdentityMethod } from "@/lib/identity";
-import { accessToken, signedIn, useSession } from "@/components/layout/session";
+import { accessToken, signedIn, useSession, renewed } from "@/components/layout/session";
 import { IdentityDialog } from "@/components/auth/IdentityDialog";
 import { Field } from "@/components/ui/Field";
 import { PASSWORD_HINT, passwordProblem } from "@/lib/password";
@@ -209,7 +209,8 @@ function PasswordForm({ onSaved }: { onSaved: () => Promise<void> }) {
     setBusy(true);
     setMsg(null);
     try {
-      await changePassword(current, next);
+      const r = await changePassword(current, next);
+      if (r?.accessToken) renewed(r.accessToken);
       await onSaved();
       setCurrent("");
       setNext("");

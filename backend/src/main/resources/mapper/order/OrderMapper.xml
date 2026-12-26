@@ -217,6 +217,14 @@
 
     <!-- ================= 배송 (IM-62 B): 배송 모듈이 주문 행 → 출고 요청 → 출고 순으로 잠그고 같은 트랜잭션에서 주문을 바꾼다 (DC-148 A) ================= -->
 
+    <select id="findEntranceAccess" resultType="com.shop.order.domain.OrderDetailRow">
+        SELECT ENTRANCE_ACCESS_METHOD_CD, ENTRANCE_ACCESS_ENC FROM ORD_ORDER_DETAIL WHERE ORDER_ID = #{orderId}
+    </select>
+
+    <select id="lockOrderOfItem" resultType="long">
+        SELECT o.ORDER_ID FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID WHERE i.ORDER_ITEM_ID = #{orderItemId} FOR UPDATE OF o
+    </select>
+
     <select id="lockForShipment" resultType="com.shop.order.domain.OrderShipmentOrder">
         SELECT o.ORDER_ID, o.ORDER_NO, o.MEMBER_ID, o.ORDER_STATUS_CD, o.ROW_VER, o.PAYMENT_COMPLETED_AT,
                (o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL) AS HOLD_ACTIVE,
@@ -264,7 +272,7 @@
         UPDATE ORD_ORDER_ITEM_DETAIL
            SET CANCELED_QTY = CANCELED_QTY + #{qty},
                ORDER_ITEM_STATUS_CD = #{afterStatusCd},
-               SUPPLY_DIFFICULTY_REASON_CD = #{supplyDifficultyReasonCd},
+               SUPPLY_DIFFICULTY_REASON_CD = COALESCE(#{supplyDifficultyReasonCd}, SUPPLY_DIFFICULTY_REASON_CD),
                ROW_VER = ROW_VER + 1,
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND ORDER_ITEM_STATUS_CD = #{beforeStatusCd} AND ROW_VER = #{rowVer}
@@ -334,6 +342,15 @@
          WHERE ORDER_ITEM_ID = #{orderItemId}
          ORDER BY AFTER_ORDER_ITEM_ROW_VER DESC
          LIMIT 1
+    </select>
+    <!-- 지금 배송 완료 일시를 처음 정상으로 알게 된 때 (배송 DC-277 B). 잘못 넣어 되돌린 것(ADMIN_ENTRY_ERROR)보다 앞의 행은 정상으로 받은 것이 아니라 세지 않고,
+         미수령 정정으로 같은 배송 완료가 다시 기록된 행은 처음 행을 쓴다 -->
+    <select id="findDeliveryKnownAt" resultType="java.time.LocalDateTime">
+        SELECT MIN(h.CREATED_AT)
+          FROM ORD_ORDER_ITEM_STATUS_HIST h
+         WHERE h.ORDER_ITEM_ID = #{orderItemId} AND h.AFTER_STATUS_CD = 'DELIVERED' AND h.STATUS_CHANGED_AT = #{deliveredAt}
+           AND h.AFTER_ORDER_ITEM_ROW_VER &gt; (SELECT COALESCE(MAX(c.AFTER_ORDER_ITEM_ROW_VER), -1) FROM ORD_ORDER_ITEM_STATUS_HIST c
+                                               WHERE c.ORDER_ITEM_ID = #{orderItemId} AND c.STATUS_CORRECTION_TYPE_CD = 'ADMIN_ENTRY_ERROR')
     </select>
     <select id="findAutoConfirmOrderIds" resultType="long">
         SELECT DISTINCT i.ORDER_ID
@@ -434,6 +451,10 @@
                UPDATED_BY_TYPE_CD = #{audit.updatedByTypeCd}, UPDATED_BY = #{audit.updatedBy}, UPDATED_AT = #{audit.updatedAt}
          WHERE ORDER_ITEM_ID = #{orderItemId} AND (SUPPLY_DIFFICULTY_NOTIFIED_AT IS NULL OR SUPPLY_DIFFICULTY_NOTIFIED_AT &lt; #{at})
     </update>
+
+    <select id="findItemNames" resultType="map">
+        SELECT STYLE_NM, COLOR_DISPLAY_NM, SIZE_NM FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = #{orderItemId}
+    </select>
 
     <select id="findItemStyleNm" resultType="string">
         SELECT STYLE_NM FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = #{orderItemId}

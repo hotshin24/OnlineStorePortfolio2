@@ -8,6 +8,7 @@ import { CARE_LABEL, MEASURE_PARTS, NOTICE_GROUP, NOTICE_KEYS } from "@/lib/deta
 import { formatPrice } from "@/lib/format";
 import type { DetailColor, ProductDetailData } from "@/lib/product";
 import styles from "./ProductInfo.module.css";
+import { measurementOf } from "@/lib/measurement";
 
 // 상세 정보 아코디언 (시안 accComponent, 구현 IM-412 A): 네이티브 details/summary, Description만 처음 펼침.
 // 값이 없는 칸은 그리지 않는다. 고시는 표시 내용 이력의 진행 중 고시 버전 그대로 (IM-413 A, 화면 ⑭).
@@ -52,7 +53,7 @@ export function ProductInfo({ product, color }: { product: ProductDetailData; co
   const material = asObject(product.itemNoticeJson)?.["소재"] ?? notice?.["소재"];
   const madeIn = notice?.["제조국"];
   const care = asList(product.careSymbolJson);
-  const measure = asObject(product.sizeMeasurementJson) as Record<string, Record<string, number>> | null;
+  const measure = asObject(measurementOf(product, color)) as Record<string, Record<string, number>> | null;
   const sizes = measure ? Object.keys(measure) : [];
   const order = (color?.skus ?? []).map((k) => k.sizeCd);
   sizes.sort((a, b) => order.indexOf(a) - order.indexOf(b));
@@ -131,7 +132,7 @@ export function ProductInfo({ product, color }: { product: ProductDetailData; co
           <div className={styles.body}>
             <div className={styles.tableWrap}>
               <table className={styles.table}>
-                <caption>Garment measurements (cm)</caption>
+                <caption>Garment measurements (cm){color?.sizeMeasurementJson != null && ` · ${color.colorDisplayNm}`}</caption>
                 <thead>
                   <tr>
                     <th scope="col">Size</th>

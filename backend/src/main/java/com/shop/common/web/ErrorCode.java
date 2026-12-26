@@ -201,6 +201,8 @@ public enum ErrorCode {
     TRANSFER_STOCK_ROW_MISSING(HttpStatus.CONFLICT),       // 출발·도착 창고에 그 SKU 현재고 행이 없음 (IM-279 A와 같은 방식)
     TRANSFER_DUPLICATE(HttpStatus.CONFLICT),               // 같은 경로에 출발 전 이동이 이미 있음 (IM-290 A 반영 해석)
     TRANSFER_STATE_CONFLICT(HttpStatus.CONFLICT),          // 지금 상태에서 할 수 없는 처리 (출발 뒤 수정·두 번째 출발·닫힌 이동의 도착 등)
+    TRANSFER_SHORTAGE_SELF_CONFIRM(HttpStatus.CONFLICT),   // 이동의 도착을 적은 관리자가 주문 취소를 확정하려 함 (STB-109)
+    TRANSFER_SHORTAGE_UNCONFIRMED(HttpStatus.CONFLICT),    // 취소될 주문 수량을 확인하지 않았거나 그 사이 바뀜. cancelQty에 지금 수량 (STB-109)
     TRANSFER_QTY_EXCEEDED(HttpStatus.CONFLICT),            // 입고 + 분실 > 출발 수량 (IC-466 B)
     TRANSFER_REQUEST_KEY_REQUIRED(HttpStatus.BAD_REQUEST), // 도착 검수 Idempotency-Key 없음·UUID 아님
     TRANSFER_REQUEST_KEY_REUSED(HttpStatus.CONFLICT),      // 같은 요청 키에 다른 내용
@@ -261,6 +263,8 @@ public enum ErrorCode {
     ADMIN_ROLE_IN_USE(HttpStatus.CONFLICT),                // 회수되지 않은 보유자가 있어 사용 중지할 수 없음 (AD-12 A)
     // 관리자 결제·환불 예외 처리 (구현 IM-495 A~IM-502 A)
     PAYMENT_EXCEPTION_NOT_OPEN(HttpStatus.CONFLICT),       // 예외 처리를 기다리는 결제·취소 행이 아니거나 그 처리를 받지 않는 상태
+    REFUND_AMOUNT_CHANGED(HttpStatus.CONFLICT),            // 화면에서 확인한 환불 예정액과 서버 계산이 다름, 속성 refundAmt (IM-979, IM-980)
+    MISSING_REFUND_NOT_ALLOWED(HttpStatus.CONFLICT),       // 못 받은 수량의 환불을 받을 수 없음: 남은 수량 없음, 상태가 다름, 재발송할 수 있는 수량인데 고객 요청 근거가 없음, 속성 maxQty·customerMaxQty (IM-979)
     PAYMENT_BALANCE_SHORT(HttpStatus.CONFLICT),            // 재전송할 취소 가능 잔액이 모자람 (PYC-166 A)
     PAYMENT_STATE_CHANGED(HttpStatus.CONFLICT),            // 화면에서 본 상태와 지금 상태가 다름
     PAYMENT_EVIDENCE_REQUIRED(HttpStatus.CONFLICT),        // 승인됐는지 모르는 결제를 PG 조회 결과 없이 정하거나 닫으려 함 (대기-27 A)

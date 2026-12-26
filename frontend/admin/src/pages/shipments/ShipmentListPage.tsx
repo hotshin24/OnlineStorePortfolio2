@@ -110,6 +110,7 @@ export function ShipmentListPage() {
             {check("overdue", "기한 초과")}
             {check("dueSoon", `기한 임박${note(st?.dueSoonHours, (h) => `${h}시간 안`)}`)}
             {check("holdOnly", "보류 중")}
+            {check("missingOpen", "못 받은 수량 처리 대기")}
             {check("shortageOnly", "결품 있음")}
             {check("cutoffMissed", `당일 마감 넘김${note(st?.cutoff.time, String)}`)}
             {check("cancelStalled", `취소 확인 지연${note(st?.cancelStalledHours, (h) => `요청 후 ${h}시간`)}`)}
