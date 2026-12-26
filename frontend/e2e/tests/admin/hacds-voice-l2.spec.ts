@@ -79,13 +79,15 @@ const odd = (page: Page) => page.evaluate(() => (window as unknown as { odd: str
 /** 지금 회차의 결론 카드의 이름과 품번. "다른 교차 분석"의 상품이나 앞 회차의 글에 든 상품과 섞지 않는다 */
 const result = (page: Page) => page.locator("#insight-h").last();
 
-/** 판매 순위는 매일 도는 집계에서 나온다. 갓 만든 DB에는 없으므로 먼저 돌린다 */
+/** 판매 순위와 매출은 매일 도는 집계에서 나온다. 한 번 돌리면 기준일까지 8일만 채우므로, 지난주와 그 앞 주, 지난달까지 견줄 수 있게 거슬러 돌린다 */
 async function fillStats(admin: Admin) {
-  for (const [job, t] of [["SYS_STAT_DAILY_AGGREGATE", "SYS_STAT_DAILY_MEMBER"], ["PRD_SALES_AGGREGATE", "PRD_SKU_SALES_DAILY_STAT"]] as const) {
-    if (sql(`SELECT COUNT(*) FROM ${t}`)[0][0] === "0") await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, {});
-    await expect.poll(() => sql(`SELECT COUNT(*) > 0 FROM ${t}`)[0][0], { timeout: 60_000 }).toBe("1");
+  for (const back of [1, 9, 17, 25, 33, 41, 49, 57]) for (const job of ["SYS_STAT_DAILY_AGGREGATE", "PRD_SALES_AGGREGATE"]) {
+    const base = day(back), ran = () => sql(`SELECT COUNT(*) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE j.BATCH_JOB_CD = '${job}' AND r.BASE_DT = '${base}' AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED'`)[0][0];
+    if (ran() === "0") { await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, { baseDt: base }); await expect.poll(ran, { timeout: 60_000 }).not.toBe("0"); }
   }
 }
+/** 며칠 전의 날짜 (한국 시각) */
+const day = (back: number) => new Date(Date.now() + 9 * 3600e3 - back * 864e5).toISOString().slice(0, 10);
 
 /** 가격 변경 요청마다의 결재 상태와 결재한 사람, 때 */
 const approvals = () => sql("SELECT PRICE_CHANGE_REQUEST_NO, PRICE_CHANGE_APPROVAL_STATUS_CD, UPDATED_AT FROM PRD_PRICE_CHANGE_REQUEST ORDER BY PRICE_CHANGE_REQUEST_NO");
@@ -328,7 +330,8 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
   test("지난주 매출은 어땠어요: 상품이 없는 질문도 핵심을 읽는다", async ({ browser, admin }) => {
     await fillStats(admin);
     const { styleNo } = await material(), { lines } = crossScripts(styleNo);
-    scripts({ agent: "OPERATIONS_MEETING", contains: "지난주 매출", delayMs: 1500, tools: [], reply: { scope: "ALL", parts: [{ agent: "SALES_ANALYST", question: "지난주 매출을 조회해 주세요." }] } }, ...talk(styleNo, lines));
+    scripts({ agent: "OPERATIONS_MEETING", contains: "지난주 매출", delayMs: 1500, tools: [], reply: { scope: "ALL", parts: [{ agent: "SALES_ANALYST", question: "지난주 매출을 조회해 주세요." }] } },
+      { agent: "SALES_ANALYST", contains: "지난주 매출", delayMs: 1500, tools: [{ name: "sales_stat", args: { period: "LAST_WEEK", compare: "Y" } }], reply: { text: "지난주의 매출입니다. 값은 표에 있습니다.", tables: [], links: [], checkPoints: [], drafts: [], sources: [], products: [] } }, ...talk(styleNo, lines));
     const cx = await browser.newContext({ viewport: STAGE, storageState: ADMIN_STATE });
     await cx.addInitScript(fakeVoice);
     const page = await cx.newPage(), box = page.getByRole("region", { name: "말이나 글로 묻기" });
@@ -349,7 +352,15 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     expect(all.length, "읽을 글이 있다").toBeGreaterThan(0);
     const first = log.spoken.map((x) => x.text).join(" ");
     expect(first, "묻지 않은 상품 하나를 결론으로 세우지 않는다 (670f9f120의 결함)").not.toMatch(/위인 상품/);
-    expect(first, "매출을 물었으면 매출을 말한다").toContain("매출");
+    // 지난주(월~일)의 순매출과 주문 수를 DB에서 따로 세어 견준다. "매출 분석 에이전트"라는 이름만으로 맞지 않게 값으로 본다
+    const mon = (new Date(Date.now() + 9 * 3600e3).getUTCDay() + 6) % 7, from = day(mon + 7), to = day(mon + 1), week = sql(`SELECT COUNT(DISTINCT SALES_DT), SUM(NET_SALES_AMT), SUM(PAID_ORDER_CNT) FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN '${from}' AND '${to}'`)[0];
+    const paid = sql(`SELECT COUNT(*) FROM ORD_ORDER WHERE PAYMENT_COMPLETED_AT >= '${from}' AND PAYMENT_COMPLETED_AT < DATE_ADD('${to}', INTERVAL 1 DAY)`)[0][0];
+    console.log(`STAGE|지난주 매출|${from}~${to} 집계된 날 ${week[0]}, 순매출 ${week[1]}, 주문 ${week[2]} (주문 표에서 센 것 ${paid})`);
+    expect(week[2], "집계의 주문 수가 주문 표와 같다").toBe(paid);
+    const shown = all.join(" "); expect(shown, "지난주의 순매출이 결론에 나온다").toContain(`순매출은 ${Number(week[1]).toLocaleString("ko-KR")}원`);
+    expect(shown, "주문 수").toContain(`결제된 주문은 ${Number(week[2]).toLocaleString("ko-KR")}건`);
+    expect(shown, "물은 기간을 조회했다").not.toContain("조회 기간이 질문과 다릅니다");
+    expect(first, "순매출을 소리로 읽는다").toMatch(/순매출은 .+원/);
     await cx.close();
   });
 }
