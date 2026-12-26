@@ -155,6 +155,9 @@ test("상세 선택 컬러·사이즈 가격 → 장바구니 재조회", async 
   await buy.getByRole("button", { name: "Add to Bag", exact: true }).click();
   const drawer = page.locator("dialog[open]").filter({ hasText: "My Bag" });
   await drawer.getByRole("link", { name: "View Bag" }).click();
+  // C34-011: 링크 클릭 직후 reload하면 상세 쪽을 다시 연다. /bag 전환 완료 후 저장된 장바구니를 읽는다.
+  await expect(page).toHaveURL(/\/bag(?:\?|$)/);
+  await expect(page.getByRole("heading", { name: "Order summary" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("main")).toContainText(selected!.sizeCd);
   await expect(page.locator("dl").filter({ has: page.getByText("Subtotal", { exact: true }) }).locator("dd").first()).toHaveText(`₩${selected!.price.toLocaleString("en-US")}`);

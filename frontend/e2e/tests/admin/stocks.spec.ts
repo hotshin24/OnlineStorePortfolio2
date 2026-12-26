@@ -48,7 +48,8 @@ test("현장 발견 → 조정 없음으로 종결", async ({ page, admin, brows
   const st = await admin.pickStock(1 * 3 + browserNo(browserName));
   const readStock = async () => (await admin.call<{ stock: Record<string, number> }>("GET", `/api/admin/stocks/${st.STOCK_ID}`)).stock;
   const before = await readStock();
-  const created = await admin.call<{ stockExceptionId: number }>("POST", "/api/admin/stock-exceptions", { stockId: st.STOCK_ID, warehouseId: before.WAREHOUSE_ID, handlingCn: `종결 시험 ${randomUUID()}` });
+  const finding = `종결 시험 ${randomUUID()}`;
+  const created = await admin.call<{ stockExceptionId: number }>("POST", "/api/admin/stock-exceptions", { stockId: st.STOCK_ID, warehouseId: before.WAREHOUSE_ID, handlingCn: finding });
   const path = `/api/admin/stock-exceptions/${created.stockExceptionId}`;
   const read = () => admin.call<{ stockExceptionStatusCd: string; handlingCn: string; rowVer: number }>("GET", path);
   try {
@@ -60,7 +61,8 @@ test("현장 발견 → 조정 없음으로 종결", async ({ page, admin, brows
     await ok(page, "조정 없음", "조정 없음");
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("조정 없음");
-    expect(await read()).toMatchObject({ stockExceptionStatusCd: "NO_ADJUSTMENT", handlingCn: "다시 세어 보니 맞음" });
+    expect(await read()).toMatchObject({ stockExceptionStatusCd: "NO_ADJUSTMENT", handlingCn: expect.stringContaining("다시 세어 보니 맞음") });
+    expect((await read()).handlingCn).toContain(finding);
     const after = await readStock();
     for (const key of ["NORMAL_QTY", "DEFECTIVE_QTY", "HOLD_QTY", "INSPECTION_PENDING_QTY"]) expect(after[key], key).toBe(before[key]);
   } finally {
@@ -218,24 +220,33 @@ test("기초 재고 입력 → 목록 → 정정", async ({ page, admin, browser
   await ok(page, "정정", "정정");
 });
 
+// 근거: inv_content.py IC-315 A·IC-420 A — 미래 버전은 예약으로 저장되며 취소하면 현재 버전이 유지된다.
 test("재고 등급 기준: 목록·상세, Chromium에서만 예약 취소 → 새 버전 발행", async ({ page, browserName, admin }) => {
   await page.goto("/stocks/grade-standards");
   await page.locator("main table tbody tr").first().click();
   await expect(page.getByRole("region", { name: "상세" }).or(page.getByLabel("상세"))).toBeVisible();
   test.skip(browserName !== "chromium", "등급 기준은 하나뿐이라 발행·취소는 한 브라우저에서만");
   await choose(page.getByRole("combobox", { name: "등급" }), "NONE");
-  const scheduled = page.locator("main table tbody tr").filter({ hasText: /예약|시작 전/ }).first();
-  if (await scheduled.count()) {
-    await scheduled.click();
+  // 근거: inv_content.py IC-315 A·IC-420 A — 시작 전 버전은 취소할 수 있다. 갱신 중 DOM 대신 저장된 ID로 연다.
+  const versions = await admin.call<{ gradeStandardId: number; versionStatus: string; applyStartDt: string }[]>("GET", "/api/admin/stock-grade-standards?grade=NONE");
+  const scheduled = versions.find(v => v.versionStatus === "SCHEDULED");
+  if (scheduled) {
+    await page.goto(`/stocks/grade-standards?grade=NONE&id=${scheduled.gradeStandardId}`);
+    await expect(page.getByRole("region", { name: "상세" })).toContainText("예약");
     await page.getByRole("button", { name: "시작 전 취소" }).click();
     const c = page.getByRole("dialog");
     await c.getByRole("textbox", { name: "취소 사유 (필수, 300자)" }).fill("화면 테스트 취소");
     await c.getByRole("button", { name: "취소하기" }).click();
     await expect(c).toBeHidden();
   }
+  // IC-420 A: 취소한 시작일은 재사용하지 않는다. 앞 실행 기록과 겹치지 않는 날짜를 고른다.
+  const usedDates = new Set(versions.map(v => v.applyStartDt));
+  let dayOffset = 20;
+  while (usedDates.has(kst(dayOffset))) dayOffset++;
+  const issueDate = kst(dayOffset);
   await page.getByRole("button", { name: "등급 없음 새 버전 발행" }).click();
   const d = dialog(page, "등급 없음 새 버전 발행");
-  await d.getByLabel("적용 시작일 (오늘 이후)").fill(kst(20));
+  await d.getByLabel("적용 시작일 (오늘 이후)").fill(issueDate);
   await choose(d.getByRole("combobox", { name: "개정 사유" }), { index: 1 });
   await pickOption(d.getByRole("combobox", { name: /요청 관리자/ }), /wh\./);   // 등급 기준 작성 권한은 물류 역할
   const issued = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/admin/stock-grade-standards");
@@ -245,39 +256,67 @@ test("재고 등급 기준: 목록·상세, Chromium에서만 예약 취소 → 
   expect(response.ok()).toBe(true);
   const result = await response.json() as { gradeStandardId: number };
   const submitted = response.request().postDataJSON() as Record<string, unknown>;
-  const saved = await admin.call<Record<string, unknown>>("GET", `/api/admin/stock-grade-standards/${result.gradeStandardId}`);
-  expect(saved.versionStatus).toBe("SCHEDULED");
-  expect(saved.applyStartDt).toBe(kst(20));
-  for (const key of ["safetyQty", "reorderQty", "storageSafetyQty", "storageReorderQty"])
-    expect(saved[key], key).toBe(submitted[key]);
-  await page.reload();
-  await expect(page.getByRole("region", { name: "상세" })).toContainText(kst(20));
+  const path = `/api/admin/stock-grade-standards/${result.gradeStandardId}`;
+  try {
+    const saved = await admin.call<Record<string, unknown>>("GET", path);
+    expect(saved.versionStatus).toBe("SCHEDULED");
+    expect(saved.applyStartDt).toBe(issueDate);
+    for (const key of ["safetyQty", "reorderQty", "storageSafetyQty", "storageReorderQty"])
+      expect(saved[key], key).toBe(submitted[key]);
+    await page.reload();
+    await expect(page.getByRole("region", { name: "상세" })).toContainText(issueDate);
+  } finally {
+    await admin.call("POST", `${path}/cancel`, { reason: "화면 시험 예약 정리" });
+    expect((await admin.call<{ versionStatus: string }>("GET", path)).versionStatus).toBe("CANCELED");
+  }
 });
 
+// 근거: inv_content.py IC-89 A·T-6 B — 2→1 정정은 순차이 1장만 되돌리고 해제 뒤 정상·불량 수량은 원래대로다.
 test("불량 전환 2장 → 원장 정정 1장 → 불량 해제 1장", async ({ page, admin, browserName }) => {
   const st = await admin.pickStock(8 * 3 + browserNo(browserName));
   await page.goto(`/stocks/${st.STOCK_ID}`);
+  const read = async () => (await admin.call<{ stock: { NORMAL_QTY: number; DEFECTIVE_QTY: number } }>("GET", `/api/admin/stocks/${st.STOCK_ID}`)).stock;
+  const before = await read();
   const qty = page.getByRole("region", { name: "수량" });
   await qty.getByRole("button", { name: "불량 전환" }).click();
   const t = dialog(page, "불량 전환");
   await t.getByRole("textbox", { name: /^수량/ }).fill("2");
   await choose(t.getByRole("combobox", { name: "불량 사유" }), { index: 1 });
-  await t.getByRole("textbox", { name: /^사유 설명/ }).fill("검수에서 얼룩 발견 (화면 테스트)");
+  const note = `검수에서 얼룩 발견 ${randomUUID()}`;
+  await t.getByRole("textbox", { name: /^사유 설명/ }).fill(note);
+  const transferred = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === `/api/admin/stocks/${st.STOCK_ID}/defect-transfers`);
   await ok(page, "불량 전환", "불량 전환");
-  await expect(page.getByRole("status").filter({ hasText: "불량으로 옮겼습니다 (2장)" })).toBeVisible();
-  // 수불 원장의 불량 전환 행을 1장으로 정정
-  const row = page.getByRole("region", { name: "수불 원장" }).locator("tbody tr").filter({ hasText: "불량 전환" }).first();
-  await row.getByRole("button", { name: "정정" }).click();
-  const c = dialog(page, /정정$/);
-  await c.getByRole("textbox", { name: /^고칠 수량/ }).fill("1");
-  await c.getByRole("textbox", { name: /^사유 설명/ }).fill("다시 세어 보니 1장 (화면 테스트)");
-  await ok(page, /정정$/, "정정");
-  await expect(page.getByRole("status").filter({ hasText: "2 → 1로 정정했습니다" })).toBeVisible();
-  await qty.getByRole("button", { name: "불량 해제" }).click();
-  const r = dialog(page, "불량 해제");
-  await r.getByRole("textbox", { name: /^수량/ }).fill("1");
-  await r.getByRole("textbox", { name: /^사유 설명/ }).fill("재검수 결과 정상 (화면 테스트)");
-  await ok(page, "불량 해제", "불량 해제");
-  await expect(page.getByRole("status").filter({ hasText: "정상으로 되돌렸습니다 (1장)" })).toBeVisible();
+  const response = await transferred;
+  expect(response.ok()).toBe(true);
+  const moved = await response.json() as { stockLedgerId: number };
+  let corrected = false, released = false;
+  try {
+    expect(await read()).toMatchObject({ NORMAL_QTY: Number(before.NORMAL_QTY) - 2, DEFECTIVE_QTY: Number(before.DEFECTIVE_QTY) + 2 });
+    await expect(page.getByRole("status").filter({ hasText: "불량으로 옮겼습니다 (2장)" })).toBeVisible();
+    // 수불 원장의 불량 전환 행을 1장으로 정정
+    const row = page.getByRole("region", { name: "수불 원장" }).locator("tbody tr").filter({ hasText: "불량 전환" }).filter({ hasText: note });
+    await row.getByRole("button", { name: "정정" }).click();
+    const c = dialog(page, `원장 #${moved.stockLedgerId} 정정`);
+    await expect(c.getByRole("textbox", { name: /^고칠 수량/ })).toHaveValue("2");
+    await c.getByRole("textbox", { name: /^고칠 수량/ }).fill("1");
+    await c.getByRole("textbox", { name: /^사유 설명/ }).fill("다시 세어 보니 1장 (화면 테스트)");
+    await ok(page, /정정$/, "정정");
+    corrected = true;
+    await expect(page.getByRole("status").filter({ hasText: "2 → 1로 정정했습니다" })).toBeVisible();
+    expect(await read()).toMatchObject({ NORMAL_QTY: Number(before.NORMAL_QTY) - 1, DEFECTIVE_QTY: Number(before.DEFECTIVE_QTY) + 1 });
+    await qty.getByRole("button", { name: "불량 해제" }).click();
+    const r = dialog(page, "불량 해제");
+    await r.getByRole("textbox", { name: /^수량/ }).fill("1");
+    await r.getByRole("textbox", { name: /^사유 설명/ }).fill("재검수 결과 정상 (화면 테스트)");
+    await ok(page, "불량 해제", "불량 해제");
+    released = true;
+    await expect(page.getByRole("status").filter({ hasText: "정상으로 되돌렸습니다 (1장)" })).toBeVisible();
+    await page.reload();
+    expect(await read()).toMatchObject(before);
+  } finally {
+    // 근거: IC-89 A — 실패 때도 이 시험이 옮긴 수량만 정식 해제로 복원한다.
+    if (!released) await admin.call("POST", `/api/admin/stocks/${st.STOCK_ID}/defect-releases`, { qty: corrected ? 1 : 2, reasonNoteCn: "시험 수량 복원" }, { "Idempotency-Key": randomUUID() });
+    expect(await read()).toMatchObject(before);
+  }
 });
 
