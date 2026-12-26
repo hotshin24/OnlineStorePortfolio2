@@ -171,7 +171,8 @@ public class AiRunAllowance {
 
     private synchronized Hold reserveModel(long inputUpper, Keep keep) {
         requireOpen();
-        if (modelCalls >= caps.modelCalls() - keep.modelCalls()) throw new ExhaustedException(Failure.CALL_LIMIT);
+        // 끊긴 호출을 다시 부르느라 수를 다 썼으면 질문이 길어서가 아니다. 회의에서 넷이 함께 끊기면 남은 하나가 여기에 닿는다 (STB-96, 3번이 찾음)
+        if (modelCalls >= caps.modelCalls() - keep.modelCalls()) throw new ExhaustedException(lostInput > 0 ? Failure.MODEL_ERROR : Failure.CALL_LIMIT);
         long out = Math.min(caps.requestOutputTokens(), caps.outputTokens() - keep.output() - output);
         BigDecimal inputCost = caps.prices().highestInput().multiply(BigDecimal.valueOf(inputUpper));
         if (lostInput > 0) {   // 비용 상한은 그대로다. 남은 돈이 모자라면 답의 길이를 줄여 부르고, 너무 짧아지면 부르지 않는다
