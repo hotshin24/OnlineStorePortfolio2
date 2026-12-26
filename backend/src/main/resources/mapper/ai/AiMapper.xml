@@ -17,7 +17,7 @@
     </select>
 
     <select id="findInUse" resultType="com.shop.ai.run.AiRows$Version">
-        SELECT AI_AGENT_VERSION_ID, AGENT_VER, CONTENT_HASH
+        SELECT AI_AGENT_VERSION_ID, AGENT_VER, CONTENT_HASH, USE_STARTED_AT
           FROM SYS_AI_AGENT_VERSION WHERE AI_AGENT_CD = #{agentCd} AND AGENT_VERSION_STATUS_CD = 'IN_USE'
     </select>
 
