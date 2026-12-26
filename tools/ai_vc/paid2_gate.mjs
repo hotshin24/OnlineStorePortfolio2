@@ -21,17 +21,18 @@ export function most(body) {
  * 금액의 최대를 셀 수 있는 글인가. 우리 서버가 보내는 모양만 넘긴다: 업체 쪽 도구(web_search 등), 문서와 주소로 주는 사진, 오래 두는 캐시, 빠른 처리처럼 따로 요금이 붙거나 most가 모르는 것은 보내지 않는다 (32번이 찾음)
  * @return 처음 걸린 것의 이름. 없으면 null
  */
-const TOP = new Set(["model", "max_tokens", "system", "messages", "tools", "thinking", "output_config"]), TOOL = new Set(["name", "description", "input_schema"]), FORM = { output_config: ["effort", "format"], format: ["type", "schema"], source: ["type", "media_type", "data"] }, BLOCK = new Set(["text", "image", "tool_use", "tool_result", "thinking", "redacted_thinking"]);
+const TOP = new Set(["model", "max_tokens", "system", "messages", "tools", "thinking", "output_config"]), TOOL = new Set(["name", "description", "input_schema"]), FORM = { output_config: ["effort", "format"], format: ["type", "schema"], source: ["type", "media_type", "data"] }, BLOCK = { text: ["text", "citations"], image: ["source"], tool_use: ["id", "name", "input", "caller"], tool_result: ["tool_use_id", "content", "is_error"], thinking: ["thinking", "signature"], redacted_thinking: ["data"] };
 export function strange(b, raw = "") {
   if (!b || typeof b !== "object" || Array.isArray(b)) return "글의 모양";
-  const seen = new Set(); let depth = 0, last = null; for (const [x] of raw.matchAll(/"(?:[^"\\]|\\.)*"|[{}[\]:]/g)) { if (x === "{" || x === "[") depth++; else if (x === "}" || x === "]") depth--; else if (x === ":" && depth === 1) { if (seen.has(last)) return "두 번 적은 칸 " + last; seen.add(last); } else last = x; }
+  // 어느 깊이에서든 같은 칸을 두 번 적은 글은 읽는 쪽마다 다르게 읽을 수 있다. 이름은 풀어서 견준다(max\u005ftokens). 정상 요청에는 없다
+  const open = []; let last = null; for (const [x] of raw.matchAll(/"(?:[^"\\]|\\.)*"|[{}[\]:]/g)) { if (x === "{" || x === "[") open.push(new Set()); else if (x === "}" || x === "]") open.pop(); else if (x === ":") { const name = JSON.parse(last), seen = open.at(-1); if (seen.has(name)) return "두 번 적은 칸 " + name.slice(0, 40); seen.add(name); } else last = x; }
   if (!Number.isInteger(b.max_tokens) || b.max_tokens < 1) return "max_tokens";
   const key = Object.keys(b).find((k) => !TOP.has(k)); if (key) return key; if (typeof b.system !== "string" && b.system !== undefined) return "system"; if (!Array.isArray(b.messages) || !b.messages.length) return "messages"; if (b.tools !== undefined && !Array.isArray(b.tools)) return "tools";
   for (const t of b.tools ?? []) if (!t || typeof t !== "object" || !t.input_schema || Object.keys(t).some((k) => !TOOL.has(k))) return "tools: " + (t?.type ?? "모르는 칸");
   const only = (o, name) => o === undefined || o && typeof o === "object" && Object.keys(o).every((k) => FORM[name].includes(k));
   if (b.thinking !== undefined && JSON.stringify(b.thinking) !== '{"type":"disabled"}') return "thinking"; if (!only(b.output_config, "output_config") || !only(b.output_config?.format, "format")) return "output_config";
-  const blocks = (list) => { for (const x of list) { if (!BLOCK.has(x?.type)) return x?.type ?? "모르는 조각"; if (x.cache_control) return "cache_control"; if (x.type === "image" && (x.source?.type !== "base64" || !only(x.source, "source"))) return "image: " + x.source?.type; if (x.type === "tool_result" && typeof x.content !== "string") return "tool_result"; } return null; };
-  for (const m of b.messages) { if (!["user", "assistant"].includes(m?.role)) return "role"; if (typeof m.content === "string") continue; if (!Array.isArray(m.content)) return "content"; const y = blocks(m.content); if (y) return y; }
+  const blocks = (list) => { for (const x of list) { if (!Object.hasOwn(BLOCK, x?.type ?? "")) return String(x?.type ?? "모르는 조각"); const k = Object.keys(x).find((y) => y !== "type" && !BLOCK[x.type].includes(y)); if (k) return `${x.type}: ${k}`; if (x.citations?.length || x.caller && x.caller.type !== "direct") return x.type; if (x.type === "image" && (x.source?.type !== "base64" || !only(x.source, "source"))) return "image: " + x.source?.type; if (x.type === "tool_result" && typeof x.content !== "string") return "tool_result"; } return null; };
+  for (const m of b.messages) { if (!["user", "assistant"].includes(m?.role) || Object.keys(m).length !== 2) return "message"; if (typeof m.content === "string") continue; if (!Array.isArray(m.content)) return "content"; const y = blocks(m.content); if (y) return y; }
   return null;
 }
 /** 자리의 상한은 허가 기록(PAID_OK)의 줄에서만 읽는다: "유료2-자리 <이름> <금액> <실행> <호출>". 명령에서 늘릴 수 없다 */
@@ -118,12 +119,13 @@ export function door(mode, upstream, file, kind, seat = null, key = null, begin 
       const c = []; let size = 0; for await (const x of q) { size += x.length; if (size > 4e6) return no(400, "글이 너무 큼"); c.push(x); }
       const raw = Buffer.concat(c).toString("utf8"); let body; try { body = JSON.parse(raw); } catch { return no(400, "읽을 수 없는 글"); }
       // 여기부터 보내기 전의 기록까지는 기다림이 없다: 함께 온 호출들이 서로의 최대를 본다
-      const was = t, stop = (why, code, more = {}) => { t.closed = why; log(was, { refused: why, ...more }); return no(code, why); };
+      const was = t, stop = (why, code) => { t.closed = why; log(was, { refused: why }); return no(code, why); };
       if (!t.closed && !t.book.same()) t.closed = LOST;   // 도는 도중 없어지거나 줄거나 바뀜. 파일에 적지 않는다: 켤 때 다시 막힌다
-      if (t.closed) return no(/^(개인정보|모델)/.test(t.closed) ? 400 : 402, t.closed);
-      if (body?.model !== MODEL) return stop(`모델이 다름 ${body?.model}`, 400);
-      const odd = q.headers["anthropic-beta"] ? "anthropic-beta" : strange(body, raw); if (odd) return no(400, "금액을 셀 수 없는 글: " + odd);   // 나가지 않았으므로 문은 닫지 않는다
-      const p = personal(body); if (p.length) return stop("개인정보 모양: " + p.join(", "), 400, { body: "적지 않음" });
+      if (t.closed) return no(402, t.closed);
+      // 보내기 전에 거절한 것은 돈도 글도 나가지 않았으므로 그 호출만 거절하고 문은 닫지 않는다: 한 번 잘못 읽어 자리가 끝나지 않게 (13번이 찾음). 까닭만 적고 글은 적지 않는다
+      const skip = (why) => { log(was, { skipped: why }); return no(400, why); };
+      const odd = q.headers["anthropic-beta"] ? "anthropic-beta" : strange(body, raw); if (odd) return skip("금액을 셀 수 없는 글: " + odd); if (body.model !== MODEL) return skip("모델이 다름 " + String(body.model).slice(0, 60));
+      const p = personal(body); if (p.length) return skip("개인정보 모양: " + p.join(", "));
       const max = most(body), stage = stageOf(body), run = begins(body, t.calls), all = sum(t), over = (used, cap) => used + max > cap + 1e-9 ? `다음 호출의 최대 $${max.toFixed(4)}까지 더하면 $${cap}를 넘을 수 있음 (쓴 것과 기다리는 것의 최대 $${used.toFixed(4)})` : null;
       // 402는 업체의 지출 한도와 같은 답이라, 서버가 "요금 없음"으로 적고 새 질문을 받지 않는다. 화면의 말은 서버의 limit-notice다
       const whole = all.calls >= LIMIT.calls ? `호출 ${LIMIT.calls}번에 닿음` : over(all.usd, LIMIT.usd); if (whole) return stop(whole, 402);
