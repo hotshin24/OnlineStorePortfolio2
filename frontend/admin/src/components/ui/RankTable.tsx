@@ -5,8 +5,8 @@ import styles from "./RankTable.module.css";
 // 순위 표 (새 공용, 관리자 33 IM-951~IM-953): 순위 · 이름(링크) · 부가 칸 · 값 · 막대(가장 큰 값 대비, --c-series-1).
 export type RankRow = { key: string; name: string; sub?: string; to?: string; value: number; extra?: string };
 
-export function RankTable({ rows, valueLabel, format, empty, extraLabel, label, max: fixedMax }: {
-  rows: RankRow[]; valueLabel: string; format: (n: number) => string; empty: string; extraLabel?: string; label: string; max?: number;
+export function RankTable({ rows, valueLabel, format, empty, extraLabel, label, max: fixedMax, showBars = true }: {
+  rows: RankRow[]; valueLabel: string; format: (n: number) => string; empty: string; extraLabel?: string; label: string; max?: number; showBars?: boolean;
 }) {
   // 막대 기준: max를 주면 그 값(예: 품절 임박 5개), 아니면 가장 큰 값
   const max = fixedMax ?? Math.max(1, ...rows.map((r) => r.value));
@@ -19,13 +19,13 @@ export function RankTable({ rows, valueLabel, format, empty, extraLabel, label, 
             <th>이름</th>
             {extraLabel && <th>{extraLabel}</th>}
             <th className={table.num}>{valueLabel}</th>
-            <th aria-hidden="true" className={styles.barCol} />
+            {showBars && <th aria-hidden="true" className={styles.barCol} />}
           </tr>
         </thead>
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <td colSpan={extraLabel ? 5 : 4} className={table.empty}>{empty}</td>
+              <td colSpan={2 + (extraLabel ? 1 : 0) + 1 + (showBars ? 1 : 0)} className={table.empty}>{empty}</td>
             </tr>
           )}
           {rows.map((r, i) => (
@@ -37,9 +37,9 @@ export function RankTable({ rows, valueLabel, format, empty, extraLabel, label, 
               </td>
               {extraLabel && <td className={table.nowrap}>{r.extra ?? "-"}</td>}
               <td className={`${table.num} ${table.nowrap}`}>{format(r.value)}</td>
-              <td className={styles.barCol} aria-hidden="true">
+              {showBars && <td className={styles.barCol} aria-hidden="true">
                 <span className={styles.bar} style={{ width: `${Math.min(100, Math.round((r.value / max) * 100))}%` }} />
-              </td>
+              </td>}
             </tr>
           ))}
         </tbody>
