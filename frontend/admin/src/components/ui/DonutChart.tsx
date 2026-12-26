@@ -3,7 +3,7 @@ import styles from "./Chart.module.css";
 
 // 원(도넛) 그래프 (새 공용, 관리자 30 IM-946): 전체를 나눈 몫만. 조각은 큰 순 5개까지, 나머지는 "기타"(회색).
 // 가운데 합계, 옆에 이름·값·몫(%) 표가 늘 있어 색만으로 읽지 않는다. 0 이하 값은 빼고 그린다.
-export type Part = { label: string; value: number };
+export type Part = { label: string; value: number; color?: string };
 
 const COLOR = (i: number) => `var(--c-series-${i + 1})`;
 const MAX = 5;
@@ -16,7 +16,7 @@ export function DonutChart({ title, parts, format, centerFormat, totalLabel = "�
   const pos = parts.filter((p) => p.value > 0).sort((a, b) => b.value - a.value);
   const top = pos.slice(0, MAX);
   const rest = pos.slice(MAX).reduce((a, p) => a + p.value, 0);
-  const shown: (Part & { color: string })[] = [...top.map((p, i) => ({ ...p, color: COLOR(i) })),
+  const shown: (Part & { color: string })[] = [...top.map((p, i) => ({ ...p, color: p.color ?? COLOR(i) })),
     ...(rest > 0 ? [{ label: "기타", value: rest, color: "var(--c-series-other)" }] : [])];
   const total = shown.reduce((a, p) => a + p.value, 0);
   const R = 80, r = 50, C = 90;
