@@ -94,23 +94,24 @@ test("관리 분류: 이름 찾기 → 고르기 → 검토 완료", async ({ pa
   await expect(page).toHaveURL(/id=\d+/);
   const criteria = card(page, /^분류 기준/);
   await criteria.getByRole("button", { name: "편집", exact: true }).click();
+  // 근거: C34-015 n4 접근 트리 — 값이 채워진 textarea도 접근 이름은 포함 기준이다.
   const edit = dialog(page, /분류 기준 편집$/);
-  const original = await edit.getByLabel("포함 기준", { exact: true }).inputValue();
+  const original = await edit.getByRole("textbox", { name: "포함 기준", exact: true }).inputValue();
   const value = `분류 포함 기준 확인 ${Date.now()}`;
   try {
-    await edit.getByLabel("포함 기준", { exact: true }).fill(value);
+    await edit.getByRole("textbox", { name: "포함 기준", exact: true }).fill(value);
     await edit.getByRole("button", { name: "저장", exact: true }).click();
     await expect(edit).toBeHidden();
     await page.reload();
     await expect(criteria).toContainText(value);
   } finally {
     await criteria.getByRole("button", { name: "편집", exact: true }).click();
-    await edit.getByLabel("포함 기준", { exact: true }).fill(original);
+    await edit.getByRole("textbox", { name: "포함 기준", exact: true }).fill(original);
     await edit.getByRole("button", { name: "저장", exact: true }).click();
     await expect(edit).toBeHidden();
     await page.reload();
     await criteria.getByRole("button", { name: "편집", exact: true }).click();
-    await expect(edit.getByLabel("포함 기준", { exact: true })).toHaveValue(original);
+    await expect(edit.getByRole("textbox", { name: "포함 기준", exact: true })).toHaveValue(original);
     await edit.getByRole("button", { name: "취소", exact: true }).click();
   }
   await card(page, /^기준 검토/).getByRole("button", { name: "검토 완료" }).click();
