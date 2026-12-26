@@ -233,4 +233,17 @@ class BagToolsTest {
         }
     }
 
+    @Test
+    void serverVoiceUsesConfirmedSelection() {
+        Rows selected = rows("검은색 M으로 하나 담아 줘", SearchState.EMPTY, on(COAT), COAT, "color", "Black", "size", "M", "qty", 1);
+        Outcome outcome = new Outcome("choose_item", null, Map.of(), null, null, null, LocalDateTime.of(2026, 12, 25, 10, 0), selected.rows(), selected.summary(), selected.conditions(), selected.totalCnt(), false, selected.state(), null);
+        var rules = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), false, true, false, false).voiceText(true);
+        AiAnswer a = AiAnswerReader.read(ADD, "", Map.of("r1", outcome), rules);
+        assertThat(a.actions()).containsExactly(new Action("ADD_TO_BAG", COAT, null, 12L, 1, List.of()));
+        assertThat(a.text()).isEqualTo("담을게요.");
+        assertThat(a.pending()).isNull();
+        assertThat(a.tables()).isEmpty();
+        assertThat(a.checkPoints()).isEmpty();
+    }
+
 }

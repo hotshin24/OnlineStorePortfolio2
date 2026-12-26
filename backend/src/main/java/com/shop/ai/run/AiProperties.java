@@ -19,12 +19,18 @@ import java.time.LocalDateTime;
  * @param hiddenChats     1:1로 부를 수 없게 숨긴 도우미의 코드 (관리자글-1 A). 발표 전 임시 안정화 정책이다. 비우거나 빠뜨린 값은 {@link #closed()}가 닫힌 쪽으로 정한다. 운영 회의실은 숨긴 도우미도 부른다: 회의실의 글은 서버가 쓴다
  *                        발표 뒤의 개선 과제는 STB-165
  * @param limitNotice     금액이나 횟수의 한도에 닿아 받지 않거나 멈췄을 때 관리자에게 보일 말. 비우면 까닭을 말하지 않는다. 한도를 정해 두고 실제 모델을 시험하는 자리에서만 적는다
+ * @param voiceServerText 음성 쇼핑을 서버의 문장과 카드로만 답한다. 기본 true이며 고객 공개 설정과는 별개다
  * @param photoOpen       고객의 사진 검색을 연다. false면 가짜 모델이어도 목록과 접수에서 빠진다. 실제 업체로 사진을 보내는 것은 photoExternalEnabled가 따로 막는다
  */
 @ConfigurationProperties("shop.ai")
 public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("local") String applicationVersion, String environmentNm, String testRecordsDir,
                            LocalDateTime spendLimitClearedAt, String customerOpen, @DefaultValue("false") boolean photoExternalEnabled,
-                           @DefaultValue("true") boolean finderServerText, @DefaultValue java.util.List<String> hiddenChats, String limitNotice, @DefaultValue("true") boolean photoOpen) {
+                           @DefaultValue("true") boolean finderServerText, @DefaultValue java.util.List<String> hiddenChats, String limitNotice, @DefaultValue("true") boolean photoOpen, @DefaultValue("true") boolean voiceServerText) {
+
+    public AiProperties(AiModelSettings model, String applicationVersion, String environmentNm, String testRecordsDir, LocalDateTime spendLimitClearedAt, String customerOpen, boolean photoExternalEnabled,
+                        boolean finderServerText, java.util.List<String> hiddenChats, String limitNotice, boolean photoOpen) {
+        this(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, finderServerText, hiddenChats, limitNotice, photoOpen, true);
+    }
 
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public AiProperties {}
@@ -51,7 +57,7 @@ public record AiProperties(@DefaultValue AiModelSettings model, @DefaultValue("l
     AiProperties closed(java.util.Set<String> known) {
         java.util.List<String> hide = hiddenChats.equals(java.util.List.of("NONE")) ? java.util.List.of() 
                 : java.util.stream.Stream.concat(hiddenChats.stream(), (hiddenChats.isEmpty() || !known.containsAll(hiddenChats) ? HIDDEN : NOT_READY).stream()).distinct().toList();
-        return new AiProperties(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, finderServerText, hide, limitNotice, photoOpen);
+        return new AiProperties(model, applicationVersion, environmentNm, testRecordsDir, spendLimitClearedAt, customerOpen, photoExternalEnabled, finderServerText, hide, limitNotice, photoOpen, voiceServerText);
     }
 
     /** 글자 그대로 "true"일 때만 연다. 없거나, 비었거나, "yes"나 "TRUE "처럼 다르게 적으면 닫혀 있다 */

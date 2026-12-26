@@ -214,7 +214,9 @@ class VoiceShoppingDbTest {
     void demoSearchesRealProducts(String said) {
         List<Object> before = business();
         JsonNode a = answer(demoSay(null, said, null));
-        assertThat(a.path("text").asString()).contains("테스트 모델");
+        assertThat(a.path("text").asString()).isEqualTo(a.path("products").isEmpty()
+                ? "조건에 맞는 상품을 찾지 못했어요. 조건을 바꿔 말씀해 주세요." : "고른 상품을 표시할게요.");
+        for (JsonNode product : a.path("products")) assertThat(product.path("why").asString()).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_TOOL_CALL WHERE TOOL_CD='find_products'", Integer.class)).isGreaterThan(0);
         for (JsonNode product : a.path("products"))
             assertThat(products.detail(SalesChannel.PC, product.path("styleNo").asString())).isNotNull();
@@ -253,6 +255,24 @@ class VoiceShoppingDbTest {
         assertThat(added.path("qty").asInt()).isEqualTo(1);
         assertThat(added.path("needs")).isEmpty();
         assertThat(answer(demoSay(shown, "담지 마", sku.styleNo)).path("actions")).isEmpty();
+        assertThat(business()).isEqualTo(before);
+    }
+
+    @Test
+    void serverTextPersistsAndContinues() {
+        List<Object> before = business();
+        String modelLine = "모델 안내 문장";
+        Map<String, Object> first = say(null, "1억 원 이하로 보여 줘", null, null, "find_products", Map.of("maxPrice", 100_000_000),
+                "{\"text\":\"" + modelLine + "\",\"checkPoints\":[\"모델 확인 문장\"],\"products\":[],\"actions\":[]}");
+        JsonNode a = answer(first);
+        assertThat(a.path("products").size()).isGreaterThanOrEqualTo(2);
+        assertThat(a.path("text").asString()).isEqualTo("조회한 상품을 보여 드릴게요. 몇 번째 상품을 볼까요?");
+        assertThat(a.path("checkPoints")).isEmpty();
+        String stored = cipher.decryptToString(jdbc.queryForObject("SELECT ANSWER_ENC FROM SYS_AI_RUN WHERE RUN_NO=?", byte[].class, first.get("runNo")));
+        assertThat(stored).doesNotContain(modelLine, "모델 확인 문장");
+        String no = a.path("products").get(1).path("styleNo").asString();
+        Map<String, Object> next = demoSay(first, "두 번째 거 보여 줘", null);
+        assertThat(answer(next).path("actions").get(0).path("styleNo").asString()).isEqualTo(no);
         assertThat(business()).isEqualTo(before);
     }
 
