@@ -1,7 +1,8 @@
 import { Admin } from "../../lib/admin";
 import { expect, test, choose, dialog } from "../../lib/adminFixtures";
 import { H } from "../../lib/member";
-import { MD_STATE } from "../../lib/env";
+import { BACKEND, SECOND_STATE } from "../../lib/env";
+import { seedAccessReason } from "../../lib/accessReason.mjs";
 import type { Page } from "@playwright/test";
 
 // 고객센터 화면을 실제 서버에 이은 시험 (22번, 서버 18번): 고객의 문의 → 답변 → 내부 메모는 고객에게 가지 않음 → 새 글이 온 사이의 답변 → 끝내기.
@@ -103,9 +104,12 @@ test("상품 Q&A: 두 사람이 함께 답을 쓰면 뒤에 쓴 사람은 앞의
   expect(await shown()).toContain(`${mark} 어깨`);
   expect(await shown()).not.toContain(`${mark}-SECRET`);
 
-  const other = await browser.newContext({ storageState: MD_STATE, baseURL });   // 김하늘은 고객 응대 역할도 있다
-  await other.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "CUSTOMER_INQUIRY", desc: "" })));
+  // 근거: adm_content.py AD-12 A·AD-40 B — 별도 최고 관리자와 유효한 열람 사유로 동시 답변한다.
+  const other = await browser.newContext({ storageState: SECOND_STATE, baseURL });
   const md = await other.newPage(), url = `/product-questions?state=ALL&id=${open}`;
+  const me = await md.request.get(`${BACKEND}/api/admin/me`);
+  expect(me.ok()).toBe(true);
+  await seedAccessReason(md, (await me.json()).adminUserId, "CUSTOMER_INQUIRY");
   await page.goto(url);
   await md.goto(url);
   const answer = (p: Page) => p.getByRole("textbox", { name: "답변", exact: true }), save = (p: Page) => p.getByRole("button", { name: "답변 저장", exact: true });

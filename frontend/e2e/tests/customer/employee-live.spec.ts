@@ -24,7 +24,8 @@ test("임직원 자격: 계정 메뉴로 찾기 → 실제 자격 확인 → 서
     await page.getByRole("button", { name: "Send verification code", exact: true }).click();
     const r = await sent;
     expect(r.ok()).toBe(false);
-    await expect(page.getByRole("alert")).toBeVisible();
+    // 근거: C34-015 acc7:160537191673 — 경로 알림과 구분해 회사 메일 거절을 확인한다.
+    await expect(page.getByRole("alert").filter({ hasText: "This isn't a company email address we accept." })).toBeVisible();
     await expect(page.getByLabel("6-digit code", { exact: true })).toHaveCount(0);
   }
   await page.getByRole("button", { name: "Refresh status", exact: true }).click();

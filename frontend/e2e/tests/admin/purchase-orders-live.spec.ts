@@ -376,7 +376,10 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   await expect(costRow).toContainText("390,000원");
   await page.goto("/landed-cost-charges");
   await page.reload();
-  await expect(page.getByRole("row").filter({ hasText: chargeNo })).toContainText("배분");
+  // 근거: sou_content.py WC-237 A·WC-414 A — 위에서 재조회한 원가에 청구를 나눈 뒤 취소는 금지된다.
+  const allocatedCharge = page.getByRole("row").filter({ hasText: chargeNo });
+  await expect(allocatedCharge.getByRole("cell", { name: "원가에 나눔", exact: true })).toBeVisible();
+  await expect(allocatedCharge).toContainText("원가에 나눠 취소할 수 없음");
   } finally {
     try {
       if (cleanupReceipt) {

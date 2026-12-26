@@ -64,7 +64,9 @@ test("회원 통계: 채널을 PC로 바꾸고 네 사건 합계를 재조회·�
   const keys = ["joinCnt", "withdrawalConfirmedCnt", "dormantConvertedCnt", "dormantReleasedCnt"] as const;
   const total = keys.map(key => rows.reduce((n, row) => { expect(Number.isSafeInteger(row[key])).toBe(true); return n + row[key]; }, 0));
   const check = async () => {
-    const row = page.locator("main table tbody tr").filter({ has: page.getByRole("rowheader", { name: "기간 합계", exact: true }) });
+    // 근거: stat_content.py ST-11 A — 실제 th로 합계 행을 찾아 네 사건 합계를 대조한다.
+    const row = page.locator("main table tbody tr").filter({ has: page.locator("th").filter({ hasText: /^기간 합계$/ }) });
+    await expect(row).toHaveCount(1);
     for (const [i, value] of total.entries()) await expect(row.locator("td").nth(i + 1)).toHaveText(number(value));
   };
   await check(); await page.reload(); await check();
