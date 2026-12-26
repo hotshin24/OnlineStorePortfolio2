@@ -12,17 +12,27 @@ const luhn = (n) => [...n].reverse().reduce((s, c, i) => { let d = +c; if (i % 2
 /** 도구 결과에서 원 단위 금액인 칸 (backend/src/main/resources/ai/labels.tsv의 단위가 "원"인 것. 시험이 견준다). 수량과 건수는 이름의 끝으로 안다 */
 export const WON = new Set("amount baseFee basePrice bestNetSales canceled canceledAmt canceledDiff currentPrice discount freeFrom lowestIn20Days netSales netSalesDiff newPrice paymentAmt previousCanceled previousNetSales previousSalesAmt price refundAmt returnPrice salesAmt salesAmtDiff shownPrice".split(" "));
 const counted = (name) => WON.has(name) || /(?:Amt|Qty|Cnt|Count|Price)$/.test(name);
-const parse = (s) => { try { const x = JSON.parse(s); return x && typeof x === "object" ? x : null; } catch { return null; } };
+const TOKEN = /"(?:[^"\\]|\\.)*"|[{}[\]:]/g;
+/** JSON 글에서 어느 깊이든 두 번 적은 칸의 이름. 이름은 풀어서 견준다(max\u005ftokens). 읽는 쪽마다 앞의 것이나 뒤의 것을 쓰므로 검사한 값과 나가는 값이 달라진다. 없으면 null */
+export function twice(raw) {
+  const open = []; let last = null;
+  for (const [x] of raw.matchAll(TOKEN)) { if (x === "{" || x === "[") open.push(new Set()); else if (x === "}" || x === "]") open.pop(); else if (x === ":") { const name = JSON.parse(last), seen = open.at(-1); if (seen.has(name)) return name; seen.add(name); } else last = x; }
+  return null;
+}
+/** 글 속의 자료. 읽을 수 없거나 두 번 적은 칸이 있으면 자료로 보지 않는다: 업체에는 글이 그대로 가므로 버려진 값도 살펴야 한다 (13번이 찾음) */
+const parse = (s) => { try { const x = JSON.parse(s); return x && typeof x === "object" && twice(s) === null ? x : null; } catch { return null; } };
+/** 자료로 볼 수 없는 글: 적힌 그대로와, 따옴표 안을 푼 것 */
+const plain = (s) => [s, ...(s.match(TOKEN) ?? []).filter((x) => x[0] === '"' && x.includes("\\")).map((x) => { try { return JSON.parse(x); } catch { return ""; } })];
 /**
  * 살필 글. 서버가 만든 자료(도구 결과, 도구에 준 값, 모으기의 [부분별 답])는 칸의 이름과 형식을 함께 본다: 수로 적힌 금액·수량·건수는 개인정보가 아니다.
  * 글로 적힌 칸, 이름을 모르는 수, 사람의 글은 모두 살핀다. 자료로 읽을 수 없으면 통째로 글이다 (사용자 12-26: 숫자의 모양만으로 정하지 않되 차단을 느슨하게 하지 않는다)
  */
 function texts(body) {
   const out = [], data = (x, name) => { if (typeof x === "string") out.push(x); else if (typeof x === "number") { if (!counted(name)) out.push(String(x)); } else if (Array.isArray(x)) for (const y of x) data(y, name); else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) { out.push(k); data(v, k); } };
-  const said = (s) => { const at = s.startsWith("[단계: 모으기]\n") ? s.lastIndexOf("\n[부분별 답]\n") : -1, json = at < 0 ? null : parse(s.slice(at + 9)); if (json) { out.push(s.slice(0, at)); data(json, ""); } else out.push(s); };
+  const said = (s) => { const at = s.startsWith("[단계: 모으기]\n") ? s.lastIndexOf("\n[부분별 답]\n") : -1, json = at < 0 ? null : parse(s.slice(at + 9)); if (json) { out.push(s.slice(0, at)); data(json, ""); } else out.push(...plain(s)); };
   const { messages, ...rest } = body ?? {}; strings(rest, out);
   for (const m of Array.isArray(messages) ? messages : []) { if (typeof m?.content === "string") said(m.content); else for (const c of Array.isArray(m?.content) ? m.content : []) {
-    if (c?.type === "text" && typeof c.text === "string") said(c.text); else if (c?.type === "tool_use") data(c.input, ""); else if (c?.type === "tool_result" && typeof c.content === "string") { const j = parse(c.content); if (j) data(j, ""); else out.push(c.content); } else strings(c, out); } }
+    if (c?.type === "text" && typeof c.text === "string") said(c.text); else if (c?.type === "tool_use") data(c.input, ""); else if (c?.type === "tool_result" && typeof c.content === "string") { const j = parse(c.content); if (j) data(j, ""); else out.push(...plain(c.content)); } else strings(c, out); } }
   return out;
 }
 /** 글에 든 개인정보 모양의 종류. 값은 돌려주지 않는다 */
