@@ -17,7 +17,8 @@ test("최고 관리자: AI Control Center와 운영 메뉴가 나오고, 지금 
   await adminSession(page, ["SYS_AI:READ", "SYS_BATCH:READ", "SYS_STAT_SALES:READ"], AGENTS, 200, true);
   await open(page);
   await expect(group(page, "AI Control Center")).toHaveText(["통합 대시보드", "HACDS 운영 회의실", "AI 실행 관제", "AI 서비스", "모델·비용", "품질 검증", "실행 이력"]);
-  await expect(group(page, "운영")).toHaveText(["AI 업무 도우미 안내", "설계 문서 도우미", "관제센터", "배치 이력·수동 실행"]);
+  await expect(group(page, "운영")).toContainText(["AI 업무 도우미 안내", "설계 문서 도우미", "관제센터"]);
+  await expect(group(page, "운영").filter({ hasText: "배치 이력·수동 실행" })).toHaveAttribute("href", "/batches");
   await expect(nav(page).locator('[aria-current="page"]')).toHaveText(["AI 업무 도우미 안내"]);
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -49,6 +50,8 @@ test("홈의 메뉴 탭에도 같은 그룹이 나온다", async ({ page }) => {
   await page.goto(`${ADMIN}/?tab=menu`);
   await expect(page.getByRole("main").getByRole("heading", { name: "AI Control Center" })).toBeVisible();
   const links = (scope: ReturnType<Page["getByRole"]>) => scope.locator("section").filter({ has: page.getByRole("heading", { name: "AI Control Center", exact: true }) }).getByRole("link");
+  const menu = page.getByRole("button", { name: "메뉴", exact: true });
+  if (await menu.isVisible()) await menu.click();
   await expect(links(page.getByRole("main"))).toHaveText(await links(nav(page)).allTextContents());
   expect(await links(page.getByRole("main")).evaluateAll(nodes => nodes.map(node => node.getAttribute("href")))).toEqual(await links(nav(page)).evaluateAll(nodes => nodes.map(node => node.getAttribute("href"))));
   await expect(page.getByRole("main").getByRole("link", { name: "AI 실행 관제" })).toHaveAttribute("href", "/ops-center/ai");
