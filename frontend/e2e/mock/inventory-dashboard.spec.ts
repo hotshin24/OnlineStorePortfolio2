@@ -55,6 +55,7 @@ test("모든 자료가 있을 때: 숫자가 응답과 같고, 누르면 같은 
   await expect(page.getByRole("main")).not.toContainText(/퍼널|전환율/);
   await expect(panel(page, "무엇이 재고를 차지하나").getByRole("link", { name: "아우터" })).toHaveAttribute("href", "/stocks?category=OUTER");
   await expect(panel(page, "무엇이 재고를 차지하나")).toContainText("48.1%");
+  await expect(page.getByText("팔 수 있는 재고가 없는 1개는 그림에 없습니다.")).toBeVisible();
   await expect(panel(page, "곧 품절될 상품").getByRole("link", { name: "Wool Coat" })).toHaveAttribute("href", "/stocks/51");
   await clean(page);
   if (DIR) await page.screenshot({ path: `${DIR}/inventory-${info.project.name}.png`, fullPage: true });

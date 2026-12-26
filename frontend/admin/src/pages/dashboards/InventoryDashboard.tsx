@@ -11,6 +11,7 @@ import { Panel, PanelEmpty, PanelFailed, PanelNote } from "../../components/ui/P
 import { RankTable } from "../../components/ui/RankTable";
 import { StackBars } from "../../components/ui/StackBars";
 import { StageBars, type Stage } from "../../components/ui/StageBars";
+import { Treemap } from "../../components/ui/Treemap";
 import { TodoGrid, type TodoCell } from "../../components/ui/TodoGrid";
 import { label, RECON_OUTCOME, RECON_RUN_STATUS, RECON_TYPE_P1 } from "../../config/codes";
 import tabs from "../../components/ui/LinkTabs.module.css";
@@ -175,10 +176,11 @@ function Stages({ stages, todo, hours }: { stages?: Row; todo: Row; hours?: Row 
   );
 }
 
-/** 판매 가능 수량의 구성. 트리맵(22번의 공용 부품)이 오면 표 위에 놓는다 */
+/** 판매 가능 수량의 구성. 칸의 크기가 수량이다 (트리맵은 22번의 공용 부품) */
 function Share({ share }: { share?: Row }) {
   const [by, setBy] = useState<"byCategory" | "byBrand">("byCategory");
-  const list = rows(share?.[by]), total = list.reduce((a, r) => a + n(r.available), 0);
+  const all = rows(share?.[by]), list = all.filter((r) => n(r.available) > 0).sort((a, b) => n(b.available) - n(a.available));
+  const total = list.reduce((a, r) => a + n(r.available), 0), part = (r: Row) => `${((n(r.available) / total) * 100).toFixed(1)}%`, zero = all.length - list.length;
   const to = (r: Row) => (by === "byCategory" ? `/stocks?category=${encodeURIComponent(String(r.key))}` : `/stocks?brandId=${r.key}`);
   return (
     <Panel title="무엇이 재고를 차지하나" sub="판매 가능 수량의 몫">
@@ -188,8 +190,14 @@ function Share({ share }: { share?: Row }) {
             {([["byCategory", "관리 분류"], ["byBrand", "브랜드"]] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={by === k} className={`${tabs.tabButton} ${by === k ? tabs.active : ""}`} onClick={() => setBy(k)}>{t}</button>)}
           </div>
           {total === 0 ? <PanelEmpty>팔 수 있는 재고가 없습니다.</PanelEmpty> : (
-            <RankTable label="재고의 몫" valueLabel="판매 가능" format={(v) => `${num(v)}개`} empty="" extraLabel="몫"
-              rows={list.filter((r) => n(r.available) > 0).sort((a, b) => n(b.available) - n(a.available)).map((r) => ({ key: String(r.key), name: String(r.name), to: to(r), value: n(r.available), extra: `${((n(r.available) / total) * 100).toFixed(1)}%` }))} />
+            <>
+              <Treemap label="판매 가능 수량의 몫" format={(v) => `${num(v)}개`} items={list.map((r) => ({ key: String(r.key), label: String(r.name), value: n(r.available), note: part(r), to: to(r) }))} />
+              {zero > 0 && <PanelNote>팔 수 있는 재고가 없는 {num(zero)}개는 그림에 없습니다.</PanelNote>}
+              <details className={s.gapTop}>
+                <summary>표로 보기</summary>
+                <RankTable label="재고의 몫" valueLabel="판매 가능" format={(v) => `${num(v)}개`} empty="" extraLabel="몫" rows={list.map((r) => ({ key: String(r.key), name: String(r.name), to: to(r), value: n(r.available), extra: part(r) }))} />
+              </details>
+            </>
           )}
         </>
       )}
