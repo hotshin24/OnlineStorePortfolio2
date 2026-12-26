@@ -827,6 +827,8 @@ DCT_LATE12 = [
  ('SYS_CODE_GROUP', 'CODE_GROUP_ENGLISH_NM', '공통코드 그룹 · 영문 이름', 'Common Code Group · English Name', 'VALUE', '공통 CM-20 A, SY-78 A'),
  ('SYS_CODE_GROUP', 'CODE_GROUP_DESC', '공통코드 그룹 · 설명', 'Common Code Group · Description', 'VALUE', '공통 CM-20 A, SY-78 A'),
  ('SYS_CODE_GROUP', 'USE_YN', '공통코드 그룹 · 사용 여부', 'Common Code Group · In-Use Flag', 'VALUE', '공통 CM-20 A, SY-78 A'),
+ # C33-075: 뒤에 붙여 기존 DCT 코드·식별 번호를 보존한다 (창고 WC-123 A·WC-126 A).
+ ('SCM_FREEBIE_ITEM', 'ITEM_STOP_REASON_CN', '사은품 품목 · 사용 중지 사유 설명', 'Free Gift Item · Stop Reason Description', 'VALUE', '창고 WC-123 A, WC-126 A'),
 ]
 DATA_CHANGE_TARGET = DATA_CHANGE_TARGET + DCT_LATE + DCT_LATE3 + DCT_LATE4 + DCT_LATE5 + DCT_LATE6 + DCT_LATE7 + DCT_LATE8 + DCT_LATE9 + DCT_LATE10 + DCT_LATE11 + DCT_LATE12
 
