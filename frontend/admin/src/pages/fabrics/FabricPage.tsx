@@ -17,7 +17,7 @@ export type Part = { fiber: string; rate: number };
 type Fabric = { fabricId: number; rowVersion: number; code: string; name: string; structure: string; composition: Part[]; version: number; used: boolean; hasEvidence: boolean; verifiedAt?: string; verifiedByName?: string; changedByAdminUserId?: number; description?: string; weight?: number; thickness?: string; stretch?: string; sheerness?: string; careSymbols?: string[]; responsibleAdminUserId?: number; successorId?: number; stopReason?: string; stopDetail?: string; claimsToStop?: { claimId: number; styleNo: string; text: string }[]; styles?: { styleId: number; styleNo: string; styleName: string; verifiedVersion?: number; currentVersion?: number }[] };
 type Options = Record<string, { code: string; name: string }[]>;
 const base = "/api/admin/fabrics";
-export function MaterialTabs() { const { data: me } = useMe(); return <LinkTabs label="소재 관리" tabs={[...(can(me, "PRD_MASTER") ? [{ to: "/products/fabrics", text: "원단" }] : []), ...(can(me, "PRD_STYLE") ? [{ to: "/products/functional-claims", text: "기능성 표시" }] : [])]} />; }
+export function MaterialTabs() { const { data: me } = useMe(); return <LinkTabs label="소재 관리" tabs={[{to:"/products/styles",text:"상품 목록"}, ...(can(me, "PRD_MASTER") ? [{to:"/products/masters/brands",text:"상품 마스터"}, { to: "/products/fabrics", text: "원단" }] : []), ...(can(me, "PRD_STYLE") ? [{ to: "/products/functional-claims", text: "기능성 표시" }] : [])]} />; }
 
 export function FabricPage() {
   const { data: me } = useMe(); const read = can(me, "PRD_MASTER"), write = can(me, "PRD_MASTER", "WRITE");

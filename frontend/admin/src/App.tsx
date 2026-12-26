@@ -1,3 +1,8 @@
+import { AccountMergePage } from "./pages/account-merges/AccountMergePage";
+import { StockClosingPage } from "./pages/stock-closings/StockClosingPage";
+import { SearchDictionaryPage } from "./pages/search-dictionary/SearchDictionaryPage";
+import { FabricPage } from "./pages/fabrics/FabricPage";
+import { FunctionalClaimsPage } from "./pages/fabrics/FunctionalClaimsPage";
 import { CourierBasisPage } from "./pages/courier-basis/CourierBasisPage";
 import { EmployeePage } from "./pages/member-ops/EmployeePage";
 import { MemberTagPage } from "./pages/member-ops/MemberTagPage";
@@ -232,6 +237,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   SYS_EXTERNAL_VENDOR: [{ path: "vendors", element: <VendorPage /> }],
   // 관리자 07 상품 등록·심사: 목록·상세, 처리는 상세 안 구역마다 창 (IM-593 B, IM-594 A)
   PRD_STYLE: [
+    { path: "products/functional-claims", element: <FunctionalClaimsPage /> },
     { path: "products/styles", element: <StyleListPage /> },
     { path: "products/styles/:styleId", element: <StyleDetailPage /> },
   ],
@@ -291,6 +297,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   ],
   // 관리자 10 상품 마스터: 탭 4개, 탭마다 왼쪽 목록 + 오른쪽 상세 한 쪽 (IM-640 A)
   PRD_MASTER: [
+    { path: "products/fabrics", element: <FabricPage /> },
     { path: "products/masters", element: <Navigate to="/products/masters/brands" replace /> },
     { path: "products/masters/brands", element: <BrandPage /> },
     { path: "products/masters/seasons", element: <SeasonPage /> },
@@ -305,6 +312,9 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   // 관리자 11 재고 등급 기준: 네 등급 보이고 발행·취소는 등급 없음만 (IM-662 A)
   INV_GRADE_STANDARD: [{ path: "stocks/grade-standards", element: <GradeStandardPage /> }],
   // 관리자 12 회원 관리: 목록·상세 + 수동 등급 쪽 (IM-677 A, IM-680 C)
+  MBR_REQUEST: [{ path: "account-merges", element: <AccountMergePage /> }],
+  INV_MONTHLY_CLOSING: [{ path: "stock-closings", element: <StockClosingPage /> }],
+  PRM_SEARCH_DICTIONARY: [{ path: "search-dictionary", element: <SearchDictionaryPage /> }],
   MBR_TAG: [{ path: "members/tags", element: <MemberTagPage /> }],
   MBR_SANCTION: [{ path: "members/sanctions", element: <SanctionPage /> }, { path: "members/employees", element: <EmployeePage /> }],
   MBR_MEMBER: [
