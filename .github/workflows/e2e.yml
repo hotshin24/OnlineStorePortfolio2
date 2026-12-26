@@ -32,14 +32,14 @@ jobs:
       # agents=SEAT: 실제 모델 자리를 켜고 되돌리는 차례를 가짜 업체로 (키 없음, 돈 0원)
       - if: inputs.agents == 'SEAT'
         run: |
-          S=frontend/e2e/scripts; T() { (cd frontend/e2e && export E2E_DB_CONTAINER=shop-ai-seat E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199 && . scripts/env.sh && CI= AI_L2=$1 npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line); }
+          S=frontend/e2e/scripts; export SEAT_SQL=/tmp/r.sql; echo "SELECT 'RUN', AI_RUN_ID, RUN_NO, AI_RUN_STATUS_CD FROM SYS_AI_RUN WHERE ACCEPTED_AT >= @T0; SELECT 'REQ', COUNT(*) FROM PRD_PRICE_CHANGE_REQUEST;" >/tmp/r.sql; T() { (cd frontend/e2e && export E2E_DB_CONTAINER=shop-ai-seat E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199 && . scripts/env.sh && CI= AI_L2=$1 npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line); }
           NO() { if "$@" >/dev/null 2>&1; then echo "되면 안 되는 것이 됨: $*"; exit 1; fi; }
           NO bash $S/real-seat.sh on
           bash $S/real-seat.sh ready
           date +%T; bash $S/real-seat.sh on --rehearsal; date +%T; T HACDSSEAT; bash $S/real-seat.sh times
           curl -s http://127.0.0.1:8398/health
           date +%T; bash $S/real-seat.sh fake; date +%T; NO curl -s -m 2 http://127.0.0.1:8398/health -o /dev/null; NO grep -q seat-bar frontend/admin/dist-show/index.html; curl -sf http://127.0.0.1:5199/ -o /dev/null
-          NO bash $S/show-hacds.sh down; bash $S/real-seat.sh off; docker ps -a --format '{{.Names}} {{.Status}}'; for p in 5199 8199 8398 8397 5197; do NO curl -s -m 2 http://127.0.0.1:$p/ -o /dev/null; done; NO bash $S/real-seat.sh ready
+          mv frontend/e2e/.logs/rehearsal-vc /tmp/vc1; bash $S/real-seat.sh on --rehearsal; T HACDSSEAT; NO bash $S/show-hacds.sh down; bash $S/real-seat.sh off; ls frontend/e2e/.logs/evidence; cat frontend/e2e/.logs/evidence/*.tsv; head -c 300 frontend/e2e/.logs/evidence/01.json; echo; docker ps -a --format '{{.Names}} {{.Status}}'; for p in 5199 8199 8398 8397 5197; do NO curl -s -m 2 http://127.0.0.1:$p/ -o /dev/null; done; NO bash $S/real-seat.sh ready
       - if: inputs.agents != 'MOCK' && inputs.agents != 'SHOW' && inputs.agents != 'SEAT'
         run: bash frontend/e2e/scripts/l2.sh up vc
       - if: inputs.agents != 'MOCK' && inputs.agents != 'SHOW' && inputs.agents != 'SEAT'

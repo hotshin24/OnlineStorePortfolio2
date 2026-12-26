@@ -110,6 +110,13 @@ if (process.env.AI_L2 === "HACDSREAL")
       if (v!.status !== "IN_USE") expect((await root.post(`${path}/${v!.aiAgentVersionId}/start`, { headers: { "X-CSRF-Token": csrf } })).status(), `${cd} 사용 시작 (지금 ${v!.status})`).toBeLessThan(300);
     }
   });
+/** 실제 모델 자리가 끝난 뒤, 질문한 차례대로 회의의 응답을 저장소 밖에 남긴다 (12번의 판정용) */
+if (process.env.AI_L2 === "HACDSRUNS")
+  test("회의의 응답 남기기", async () => {
+    const root = await request.newContext({ storageState: ADMIN_STATE }), nos = sql(`SELECT RUN_NO FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID IS NULL AND ACCEPTED_AT >= '${process.env.SEAT_T0}' ORDER BY AI_RUN_ID`).map((r) => r[0]);
+    for (const [i, no] of nos.entries()) { const r = await root.get(`${BACKEND}/api/admin/ai/runs/${no}`); expect(r.status(), no).toBe(200); writeFileSync(resolve(process.env.SEAT_OUT_DIR!, `${String(i + 1).padStart(2, "0")}.json`), await r.text()); }
+    await root.dispose();
+  });
 /** 실제 모델 자리의 연습: 업체는 7번의 가짜(8397). 띠의 남은 횟수, 글 없는 시간 기록, 말하는 회의 한 번 */
 if (process.env.AI_L2 === "HACDSSEAT")
   test("실제 모델 자리의 연습: 말로 묻고 답을 듣고, 남은 횟수가 줄고, 시간만 적힌다", async ({ browser }) => {
@@ -121,7 +128,12 @@ if (process.env.AI_L2 === "HACDSSEAT")
     const said = "현재 결재 대기 중인 할인 요청을 검토해 주세요.";
     await box.getByRole("button", { name: "누르고 말하기" }).click(); await at("listening"); await page.evaluate((t) => (window as unknown as { hear: (t: string) => unknown }).hear(t), said); await at("confirm");
     await box.getByRole("button", { name: /^(회의 시작|보내기)$/ }).click(); await expect(box).toHaveAttribute("data-voice", /reading|idle/, { timeout: 90_000 }); await page.screenshot({ path: test.info().outputPath("자리_답.png") });
-    await expect(bar).toContainText("남은 질문 7 / 8번", { timeout: 15_000 }); await expect(bar).toContainText("연습"); await page.waitForTimeout(8000);
+    await expect(bar).toContainText("남은 질문 7 / 8번", { timeout: 15_000 }); await expect(bar).toContainText("연습"); await page.waitForTimeout(6000);
+    // 1:1 도우미를 모두 숨겨도 회의실은 같은 에이전트를 부른다
+    await page.locator('input[name="waiting-request"]').first().check(); await box.getByRole("button", { name: "보내기" }).click();
+    await expect(page.locator('section[aria-labelledby="insight-h"], h2:has-text("종합 결과")').last()).toBeVisible({ timeout: 90_000 }); await expect(box).toHaveAttribute("data-voice", /reading|idle/, { timeout: 90_000 }); await page.screenshot({ path: test.info().outputPath("자리_고른뒤.png") });
+    const kids = sql("SELECT v.AI_AGENT_CD, r.AI_RUN_STATUS_CD FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v USING (AI_AGENT_VERSION_ID) WHERE r.PARENT_AI_RUN_ID IS NOT NULL"); console.log("FACT|회의실이 부른 에이전트", JSON.stringify(kids)); expect(kids.length, "회의실이 부른 에이전트").toBeGreaterThan(0);
+    const other = await cx.newPage(); await other.goto(`${ADMIN}/orders`); await expect(other.getByRole("main")).toBeVisible(); await other.waitForTimeout(1500); await expect(other.getByRole("button", { name: "AI 도우미" }), "숨긴 도우미뿐이면 단추가 없다").toHaveCount(0); await other.screenshot({ path: test.info().outputPath("자리_다른화면.png") }); await other.close();
     const times = readFileSync(resolve(__dirname, "../../.logs/seat-times.jsonl"), "utf8"); console.log("FACT|때", times.replaceAll("\n", " "));
     for (const n of ["말하기 누름", "글이 됨", "보냄"]) expect(times).toContain(n); expect(times, "답이 온 때").toMatch(/되물음|답 도착/); expect(times, "말한 글은 적지 않는다").not.toContain("할인 요청");
     expect([...new Set(out)].filter((h) => h && !/^127\.0\.0\.1:(5199|5197)$/.test(h)), "바깥 요청").toEqual([]); await cx.close();
@@ -145,7 +157,7 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     s.start();
     await page.goto(`${ADMIN}/ai/meeting`);
     const again = page.getByRole("button", { name: "새 회의" });
-    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
+    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await again.click(); await page.getByRole("button", { name: "끝내고 새 회의" }).click(); }
     await page.getByRole("button", { name: "넓게 보기" }).click();
     const box = page.getByRole("region", { name: "말이나 글로 묻기" }), at = (v: string, timeout = 60_000) => expect(box).toHaveAttribute("data-voice", v, { timeout });
     await at("idle");
@@ -247,12 +259,16 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     scripts(...talk(styleNo, crossScripts(styleNo).lines, "ALL"));
     const cx = await browser.newContext({ viewport: STAGE, storageState: ADMIN_STATE });
     await cx.addInitScript(watchTimes);
+    await cx.addInitScript(fakeVoice);
     const page = await cx.newPage(), box = page.getByRole("region", { name: "말이나 글로 묻기" }), got: string[] = [];
     await page.goto(`${ADMIN}/ai/meeting`);
     const again = page.getByRole("button", { name: "새 회의" });
-    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
+    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await again.click(); await page.getByRole("button", { name: "끝내고 새 회의" }).click(); }
     for (const text of [FIRST, AGAIN, COMPARE]) {
-      await box.getByRole("textbox").fill(text);
+      if (text === AGAIN) {   // 결론의 링크를 열어 보고 돌아와 말로 이어 묻는다 (사용자의 세 회의가 모두 새 회의였던 일)
+        await result(page).getByRole("link").first().click(); await expect(page).not.toHaveURL(/ai\/meeting/); await page.waitForTimeout(1200); await page.goBack(); await expect(box).toHaveAttribute("data-voice", "idle", { timeout: 30_000 });
+        await box.getByRole("button", { name: "누르고 말하기" }).click(); await expect(box).toHaveAttribute("data-voice", "listening"); await page.evaluate((x) => (window as unknown as Win).hear(x), text); await expect(box).toHaveAttribute("data-voice", "confirm", { timeout: 15_000 });
+      } else await box.getByRole("textbox").fill(text);
       await box.getByRole("button", { name: /^(회의 시작|보내기)$/ }).click();
       await expect(box).toHaveAttribute("data-voice", "waiting", { timeout: 30_000 });
       await expect(box).not.toHaveAttribute("data-voice", "waiting", { timeout: 90_000 });
@@ -262,6 +278,7 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     }
     console.log(`STAGE|고르지 않음|결론의 상품: ${got.join(" → ")} (기대 ${styleNo})`);
     expect.soft(await odd(page), "잠깐이라도 이상한 시간").toEqual([]);
+    const talks = sql("SELECT AI_CONVERSATION_ID FROM SYS_AI_RUN WHERE PARENT_AI_RUN_ID IS NULL ORDER BY AI_RUN_ID DESC LIMIT 3").map((x) => x[0]); expect.soft(new Set(talks).size, `세 회차가 한 대화 (${talks})`).toBe(1);
     // 요청이 여럿이고 정하지 않았으면 서버가 되묻는 것도 맞다. 말없이 다른 상품으로 바뀌는 것만 틀린 것이다
     expect(got.filter((x) => x !== "되물음" && x !== styleNo), "말없이 바뀐 상품").toEqual([]);
     await cx.close();

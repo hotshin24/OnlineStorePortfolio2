@@ -23,6 +23,18 @@ serve() { # <방식>
     exec nohup "$(cat "$L/seat.java")" -Xmx768m -jar "$JAR" --server.port=8199 --shop.batch.scheduling.enabled=false >"$L/seat-server.log" 2>&1 ) &
   for _ in $(seq 1 120); do curl -s -o /dev/null -m 2 http://127.0.0.1:8199/ && return 0; sleep 1; done; return 1; }
 agents() { (cd "$E" && CI= SEAT_VENDOR="$1" AI_L2=HACDSREAL npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line >"$L/seat-agents.log" 2>&1); }
+# 12번의 판정에 줄 기록 (읽기만). 시작 직전과 끝난 뒤에 같은 SQL을 돌리고, 질문한 차례대로 회의의 응답을 남긴다. 저장소 밖
+OUT() { [ -f "$L/seat.rehearsal" ] && echo "$L/evidence" || echo "${SEAT_OUT:-$HOME/OnlineStorePortfolio2-data/s12/room_pm/오후}"; }
+SQL_FILE="${SEAT_SQL:-$HOME/OnlineStorePortfolio2-data/s12/room_pm/기록.sql}"
+db() { docker exec -i shop-ai-seat mysql -ushop_owner -pe2e-owner -N -B --default-character-set=utf8mb4 shop 2>/dev/null; }
+record() { # before | after
+  local o; o="$(OUT)"; mkdir -p "$o"; [ "$1" = before ] && echo "SELECT NOW(6);" | db >"$o/T0.txt"
+  [ -s "$o/T0.txt" ] || { echo "기록: 시작 시각이 없어 $1을 남기지 못함" >&2; return 1; }
+  [ -f "$SQL_FILE" ] || { echo "기록: SQL이 없음 ($SQL_FILE)" >&2; return 1; }
+  { echo "SET @T0='$(cat "$o/T0.txt")';"; cat "$SQL_FILE"; } | db >"$o/$1.tsv" && [ -s "$o/$1.tsv" ] || { echo "기록: $1.tsv를 만들지 못함" >&2; return 1; }
+  [ "$1" = before ] && return 0
+  (cd "$E" && CI= AI_L2=HACDSRUNS SEAT_OUT_DIR="$o" SEAT_T0="$(cat "$o/T0.txt")" npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line >"$L/seat-runs.log" 2>&1) || { echo "기록: 회의의 응답을 남기지 못함 ($L/seat-runs.log)" >&2; return 1; }
+  cp "$L/seat-times.jsonl" "$o/때.jsonl" 2>/dev/null; echo "기록을 남겼습니다: $o ($(ls "$o" | grep -c json$)개의 응답)"; }
 page() { python3 - "$HTML" "$1" "$DIR/seat-page.js" <<'P'
 import os, re, sys
 p, kind, js = sys.argv[1:]; keep = p + ".fake"
@@ -49,7 +61,7 @@ case "${1:-}" in
     REH=; FIRST=; [ "${2:-}" = --rehearsal ] && REH=1; [ "${2:-}" = --first ] && FIRST=--first
     [ -f "$JAR" ] && [ -f "$HTML" ] && [ -n "$(listen 5199)" ] || bye "준비가 끝나지 않았습니다 (real-seat.sh ready)"
     for p in 8398 8397 5197; do [ -z "$(listen $p)" ] || bye "$p 자리를 다른 프로그램이 쓰고 있습니다"; done
-    if [ -n "$REH" ]; then export VC_DATA="$L/rehearsal-vc"; mkdir -p "$VC_DATA/out"; printf '유료2-자리 %s 0.10 8 96\n' "$NAME" >"$VC_DATA/PAID_OK"; KIND="연습 · 가짜 업체"
+    rm -f "$L/seat.rehearsal"; if [ -n "$REH" ]; then touch "$L/seat.rehearsal"; export VC_DATA="$L/rehearsal-vc"; mkdir -p "$VC_DATA/out"; printf '유료2-자리 %s 0.10 8 96\n' "$NAME" >"$VC_DATA/PAID_OK"; KIND="연습 · 가짜 업체"
     else
       [ -t 0 ] || bye "이 명령은 사용자가 터미널에서 직접 실행해야 합니다"
       security find-generic-password -s "$KEY_NAME" >/dev/null 2>&1 || bye "열쇠고리에 $KEY_NAME 이름의 키가 없습니다"
@@ -65,11 +77,14 @@ case "${1:-}" in
     curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' || { tail -2 "$L/seat-gate.log"; back; bye "문이 열리지 않아 가짜 모델로 되돌렸습니다"; }
     stop_port 8199; serve ANTHROPIC; OK=$?
     [ $OK = 0 ] && agents ANTHROPIC && page "$KIND" || { grep -E "IllegalState|Caused by|문이 아니라" "$L/seat-server.log" | head -2 | cut -c1-200; back; bye "서버를 바꾸지 못해 가짜 모델로 되돌렸습니다"; }
+    rm -f "$L/seat-times.jsonl"; record before || echo "기록 없이 켜졌습니다. 13번에 알려 주세요" >&2
     echo "$KIND 켜짐. Chrome에서 http://127.0.0.1:5199/ai/meeting 을 새로고침하세요. 이제 물어도 됩니다. 끝나면: bash $DIR/real-seat.sh off" ;;
   fake) back && echo "실제 AI를 껐습니다. 지금은 가짜 모델입니다. 화면을 새로고침하세요" ;;
   off)
     docker ps -a --format '{{.Names}}' | grep -qx shop-ai-seat || bye "실제 모델 자리가 없습니다. 아무것도 끄지 않았습니다"
-    stop_port 8199; for p in 8398 8397 5197; do [ -f "$L/seat.pids" ] && stop_port $p; done; [ -f "$L/admin.pid" ] && stop_port 5199
+    for p in 8398 8397; do [ -f "$L/seat.pids" ] && stop_port $p; done   # 돈이 나가는 문을 먼저 닫는다
+    [ -f "$L/seat.pids" ] && record after
+    stop_port 8199; stop_port 5197; [ -f "$L/admin.pid" ] && stop_port 5199
     docker stop shop-ai-seat >/dev/null; rm -f "$L/seat.pids" "$L/admin.pid" "$L/show-hacds.mine"; echo "모두 껐습니다. 더는 돈이 나가지 않습니다. DB(shop-ai-seat)와 기록은 남아 있습니다" ;;
   times) python3 - "$L/seat-times.jsonl" <<'P'
 import json, sys, time
