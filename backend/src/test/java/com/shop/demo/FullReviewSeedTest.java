@@ -64,6 +64,7 @@ class FullReviewSeedTest {
                 assertThat(first).hasSize(179);
                 assertThat(first.values().stream().mapToInt(List::size).sum()).isEqualTo(919);
                 assertForeignKeys(owner);
+                assertDeductionJsonReferences(owner);
                 owner.createStatement().execute("CALL C33_REVIEW_018()");
                 assertThat(snapshot(owner)).isEqualTo(first);
                 assertForeignKeys(owner);
@@ -134,5 +135,20 @@ class FullReviewSeedTest {
             }
         }
         try (var r = c.createStatement().executeQuery("SELECT @@foreign_key_checks")) { assertThat(r.next()).isTrue(); assertThat(r.getInt(1)).isEqualTo(1); }
+    }
+
+    private void assertDeductionJsonReferences(Connection c) throws Exception {
+        for (String[] spec : List.of(
+                new String[]{"PAY_POINT_LEDGER", "POINT_DEDUCTION_JSON", "accrualLedgerId", "POINT_LEDGER_ID"},
+                new String[]{"PAY_DEPOSIT_LEDGER", "DEDUCTION_JSON", "creditLedgerId", "DEPOSIT_LEDGER_ID"})) {
+            String sql = "SELECT COUNT(*) FROM `" + spec[0] + "` u JOIN JSON_TABLE(COALESCE(u.`" + spec[1]
+                    + "`,JSON_ARRAY()), '$[*]' COLUMNS(ref_id BIGINT PATH '$." + spec[2] + "')) j ON TRUE LEFT JOIN `"
+                    + spec[0] + "` p ON p.`" + spec[3] + "`=j.ref_id WHERE u.CREATED_BY='C33-018' AND (p.`"
+                    + spec[3] + "` IS NULL OR p.CREATED_BY<>'C33-018')";
+            try (var r = c.createStatement().executeQuery(sql)) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getLong(1)).as(spec[0] + "의 JSON 차감 대상도 검수 원장이어야 한다").isZero();
+            }
+        }
     }
 }
