@@ -1,3 +1,4 @@
+import { CompareChart } from "../../components/ui/CompareChart";
 import { Link, useSearchParams } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num, shortWon, won } from "../../lib/format";
@@ -6,7 +7,6 @@ import { BarChart } from "../../components/ui/BarChart";
 import { DonutChart } from "../../components/ui/DonutChart";
 import { HBarChart } from "../../components/ui/HBarChart";
 import { KpiGrid } from "../../components/ui/KpiGrid";
-import { LineChart } from "../../components/ui/LineChart";
 import { RankTable } from "../../components/ui/RankTable";
 import { Select } from "../../components/ui/Select";
 import table from "../../components/ui/Table.module.css";
@@ -50,7 +50,7 @@ export function AnalyticsDashboard() {
             <Section id="an-sales" title="매출 요약" note={`${String(p.from)}~${String(p.to)} · 앞 기간 ${String(p.prevFrom)}~${String(p.prevTo)} · 결제 완료일 기준 순매출`}
               link={can(me, "SYS_STAT_SALES") ? <Link to={`/stats/sales?from=${p.from}&to=${p.to}`}>매출 통계 ›</Link> : undefined}>
               <div className={d.stack}>
-                <KpiGrid label="매출 요약" items={[
+                <KpiGrid colored label="매출 요약" items={[
                   { key: "amt", label: "총 매출 (순매출)", value: n(s.totalAmt), format: won, delta: n(s.totalAmt) - n(s.prevTotalAmt), deltaFormat: won,
                     deltaLabel: totalPct == null ? "앞 기간 대비" : `앞 기간 대비 ${totalPct}%` },
                   { key: "per", label: "구매당 매출", value: n(s.perOrderAmt), format: won, delta: n(s.perOrderAmt) - n(s.prevPerOrderAmt), deltaFormat: won,
@@ -59,8 +59,7 @@ export function AnalyticsDashboard() {
                   { key: "conv", label: "구매 전환율", value: null, empty: "외부 분석 도구", help: "방문 기록은 외부 분석 도구에 둡니다 (선행결정 12)" },
                 ]} />
                 <div className={d.two}>
-                  <LineChart title="일별 순매출" labels={trend.map((r) => String(r.dt).slice(5))} format={won} tick={shortWon}
-                    series={[{ name: "순매출", values: trend.map((r) => n(r.netSalesAmt)) }]} />
+                  <CompareChart title="일별 순매출" name="순매출" points={trend.map((r) => ({ label: String(r.dt).slice(5), value: typeof r.netSalesAmt === "number" ? r.netSalesAmt : null }))} format={won} tick={shortWon} />
                   <BarChart title="일별 결제 완료 주문" format={(v) => `${num(v)}건`}
                     bars={trend.map((r) => ({ label: String(r.dt).slice(5), value: n(r.paidOrderCnt) }))} />
                 </div>
