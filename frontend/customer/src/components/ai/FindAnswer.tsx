@@ -347,7 +347,7 @@ function ConditionChip({ condition: c, named, off, onRemove, onBudget }: { condi
   return (
     <li className={styles.condition}>
       <span>
-        {named ? sourced(c) : c.label}
+        {named || c.source ? sourced(c) : c.label}
         {!c.must && " (nice to have)"}
       </span>
       {isBudget(c.kind) && (
