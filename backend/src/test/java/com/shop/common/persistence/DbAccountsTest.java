@@ -34,21 +34,22 @@ class DbAccountsTest {
     @Autowired MySQLContainer mysql;
     @Autowired DbAccounts accounts;
 
+    // V94 리뷰 집계, V212 할인 실적, V237 재고 스냅샷, V275 장바구니 정리로 20개에서 24개가 됨.
     @Test
     @DisplayName("모든 프로시저와 이벤트의 주인이 작업 계정이고, 켜진 이벤트 수와 시간대는 그대로다")
     void ownerIsJobAccount() {
         assertThat(jdbc.queryForList("SELECT DISTINCT DEFINER FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'shop'", String.class)).containsExactly(AppAccount.JOB + "@%");
         assertThat(jdbc.queryForList("SELECT DISTINCT DEFINER FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'shop'", String.class)).containsExactly(AppAccount.JOB + "@%");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'shop' AND STATUS = 'ENABLED'", Integer.class)).isEqualTo(20);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'shop' AND STATUS = 'ENABLED'", Integer.class)).isEqualTo(24);
         assertThat(jdbc.queryForList("SELECT DISTINCT TIME_ZONE FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'shop'", String.class)).hasSize(1);
         assertThat(jdbc.queryForList("SELECT DISTINCT SECURITY_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'shop'", String.class)).containsExactly("DEFINER");
     }
 
     @Test
-    @DisplayName("작업 20개가 모두 작업 계정의 권한만으로 끝까지 돈다")
+    @DisplayName("작업 24개가 모두 작업 계정의 권한만으로 끝까지 돈다")
     void everyJobRuns() {
         List<String> jobs = jdbc.queryForList("SELECT ROUTINE_NAME FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'shop' AND ROUTINE_NAME LIKE '%\\_RUN' ORDER BY ROUTINE_NAME", String.class);
-        assertThat(jobs).hasSize(20);
+        assertThat(jobs).hasSize(24);
         List<String> bad = new ArrayList<>();
         for (String j : jobs) {
             jdbc.update("CALL " + j + "('MANUAL', 1, " + (j.contains("AGGREGATE") ? "CURDATE() - INTERVAL 1 DAY" : "CURDATE()") + ", NULL)");

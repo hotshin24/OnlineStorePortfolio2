@@ -74,7 +74,7 @@ def grants():
     procs, _e, tables = load(); g = {}
     for n in procs:
         for t, p in needs(procs[n][1], tables)[0].items(): g.setdefault(t, set()).update('UPDATE' if x == 'LOCK' else x for x in p)
-        for t in (re.findall(r"'([A-Z][A-Z0-9_]+)'", re.search(r"v_table = ELT\(i, (.*?)\)", procs[n][1])[1]) if 'CALL SYS_PARTITION_MAINTAIN(' in procs[n][1] else []): assert t in tables, t; g.setdefault(t, set()).update(('SELECT', 'INSERT', 'CREATE', 'ALTER', 'DROP'))
+        for t in (re.findall(r"'([A-Z][A-Z0-9_]+)'", re.search(r"v_table = ELT\(i, (.*?)\)", procs[n][1], re.S)[1]) if 'CALL SYS_PARTITION_MAINTAIN(' in procs[n][1] else []): assert t in tables, t; g.setdefault(t, set()).update(('SELECT', 'INSERT', 'CREATE', 'ALTER', 'DROP'))
     order = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'ALTER', 'DROP']
     return [(t, ', '.join(x for x in order if x in g[t])) for t in sorted(g)]
 
