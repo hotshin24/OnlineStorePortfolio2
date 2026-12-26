@@ -17,18 +17,45 @@
                COUNT(CASE WHEN o.AI_RUN_STATUS_CD = 'PARTIALLY_SUCCEEDED' THEN 1 END) AS partialCnt, COUNT(CASE WHEN o.AI_RUN_STATUS_CD = 'FAILED' THEN 1 END) AS failedCnt,
                COUNT(CASE WHEN o.AI_RUN_STATUS_CD = 'CANCELED' THEN 1 END) AS canceledCnt</sql>
 
+    <!-- 이 실행이 책임지는 호출(비용을 맡은 자식까지)이 지금까지 쓴 금액 -->
+    <sql id="used">(SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r ON r.AI_RUN_ID = m.AI_RUN_ID
+                         WHERE r.AI_RUN_ID = o.AI_RUN_ID OR r.PARENT_AI_RUN_ID = o.AI_RUN_ID AND r.EXPECTED_COST_AMT = 0) AS used</sql>
+
     <!-- 끝나지 않은 실행이 잡아 둔 금액 가운데 아직 쓰지 않은 몫 -->
     <select id="sumReserved" resultType="java.util.LinkedHashMap">
         SELECT q.code, SUM(GREATEST(q.expected - q.used, 0)) AS reservedUsd
           FROM (SELECT o.AI_BUDGET_TYPE_CD AS code, o.EXPECTED_COST_AMT AS expected,
-                       (SELECT COALESCE(SUM(m.COST_AMT), 0) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r ON r.AI_RUN_ID = m.AI_RUN_ID
-                         WHERE r.AI_RUN_ID = o.AI_RUN_ID OR r.PARENT_AI_RUN_ID = o.AI_RUN_ID AND r.EXPECTED_COST_AMT = 0) AS used
+                       <include refid="used"/>
                   FROM SYS_AI_RUN o WHERE o.ENDED_AT IS NULL AND <include refid="ownerWhere"/>) q
          GROUP BY q.code
     </select>
 
     <select id="sumByBudget" resultType="java.util.LinkedHashMap">
         SELECT o.AI_BUDGET_TYPE_CD AS code, <include refid="usage"/> FROM <include refid="calls"/> WHERE <include refid="ownerWhere"/> GROUP BY o.AI_BUDGET_TYPE_CD
+    </select>
+
+    <!-- 날마다(접수한 날, 한국 시각), 테스트 모델인지, 에이전트마다. 세는 법은 기간 합계와 같은 조각을 쓴다: 날을 모두 더하면 usage의 합과 같다 -->
+    <sql id="dayKey">CAST(DATE(o.ACCEPTED_AT) AS CHAR) AS dt, v.MODEL_VENDOR_CD = 'FAKE' AS fake, v.AI_AGENT_CD AS agentCd</sql>
+
+    <select id="countDaily" resultType="java.util.LinkedHashMap">
+        SELECT <include refid="dayKey"/>, <include refid="counts"/> FROM <include refid="owners"/> WHERE <include refid="ownerWhere"/> GROUP BY dt, fake, agentCd ORDER BY dt, fake, agentCd
+    </select>
+
+    <!-- calls와 같은 호출을 센다(내 호출 + 비용을 내가 맡은 자식의 호출). 기간의 실행에서 시작해 색인으로 호출을 찾으므로 오래된 호출을 모두 읽지 않는다 -->
+    <select id="sumDaily" resultType="java.util.LinkedHashMap">
+        SELECT q.dt, q.fake, q.agentCd, <include refid="usage"/>
+          FROM (SELECT <include refid="dayKey"/>, o.AI_RUN_ID AS runId FROM <include refid="owners"/> WHERE <include refid="ownerWhere"/>
+                UNION ALL
+                SELECT <include refid="dayKey"/>, r.AI_RUN_ID AS runId FROM <include refid="owners"/> JOIN SYS_AI_RUN r ON r.PARENT_AI_RUN_ID = o.AI_RUN_ID AND r.EXPECTED_COST_AMT = 0 WHERE <include refid="ownerWhere"/>) q
+          JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = q.runId
+         GROUP BY q.dt, q.fake, q.agentCd
+    </select>
+
+    <select id="sumDailyReserved" resultType="java.util.LinkedHashMap">
+        SELECT q.dt, q.fake, q.agentCd, SUM(GREATEST(q.expected - q.used, 0)) AS reservedUsd
+          FROM (SELECT <include refid="dayKey"/>, o.EXPECTED_COST_AMT AS expected, <include refid="used"/>
+                  FROM <include refid="owners"/> WHERE o.ENDED_AT IS NULL AND <include refid="ownerWhere"/>) q
+         GROUP BY q.dt, q.fake, q.agentCd
     </select>
 
     <select id="countRuns" resultType="java.util.LinkedHashMap">

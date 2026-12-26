@@ -142,6 +142,11 @@ public class AdminAiController {
     @AdminPermission(menu = "SYS_AI", action = "READ")
     public Map<String, Object> usage(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) { return usage.usage(from, to); }
 
+    /** 날마다의 실행과 비용. 실제 모델과 테스트 모델을 따로. 기본 최근 7일, 최대 92일 */
+    @GetMapping("/usage/daily")
+    @AdminPermission(menu = "SYS_AI", action = "READ")
+    public Map<String, Object> usageDaily(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) { return usage.daily(from, to); }
+
     /** 실행 목록 (질문과 이용자는 없음) */
     @GetMapping("/usage/runs")
     @AdminPermission(menu = "SYS_AI", action = "READ")
