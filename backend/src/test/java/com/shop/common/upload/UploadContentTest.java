@@ -24,7 +24,7 @@ class UploadContentTest {
         assertThatThrownBy(() -> content.image(image(), "image/jpeg")).isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> content.image(new byte[12], "image/png")).isInstanceOf(BusinessException.class);
     }
-    @Test void documentAvailability() {
+    @Test void documentAvailability() throws Exception {
         var renderer = mock(PdfRenderer.class);
         var documents = new EvidenceDocumentSanitizer(renderer, new com.shop.common.photo.PhotoSanitizer());
         assertThatThrownBy(() -> documents.sanitize(new byte[]{37,80,68,70,45})).isInstanceOf(BusinessException.class);

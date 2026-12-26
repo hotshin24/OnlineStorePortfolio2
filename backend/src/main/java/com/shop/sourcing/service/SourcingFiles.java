@@ -20,22 +20,31 @@ public class SourcingFiles {
     static final int MAX = 10 * 1024 * 1024;
 
     private final MediaStorage storage;
+    private final com.shop.common.upload.EvidenceDocumentSanitizer documents;
+    private final com.shop.common.photo.PhotoSanitizer photos;
 
-    public SourcingFiles(MediaStorage storage) {
+    public SourcingFiles(MediaStorage storage, com.shop.common.upload.EvidenceDocumentSanitizer documents,
+                         com.shop.common.photo.PhotoSanitizer photos) {
         this.storage = storage;
+        this.documents = documents;
+        this.photos = photos;
     }
 
     public Stored putPdf(String folder, byte[] body) {
         if (body == null || body.length < 5 || body.length > MAX || !starts(body, 0x25, 0x50, 0x44, 0x46, 0x2D))
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "10MB 이하의 PDF 파일만 올릴 수 있습니다.");
-        return put(folder, body, "pdf");
+        return put(folder, documents.sanitize(body), "pdf");
     }
 
     /** 불량 사진: JPEG, PNG */
     public Stored putPhoto(String folder, byte[] body) {
         boolean jpg = body != null && starts(body, 0xFF, 0xD8, 0xFF), png = body != null && starts(body, 0x89, 0x50, 0x4E, 0x47);
         if (!jpg && !png || body.length > MAX) throw new BusinessException(ErrorCode.INVALID_REQUEST, "10MB 이하의 JPEG나 PNG 사진만 올릴 수 있습니다.");
-        return put(folder, body, jpg ? "jpg" : "png");
+        try {
+            return put(folder, photos.sanitize(body).jpeg(), "jpg");
+        } catch (com.shop.common.photo.PhotoException e) {
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "사진을 안전하게 처리할 수 없습니다.");
+        }
     }
 
     private Stored put(String folder, byte[] body, String ext) {
