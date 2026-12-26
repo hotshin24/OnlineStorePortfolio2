@@ -49,7 +49,7 @@ test("모든 자료가 있을 때: 숫자가 응답과 같고, 누르면 같은 
   await expect(top.getByRole("listitem").filter({ hasText: "품절 임박" })).toContainText("33건");
   const bars = panel(page, "창고별 재고");
   await expect(bars).toContainText("9,045개");   // 이천: 8,200 + 310 + 490 + 45
-  await expect(bars.getByRole("link", { name: "이천 출고 센터 불량 45개" })).toHaveAttribute("href", "/stocks?warehouseId=1&defective=true");
+  await expect(bars.getByRole("link", { name: "이천 출고 센터 불량 45" })).toHaveAttribute("href", "/stocks?warehouseId=1&defective=true");
   const stages = page.getByRole("list", { name: "출고 단계마다 머문 건수" }).getByRole("listitem");
   await expect(stages).toHaveText([/작업 지시 전18건/, /창고 작업 중22건/, /출발 대기9건/]);
   await expect(page.getByRole("main")).not.toContainText(/퍼널|전환율/);
@@ -57,8 +57,8 @@ test("모든 자료가 있을 때: 숫자가 응답과 같고, 누르면 같은 
   await expect(panel(page, "무엇이 재고를 차지하나")).toContainText("48.1%");
   await expect(page.getByText("팔 수 있는 재고가 없는 1개는 그림에 없습니다.")).toBeVisible();
   await expect(panel(page, "곧 품절될 상품").getByRole("link", { name: "Wool Coat" })).toHaveAttribute("href", "/stocks/51");
-  await clean(page);
   if (DIR) await page.screenshot({ path: `${DIR}/inventory-${info.project.name}.png`, fullPage: true });
+  await clean(page);
 });
 
 test("키보드: 나누는 기준과 출고 기간을 Tab과 Enter로 바꾸고, 기간은 출고에만 걸린다", async ({ page }) => {

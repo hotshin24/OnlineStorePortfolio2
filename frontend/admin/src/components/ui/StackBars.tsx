@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { num } from "../../lib/format";
+import form from "./Form.module.css";
 import styles from "./StackBars.module.css";
 
 /** 색은 순위가 아니라 부분을 따른다. 이 차례(파랑, 노랑, 초록, 주황)는 이웃한 색이 색각 이상에서도 갈리는지 재 본 것이라 바꾸지 않는다 */
@@ -24,7 +25,7 @@ export function StackBars({ label, bars, unit = "", empty }: { label: string; ba
           <ul className={styles.parts}>
             {b.parts.map((p, i) => {
               const text = <>{p.name} <b>{num(p.value)}</b></>;
-              return <li key={p.name}><i style={{ background: COLOR[i] }} aria-hidden="true" />{p.to ? <Link to={p.to} aria-label={`${b.name} ${p.name} ${num(p.value)}${unit}`}>{text}</Link> : <span>{text}</span>}</li>;
+              return <li key={p.name}><i style={{ background: COLOR[i] }} aria-hidden="true" />{p.to ? <Link to={p.to}><span className={form.srOnly}>{b.name} </span>{text}</Link> : <span>{text}</span>}</li>;
             })}
           </ul>
         </li>

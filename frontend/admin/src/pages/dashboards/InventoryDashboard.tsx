@@ -93,7 +93,7 @@ function Body({ data }: { data: Dashboard }) {
       </Panel>
       {stocks && (
         <Panel title="재고 현황" sub="창고마다의 모든 수량" to="/stocks" link="재고 목록">
-          <div className={table.wrap}>
+          <div className={table.wrap} tabIndex={0} role="group" aria-label="창고마다의 모든 수량">
             <table className={table.table}>
               <thead>
                 <tr><th>창고</th><th className={table.num}>정상</th><th className={table.num}>판매 가능</th><th className={table.num}>예약</th>
@@ -134,7 +134,7 @@ function Body({ data }: { data: Dashboard }) {
       )}
       {recon && (
         <Panel title="최근 대사 실행" sub="최근 30일, 5건까지" to="/stock-recon-runs" link="대사 실행">
-          <div className={table.wrap}>
+          <div className={table.wrap} tabIndex={0} role="group" aria-label="최근 대사 실행 표">
             <table className={table.table}>
               <thead><tr><th>실행 일시</th><th>대사 유형</th><th>기준일</th><th>결과</th><th className={table.num}>차이</th><th className={table.num}>새 예외</th></tr></thead>
               <tbody>
@@ -238,7 +238,7 @@ function Trend({ first }: { first: Dashboard }) {
             series={[{ name: "창고 출발 (출고)", values: list.map((r) => n(r.shippedCnt)) }, { name: "배송 완료 (운송장)", values: list.map((r) => n(r.deliveredCnt)) }]} />
           <details className={s.gapTop}>
             <summary>날짜마다 보기</summary>
-            <div className={table.wrap}>
+            <div className={table.wrap} tabIndex={0} role="group" aria-label="날짜마다의 출고와 배송 완료">
               <table className={table.table}>
                 <thead><tr><th scope="col">날짜</th><th scope="col" className={table.num}>창고 출발</th><th scope="col" className={table.num}>배송 완료</th></tr></thead>
                 <tbody>{[...list].reverse().map((r, i) => <tr key={String(r.dt)}><th scope="row" className={table.nowrap}>{String(r.dt)}{i === 0 && " (오늘)"}</th><td className={table.num}>{num(n(r.shippedCnt))}</td><td className={table.num}>{num(n(r.deliveredCnt))}</td></tr>)}</tbody>
