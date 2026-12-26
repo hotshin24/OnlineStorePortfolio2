@@ -44,9 +44,10 @@ test("로케이션 등록 → 용도 변경 → 사용 중지 → 다시 사용"
 
 // 근거: wms_content.py WC-2 A·WC-3 A — 송장 표시 이름 변경은 저장·재조회되며 공용 창고 값은 반드시 복원한다.
 test("창고 자체 편집: 송장 이름 변경 → 새로고침 → 원복", async ({ page, admin, browserName }) => {
+  test.skip(browserName !== "chromium", "창고 두 곳의 공용 정보 편집·원복은 chromium에서 한 번 실행");
   const warehouses = await admin.call<{ warehouseId: number; warehouseCd: string }[]>("GET", "/api/admin/warehouses");
-  const w = warehouses[["chromium", "firefox", "webkit"].indexOf(browserName)];
-  expect(w, "브라우저별로 분리할 창고가 필요함").toBeTruthy();
+  const w = warehouses.find(w => w.warehouseCd === "BSN01")!;
+  expect(w, "부산 창고가 필요함").toBeTruthy();
   const read = () => admin.call<{ waybillDisplayNm: string | null }>("GET", `/api/admin/warehouses/${w.warehouseId}`);
   const before = (await read()).waybillDisplayNm;
   const name = `화면시험 ${Date.now().toString(36)}`;

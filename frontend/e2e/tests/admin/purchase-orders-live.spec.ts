@@ -21,6 +21,7 @@ const stockOf = async (admin: Admin, skuNo: string, warehouseId: number): Promis
   return s;
 };
 
+// 근거: sou_content.py WC-261 A·WC-236 A·WC-239 A·WC-428 C 및 C34-010 F091~F096 — 처리한 입고·검수·통지·원가·지급 값을 다시 읽는다.
 test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async ({ page, admin, browser }, info) => {
   test.setTimeout(360_000);
 
@@ -147,11 +148,16 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   // 검수: 정상 9, 오염 1. 불량은 사진이 있어야 끝난다
   await btn(page, "검수 시작").click();
   await expect(page).toHaveURL(/\/receipt-inspections\/IN/);
+  const inspectionNo = new URL(page.url()).pathname.split("/").pop()!;
   await page.getByRole("textbox", { name: "제조연월" }).or(page.locator("input[type=month]")).first().fill(kst(0, 7));
   await page.getByLabel("정상 수량").fill("9");
   await page.getByLabel("오염").fill("1");
   await btn(page, "결과 저장").click();
-  await expect(page.getByText(/검수 결과를 저장했습니다/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "검수 결과를 저장했습니다" })).toBeVisible();
+  const inspectionPath = `/api/admin/receipt-inspections/${inspectionNo}`;
+  type Inspection = { workStatusCd: string; completedAt: string; lines: { normalQty: number; defectiveQty: number }[] };
+  const inspected = await admin.call<Inspection>("GET", inspectionPath);
+  expect(inspected.lines.map(l => [l.normalQty, l.defectiveQty])).toEqual([[9, 1]]);
   await expect(btn(page, "검수 완료")).toBeDisabled();
   await page.getByLabel("불량 사진 올리기 (JPG, PNG)").setInputFiles(PNG);
   await expect(page.getByRole("link", { name: /불량 사진 1/ })).toBeVisible();
@@ -163,13 +169,28 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   const after = await stockOf(admin, sku.skuNo, warehouseId);
   expect([after.NORMAL_QTY - before.NORMAL_QTY, after.DEFECTIVE_QTY - before.DEFECTIVE_QTY, after.INSPECTION_PENDING_QTY - before.INSPECTION_PENDING_QTY]).toEqual([9, 1, 0]);
 
-  // 통지는 검수를 마친 그 분에도 적을 수 있어야 한다
+  const completedInspection = await admin.call<Inspection>("GET", inspectionPath);
+  expect(completedInspection.completedAt).toBeTruthy();
+  expect(completedInspection.lines.map(l => [l.normalQty, l.defectiveQty])).toEqual([[9, 1]]);
+  // 근거: WC-261 A — 실제 검수 완료 뒤의 통지 시각을 적는다. 초 미만을 버린 기본값은 같은 초의 완료보다 앞설 수 있다.
+  await page.waitForTimeout(1100);
   await page.goto(receiptUrl);
   await btn(page, "검사 결과 통지 적기").click();
   const notify = dialog(page, "검사 결과 통지 적기");
+  await notify.getByLabel("알린 일시 (필수)").fill(kst(0, 19));
   await notify.getByLabel("보낸 통지서 PDF (필수)").setInputFiles(PDF);
+  const noticeSaved = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/inspection-notice"));
   await notify.getByRole("button", { name: "저장" }).click();
-  await expect(page.getByText("검사 결과를 알린 것을 적었습니다.")).toBeVisible();
+  const noticeResponse = await noticeSaved;
+  expect(noticeResponse.ok(), await noticeResponse.text()).toBe(true);
+  await expect(notify).toBeHidden();
+  await page.reload();
+  const receiptNo = new URL(receiptUrl).pathname.split("/").pop()!;
+  const receipt = await admin.call<{ deliveryReceipts: { receivedQty: number; inspectionPassedQty: number; inspectionFailedQty: number; inspectionNotifiedAt: string; hasNotice: boolean | number }[] }>("GET", `/api/admin/receipts/${receiptNo}`);
+  expect(receipt.deliveryReceipts).toHaveLength(1);
+  expect(receipt.deliveryReceipts[0]).toMatchObject({ receivedQty: 10, inspectionPassedQty: 9, inspectionFailedQty: 1 });
+  expect(receipt.deliveryReceipts[0].inspectionNotifiedAt).toBeTruthy();
+  expect(receipt.deliveryReceipts[0].hasNotice).toBeTruthy();
 
   // 발주로 돌아오면 받은 수량과 검수 결과가 맞고 발주는 입고 완료다
   await page.goto(`/purchase-orders/${orderNo}`);
@@ -258,12 +279,24 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   const paid = dialog(page, "은행에서 나갔음");
   await paid.locator("input[type=file]").setInputFiles(PDF);
   await paid.getByRole("checkbox").check();
+  const paidResponse = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname.endsWith("/transfer/paid"));
   await paid.getByRole("button", { name: "지급 완료로 적기" }).click();
+  const paymentSaved = await paidResponse;
+  expect(paymentSaved.ok(), await paymentSaved.text()).toBe(true);
+  await expect(paid).toBeHidden();
+  const paymentNo = payUrl.split("/").pop()!;
+  const payment = await admin.call<{ supplierPaymentStatusCd: string; paymentKrwAmt: number; supplyAmt: number; vatAmt: number; paidAt: string }>("GET", `/api/admin/supplier-payments/${paymentNo}`);
+  expect(payment).toMatchObject({ supplierPaymentStatusCd: "PAID", paymentKrwAmt: 376200, supplyAmt: 342000, vatAmt: 34200 });
+  expect(payment.paidAt).toBeTruthy();
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("지급 완료");
   await expect(page.getByText(/undefined|NaN/)).toHaveCount(0);
 
   // 입고 원가: 이 발주의 10장, 한 장 38,000원
   await page.goto(`/receipt-costs?purchaseOrderNo=${orderNo}`);
+  await expect(page.getByRole("region", { name: "평균 원가" })).toContainText("38,000원");
+  const costs = await admin.call<{ skuNo: string; receiptQty: number; totalCostAmt: number; averageUnitCostAmt: number }[]>("GET", `/api/admin/receipt-costs/summary?purchaseOrderNo=${orderNo}`);
+  expect(costs.find(c => c.skuNo === sku.skuNo)).toMatchObject({ receiptQty: 10, totalCostAmt: 380000, averageUnitCostAmt: 38000 });
+  await page.reload();
   await expect(page.getByRole("region", { name: "평균 원가" })).toContainText("38,000원");
 });

@@ -55,9 +55,14 @@ test("코드로 받은 쿠폰을 주문서에서 고르면 서버가 셈한 금�
   await page.getByLabel("Street address*").click();
   await page.locator("dialog[open]").getByRole("button", { name: "테스트 주소 고르기" }).click();
   await page.getByLabel("Apt, suite or floor*").fill(uniqueDetail());
+  // 근거: ord_content.py OC-96 A·OC-97 A — 배송지 견적이 확정된 금액을 기준으로 쿠폰 뒤 배송비를 다시 계산한다.
+  const baselineQuote = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/members/orders/quote" && !!r.request().postDataJSON().postalCode);
   await page.getByRole("button", { name: "Continue" }).click();
+  const initial = await baselineQuote;
+  expect(initial.ok()).toBe(true);
+  const initialQuote = await initial.json();
   const pay = page.getByRole("button", { name: /^Pay now/ });
-  await expect(pay).toBeVisible();
+  await expect(pay).toHaveText(`Pay now · ₩${initialQuote.paymentAmt.toLocaleString("en-US")}`);
   const before = won(await pay.textContent());
   const slot = page.getByRole("group", { name: "Bag coupon", exact: true });
   await slot.getByRole("combobox").click();
@@ -65,8 +70,18 @@ test("코드로 받은 쿠폰을 주문서에서 고르면 서버가 셈한 금�
   await expect(slot.getByRole("alert")).toBeVisible();
   await expect(page.getByRole("button", { name: `Pay now · ₩${before.toLocaleString("en-US")}` })).toBeVisible();
   await slot.getByRole("combobox").click();
+  const repriced = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/members/orders/quote" && !!r.request().postDataJSON().cartMemberCouponId);
   await slot.getByRole("option", { name: /E2E five thousand/ }).click();
-  await expect(page.getByRole("button", { name: `Pay now · ₩${(before - 5000).toLocaleString("en-US")}` })).toBeVisible();
+  const response = await repriced;
+  expect(response.ok()).toBe(true);
+  const quote = await response.json();
+  expect(quote.couponDiscountAmt).toBe(5000);
+  const goods = quote.productTotalAmt - (quote.gradeDiscountAmt ?? 0) - (quote.promotionDiscountAmt ?? 0) - 5000;
+  const delivery = goods >= quote.freeDeliveryThresholdAmt ? 0 : quote.baseDeliveryFeeAmt;
+  expect(quote.deliveryFeeAmt).toBe(delivery);
+  const expected = goods + delivery;
+  expect(quote.paymentAmt).toBe(expected);
+  await expect(pay).toHaveText(`Pay now · ₩${expected.toLocaleString("en-US")}`);
   await page.getByLabel(/I have checked the items/).check();
   await page.getByLabel(/I agree to the Terms of Service/).check();
   await pay.click();
