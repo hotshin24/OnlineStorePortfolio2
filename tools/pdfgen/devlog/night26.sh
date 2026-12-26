@@ -1,5 +1,5 @@
 #!/bin/bash
-# 26일 밤 24번 몫의 PDF: 결정별 PDF 약 280개와 학습 글 네 권. 10번의 본 출력이 끝난 뒤 한 번 돌린다.
+# 26일 밤 24번 몫의 PDF: 결정별 PDF 약 280개와 학습 글 여섯 권. 10번의 본 출력이 끝난 뒤 한 번 돌린다.
 # 사용(24번 작업 트리에서): bash "/Volumes/Extreme SSD/fastcampus/stability_session1/tools/pdf_turn.sh" run 24번 "결정별과 학습 PDF" bash tools/pdfgen/devlog/night26.sh <작업 폴더> [시험: 만들 개수]
 # 하는 일: 원문 모으기 → HTML → PDF(4개씩) → 끝까지 써졌는지, 개수 → 저장소 자리로 → 대장과 빠짐 점검. 커밋은 하지 않는다. 개수를 주면 그만큼만 만들고 옮기지 않는다.
 # 앞서 볼 것: 새 답은 answers_1225.py의 G에 / 학습 46의 백업 복원 값 / 학습 27에 고치지 않은 결함의 자세한 길이 없는지
@@ -7,7 +7,7 @@ set -euo pipefail
 W="$1"; N="${2:-0}"; cd "$(dirname "$0")/../../.."; mkdir -p "$W/dec" "$W/pdf"; rm -f "$W"/pdf/*.pdf
 python3 tools/pdfgen/ledger/answers_1225.py | tail -4; python3 tools/pdfgen/dec1225/collect.py >/dev/null; python3 tools/pdfgen/dec1225/build.py "$W/dec" | tail -1
 [ -x "$W/wkpdf" ] || swiftc -O tools/pdfgen/util/wkpdf.swift -o "$W/wkpdf" 2>/dev/null
-S="27=개발방법론과_AI협업 38=성능튜닝_취소폭주_STB-113 39=배포_10초와_2분 46=마이그레이션_장애대응과_데이터무결성"
+S="27=개발방법론과_AI협업 38=성능튜닝_취소폭주_STB-113 39=배포_10초와_2분 46=마이그레이션_장애대응과_데이터무결성 48=필요할때_부르는_AI_임시작업자 49=역압력과_독립품질보증"
 for x in $S; do python3 tools/pdfgen/devlog/study_pdf.py "${x%%=*}" "$W/${x#*=}.html"; ! grep -qiE 'tailscale|100\.[0-9]+\.[0-9]+\.[0-9]+' "$W/${x#*=}.html" || { echo "올리지 않을 말이 있음: $x"; exit 1; }; done
 W="$W" N="$N" S="$S" python3 - <<'P'
 import os, subprocess, unicodedata, shutil
