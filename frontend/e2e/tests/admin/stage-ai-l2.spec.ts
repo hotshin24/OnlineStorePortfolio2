@@ -244,6 +244,9 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await page.waitForTimeout(1500);
     await s.shot("1_1차끝");
     await s.media("hacds_round1");
+    // 두 앱을 고객, 관리자 차례로 빌드한 자리에서 시스템 검증 결과가 정말 보이는가 (공용 원본의 결함, 26일)
+    s.note(`시스템 검증: ${(await main.getByText(/위반이 나온 검사/).allInnerTexts()).join(" / ")}`);
+    await expect(main.getByText(/위반이 나온 검사/).first()).toBeVisible();
     const follow = page.getByRole("form", { name: "이어 묻기" });
     await follow.scrollIntoViewIfNeeded();
     await follow.getByRole("textbox").pressSequentially(AGAIN, { delay: 40 });
