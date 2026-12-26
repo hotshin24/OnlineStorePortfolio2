@@ -181,7 +181,7 @@ public class RefundProcessor {
     private Result sendAndApply(Send s) {
         PgResult res;
         try {
-            res = new PgResult(pg(s.pgCd(), s.cancelNo()).cancel(s.pgCd(), s.paymentKey(), s.cancelNo(), s.amount(), s.taxFree(), s.reason()), null, null);
+            res = new PgResult(pg(s.pgCd()).cancel(s.pgCd(), s.paymentKey(), s.cancelNo(), s.amount(), s.taxFree(), s.reason()), null, null);
         } catch (PgDeclinedException e) {
             res = new PgResult(null, e, null);
         } catch (PgUnknownResultException e) {
@@ -360,7 +360,7 @@ public class RefundProcessor {
         String error = null;
         boolean notFound = false;
         try {
-            found = pg(q.pgCd(), q.cancelNo()).inquireCancel(q.pgCd(), q.paymentKey(), q.cancelNo());
+            found = pg(q.pgCd()).inquireCancel(q.pgCd(), q.paymentKey(), q.cancelNo());
         } catch (PgNotFoundException e) {
             notFound = true;
         } catch (PgUnknownResultException e) {
@@ -522,7 +522,7 @@ public class RefundProcessor {
         if (!openException(c)) throw new BusinessException(ErrorCode.PAYMENT_EXCEPTION_NOT_OPEN, "예외 처리를 기다리는 취소가 아닙니다.");
         String why;
         try {
-            PgCancel f = pg(c.pgCd, c.cancelNo).inquireCancel(c.pgCd, c.pgTransactionNo, c.cancelNo);
+            PgCancel f = pg(c.pgCd).inquireCancel(c.pgCd, c.pgTransactionNo, c.cancelNo);
             if (confirmed(f, c.refundAmt)) return f;
             why = f != null && f.done() ? "PG의 취소 금액이나 거래 번호가 우리 취소와 맞지 않습니다" : "PG가 아직 끝나지 않은 상태로 답했습니다";
         } catch (PgNotFoundException e) {
@@ -771,10 +771,9 @@ public class RefundProcessor {
         if (mapper.updateCancel(c) == 0) throw new IllegalStateException("결제 취소 " + c.cancelNo + " 상태가 바뀜");
     }
 
-    private PgClient pg(String pgCd, String cancelNo) {
-        String environment = mapper.findPgEnvironment(cancelNo);
-        if (environment == null && pgClients.size() > 1) throw new IllegalStateException("결제 환경 없음");
-        return com.shop.payment.pg.PgSelection.select(pgClients, pgCd, environment);
+    private PgClient pg(String pgCd) {
+        return pgClients.stream().filter(c -> c.supports(pgCd)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("PG 어댑터 없음: " + pgCd));
     }
 
     private LocalDateTime now() {

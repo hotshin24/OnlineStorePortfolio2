@@ -265,28 +265,6 @@ class PaymentTest {
         assertThat(orderStatus(orderNo)).isEqualTo("SHIPMENT_REQUESTED");
     }
 
-    @Test
-    void approvedMethodIsStoredFromProvider() throws Exception {
-        String orderNo = newOrder();
-        String no = read(start(orderNo, key(), "CARD", null), "$.paymentNo");
-        String pk = "pk-" + key();
-        pg.prepare(pk, r -> FakePgClient.easyPayApproval(r, OffsetDateTime.now(Clock.systemDefaultZone()), 100_000));
-        assertThat((String) read(confirm(no, pk, AMOUNT), "$.paymentStatusCd")).isEqualTo("APPROVED");
-        assertThat(payment(no).get("PAYMENT_METHOD_CD")).isEqualTo("EASY_PAY");
-        assertThat(jdbc.queryForObject("SELECT EASY_PAY_PROVIDER_CD FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = ?", String.class, payment(no).get("PAYMENT_ID"))).isEqualTo("KAKAO_PAY");
-    }
-
-    @Test
-    void approvedCardClearsRequestedEasyPayProvider() throws Exception {
-        String orderNo = newOrder();
-        String no = read(start(orderNo, key(), "EASY_PAY", "KAKAO_PAY"), "$.paymentNo");
-        String pk = "pk-" + key();
-        pg.prepare(pk, r -> FakePgClient.cardApproval(r, OffsetDateTime.now(Clock.systemDefaultZone())));
-        assertThat((String) read(confirm(no, pk, AMOUNT), "$.paymentStatusCd")).isEqualTo("APPROVED");
-        assertThat(payment(no).get("PAYMENT_METHOD_CD")).isEqualTo("CARD");
-        assertThat(jdbc.queryForObject("SELECT EASY_PAY_PROVIDER_CD FROM PAY_PAYMENT_PROCESSING WHERE PAYMENT_ID = ?", String.class, payment(no).get("PAYMENT_ID"))).isNull();
-    }
-
     // ---------------------------------------------------------------- 실패
 
     @Test

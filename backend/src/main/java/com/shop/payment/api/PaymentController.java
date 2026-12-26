@@ -30,28 +30,6 @@ public class PaymentController {
         this.service = service;
     }
 
-    @org.springframework.beans.factory.annotation.Value("${shop.payment.pg.client:fake}")
-    private String pgClientType = "fake";
-
-    @org.springframework.beans.factory.annotation.Value("${SHOP_TOSS_CLIENT_KEY:}")
-    private String tossClientKey = "";
-
-    @GetMapping("/payments/pg-config")
-    public java.util.Map<String, Object> pgConfig() {
-        boolean toss = "toss-test".equals(pgClientType);
-        var config = new java.util.LinkedHashMap<String, Object>();
-        config.put("pg", toss ? "TOSS_TEST" : "FAKE");
-        config.put("availablePaymentMethods", java.util.List.of("CARD", "EASY_PAY"));
-        config.put("availableEasyPayProviders", toss
-                ? java.util.List.of("TOSS_PAY", "NAVER_PAY", "SAMSUNG_PAY", "APPLE_PAY")
-                : java.util.List.of("TOSS_PAY", "NAVER_PAY", "SAMSUNG_PAY", "APPLE_PAY", "KAKAO_PAY", "PAYCO"));
-        if (toss) {
-            config.put("clientKey", tossClientKey);
-            config.put("applePayRequiresSafari", true);
-        }
-        return config;
-    }
-
     @PostMapping("/orders/{orderNo}/payments")
     public ResponseEntity<PaymentView> start(@AuthenticationPrincipal Jwt jwt, @PathVariable String orderNo,
                                              @RequestHeader(SalesChannel.HEADER) SalesChannel channel,

@@ -364,6 +364,31 @@ class PointLedgerServiceTest {
         assertThat(tx(() -> points.expire(m))).as("이미 지난 원래 건에 되돌려 사라지지 않음").isZero();
     }
 
+    // C33-061: 기존 expire 시험에 없는 다음 날까지 포함해 현재 구현의 날짜 경계를 고정한다.
+    @Test
+    @DisplayName("소멸 날짜 경계: 기한 전날과 당일에는 쓸 수 있고 다음 날에만 한 번 소멸한다")
+    void expiryDateBoundaries() {
+        long yesterday = grant("BOUNDARY_YESTERDAY", "OTHER", 700, NEXT_YEAR);
+        long today = grant("BOUNDARY_TODAY", "OTHER", 300, TODAY);
+        long tomorrow = grant("BOUNDARY_TOMORROW", "OTHER", 500, TODAY.plusDays(1));
+        lapse(yesterday);
+
+        assertThat(ledger.findSpendable(m, TODAY)).extracting(r -> r.pointLedgerId)
+                .containsExactly(today, tomorrow);
+        assertThat(ledger.findExpired(m, TODAY)).extracting(r -> r.pointLedgerId)
+                .containsExactly(yesterday);
+        assertThat(points.balance(m)).isEqualTo(800);
+        assertThat(tx(() -> points.expire(m))).isEqualTo(700);
+        assertThat(List.of(left(yesterday), left(today), left(tomorrow))).containsExactly(0L, 300L, 500L);
+        assertThat(points.balance(m)).isEqualTo(800);
+        assertThat(tx(() -> points.expire(m))).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM PAY_POINT_LEDGER
+                 WHERE MEMBER_ID = ? AND POINT_TRANSACTION_TYPE_CD = 'EXPIRATION'
+                   AND ORIGINAL_POINT_LEDGER_ID = ? AND POINT_AMT = -700
+                """, Long.class, m, yesterday)).isEqualTo(1L);
+    }
+
     @Test
     @DisplayName("고객 조회: 쓸 수 있는 금액, 예정, 30일 안에 끝나는 금액이 따로 나오고 내역은 새 것부터 이어 본다. 다른 회원의 것과 지급 사유는 없다")
     void customerView() {
