@@ -172,7 +172,7 @@ class BatchToolsTest {
                 view("SYS_DAILY_CHECK", "SUCCEEDED", "{" + checks(SystemDailyCheckService.RULES) + "}"),
                 view("INV_RECON", "FAILED", "{" + checks(INVENTORY.subList(0, 2)) + "}"),
                 view("INV_RECON", "SKIPPED", null), view("INV_RECON", "RUNNING", null), view("PRD_PRICE_APPLY", "SUCCEEDED", null));
-        assertThat(r.rows()).extracting(x -> x.get("violatedCnt") + "/" + x.get("unverifiedCnt")).containsExactly("1/0", "0/0", "0/" + (all - 2 + 3), "null/null", "null/null", "null/null");
+        assertThat(r.rows()).extracting(x -> x.get("violatedCnt") + "/" + x.get("unverifiedCnt")).containsExactly("1/0", "0/0", "0/" + (all - 2 + BatchTools.RECON_TYPES.size()), "null/null", "null/null", "null/null");
         assertThat(note(r)).contains("검사를 통과했다는 뜻이 아니다");
         assertThat(history(Map.of("checksOnly", "Y")).conditions()).containsEntry("checksOnly", "매일 검증과 재고 대사만");
         assertThat(history(Map.of("status", "PROBLEM")).conditions()).containsEntry("status", "일부 실패, 실패, 중단");
