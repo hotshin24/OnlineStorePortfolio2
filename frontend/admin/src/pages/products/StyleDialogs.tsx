@@ -7,7 +7,7 @@ import { DialogActions, MemoField, SelectField } from "../../components/ui/Dialo
 import { errorText } from "../../lib/errors";
 import {
   addColor, addSku, approveColor, approveStyle, approvedBasicEditable, changeStage, colorEditable, columnCodes, createStyle, groupCodes, rejectColor, rejectStyle,
-  requestInspection, requestRevision, REVISION_SENT, updateOriginalStyle, revisionMode, styleEditable, toLocal, toRevisionColumns, updateBasic, updateColor, updateSaleDetail, updateSku, type BasicBody, type StyleOptions,
+  requestInspection, requestRevision, REVISION_SENT, updateOriginalStyle, revisionMode, styleEditable, toLocal, toRevisionColumns, updateBasic, updateColor, updateSaleDetail, updateSizeNotice, updateSku, type BasicBody, type StyleOptions,
 } from "../../lib/products";
 import type { Row } from "../../lib/orders";
 import { label, type CodeList } from "../../config/codes";
@@ -602,6 +602,30 @@ export function SkuDialog({ options: o, style: s, color: c, sku: k, sizeSystem, 
         <MemoField label="사이즈 안내 문구" value={notice} onChange={setNotice} maxLength={167} disabled={!full} />
         <p className={form.small}>고객이 이 사이즈를 고르면 상품 상세에 적힌 그대로 보입니다. 고객 화면은 영문입니다. 영문으로 적어 주세요.</p>
         {adding && <p className={form.small}>SKU 코드는 품번-컬러-사이즈로 서버가 만듭니다. 추가 금액은 가격 변경 요청으로만 바뀝니다.</p>}
+      </form>
+    </Dialog>
+  );
+}
+
+const SIZE_NOTICE_HELP = "고객이 이 사이즈를 고르면 상품 상세에 적힌 그대로 보입니다. 고객 화면은 영문입니다. 영문으로 적어 주세요.";
+
+/** 이미 파는 상품의 사이즈 안내 문구만 고친다 (사이즈수정 A). 실측·고시·소재·제조국은 수정 검수로만 바뀐다 */
+export function SizeNoticeDialog({ sku: k, onClose, onDone }: Close & { sku: Row }) {
+  const refresh = useStyleRefresh();
+  const before = String(k.SIZE_NOTICE_CN ?? "");
+  const [notice, setNotice] = useState(before);
+  const m = useMutation({
+    mutationFn: () => updateSizeNotice(Number(k.SKU_ID), Number(k.ROW_VER), orNull(notice)),
+    onSuccess: () => (refresh(), onDone(orNull(notice) ? "사이즈 안내 문구를 저장했습니다." : "사이즈 안내 문구를 없앴습니다.")),
+    onError: refresh,
+  });
+  return (
+    <Dialog title={`사이즈 안내 ${k.SKU_NO}`} open onClose={onClose}
+      actions={<DialogActions formId={FORM} busy={m.isPending} ok={notice.trim() !== before} okText="저장" onCancel={onClose} />}>
+      <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+        <Problem text={m.error ? errorText(m.error) : null} />
+        <MemoField label="사이즈 안내 문구" value={notice} onChange={setNotice} maxLength={167} />
+        <p className={form.small}>{SIZE_NOTICE_HELP} 비우고 저장하면 문구가 사라집니다. 저장하면 바로 고객 화면에 나갑니다.</p>
       </form>
     </Dialog>
   );

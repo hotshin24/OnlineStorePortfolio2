@@ -342,3 +342,7 @@ export const REVISION_SENT = "수정 심사로 보냈습니다. 요청한 사람
 export const AI_DRAFT_COLUMN: Record<string, string | undefined> = {
   summaryDesc: "SUMMARY_DESC", designerNote: "DESIGNER_NOTE_CN", stylingTip: "STYLING_TIP_CN", metaTitle: "META_TITLE_NM", metaDescription: "META_DESC",
 };
+
+export function updateSizeNotice(skuId: number, rowVer: number, sizeNotice: string | null): Promise<Saved> {
+  return send("PUT", `/api/admin/skus/${skuId}/size-notice`, { rowVer, sizeNotice });
+}

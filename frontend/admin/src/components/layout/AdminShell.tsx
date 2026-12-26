@@ -32,8 +32,21 @@ export function AdminShell() {
   const closeAi = useCallback(() => setAiOpen(false), []);
 
   const [expired, setExpired] = useState(false);
+  const resumeFocus = useRef<HTMLElement | null>(null);
+  const loginRegion = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const show = () => setExpired(true);
+    if (expired) {
+      (loginRegion.current?.querySelector<HTMLElement>("input:not([disabled])") ?? loginRegion.current)?.focus();
+    } else if (resumeFocus.current) {
+      if (resumeFocus.current.isConnected) resumeFocus.current.focus();
+      resumeFocus.current = null;
+    }
+  }, [expired]);
+  useEffect(() => {
+    const show = () => {
+      if (!resumeFocus.current && document.activeElement instanceof HTMLElement) resumeFocus.current = document.activeElement;
+      setExpired(true);
+    };
     window.addEventListener("admin-session-expired", show);
     return () => window.removeEventListener("admin-session-expired", show);
   }, []);
@@ -108,7 +121,14 @@ export function AdminShell() {
 
   return (
     <>
-    {expired && <div role="dialog" aria-modal="true" aria-label="다시 로그인" style={{ position: "fixed", inset: 0, zIndex: 10000, overflow: "auto", background: "white" }}>
+    {expired && <div ref={loginRegion} tabIndex={-1} role="dialog" aria-modal="true" aria-label="다시 로그인" onKeyDown={(event) => {
+      if (event.key !== "Tab") return;
+      const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input:not([disabled]), button:not([disabled]), a[href], select:not([disabled]), textarea:not([disabled])")].filter(e => e.getClientRects().length > 0);
+      const first = controls[0], last = controls.at(-1);
+      if (!first) { event.preventDefault(); return; }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }} style={{ position: "fixed", inset: 0, zIndex: 10000, overflow: "auto", background: "white" }}>
       <p>로그인이 만료되었습니다. 같은 계정으로 로그인하면 작성 중인 내용을 이어 쓸 수 있습니다. 다른 계정으로 로그인하면 작성 중인 내용은 버립니다.</p>
       <LoginPage onAuthenticated={authenticated} />
     </div>}

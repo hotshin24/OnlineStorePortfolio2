@@ -64,6 +64,19 @@
 
 /* 768px 미만은 이름을 숨기고 브랜드·메뉴·로그아웃만 (이름은 홈 인사에 있음) */
 @media (max-width: 767px) {
+  .top {
+    gap: var(--sp10);
+    padding-inline: var(--sp10);
+    min-width: 0;
+  }
+
+  .top .brand {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .who {
     display: none;
   }
