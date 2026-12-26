@@ -439,6 +439,9 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   decide("REJECTED");
   await page.goBack();
   await expect(page.getByText("요청의 지금 상태: 반려")).toBeVisible();
+  await expect(cards, "끝난 요청은 견주지 않는다 (HX-53)").toHaveCount(0);
+  await expect(box).toContainText("결재 대기인 요청만 비교합니다.");
+  await expect(box).not.toContainText(/요청대로|\d원/);
   await expect(r1).toContainText("Black의 주문 가능 재고는 3개입니다.");
   await expect(r2).toContainText(AGAIN);
 });
@@ -466,8 +469,19 @@ test("HACDS: 판단이 갈린 상품이 없는 회차에서도, 앞에서 찾은
   await expect(box).toBeVisible();
   await expect(box.getByRole("listitem")).toHaveCount(3);
   await expect(box.getByRole("listitem").first()).toContainText("요청대로 60%");
+  await expect(box, "앞 회차의 할인율은 그렇게 적는다 (HX-53)").toContainText("할인율은 앞 회차(10:00:00)에 조회한 값");
   await box.getByRole("button", { name: "대안 비교 접기" }).click();
   await expect(box.getByRole("listitem")).toHaveCount(0);
+  // 그 사이 요청이 철회되거나, 승인되거나, 읽지 못하면 앞 회차의 할인율로 견주지 않는다
+  for (const [say, body, status] of [["철회", { approvalStatusCd: "PENDING", revokedAt: "2026-12-26T10:06:00" }, 200], ["승인", { approvalStatusCd: "APPROVED", revokedAt: null }, 200], ["요청한 정보를 찾지 못했습니다", { code: "PRICE_REQUEST_NOT_FOUND" }, 404]] as [string, object, number][]) {
+    await page.unroute(`**${PCR}`);
+    await page.route(`**${PCR}`, (r) => json(r, { requestNo: "PCR-20261225-001", title: "연말", rows: [], endChanges: [], approvalBasis: [], ...body }, status));
+    await page.reload();
+    await expect(box.getByRole("status")).toContainText(`요청의 지금 상태: ${say}`);
+    await expect(box.getByRole("listitem")).toHaveCount(0);
+    await expect(box.getByRole("button")).toHaveCount(0);
+    await expect(box).not.toContainText(/요청대로|\d원/);
+  }
 });
 
 test("HACDS: 이미 할인 중이거나 볼 수 없는 상품은 정가 대비로 견주지 않는다", async ({ page }) => {
@@ -703,8 +717,8 @@ test("회의실: 담당 브랜드 밖이라 서버가 거절하면 금액 없이
   await page.goto(`${ADMIN}/ai/meeting`);
   await page.getByRole("button", { name: "아침 회의" }).click();
   await page.getByRole("button", { name: "회의 시작" }).click();
-  await page.getByRole("button", { name: "대안 비교하기" }).click();
   const box = page.getByRole("region", { name: /^대안 비교/ });
+  await expect(box.getByRole("button"), "읽지 못한 요청은 견주지 않는다 (HX-53)").toHaveCount(0);
   await expect(box).toContainText("요청한 정보를 찾지 못했습니다 (없거나 담당 범위 밖)");
   await expect(box).not.toContainText(/\d원/);
   await expect(box.getByRole("img")).toHaveCount(0);
