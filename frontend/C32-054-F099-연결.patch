@@ -23,7 +23,7 @@
 +  "cancel-close": { title: "마감 취소", warn: "가마감 상태로 돌아갑니다. OPEN으로 다시 열려면 별도의 요청과 다른 관리자의 승인이 필요합니다. 취소한 횟수와 까닭이 남습니다.", done: "마감을 취소했습니다." },
    finalize: { title: "결산 확정", warn: "되돌릴 수 없습니다. 이 달은 더 고칠 수 없습니다.", done: "결산을 확정했습니다." },
  };
- 
+
 @@ -21,7 +21,7 @@
    const [reason, setReason] = useState("");
    const [typed, setTyped] = useState("");
