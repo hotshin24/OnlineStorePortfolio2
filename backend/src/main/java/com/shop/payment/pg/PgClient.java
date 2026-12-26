@@ -3,7 +3,7 @@ package com.shop.payment.pg;
 /**
  * PG 승인·조회·취소 API (IM-54 A, IM-90 A). 토스페이먼츠 흐름을 기준으로 한다: 결제창 → 브라우저 복귀(paymentKey, orderId, amount) → 승인 API.
  * 응답 모양은 토스 Payment 객체의 필드 이름을 따른다 (결제 정의서·정책명세가 토스 필드를 기준으로 적혀 있음, PYC-174 A·PYC-176 A).
- * 다른 PG(나이스 등)는 어댑터가 응답을 이 모양으로 바꾼다. 실제 토스 구현은 PG 계약 뒤에 끼운다.
+ * 다른 PG(나이스 등)는 어댑터가 응답을 이 모양으로 바꾼다. 테스트 토스 구현은 명시적으로 선택할 때만 사용한다.
  */
 public interface PgClient {
 

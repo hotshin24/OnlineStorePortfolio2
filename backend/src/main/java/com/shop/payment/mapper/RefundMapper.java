@@ -13,6 +13,8 @@ import java.util.List;
  */
 @Mapper
 public interface RefundMapper {
+    String findPgEnvironment(@Param("cancelNo") String cancelNo);
+
 
     // ---- 환불 요청
 
