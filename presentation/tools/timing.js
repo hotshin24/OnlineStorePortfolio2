@@ -2,7 +2,7 @@
 /* 세 판의 대본을 소리 내어 읽는 속도로 셈한다. node tools/timing.js [초당 음절, 처음 값 4.5]
  * 말: 음절 ÷ 속도 + 문장마다 0.4초 쉼. 숫자는 읽는 소리로 푼다(5,767 → 오천칠백육십칠). 괄호 안은 읽지 않는다.
  * 손: 누르고 기다리는 시간의 어림(ACT). 잰 값이 아니므로 리허설(L)로 잰 뒤 고친다.
- * 조건이 붙은 말("가짜 모델이면", "잘못 읽으면")은 합에서 빼고 "더할 수 있는 말"로 따로 적는다. */
+ * 조건이 붙은 말("테스트 모델이면", "잘못 읽으면")은 합에서 빼고 "더할 수 있는 말"로 따로 적는다. */
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const box = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../content.js"), "utf8"), box);
 const D = box.window.DECK, SPEED = +process.argv[2] || 4.5, PICK = ["30", "18", "8"];
