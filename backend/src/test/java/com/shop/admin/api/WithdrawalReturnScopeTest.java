@@ -66,6 +66,7 @@ class WithdrawalReturnScopeTest {
     }
 
     @Test void missingShipmentReturnsEmptyWithoutReadingAmounts() {
+        when(returns.shipmentOf(11)).thenReturn(null);
         assertThat(controller.withdrawalReturns(principal, 11)).isEmpty();
         verifyNoInteractions(breakdown);
     }
