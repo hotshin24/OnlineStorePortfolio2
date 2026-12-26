@@ -43,6 +43,6 @@ test("현재 표시한 마지막 날짜와 다른 lateDates는 상태와 등급�
     lateDates: [{ statDt: "2026-12-10", createdDt: "2026-12-26" }],
   }));
   await page.goto(`${ADMIN}/stats/members?from=2026-12-01&to=2026-12-11`);
-  await expect(page.getByRole("heading", { name: "회원 상태 (2026-12-11)" })).toBeVisible();
+  await expect(page.locator("figcaption").filter({ hasText: /^회원 상태 \(2026-12-11\)$/ })).toBeVisible();
   await expect(page.getByText("나중에 채운 값", { exact: false })).toHaveCount(0);
 });

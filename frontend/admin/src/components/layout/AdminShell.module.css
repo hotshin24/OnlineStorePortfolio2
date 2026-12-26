@@ -107,6 +107,11 @@
   white-space: nowrap;
 }
 
+.menuButton {
+  /* 글자와 바탕이 함께 반전되는 중간색의 대비 저하를 막는다. */
+  transition-property: border-color;
+}
+
 /* 공용 .btn의 display: block보다 앞서도록 부모를 붙여 높임 */
 @media (min-width: 1024px) {
   .top .menuButton {
