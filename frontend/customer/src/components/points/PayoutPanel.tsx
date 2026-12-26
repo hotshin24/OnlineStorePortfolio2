@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { memberCall } from "@/lib/order";
 import { useAccount } from "@/components/account/AccountShell";
 import { formatPrice } from "@/lib/format";
+import { Field } from "@/components/ui/Field";
+import button from "@/components/ui/Button.module.css";
+import styles from "./Points.module.css";
 import form from "@/components/ui/Form.module.css";
 
 type Payout = { id: number; amount: number; status: string; requestedAt: string; canceledAt: string | null; completedAt: string | null; failedAt: string | null };
@@ -43,18 +46,18 @@ export function PayoutPanel({ onChanged }: { onChanged: () => void }) {
     } catch (e) { if ((e as { status?: number }).status && (e as { status: number }).status < 500) attempt.current = null; setError(failure(e)); reloadBalance(); try { await load(); } catch { /* 기존 오류를 유지한다 */ } }
     finally { lock.current = false; setBusy(false); }
   };
-  return <section aria-label="Credit withdrawals"><h2>Withdraw store credit</h2>
+  return <section className={styles.payout} aria-label="Credit withdrawals"><h2>Withdraw store credit</h2>
     <p>Available cash credit: {cash === undefined ? "Unavailable" : formatPrice(cash)}</p>
-    <form onSubmit={e => { e.preventDefault(); void run(); }}>
-      <label className={form.field}>Withdrawal amount (KRW)<input type="number" min="1" max="999999999999999" step="1" required value={amount} disabled={busy || attempt.current !== null} onChange={e => setAmount(e.target.value)} /></label>
-      <button type="submit" disabled={busy || cash === undefined || !amount}>Request withdrawal</button>
+    <form className={form.stack} onSubmit={e => { e.preventDefault(); void run(); }}>
+      <Field label="Withdrawal amount (KRW)" type="number" min="1" max="999999999999999" step="1" required value={amount} disabled={busy || attempt.current !== null} onChange={e => setAmount(e.target.value)} />
+      <button className={`${button.btn} ${button.dark}`} type="submit" disabled={busy || cash === undefined || !amount}>Request withdrawal</button>
       {attempt.current && <p>A pending request will be retried with the same amount to avoid duplicate withdrawals.</p>}
     </form>
     <p>처리 기준이 정해지면 열립니다 · Processing will open once the policy is agreed.</p>
     {error && <p role="alert" className={form.alert}>{error}</p>}{notice && <p role="status">{notice}</p>}
-    <button disabled={busy} onClick={() => { setError(""); void load().catch(e => setError(failure(e))); }}>Refresh withdrawals</button>
+    <button className={form.textLink} disabled={busy} onClick={() => { setError(""); void load().catch(e => setError(failure(e))); }}>Refresh withdrawals</button>
     {!loaded && <p>Loading withdrawals…</p>}{loaded && !error && rows.length === 0 && <p>You have no withdrawal requests.</p>}
-    <ul>{rows.map(row => <li key={row.id}>#{row.id} · {formatPrice(row.amount)} · {states[row.status] ?? row.status} · {row.requestedAt}{row.status === "REQUESTED" && <button disabled={busy} onClick={() => void run(row.id)} aria-label={`Cancel withdrawal ${row.id}`}>Cancel withdrawal</button>}</li>)}</ul>
-    {!end && rows.length > 0 && <button disabled={busy} onClick={async () => { if (lock.current) return; lock.current = true; setBusy(true); try { await load(cursor); } catch (e) { setError(failure(e)); } finally { lock.current = false; setBusy(false); } }}>More withdrawals</button>}
+    <ul className={styles.list}>{rows.map(row => <li key={row.id}>#{row.id} · {formatPrice(row.amount)} · {states[row.status] ?? row.status} · {row.requestedAt}{row.status === "REQUESTED" && <button className={form.textLink} disabled={busy} onClick={() => void run(row.id)} aria-label={`Cancel withdrawal ${row.id}`}>Cancel withdrawal</button>}</li>)}</ul>
+    {!end && rows.length > 0 && <button className={form.textLink} disabled={busy} onClick={async () => { if (lock.current) return; lock.current = true; setBusy(true); try { await load(cursor); } catch (e) { setError(failure(e)); } finally { lock.current = false; setBusy(false); } }}>More withdrawals</button>}
   </section>;
 }
