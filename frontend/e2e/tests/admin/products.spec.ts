@@ -77,6 +77,11 @@ test("스타일 등록(품번 발급) → 컬러·SKU 추가 → 기본 정보 �
   await ok(page, "기본 정보·판매 기간", "저장");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("v2");
 
+  // 근거: prd_content.py 상품 기본 정보, C34-003 1항 — 생성한 컬러·SKU와 편집한 상품명은 재조회에도 남는다.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(`E2E Test Cardigan ${browserName} v2`);
+  await expect(page.getByRole("heading", { level: 2, name: /^컬러 1개/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /SKU 1개/ })).toBeVisible();
   // 승인 전 삭제: 품번을 따라 써야 실행
   await removeStyle(page, styleNo);
 });
