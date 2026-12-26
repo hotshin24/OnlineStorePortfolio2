@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { adminCall, isApiError } from "../../lib/api";
+import { dateTime } from "../../lib/format";
 import { errorText } from "../../lib/errors";
 import { Dialog } from "../../components/ui/Dialog";
 import { Pagination } from "../../components/ui/Pagination";
@@ -20,6 +21,16 @@ const choices = {
   placement: ["FEED", "STORY", "REELS", "BANNER", "SEARCH", "MESSAGE"].map(x => [x, x]),
   reason: [["SCHEDULE_END", "일정 종료"], ["WRONG_CONTENT", "잘못된 내용"], ["RIGHTS_WITHDRAWN", "권리 철회"], ["FILE_DEFECT", "파일 결함"], ["ALLOWED_PERIOD_END", "허용 기간 종료"]],
 };
+function displayValue(key: string, value: unknown): string {
+  if (value == null) return ["rightsEndAt", "usableUntil"].includes(key) ? "기한 없음" : "미입력·미처리";
+  const code = String(value);
+  if (key === "status") return statuses[code] ?? code;
+  if (key === "source") return ({ STYLE: "상품 사진", REVIEW: "고객 후기 사진" } as Record<string, string>)[code] ?? code;
+  const options = key === "purpose" ? choices.purpose : key === "takedownReason" ? choices.reason : null;
+  if (options) return options.find(([v]) => v === code)?.[1] ?? code;
+  if (key.endsWith("At") || key === "usableUntil") return dateTime(value);
+  return typeof value === "boolean" ? (value ? "예" : "아니요") : code;
+}
 export function ExternalMediaPanel({ styleId, canWrite }: { styleId: number; canWrite: boolean }) {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<number | null>(null);
@@ -54,7 +65,7 @@ export function ExternalMediaPanel({ styleId, canWrite }: { styleId: number; can
       {list.data.items.map(r => <tr key={r.id}><td><button onClick={() => { setSelected(r.id); setMode(null); setError(""); }}>게시 상세 #{r.id}</button></td><td>{r.channel} · {r.placement}</td><td>{statuses[r.status] ?? r.status}</td></tr>)}
     </tbody></table></div><Pagination page={page} size={20} sizes={[20]} total={list.data.totalCnt} onPage={setPage} onSize={() => {}} /></>}
     {selected && <><h3>외부 게시 사진 상세 #{selected}</h3>{detail.isPending && <p>불러오는 중…</p>}{detail.isError && <p role="alert">{fail(detail.error)}</p>}
-      {row && <><dl className={table.dl}>{Object.entries(row).filter(([k]) => !["actions", "imageUrl"].includes(k)).map(([k,v]) => <div key={k}><dt>{labels[k] ?? k}</dt><dd>{v == null ? (["rightsEndAt", "usableUntil"].includes(k) ? "기한 없음" : "미입력·미처리") : k === "status" ? statuses[String(v)] ?? String(v) : typeof v === "boolean" ? (v ? "예" : "아니요") : String(v)}</dd></div>)}</dl>
+      {row && <><dl className={table.dl}>{Object.entries(row).filter(([k]) => !["actions", "imageUrl"].includes(k)).map(([k,v]) => <div key={k}><dt>{labels[k] ?? k}</dt><dd>{displayValue(k, v)}</dd></div>)}</dl>
         {canWrite && [["POST", "post", "게시 기록"], ["REQUEST_TAKEDOWN", "takedown-request", "내림 요청"], ["CONFIRM_TAKEN_DOWN", "taken-down", "내림 확인"]].map(([a,m,l]) => row.actions.includes(a) && <button key={a} onClick={() => { setMode(m); setError(""); }}>{l}</button>)}
       </>}
     </>}

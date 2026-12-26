@@ -15,6 +15,7 @@ import { ColorDialog, DecisionDialog, InspectionDialog, OriginalStyleDialog, Sal
 import { ContentDialog } from "./ContentDialog";
 import { AiCard } from "../../components/ai/AiCard";
 import { AGENT } from "../../lib/ai";
+import { StyleFabricPanel } from "../fabrics/StyleFabricPanel";
 import { MediaPanel } from "./MediaPanel";
 import { DiscountLimitPanel } from "./DiscountLimitPanel";
 import { RelationPanel } from "./RelationPanel";
@@ -607,6 +608,7 @@ export function StyleDetailPage() {
 
       <DiscountLimitPanel styleId={Number(s.STYLE_ID)} onDone={(text) => setNotice(text)} />
 
+      <StyleFabricPanel key={id} styleId={Number(s.STYLE_ID)} colors={data.colors.map(c => ({ id: Number(c.STYLE_COLOR_ID), name: String(c.COLOR_DISPLAY_NM) }))} />
       <MediaPanel options={o} styleId={Number(s.STYLE_ID)} colors={data.colors} media={data.media} canWrite={write && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED"} canApprove={approver}
         me={me?.adminUserId} onDone={(text) => setNotice(text)} />
 
