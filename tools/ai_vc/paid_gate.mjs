@@ -11,7 +11,10 @@ const strings = (x, out = [], key = "") => { if (typeof x === "string") { if (![
 const luhn = (n) => [...n].reverse().reduce((s, c, i) => { let d = +c; if (i % 2 && (d *= 2) > 9) d -= 9; return s + d; }, 0) % 10 === 0;
 /** 도구 결과에서 원 단위 금액인 칸 (backend/src/main/resources/ai/labels.tsv의 단위가 "원"인 것. 시험이 견준다). 수량과 건수는 이름의 끝으로 안다 */
 export const WON = new Set("amount baseFee basePrice bestNetSales canceled canceledAmt canceledDiff currentPrice discount freeFrom lowestIn20Days netSales netSalesDiff newPrice paymentAmt previousCanceled previousNetSales previousSalesAmt price refundAmt returnPrice salesAmt salesAmtDiff shownPrice".split(" "));
-const counted = (name) => WON.has(name) || /(?:Amt|Qty|Cnt|Count|Price)$/.test(name);
+/** 이름과 크기로 금액·수량인 수. 13자리부터는 돈이 아니라 카드번호일 수 있어 살핀다 */
+const counted = (name, src) => (WON.has(name) || /(?:Amt|Qty|Cnt|Count|Price)$/.test(name)) && Math.abs(Number(src)) < 1e12;
+/** 글 속 JSON의 수. 적힌 글자 그대로 둔다: 긴 수는 수로 바꾸면 끝자리가 달라져 카드번호의 검사를 지나간다 */
+class Num { constructor(src) { this.src = src; } }
 const TOKEN = /"(?:[^"\\]|\\.)*"|[{}[\]:]/g;
 /** JSON 글에서 어느 깊이든 두 번 적은 칸의 이름. 이름은 풀어서 견준다(max\u005ftokens). 읽는 쪽마다 앞의 것이나 뒤의 것을 쓰므로 검사한 값과 나가는 값이 달라진다. 없으면 null */
 export function twice(raw) {
@@ -20,26 +23,33 @@ export function twice(raw) {
   return null;
 }
 /** 글 속의 자료. 읽을 수 없거나 두 번 적은 칸이 있으면 자료로 보지 않는다: 업체에는 글이 그대로 가므로 버려진 값도 살펴야 한다 (13번이 찾음) */
-const parse = (s) => { try { const x = JSON.parse(s); return x && typeof x === "object" && twice(s) === null ? x : null; } catch { return null; } };
-/** 자료로 볼 수 없는 글: 적힌 그대로와, 따옴표 안을 푼 것 */
-const plain = (s) => [s, ...(s.match(TOKEN) ?? []).filter((x) => x[0] === '"' && x.includes("\\")).map((x) => { try { return JSON.parse(x); } catch { return ""; } })];
+const parse = (s) => { try { const x = JSON.parse(s, (k, v, c) => typeof v === "number" ? new Num(c.source) : v); return x && typeof x === "object" && twice(s) === null ? x : null; } catch { return null; } };
+/** 업체와 모델이 읽을 수 있는 다른 모양: 글자 부호(\u0030)를 푼 것, 전각 숫자와 여러 줄표를 한 모양으로, 보이지 않는 글자를 뺀 것(서버의 AiPhoneNumber.plain과 같은 뜻) */
+const shapes = (s) => { const all = [s]; for (let i = 0; i < 4 && all.at(-1).includes("\\"); i++) all.push(all.at(-1).replace(/\\(?:u([0-9a-fA-F]{4})|([^]))/g, (m, h, c) => h ? String.fromCharCode(parseInt(h, 16)) : { n: "\n", r: "\n", t: " " }[c] ?? c));
+  return [...new Set(all.flatMap((x) => [x, x.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/[\p{Pd}\u2212\u00B7\u30FB\u318D\u119E\u2022]/gu, "-").replace(/[^\S\n]/g, " ")]))]; };
+/** 부른 쪽의 번호와 서명은 숫자와 글자가 섞인 긴 값이라 살피지 않되, 업체가 만든 모양일 때만 */
+const token = (name, v) => ["id", "tool_use_id"].includes(name) && /^toolu_[A-Za-z0-9]{20,}$/.test(v) || name === "signature" && /^[A-Za-z0-9+/=_-]{40,}$/.test(v) || name === "data" && /^[A-Za-z0-9+/]{200,}={0,2}$/.test(v);
 /**
  * 살필 글. 서버가 만든 자료(도구 결과, 도구에 준 값, 모으기의 [부분별 답])는 칸의 이름과 형식을 함께 본다: 수로 적힌 금액·수량·건수는 개인정보가 아니다.
  * 글로 적힌 칸, 이름을 모르는 수, 사람의 글은 모두 살핀다. 자료로 읽을 수 없으면 통째로 글이다 (사용자 12-26: 숫자의 모양만으로 정하지 않되 차단을 느슨하게 하지 않는다)
  */
 function texts(body) {
-  const out = [], data = (x, name) => { if (typeof x === "string") out.push(x); else if (typeof x === "number") { if (!counted(name)) out.push(String(x)); } else if (Array.isArray(x)) for (const y of x) data(y, name); else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) { out.push(k); data(v, k); } };
-  const said = (s) => { const at = s.startsWith("[단계: 모으기]\n") ? s.lastIndexOf("\n[부분별 답]\n") : -1, json = at < 0 ? null : parse(s.slice(at + 9)); if (json) { out.push(s.slice(0, at)); data(json, ""); } else out.push(...plain(s)); };
-  const { messages, ...rest } = body ?? {}; strings(rest, out);
+  const out = [], data = (x, name) => { if (typeof x === "string") out.push(x); else if (x instanceof Num || typeof x === "number") { const src = x.src ?? String(x); if (!counted(name, src)) out.push(src); } else if (Array.isArray(x)) for (const y of x) data(y, name); else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) { out.push(k); data(v, k); } };
+  // 자료가 아닌 나머지: 칸의 이름과 수까지 모두
+  const rest = (x, name) => { if (typeof x === "string") { if (!token(name, x)) out.push(x); } else if (typeof x === "number") out.push(String(x)); else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) { if (!Array.isArray(x)) out.push(k); rest(v, k); } };
+  const said = (s) => { const at = s.startsWith("[단계: 모으기]\n") ? s.lastIndexOf("\n[부분별 답]\n") : -1, json = at < 0 ? null : parse(s.slice(at + 9)); if (json) { out.push(s.slice(0, at)); data(json, ""); } else out.push(s); };
+  const { messages, max_tokens, ...more } = body ?? {}; rest(more);
   for (const m of Array.isArray(messages) ? messages : []) { if (typeof m?.content === "string") said(m.content); else for (const c of Array.isArray(m?.content) ? m.content : []) {
-    if (c?.type === "text" && typeof c.text === "string") said(c.text); else if (c?.type === "tool_use") data(c.input, ""); else if (c?.type === "tool_result" && typeof c.content === "string") { const j = parse(c.content); if (j) data(j, ""); else out.push(...plain(c.content)); } else strings(c, out); } }
+    if (c?.type === "text" && typeof c.text === "string") said(c.text); else if (c?.type === "tool_use") { data(c.input, ""); rest(c.id, "id"); } else if (c?.type === "tool_result" && typeof c.content === "string") { const j = parse(c.content); if (j) data(j, ""); else out.push(c.content); rest(c.tool_use_id, "tool_use_id"); } else rest(c); } }
   return out;
 }
 /** 글에 든 개인정보 모양의 종류. 값은 돌려주지 않는다 */
 export function personal(body) {
-  const t = texts(body).join("\n"), f = new Set();
+  const t = texts(body).flatMap(shapes).join("\n\n"), f = new Set();
   if (/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+/u.test(t)) f.add("이메일");
   if (/(?<!\d)(?:\+?82[ .-]?)?0?1[016789][ .-]?\d{3,4}[ .-]?\d{4}(?!\d)/.test(t)) f.add("전화번호");
+  // 서버(AiPhoneNumber)와 같은 넓은 모양: 0이나 +82 뒤의 휴대폰은 사이에 빈칸, 점, 괄호, 빗금이 셋까지 끼어도
+  if (/(?<!\d)(?<!\d\.)(?:0|\+[^\p{L}\p{N}",\n]{0,3}82[^\p{L}\p{N}",\n]{0,3}0?[^\p{L}\p{N}",\n]{0,3})1[016789](?:[^\p{L}\p{N}",\n]{0,3}\d){7,8}(?!\d)/u.test(t)) f.add("전화번호");
   for (const m of t.matchAll(/(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)/g)) { const n = m[0].replace(/\D/g, ""); if (luhn(n)) f.add("카드번호"); }
   return [...f];
 }
@@ -97,7 +107,7 @@ async function test() {
   const eq = (a, b, w) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${w}: ${JSON.stringify(a)}`); }, m = (t) => ({ model: LIMIT.model, messages: [{ role: "user", content: t }] });
   eq(personal(m("Coats under ₩2,000,000. Order 20261213-3792MA, MW26FWCT001")), [], "보통 질문"); eq(personal(m("mail me at kim.lee@example.com")), ["이메일"], "이메일"); eq(personal(m("010-1234-5678")), ["전화번호"], "전화"); eq(personal(m("4111 1111 1111 1111")), ["카드번호"], "카드");
   { const won = fs.readFileSync(path.join(H, "../../backend/src/main/resources/ai/labels.tsv"), "utf8").split("\n").map((l) => l.split("\t")).filter((c) => c[2] === "원").map((c) => c[0]); eq(won.filter((x) => !WON.has(x)), [], "서버의 금액 칸이 모두 있음"); }
-  eq(personal({ messages: [{ content: [{ type: "tool_result", tool_use_id: "a@b.co", content: "ok" }] }] }), [], "번호 칸은 보지 않음");
+  eq(personal({ messages: [{ content: [{ type: "tool_result", tool_use_id: "toolu_01012345678AbCdEfGhIjKl", content: "ok" }] }] }), [], "업체가 만든 번호는 보지 않음"); eq(personal({ messages: [{ content: [{ type: "tool_result", tool_use_id: "a@b.co", content: "ok" }] }] }), ["이메일"], "업체의 모양이 아닌 번호는 살핌");
   const st = { calls: 0, usd: 0, closed: null }; eq(refuse({ model: "claude-opus-5-6" }, st)?.startsWith("모델이 다름"), true, "모델"); eq(refuse(m("hi"), st), null, "보냄"); eq(refuse(m("hi"), { ...st, calls: 64 })?.startsWith("호출"), true, "호출"); eq(refuse(m("hi"), { ...st, usd: 0.0416 })?.startsWith("금액"), true, "금액");
   eq(cost({ input_tokens: 32000, output_tokens: 2400 }).toFixed(4), "0.0044", "비용"); eq(cost({ cache_creation_input_tokens: 32000, output_tokens: 4800 }).toFixed(4), "0.0064", "한 건 최대"); const mx = cost(usage("max", false)) + cost(usage("max", true)); eq([mx < 0.0064, 5 * mx + 0.0064 <= 0.0416, 6 * mx + 0.0064 > 0.0416], [true, true, true], "최대로 쓰면 여섯 뒤에 멈춤");
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gate-")), "s.jsonl"), up = await listen(stub("ok", []), 0), g = await listen(gate("stub", `http://127.0.0.1:${up.address().port}`, f), 0), u = `http://127.0.0.1:${g.address().port}`;
