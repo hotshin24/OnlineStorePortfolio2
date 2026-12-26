@@ -115,12 +115,13 @@ function Card({ w, onRemoved }: { w: Wish; onRemoved: () => void }) {
   const discount = w.discountRt ?? 0;
   const can = (s: Wish["sizes"][number]) => s.purchasable || (ALERTS_ENABLED && alertable(s));
 
-  function add() {
+  async function add() {
     if (!size?.purchasable) {
       setMessage("Please select a size");
       return selectRef.current?.focus();
     }
-    if (addToBag(size.skuId) === "full") return setMessage(`Your bag can hold up to ${BAG_MAX_LINES} items.`);
+    const problem = await addToBag(size.skuId);
+    if (problem) return setMessage(problem);
     setMessage("");
     setBagOpen(true);
   }
