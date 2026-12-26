@@ -131,14 +131,58 @@
 }
 
 .kv a,
+.seasons a,
 .channels a {
   color: var(--c-ink-1);
+}
+
+.seasons {
+  display: grid;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs14);
+  list-style: none;
+}
+
+.seasons li {
+  padding: var(--sp15);
+  background: var(--c-surface-alt);
+  border-radius: var(--radius-small);
+}
+
+.seasons a {
+  font-weight: 700;
+}
+
+.seasons dl {
+  display: grid;
+  gap: 3px;
+  margin: var(--sp05) 0 0;
+  font-size: var(--fs13);
+}
+
+.seasons div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp10);
+  justify-content: space-between;
+}
+
+.seasons dt {
+  color: var(--c-text-sub);
+}
+
+.seasons dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .bases {
   display: grid;
   gap: var(--sp05);
-  margin-top: var(--sp15);
+  margin: var(--sp15) 0;
 }
 
 .bases div {

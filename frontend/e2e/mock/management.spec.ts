@@ -24,7 +24,7 @@ const SEASONS = { readAt: "2026-12-26T16:20:01", recordedFromDt: "2026-01-01", r
   { seasonId: 4, seasonCd: "27SS", seasonNm: "2027 봄여름", seasonStatusCd: "PLANNING", targetAmt: null, orderAmt: null, canceledAmt: null, returnedAmt: null, actualAmt: null, returnsMissingToDt: null },
   { seasonId: 3, seasonCd: "26FW", seasonNm: "2026 가을겨울", seasonStatusCd: "OPERATING", targetAmt: 230000000000, orderAmt: 176000000000, canceledAmt: 1800000000, returnedAmt: 0, actualAmt: 174200000000, returnsMissingToDt: "2026-12-01" }] };
 
-type Opt = { baseAt?: string; rows?: (from: string, to: string) => Row[]; today?: Row; perms?: string[]; seasons?: unknown; seasonStatus?: number; catsFail?: boolean };
+type Opt = { baseAt?: string; rows?: (from: string, to: string) => Row[]; today?: Row; perms?: string[]; seasons?: unknown; seasonStatus?: number; catsFail?: boolean; catsOff?: number };
 async function open(page: Page, o: Opt = {}, query = "") {
   const asked: string[] = [], baseAt = o.baseAt ?? "2026-12-26T16:20:31", day = baseAt.slice(0, 10), perms = o.perms ?? PERMS;
   await adminSession(page, perms, []);
@@ -32,7 +32,12 @@ async function open(page: Page, o: Opt = {}, query = "") {
     trend: { daily: [], weekly: range(add(day, -11), day).map((_, i) => ({ label: add("2026-10-05", i * 7), netSalesAmt: 6.1e9 + i * 1.3e8 })), monthly: Array.from({ length: 12 }, (_, i) => ({ label: `2026-${String(i + 1).padStart(2, "0")}`, netSalesAmt: 2.1e10 + i * 9e8 })), byMethod: [{ methodCd: "CARD", amt: 9e9, cnt: 1 }] },
     ...(perms.includes("SYS_STAT_PRODUCT:READ") ? { ranks: { weekFrom: add(day, -7), weekTo: add(day, -1), todayTop: NAMES.map(sku), weekCancelQty: NAMES.map(sku), weekCancelRate: NAMES.map(sku) } } : {}) } }));
   await page.route("**/api/admin/stats/sales?*", (r) => { const q = new URL(r.request().url()).searchParams, f = q.get("from")!, t = q.get("to")!; asked.push(`${f}~${t}`); return json(r, (o.rows ?? normal)(f, t)); });
-  await page.route("**/api/admin/stats/products?*", (r) => (o.catsFail ? json(r, { code: "X", detail: "시험" }, 500) : json(r, cat(new URL(r.request().url()).searchParams.get("to") === add(day, -1)))));
+  await page.route("**/api/admin/stats/products?*", (r) => (o.catsFail ? json(r, { code: "X", detail: "시험" }, 500) : (() => {
+    // 두 집계의 상품 금액은 같아야 한다: 첫 분류의 주문 금액으로 맞추고 catsOff만큼 일부러 어긋나게 한다
+    const q = new URL(r.request().url()).searchParams, list = cat(q.get("to") === add(day, -1)), all = (o.rows ?? normal)(q.get("from")!, q.get("to")!).reduce((a, x) => a + Number(x.productSalesAmt), 0);
+    list[0].orderAmt += all - list.reduce((a, x) => a + x.orderAmt, 0) - (o.catsOff ?? 0);
+    return json(r, list);
+  })()));
   if (o.seasons !== undefined || o.seasonStatus) await page.route("**/api/admin/stats/seasons?*", (r) => json(r, o.seasons ?? {}, o.seasonStatus ?? 200));
   await page.goto(`${ADMIN}/dashboards/stats${query}`);
   await expect(page.getByRole("list", { name: /주 매출 요약/ })).toBeVisible();
@@ -136,13 +141,13 @@ test("오늘은 따로: 어제 같은 시각과 견주고, 그래프에서 끝�
 test("시즌: 금액만 따로, 목표 없음과 반품 미반영을 적는다. 조회가 없는 서버면 그렇다고 적는다", async ({ page }) => {
   await open(page, { seasons: SEASONS });
   const box = region(page, "시즌 목표와 판매");
-  await expect(box.getByRole("row", { name: /2027 봄여름/ })).toContainText("목표 없음판매 자료 없음");
-  await expect(box.getByRole("row", { name: /2026 가을겨울/ })).toContainText("230,000,000,000원174,200,000,000원");
+  await expect(box.getByRole("listitem").filter({ hasText: "2027 봄여름" })).toContainText(/목표 없음\s*판매 금액\s*판매 자료 없음/);
+  await expect(box.getByRole("listitem").filter({ hasText: "2026 가을겨울" })).toContainText(/230,000,000,000원\s*판매 금액\s*174,200,000,000원/);
   await expect(box).toContainText("12월 1일까지 반품 미반영");
   await expect(box).toContainText("기준 미확정");
   await expect(box).not.toContainText("%");
   await open(page, { seasons: { ...SEASONS, targetVisible: false, seasons: SEASONS.seasons.map((x) => ({ ...x, targetAmt: null })) } });
-  await expect(box.getByRole("row", { name: /2026 가을겨울/ })).toContainText("볼 권한 없음");
+  await expect(box.getByRole("listitem").filter({ hasText: "2026 가을겨울" })).toContainText("볼 권한 없음");
   await open(page, { seasonStatus: 404 });
   await expect(box).toContainText("시즌 목표와 판매를 제공하지 않는 서버입니다.");
 });
@@ -150,12 +155,15 @@ test("시즌: 금액만 따로, 목표 없음과 반품 미반영을 적는다. 
 test("분류 칸을 누르면 같은 기간의 상품 통계로. 음수인 분류는 표에만", async ({ page }) => {
   await open(page);
   const box = region(page, "관리 분류별 판매");
-  await expect(box.getByRole("link", { name: "아우터 울 코트 78.0억원, ▲ 14.7%" })).toHaveAttribute("href", "/stats/products?groupBy=CATEGORY&from=2026-11-28&to=2026-12-25");
+  await expect(box.getByRole("link", { name: "아우터 울 코트 78.0억원 ▲ 14.7%" })).toHaveAttribute("href", "/stats/products?groupBy=CATEGORY&from=2026-11-28&to=2026-12-25");
   await expect(box.getByRole("link", { name: /미디/ })).toHaveAccessibleName(/비교할 판매 없음/);
   await expect(box.getByRole("link", { name: /머플러/ })).toHaveCount(0);
   await expect(box).toContainText("분류 1개는 표에만 있습니다");
   await box.getByText("표로 보기").click();
   await expect(box.getByRole("row", { name: /머플러/ })).toContainText("-100,000,000원");
+  await expect(box.getByRole("note")).toHaveCount(0);
+  await open(page, { catsOff: 12_300 });
+  await expect(box.getByRole("note")).toContainText("상품 판매가와 12,300원 다릅니다");
 });
 
 test("한 조회가 실패해도 다른 칸은 보이고, 상품 권한이 없으면 그 칸들을 뺀다. 표는 한 번에 펼친다", async ({ page }) => {

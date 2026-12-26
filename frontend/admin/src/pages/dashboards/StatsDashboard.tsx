@@ -104,21 +104,18 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
 
       <div className={s.wide}>
         <Panel title="순매출이 되기까지" sub={`${dayNm(p.from)} ~ ${dayNm(p.to)}`} q={sales}>{t && <Steps t={t} />}</Panel>
-        {product && (
-          <Panel title="시즌 목표와 판매" sub="그 시즌의 상품이 지금까지 팔린 금액" q={seasons}>
-            {seasons.data === null ? <PanelEmpty>시즌 목표와 판매를 제공하지 않는 서버입니다.</PanelEmpty> : seasons.data && (seasons.data.seasons.length === 0 ? <PanelEmpty>등록된 시즌이 없습니다.</PanelEmpty> : <SeasonTable x={seasons.data} link={can(me, "PRD_MASTER")} />)}
-          </Panel>
-        )}
-      </div>
-
-      <div className={s.wide}>
-        {product && (
-          <Panel title="관리 분류별 판매" sub="할인 전 금액 − 취소·반품. 위의 순매출과 다른 값" to={`/stats/products?groupBy=CATEGORY&from=${p.from}&to=${p.to}`} link="상품 판매 통계" q={cats}>
-            {cats.data && <Categories p={p} now={cats.data.now} prev={cats.data.prev} before={before} productAmt={t && gone === 0 ? n0(t.productSalesAmt) : undefined} />}
-          </Panel>
-        )}
         <Panel title="판매 채널" sub="순매출" q={sales}>{all && <Channels all={all} p={p} before={before} />}</Panel>
       </div>
+
+      {product && <div className={s.wide}>
+        <Panel title="관리 분류별 판매" sub="할인 전 금액 − 취소·반품. 위의 순매출과 다른 값" to={`/stats/products?groupBy=CATEGORY&from=${p.from}&to=${p.to}`} link="상품 판매 통계" q={cats}>
+          {cats.data && <Categories p={p} now={cats.data.now} prev={cats.data.prev} before={before} productAmt={t && gone === 0 ? n0(t.productSalesAmt) : undefined} />}
+        </Panel>
+        <Panel title="시즌 목표와 판매" sub="그 시즌의 상품이 지금까지 팔린 금액" q={seasons}>
+          {seasons.data === null ? <PanelEmpty>시즌 목표와 판매를 제공하지 않는 서버입니다.</PanelEmpty> : seasons.data && (seasons.data.seasons.length === 0 ? <PanelEmpty>등록된 시즌이 없습니다.</PanelEmpty> : <SeasonList x={seasons.data} link={can(me, "PRD_MASTER")} />)}
+        </Panel>
+      </div>}
+
       <Ranks ranks={sec<Row>(data, "ranks")} today={today} />
       <More data={data} />
     </>
@@ -171,16 +168,18 @@ function Steps({ t }: { t: Row }) {
 }
 
 /** 목표와 판매는 금액만. 기준이 같은지 확인되지 않아 나누거나 빼지 않는다 */
-function SeasonTable({ x, link }: { x: NonNullable<Awaited<ReturnType<typeof fetchSeasons>>>; link: boolean }) {
+function SeasonList({ x, link }: { x: NonNullable<Awaited<ReturnType<typeof fetchSeasons>>>; link: boolean }) {
   const missing = [...new Set(x.seasons.map((v) => v.returnsMissingToDt).filter((v) => v !== null))].sort().at(-1);
   return (
     <>
-      <div className={table.wrap} role="group" aria-label="시즌 목표와 판매" tabIndex={0}>
-        <table className={table.table}>
-          <thead><tr><th scope="col">시즌</th><th scope="col" className={table.num}>목표 금액</th><th scope="col" className={table.num}>판매 금액</th></tr></thead>
-          <tbody>{x.seasons.map((v) => <tr key={v.seasonId}><td>{link ? <Link to={`/products/masters/seasons?id=${v.seasonId}`}>{v.seasonNm}</Link> : v.seasonNm}</td><td className={table.num}>{v.targetAmt !== null ? won(v.targetAmt) : x.targetVisible ? "목표 없음" : "볼 권한 없음"}</td><td className={table.num}>{v.actualAmt === null ? "판매 자료 없음" : won(v.actualAmt)}</td></tr>)}</tbody>
-        </table>
-      </div>
+      <ul className={s.seasons}>
+        {x.seasons.map((v) => (
+          <li key={v.seasonId}>
+            {link ? <Link to={`/products/masters/seasons?id=${v.seasonId}`}>{v.seasonNm}</Link> : <b>{v.seasonNm}</b>}
+            <dl><div><dt>목표 금액</dt><dd>{v.targetAmt !== null ? won(v.targetAmt) : x.targetVisible ? "목표 없음" : "볼 권한 없음"}</dd></div><div><dt>판매 금액</dt><dd>{v.actualAmt === null ? "판매 자료 없음" : won(v.actualAmt)}</dd></div></dl>
+          </li>
+        ))}
+      </ul>
       <dl className={s.bases}><div><dt>목표</dt><dd>기준 미확정</dd></div><div><dt>판매</dt><dd>할인 전 금액 − 취소·반품{x.recordedFromDt && `, ${x.recordedFromDt}부터의 집계`}</dd></div></dl>
       {missing && <p className={form.notice} role="note">{dayNm(missing)}까지 반품 미반영. 판매 금액이 실제보다 클 수 있습니다.</p>}
       <PanelNote>두 금액의 기준이 같은지 정해지지 않아 견주지 않습니다.</PanelNote>
