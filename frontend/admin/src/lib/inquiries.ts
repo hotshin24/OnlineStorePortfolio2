@@ -29,6 +29,8 @@ export type InquiryDetail = {
   assignedAdminName: Maybe<string>; assignedAdminUserId: Maybe<number>; assignedAt: Maybe<string>; requestChannel: string; salesChannel: Maybe<string>; dueAt: Maybe<string>; firstRespondedAt: Maybe<string>;
   autoCloseHoldReason: Maybe<string>; deliveryReport: Maybe<{ orderItemNo?: string; productName?: string; sizeName?: string; kind: string; qty: number }[]>; messages: InquiryMessage[];
   history: { beforeStatus: Maybe<string>; afterStatus: string; at: string; byType: string }[]; otherInquiries: { inquiryId: number; inquiryNo: string; type: string; title: string; status: string; receivedAt: string }[];
+  applicant?: Maybe<{ type: string; nameMasked: Maybe<string>; hasMobile: boolean; mobileVerifiedAt: Maybe<string>; lookupLocked: boolean }>;
+  legalRequest?: Maybe<{ rowVersion: number; request: string; scope: Maybe<string>; legalDueAt: Maybe<string>; identityMethod: Maybe<string>; identityVerifiedAt: Maybe<string>; representationBasis: Maybe<string>; result: Maybe<string>; resultReason: Maybe<string>; resultAt: Maybe<string>; notifiedAt: Maybe<string>; deferredUntil: Maybe<string>; settled: boolean }>;
   actions: ActionView[];
   /** 아래 둘은 화면의 제안이고 서버에 아직 없다 (CL-224 A, 관리자화면/13). until: 남길 수 있는 마지막 날, 지났으면 없음 */
   satisfaction?: Maybe<{ score: Maybe<number>; comment: Maybe<string>; submittedAt: Maybe<string>; until: Maybe<string> }>;

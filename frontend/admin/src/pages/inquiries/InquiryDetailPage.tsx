@@ -13,6 +13,7 @@ import { errorText } from "../../lib/errors";
 import { dateTime, num } from "../../lib/format";
 import { eventText, fetchInquiry, inquiryCall, useDetailAction, type InquiryDetail, type InquiryMessage } from "../../lib/inquiries";
 import { can, useMe } from "../../lib/session";
+import { LegalRequestPanel } from "./LegalRequestPanel";
 import { AbuseMarkDialog, AbuseUnmarkDialog, AssignDialog, CloseDialog, DeleteFileDialog, HideMessageDialog, HoldDialog, PhotoDialog } from "./InquiryDialogs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -89,13 +90,14 @@ function Body({ d, queryKey, reason }: { d: InquiryDetail; queryKey: unknown[]; 
             {d.abuse ? button("ABUSE_UNMARK", "악성 표시 거두기", "abuseRemove") : button("ABUSE_MARK", "악성 표시", "abuse")}</>}>
             {blocked && <p className={form.small}>{blocked.why}</p>}
             <InfoList rows={[
-              ["문의 번호", d.inquiryNo], ["유형", `${label(INQUIRY_TYPE, d.type)}${d.kind === "GENERAL" ? "" : ` · ${label(INQUIRY_KIND, d.kind)}`}`], ["접수", dateTime(d.receivedAt)], ["답변 목표", dateTime(d.dueAt)], ["첫 답변", d.firstRespondedAt ? dateTime(d.firstRespondedAt) : "아직 없음"],
+              ["문의 번호", d.inquiryNo], ["유형", `${label(INQUIRY_TYPE, d.type)}${d.kind === "GENERAL" ? "" : ` · ${label(INQUIRY_KIND, d.kind)}`}`], ["접수", dateTime(d.receivedAt)], [d.legalRequest ? "법정 답변 기한" : "답변 목표", dateTime(d.legalRequest ? d.legalRequest.legalDueAt : d.dueAt)], ["첫 답변", d.firstRespondedAt ? dateTime(d.firstRespondedAt) : "아직 없음"],
               ["담당", d.assignedAdminName ? `${d.assignedAdminName}${d.assignedAt ? ` (${dateTime(d.assignedAt)})` : ""}` : "없음"],
               ...(d.closedAt ? [["끝난 때", `${dateTime(d.closedAt)}${d.closeReason ? ` · ${label(INQUIRY_CLOSE_REASON, d.closeReason)}` : ""}`] as [string, string]] : []),
               ...(d.autoCloseHoldReason ? [["자동 종료", `보류: ${d.autoCloseHoldReason}`] as [string, string]] : []),
               ...(d.abuse ? [["악성 표시", <>{label(INQUIRY_ABUSE_REASON, d.abuse.reason)}{d.abuse.detail && ` · ${d.abuse.detail}`}<div className={styles.muted}><a href={`#message-${d.abuse.messageId}`}>그 글 보기</a> · {d.abuse.markedByName ?? "-"} · {dateTime(d.abuse.markedAt)}</div></>] as [string, ReactNode]] : []),
             ]} />
           </SectionCard>
+          <LegalRequestPanel d={d} queryKey={queryKey} reason={reason} />
           <SectionCard title="고객과 주문">
             <InfoList rows={[
               ["회원번호", d.memberNo ? link("MBR_MEMBER", `/members/${d.memberNo}`, d.memberNo) : "-"], ["주문번호", d.orderNo ? link("ORD_ORDER", `/orders/${d.orderNo}`, d.orderNo) : "-"], ...(d.claimNo ? [["반품 번호", d.claimNo] as [string, string]] : []),

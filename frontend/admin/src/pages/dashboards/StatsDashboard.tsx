@@ -156,7 +156,7 @@ function Today({ t, today, clock }: { t: Row; today: string; clock: string }) {
 
 function Steps({ t }: { t: Row }) {
   const { ok, steps } = salesSteps(t), zero = steps.filter((x) => x.value === 0 && !x.total).map((x) => x.name);
-  if (steps.every((x) => x.value === 0)) return <PanelEmpty>이 기간에 결제와 환불이 없습니다.</PanelEmpty>;
+  if (steps.every((x) => x.value === 0)) return <PanelEmpty>조회된 집계에 결제와 환불이 없습니다. 집계가 빠진 날의 실적은 확인할 수 없습니다.</PanelEmpty>;
   return (
     <>
       {ok ? <WaterfallChart label="상품 판매가에서 순매출까지" format={won} steps={steps.filter((x) => x.value !== 0 || x.total)} />
@@ -189,16 +189,16 @@ function SeasonList({ x, link }: { x: NonNullable<Awaited<ReturnType<typeof fetc
 
 function Categories({ p, now, prev, before, productAmt }: { p: Period; now: Row[]; prev: Row[]; before: string; productAmt?: number }) {
   const old = new Map(prev.map((r) => [String(r.keyId), n0(r.netAmt)])), to = `/stats/products?groupBy=CATEGORY&from=${p.from}&to=${p.to}`;
-  if (now.length === 0) return <PanelEmpty>이 기간에 판매가 없습니다.</PanelEmpty>;
+  if (now.length === 0) return <PanelEmpty>조회된 집계에 판매가 없습니다. 집계가 빠진 날의 실적은 확인할 수 없습니다.</PanelEmpty>;
   const change = (r: Row) => changeRt(n0(r.netAmt), old.get(String(r.keyId)) ?? 0);
   const text = (rt: number | null) => (rt === null ? "비교 없음" : `${rt >= 0 ? "▲" : "▼"} ${Math.abs(rt).toFixed(1)}%`);
   const list = now.filter((r) => n0(r.netAmt) > 0);
   const items: TreeItem[] = list.map((r) => { const rt = change(r); return { key: String(r.keyId), label: String(r.keyNm), group: largeNm(r.keyCd), value: n0(r.netAmt), note: text(rt), soft: rt !== null && rt < 0, to }; });
-  // 두 집계는 따로 돈다. 같은 주문의 할인 전 금액이므로 어긋나면 한쪽이 덜 된 것이다
+  // 같은 할인 전 금액의 집계 차이와 방향만 표시한다. 원인은 원장 대조로 확인한다.
   const sum = now.reduce((a, r) => a + n0(r.orderAmt), 0), off = productAmt === undefined || now.length >= 500 ? 0 : sum - productAmt, hidden = now.length - list.length;
   return (
     <>
-      {off !== 0 && <p className={form.notice} role="note">상품 집계가 매출 집계의 상품 판매가와 {won(Math.abs(off))} 다릅니다. 상품 집계가 덜 된 날이 있을 수 있습니다.</p>}
+      {off !== 0 && <p className={form.notice} role="note">상품 집계가 매출 집계의 상품 판매가보다 {won(Math.abs(off))} {off > 0 ? "큽니다" : "작습니다"}. 저장 집계와 주문 원장의 대조·재집계 확인이 필요합니다.</p>}
       {items.length > 0 && <Treemap label="관리 분류별 판매, 칸을 누르면 같은 기간의 상품 판매 통계" items={items} format={(v) => `${shortWon(v)}원`} />}
       <PanelNote>칸의 크기는 금액, 옅은 칸은 {before}보다 줄어든 분류. 줄어든 분류는 기타에 묶인 것까지 {items.filter((i) => i.soft).length}개. 작은 분류는 "기타"로 묶었고 표에는 모두 있습니다.{hidden > 0 && ` 0원이거나 취소·반품이 더 많은 분류 ${hidden}개는 표에만 있습니다.`}</PanelNote>
       <ChartTable label="관리 분류별 판매">

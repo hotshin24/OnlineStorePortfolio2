@@ -136,6 +136,7 @@ function FlowPanel({ me }: { me: Me }) {
   const [sel, setSel] = useState<string | null>(null);
   if (list.length === 0) return null;
   const tab = list.find((t) => t.id === sel) ?? list[0];
+  const current = tab.id === "sales" ? sales : tab.id === "orders" ? flow : members;
   return (
     <section className={page.card} aria-label="현황">
       <div className={tabs.tabs} role="tablist" aria-label="현황">
@@ -148,6 +149,7 @@ function FlowPanel({ me }: { me: Me }) {
       </div>
       <div id="flow-panel" role="tabpanel" aria-labelledby={`flow-tab-${tab.id}`}>
         {tab.loading && <Loading />}
+        {current.error && <p role="alert">{errorText(current.error)} <button type="button" disabled={current.isFetching} onClick={() => void current.refetch()}>다시 불러오기</button></p>}
         {tab.rows && (
           <div className={h.flow}>
             <LineChart title={tab.chartLabel} format={tab.chartFmt} tick={tab.tick}
