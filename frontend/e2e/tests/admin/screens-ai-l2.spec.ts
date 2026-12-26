@@ -4,6 +4,7 @@ import { request, type Locator, type Page } from "@playwright/test";
 import { adminLogin } from "../../lib/admin";
 import { expect, test } from "../../lib/adminFixtures";
 import { ADMIN, ADMIN_PASSWORD, ADMIN_STATE, BACKEND } from "../../lib/env";
+import { startAgents } from "../../lib/l2agents";
 import { snapshot, sql } from "../../lib/l2db";
 
 // 관리자 AI 화면의 실제 서버 시험 (30번): 진짜 백엔드와 DB, 테스트 모델 (유료 호출 없음). ai-l2.spec.ts가 보는 실행의 흐름은 다시 보지 않는다.
@@ -58,18 +59,19 @@ async function asWarehouse(page: Page, path: string) {
 
 if (ON.some((x) => ["PRODUCT_DRAFT", "AD_LABEL_REVIEW", "PRICE_REVIEW", "SALES_ANALYST", "BUSINESS_SIMULATOR", "OPERATIONS_MEETING"].includes(x))) {
   test.describe.configure({ mode: "default", timeout: 180_000 });
-  test.beforeAll(async () => {
-    const root = await request.newContext({ storageState: ADMIN_STATE });
-    const csrf = decodeURIComponent((await root.storageState()).cookies.find((c) => c.name === "SHOP_ADMIN_CSRF")!.value);
-    const all = (await (await root.get(BACKEND + "/api/admin/ai/agent-versions")).json()) as { aiAgentVersionId: number; agentCd: string; status: string; modelVendorCd: string }[];
-    for (const cd of ON.filter((x) => x && !["RECORDS", "TEST_RUNS"].includes(x))) {
-      const v = all.filter((x) => x.agentCd === cd).sort((a, b) => b.aiAgentVersionId - a.aiAgentVersionId)[0];
-      expect(v?.modelVendorCd, `${cd}: 테스트 모델 설정이 아님`).toBe("FAKE");
-      if (v.status !== "IN_USE") expect((await root.post(`${BACKEND}/api/admin/ai/agent-versions/${v.aiAgentVersionId}/start`, { headers: { "X-CSRF-Token": csrf } })).ok()).toBe(true);
-    }
-    await root.dispose();
+  test.beforeEach(async ({}, info) => {
+    const title = info.title;
+    const codes = title.startsWith("상품 설명 초안:") ? ["PRODUCT_DRAFT"]
+      : title.startsWith("표시·광고 점검:") ? ["AD_LABEL_REVIEW"]
+      : title.startsWith("가격 결재 검토:") ? ["PRICE_REVIEW"]
+      : /^(상품 판매|회원 통계) 분석:/.test(title) ? ["SALES_ANALYST"]
+      : title.startsWith("경영 시뮬레이터:") ? ["BUSINESS_SIMULATOR"]
+      : title.startsWith("물류 담당:") ? ["PRICE_REVIEW", "PRODUCT_DRAFT", "AD_LABEL_REVIEW", "SALES_ANALYST", "BUSINESS_SIMULATOR"]
+      : title.startsWith("운영 회의실:") ? ["OPERATIONS_MEETING", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER"] : [];
+    expect(codes.length, `도우미 준비 매핑 없음: ${title}`).toBeGreaterThan(0);
+    await startAgents(...codes);
   });
-  test.afterEach(() => { if (original !== undefined) writeFileSync(SCRIPT, original); });
+  test.afterEach(() => { if (original !== undefined) { writeFileSync(SCRIPT, original); original = undefined; } });
 }
 
 if (ON.includes("PRODUCT_DRAFT")) {

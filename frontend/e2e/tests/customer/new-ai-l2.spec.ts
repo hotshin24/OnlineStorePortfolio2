@@ -10,7 +10,13 @@ import { openStudio } from "../../lib/ui";
 // 고객 AI 네 화면의 L2 시험 (실제 백엔드·DB + 테스트 모델): 사이즈, 스타일리스트, 사진 검색, 음성(글로). 모델의 답은 scripts/fake-l2.json의 대본이고 기대값은 DB와 상품 API에서 따로 읽는다.
 // 실제 모델의 말이나 사진을 알아보는 힘은 보지 않는다. AI_L2에 STYLIST가 있을 때만 등록
 if (process.env.AI_L2?.includes("STYLIST")) {
-  test.beforeAll(() => startAgents("SIZE_HELPER", "STYLIST", "IMAGE_PRODUCT_FINDER", "VOICE_SHOPPING"));
+  test.describe.configure({ mode: "default" });
+  test.beforeEach(async ({}, info) => {
+    const code = info.title.startsWith("L2 사이즈:") ? "SIZE_HELPER"
+      : info.title.startsWith("L2 스타일리스트:") ? "STYLIST"
+      : info.title.startsWith("L2 사진 검색:") ? "IMAGE_PRODUCT_FINDER" : "VOICE_SHOPPING";
+    await startAgents(code);
+  });
 
   const STYLE = "MW26FWCT101", H = { "X-Sales-Channel": "PC" };
   const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`${name}_${page.viewportSize()!.width}.png`) });
@@ -55,7 +61,7 @@ if (process.env.AI_L2?.includes("STYLIST")) {
 
   test("L2 스타일리스트: 값과 합계가 DB와 같고 예산 안이며, 고른 것만 장바구니에 담긴다", async ({ page }) => {
     test.setTimeout(180_000);
-    await signedIn(page);
+    const member = await signedIn(page);
     await page.goto(CUSTOMER);
     await openStudio(page);
     const d = drawer(page);
@@ -79,7 +85,16 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     await shot(page, "live_stylist");
     await art.getByRole("button", { name: "Add 3 items to bag" }).click();
     await expect(art.getByRole("status").filter({ hasText: "Added 3 items to your bag." })).toBeVisible();
-    const bag = await page.evaluate(() => JSON.parse(localStorage.getItem("monowave.bag") ?? "[]") as { skuId: number; qty: number }[]);
+    // 회원 장바구니를 켠 CI는 서버가 저장한다. API의 실제 줄로 같은 수량·상품·가격 검사를 한다.
+    const readBag = async (): Promise<{ skuId: number; qty: number }[]> => {
+      if (process.env.NEXT_PUBLIC_MEMBER_CART !== "on")
+        return page.evaluate(() => JSON.parse(localStorage.getItem("monowave.bag") ?? "[]"));
+      const r = await page.request.get("/api/members/me/cart", { headers: { ...H, Authorization: `Bearer ${member.token}` } });
+      expect(r.status()).toBe(200);
+      return (await r.json()).items;
+    };
+    await expect.poll(async () => (await readBag()).map(l => l.qty)).toEqual([1, 1, 1]);
+    const bag = await readBag();
     expect(bag.map((l) => l.qty)).toEqual([1, 1, 1]);
     const rows = sql(`SELECT s.STYLE_NO, COALESCE(c.CURRENT_SALE_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT) + COALESCE(k.EXTRA_PRICE_AMT, 0) FROM PRD_SKU k JOIN PRD_STYLE_COLOR c USING (STYLE_COLOR_ID) JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID WHERE k.SKU_ID IN (${bag.map((l) => Number(l.skuId)).join(",")})`);
     expect(rows.map((r) => r[0]).sort()).toEqual([...nos].sort());

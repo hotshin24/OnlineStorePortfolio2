@@ -5,6 +5,7 @@ import { cellText, readAnswer } from "../../../admin/src/lib/aiRun";
 import { adminLogin } from "../../lib/admin";
 import { ADMIN, ADMIN_PASSWORD, ADMIN_STATE, BACKEND, MD_STATE } from "../../lib/env";
 import { expect, test } from "../../lib/adminFixtures";
+import { startAgents } from "../../lib/l2agents";
 import { snapshot, sql } from "../../lib/l2db";
 
 // AI L2 연결 시험: 실제 백엔드 + 테스트 모델 (비용 0). AI_L2에 적은 에이전트만 등록한다: 백엔드 API가 없는 동안 "건너뜀"이 통과처럼 보이지 않게.
@@ -52,16 +53,13 @@ async function finish(ctx: APIRequestContext, runNo: string): Promise<Run> {
 
 const ON = (process.env.AI_L2 ?? "").split(",").filter(Boolean);
 if (ON.length) {
-  // 설정 버전은 등록만 되어 있고 최고 관리자가 사용을 시작해야 도우미가 열린다. 테스트 모델 버전이 아니면 시작하지 않는다
-  test.beforeAll(async () => {
-    const root = await request.newContext({ storageState: ADMIN_STATE });
-    const all = (await (await send(root, "GET", "/api/admin/ai/agent-versions")).json()) as { aiAgentVersionId: number; agentCd: string; status: string; modelVendorCd: string }[];
-    for (const cd of ON.filter((x) => !["RECORDS", "TEST_RUNS"].includes(x))) {
-      const mine = all.filter((v) => v.agentCd === cd).sort((a, b) => b.aiAgentVersionId - a.aiAgentVersionId);
-      expect(mine[0]?.modelVendorCd, `${cd}: 테스트 모델 설정이 아님`).toBe("FAKE");
-      if (mine[0].status !== "IN_USE") expect((await send(root, "POST", `/api/admin/ai/agent-versions/${mine[0].aiAgentVersionId}/start`)).ok()).toBe(true);
-    }
-    await root.dispose();
+  // 준비 실패도 해당 도우미의 시험에만 귀속한다. 업무 표 비교 때문에 작업자는 하나를 유지한다.
+  test.beforeEach(async ({}, info) => {
+    const agent = /^L2 ([A-Z_]+) "/.exec(info.title)?.[1];
+    const codes = agent ? [agent]
+      : info.title.startsWith("L2 거절:") ? [...new Set(AGENTS.map(([cd]) => cd).filter(cd => ON.includes(cd)))]
+      : [info.title.includes("배치 실행 상세") ? "DAILY_CHECK_EXPLAINER" : first];
+    await startAgents(...codes);
   });
 
   test.describe.configure({ mode: "default", timeout: 180_000 });   // 차례로 (한 사람은 한 번에 한 실행, AI-83-2 B). 하나가 실패해도 나머지는 돈다
