@@ -1,16 +1,18 @@
-# 시연 사이트에서 order와 stats 다시 찍기 (11번, 2026-12-26 준비, 아직 찍지 않음)
+# order와 stats를 상품 사진으로 다시 찍기 (11번, 2026-12-26 준비, 아직 찍지 않음)
 
-상품 사진이 든 녹화를 만든다. 스크립트는 14번의 films.spec.ts이고, 주소와 준비만 다르다. 서버와 앱은 띄우지도 끄지도 않는다.
+**찍는 자리: show.sh가 따로 띄운 자리** (1번이 정함). 상품 사진이 나오고 시연 DB에 주문이 남지 않는다. 시연 사이트에서는 다섯 장면을 눌러 보기만 한다.
+때: 26일 밤 배포 뒤 20:13의 11번 차례. 스크립트는 14번의 films.spec.ts이고 준비만 다르다.
 
 ```bash
-cd frontend/e2e
-E2E_CUSTOMER_PORT=3001 E2E_ADMIN_PORT=3012 E2E_BACKEND_PORT=3012 E2E_OUTPUT_DIR=$HOME/OnlineStorePortfolio2-data/s11/films \
+bash <배포 판의 작업 트리>/frontend/e2e/scripts/show.sh up
+cd frontend/e2e   # 이 가지
+E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199 E2E_BACKEND_PORT=8199 E2E_OUTPUT_DIR=$HOME/OnlineStorePortfolio2-data/s11/films \
   FILM_SITE_OK=yes npx playwright test -c films-site.config.ts
 ```
 
-E2E_BACKEND_PORT도 3012다: 관리자 앱이 /api를 서버로 넘긴다. 결과: 위 폴더의 test-results/films (order_1_shop, order_2_admin, stats_1_admin, stats_2_phone).
+로그인이 429로 막히면 60초 뒤 다시 한다(2차 인증 번호의 간격). 이 준비 파일은 이미 떠 있는 어느 자리에도 붙으므로 주소를 꼭 확인한다.
 
-## 한 번 찍을 때 시연 DB에 남는 것
+## 한 번 찍을 때 그 자리의 DB에 남는 것
 
 | 장면 | 새 회원 | 새 주문 (데모 결제까지) | 바뀌는 값 |
 |---|---|---|---|
