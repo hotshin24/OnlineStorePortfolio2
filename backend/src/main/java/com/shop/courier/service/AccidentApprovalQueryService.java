@@ -10,11 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -103,19 +100,10 @@ public class AccidentApprovalQueryService {
     public EvidenceFile evidence(long id, int n) {
         for (JsonNode e : JSON.readTree(row(id).evidenceJson)) {
             if (e.get("n").asInt() != n) continue;
-            byte[] body = files.read(e.get("path").asString());
-            if (!HexFormat.of().formatHex(sha256(body)).equals(e.get("sha256").asString())) throw new IllegalStateException("증빙 파일이 저장한 때와 다릅니다. 승인 요청 " + id + ", 파일 " + n);
+            byte[] body = files.read(e.get("path").asString(), e.get("sha256").asString());
             return new EvidenceFile(body, e.get("path").asString());
         }
         throw AccidentApprovalService.notFound();
-    }
-
-    private static byte[] sha256(byte[] b) {
-        try {
-            return MessageDigest.getInstance("SHA-256").digest(b);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private static String blank(String v) { return v == null || v.isBlank() ? null : v.strip(); }

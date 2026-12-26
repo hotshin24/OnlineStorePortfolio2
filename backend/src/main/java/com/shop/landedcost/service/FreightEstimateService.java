@@ -189,7 +189,7 @@ public class FreightEstimateService {
         for (Map<String, Object> m : mapper.findLiveCosts(shipmentId, null)) for (Map.Entry<String, JsonNode> t : JSON.readTree(m.get("LANDED_COST_JSON").toString()).properties())
             if (t.getValue().get(ESTIMATE) != null) n = t.getValue().get(ESTIMATE);
         if (n == null) throw conflict("이 배에는 운임 추정이 없습니다.");
-        return SupplierRefundService.checked(files.read(n.get(FILE).asString()), n.get(SHA).asString());
+        return files.read(n.get(FILE).asString(), n.get(SHA).asString());
     }
 
     // ---------------------------------------------------------------- 도우미

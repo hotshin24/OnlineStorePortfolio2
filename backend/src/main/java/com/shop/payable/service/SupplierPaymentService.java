@@ -403,7 +403,7 @@ public class SupplierPaymentService {
             hash = a.get("evidenceSha256").asString();
         }
         if (path == null) throw invalid("은행 증거 파일이 없습니다.");
-        return SupplierRefundService.checked(files.read(path), hash);
+        return files.read(path, hash);
     }
 
     private String deemed(List<PurchaseLedgerRow> ls) {

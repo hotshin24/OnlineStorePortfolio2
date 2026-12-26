@@ -165,7 +165,7 @@ public class InspectionDecisionService {
     public byte[] evidence(long deliveryReceiptId, int sn) {
         ArrayNode all = entries(delivery(deliveryReceiptId));
         if (sn < 1 || sn > all.size()) throw invalid("없는 판단입니다.");
-        return SupplierRefundService.checked(files.read(all.get(sn - 1).get("evidencePath").asString()), all.get(sn - 1).get("evidenceSha256").asString());
+        return files.read(all.get(sn - 1).get("evidencePath").asString(), all.get(sn - 1).get("evidenceSha256").asString());
     }
 
     // ---------------------------------------------------------------- 도우미

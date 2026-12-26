@@ -30,6 +30,29 @@ class SourcingFilesContentTest {
         org.mockito.Mockito.verify(storage, org.mockito.Mockito.never()).put(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
     }
 
+    @Test void verifiedDocumentKeepsStoredBytes() throws Exception {
+        var storage = org.mockito.Mockito.mock(MediaStorage.class);
+        var documents = org.mockito.Mockito.mock(com.shop.common.upload.EvidenceDocumentSanitizer.class);
+        byte[] source = {37, 80, 68, 70, 45, 1}, clean = {37, 80, 68, 70, 45, 2};
+        org.mockito.Mockito.when(documents.sanitize(source)).thenReturn(clean);
+        org.mockito.Mockito.doAnswer(call -> {
+            String path = call.getArgument(0);
+            byte[] body = call.getArgument(1);
+            org.mockito.Mockito.when(storage.read(path)).thenReturn(body);
+            return new MediaStorage.Stored(path, null);
+        }).when(storage).put(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+        var files = new SourcingFiles(storage, documents, new com.shop.common.photo.PhotoSanitizer());
+        var stored = files.putPdf("sourcing/test", source);
+        String hash = java.util.HexFormat.of().formatHex(stored.sha256());
+        assertThat(files.read(stored.path(), hash)).isEqualTo(clean);
+        org.mockito.Mockito.verify(documents, org.mockito.Mockito.times(1)).sanitize(source);
+        org.mockito.Mockito.verifyNoMoreInteractions(documents);
+        org.mockito.Mockito.when(storage.read(stored.path())).thenReturn(source);
+        assertThatThrownBy(() -> files.read(stored.path(), hash))
+                .isInstanceOfSatisfying(BusinessException.class, e ->
+                        assertThat(e.code()).isEqualTo(com.shop.common.web.ErrorCode.PAYABLE_EVIDENCE_TAMPERED));
+    }
+
     @Test void photoContentPolicy() {
         CaptureStorage storage = new CaptureStorage();
         SourcingFiles files = new SourcingFiles(storage, null,
