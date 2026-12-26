@@ -146,7 +146,8 @@ class SupplierRefundTest extends PayableTestSupport {
         Map<String, Object> il = jdbc.queryForMap("SELECT i.INSPECTION_NO, l.RECEIPT_INSPECTION_LINE_ID FROM SCM_RECEIPT_INSPECTION i JOIN SCM_RECEIPT_INSPECTION_LINE l ON l.RECEIPT_INSPECTION_ID = i.RECEIPT_INSPECTION_ID JOIN SCM_RECEIPT r ON r.RECEIPT_ID = i.RECEIPT_ID WHERE r.RECEIPT_NO = ?", rc);
         String fixed = as(CLERK, () -> inspections.correct((String) il.get("INSPECTION_NO"), "불량 3장을 놓침", List.of(new Corrected(((Number) il.get("RECEIPT_INSPECTION_LINE_ID")).longValue(), 97, 3, Map.of("STAIN", 3)))));
         long line = jdbc.queryForObject("SELECT MAX(l.RECEIPT_INSPECTION_LINE_ID) FROM SCM_RECEIPT_INSPECTION_LINE l JOIN SCM_RECEIPT_INSPECTION i ON i.RECEIPT_INSPECTION_ID = l.RECEIPT_INSPECTION_ID WHERE i.INSPECTION_NO = ? AND l.DEFECTIVE_QTY > 0", Long.class, fixed);
-        as(CLERK, () -> inspections.addPhoto(CLERK, fixed, line, "STAIN", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3}));
+        // 근거: PM-412 A·PM-418 A — 정상 사진은 실제 디코딩 가능한 정제 JPEG여야 하며 잘린 머리글은 정상 자료가 아니다.
+        as(CLERK, () -> inspections.addPhoto(CLERK, fixed, line, "STAIN", com.shop.fixtures.DomainEvidenceConfiguration.photo()));
         as(CLERK, () -> { inspections.notifyResult(rc, NOW, PDF); return null; });
         long d = jdbc.queryForObject("SELECT d.DELIVERY_RECEIPT_ID FROM SCM_DELIVERY_RECEIPT d JOIN SCM_RECEIPT r ON r.RECEIPT_ID = d.RECEIPT_ID WHERE r.RECEIPT_NO = ?", Long.class, rc);
         String v = as(CLERK, () -> returns.create(CLERK, new ReturnForm(d, "DEDUCT_ONLY", "SUPPLIER", "얼룩", 0, dec(114_000), null)));

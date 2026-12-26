@@ -29,7 +29,7 @@ import java.util.Map;
 @Component
 public class SumChecks {
 
-    /** @param table 번호와 행 수를 세는 표. null이면 나누지 않고 행 수도 세지 않는다 @param width 한 구간의 번호 폭 */
+    /** @param table 번호와 행 수를 세는 표. null이면 나누지 않고 행 수도 세지 않는다 @param width 한 구간의 번호 폭 (STOCK_LEDGER_SUM은 실제 현재고 행 수) */
     public record Rule(String code, String table, String idCol, long width) {}
 
     /** 폭은 제안값. 대용량 DB에서 재어 정한다 */
@@ -151,6 +151,14 @@ public class SumChecks {
             long to = end - from <= rule.width() ? end : from + rule.width();
             long started = System.nanoTime();
             try {
+                if (rule.code().equals("STOCK_LEDGER_SUM")) {
+                    Long last = mapper.stockSliceLast(from, h.maxId, rule.width());
+                    if (last == null || last < from || last > h.maxId) {
+                        r.stopped = "재고 구간 경계를 읽지 못함";
+                        return;
+                    }
+                    to = last + 1;
+                }
                 work.read(from, to);
                 r.slices++;
                 if (r.failed.isEmpty() && !rule.code().equals(NOT_COMPARED.code())) r.readTo = to - 1;   // 빠진 구간 없이 본 끝

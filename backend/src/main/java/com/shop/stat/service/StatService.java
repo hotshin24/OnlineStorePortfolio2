@@ -23,7 +23,7 @@ import java.util.*;
  *   <li>저장된 날짜는 통계 테이블을 읽고, 아직 집계되지 않은 날짜(오늘, 그리고 집계 작업이 전날을 아직 성공하지 않았으면 전날)는
  *       V15 계산 프로시저를 같은 시각 기준으로 CALL해 붙인다. 붙인 행은 live = true (ST-6 A).</li>
  *   <li>상품 판매 순위는 지금 관리 분류·브랜드로 묶는다 (ST-24 A). 정렬은 판매 금액(할인 전) 큰 순, 같으면 수량 (반영 해석).</li>
- *   <li>엑셀 내려받기는 같은 조회 결과를 시트 하나로 만들고 관리자 작업 로그 STAT_DOWNLOAD 1행을 남긴다 (ST-33 C, IM-215 A).
+ *   <li>엑셀 내려받기는 같은 조회 결과와 필요한 자료 안내 시트를 만들고 관리자 작업 로그 STAT_DOWNLOAD 1행을 남긴다 (ST-33 C, IM-215 A).
  *       개인정보 접속 기록에는 남기지 않는다 (ST-37 A).</li>
  * </ul>
  */
@@ -88,7 +88,11 @@ public class StatService {
         return memberRows(period(from, to, props.maxMemberDays()), channel(channel));
     }
 
-    public record Coverage(List<LocalDate> missingDates, LocalDate liveDate) {
+    public record SourceRange(LocalDate from, LocalDate to) {}
+    public record Coverage(List<LocalDate> missingDates, LocalDate liveDate, List<SourceRange> statisticsOnlyRanges) {
+        public Coverage(List<LocalDate> missingDates, LocalDate liveDate) {
+            this(missingDates, liveDate, List.of());
+        }
         public String note() {
             return missingDates.isEmpty() ? "" : "이 기간 가운데 " + missingDates.size() + "일은 집계가 없어 빠졌습니다";
         }
@@ -159,7 +163,20 @@ public class StatService {
         LocalDate end = storedEnd(to);
         if (recalculatedFrom != null && !recalculatedFrom.isAfter(end))
             recalculatedFrom.datesUntil(end.plusDays(1)).forEach(included::add);
-        return new Coverage(missingDates(from, end, included), to.equals(LocalDate.now(clock)) ? to : null);
+        return new Coverage(missingDates(from, end, included), to.equals(LocalDate.now(clock)) ? to : null,
+                statisticsOnlyRanges(from, end));
+    }
+
+    private List<SourceRange> statisticsOnlyRanges(LocalDate from, LocalDate to) {
+        if (from.isAfter(to)) return List.of();
+        List<SourceRange> ranges = new ArrayList<>();
+        for (LocalDate date : mapper.statisticsOnlyDates(from, to).stream().distinct().sorted().toList()) {
+            if (!ranges.isEmpty() && ranges.getLast().to().plusDays(1).equals(date)) {
+                SourceRange last = ranges.removeLast();
+                ranges.add(new SourceRange(last.from(), date));
+            } else ranges.add(new SourceRange(date, date));
+        }
+        return List.copyOf(ranges);
     }
 
     private static List<LocalDate> missingDates(LocalDate from, LocalDate end, Collection<LocalDate> present) {
@@ -251,7 +268,9 @@ public class StatService {
 
     private Export export(long adminUserId, String menu, String name, LocalDate from, LocalDate to, List<Map<String, Object>> rows,
                           List<StatExcel.Col> cols, Map<String, String> extra, String ip) {
-        byte[] body = StatExcel.write(name, cols, rows);
+        List<String> notes = "attribution".equals(name) ? List.of() : statisticsOnlyRanges(from, storedEnd(to)).stream()
+                .map(r -> r.from() + " ~ " + r.to() + ": 이 기간은 통계만 있는 가상 자료입니다. 주문·결제 원장과 대조한 매출이 아닙니다.").toList();
+        byte[] body = StatExcel.write(name, cols, rows, notes);
         Map<String, Object> ref = new LinkedHashMap<>();
         ref.put("screen", menu);
         ref.put("from", from.toString());

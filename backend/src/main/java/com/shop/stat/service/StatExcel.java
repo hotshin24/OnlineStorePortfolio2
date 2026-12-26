@@ -38,6 +38,10 @@ public final class StatExcel {
     private StatExcel() {}
 
     public static byte[] write(String sheetName, List<Col> cols, List<Map<String, Object>> rows) {
+        return write(sheetName, cols, rows, List.of());
+    }
+
+    public static byte[] write(String sheetName, List<Col> cols, List<Map<String, Object>> rows, List<String> notes) {
         try (SXSSFWorkbook wb = new SXSSFWorkbook(200); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             SXSSFSheet sh = wb.createSheet(sheetName);
             CellStyle head = wb.createCellStyle();
@@ -60,6 +64,12 @@ public final class StatExcel {
                     else if (v instanceof Boolean b) c.setCellValue(b ? "Y" : "N");
                     else if (v != null) c.setCellValue(v.toString());
                 }
+            }
+            if (!notes.isEmpty()) {
+                SXSSFSheet info = wb.createSheet("자료 안내");
+                info.createRow(0).createCell(0).setCellValue("자료 출처");
+                for (int i = 0; i < notes.size(); i++) info.createRow(i + 1).createCell(0).setCellValue(notes.get(i));
+                info.setColumnWidth(0, 120 * 256);
             }
             wb.write(out);
             return out.toByteArray();

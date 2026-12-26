@@ -339,7 +339,7 @@ public class AdminDashboardService {
         out.put("today", Map.of("channels", channels, "fallback", fallback, "suppressed", suppressed));
         if (c.can("MBR_MEMBER")) {
             Map<String, Object> consent = new LinkedHashMap<>();
-            consent.put("total", nums(mapper.memberCounts(c.dayStart(), c.tomorrow())).get("totalCnt"));
+            consent.put("total", mapper.consentMemberTotal());
             for (Map<String, Object> r : mapper.consents(c.dayStart(), c.tomorrow())) {
                 Map<String, Object> m = nums(r);
                 consent.put((String) m.get("itemCd"), Map.of("agreed", m.get("agreedCnt"), "todayAgreed", m.get("todayAgreedCnt"), "todayRevoked", m.get("todayRevokedCnt")));

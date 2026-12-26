@@ -41,6 +41,9 @@ public interface StatMapper {
     /** 채널을 고르기 전, 저장된 집계 자체가 존재하는 날짜. 0건인 날도 포함한다. */
     List<LocalDate> salesDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** 양수 주문 통계가 있지만 그 해 주문 원장이 전혀 없는 날짜. */
+    List<LocalDate> statisticsOnlyDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
     List<Map<String, Object>> salesCreationDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
     List<Map<String, Object>> productCreationDates(@Param("from") LocalDate from, @Param("to") LocalDate to);

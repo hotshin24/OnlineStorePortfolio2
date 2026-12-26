@@ -5,7 +5,7 @@ import { n, rows, sec, type Dashboard, type Row } from "../../lib/dashboards";
 import { num, shortWon, won } from "../../lib/format";
 import { changeRt, dayNm, daysOf, fetchSeasons, largeNm, periodOf, salesSteps, total, WEEKS, type Day, type Period } from "../../lib/management";
 import { can, useMe } from "../../lib/session";
-import { fetchProducts, fetchSales, n0, SALES_SUM_KEYS } from "../../lib/stats";
+import { fetchProducts, fetchSalesResult, n0, SALES_SUM_KEYS } from "../../lib/stats";
 import { HalfGauge } from "../../components/ui/HalfGauge";
 import { ChartTable } from "../../components/ui/ChartTable";
 import { ColorKpi } from "../../components/ui/ColorKpi";
@@ -20,6 +20,7 @@ import { label, PAYMENT_METHOD, SALES_CHANNEL } from "../../config/codes";
 import button from "../../components/ui/Button.module.css";
 import form from "../../components/ui/Form.module.css";
 import table from "../../components/ui/Table.module.css";
+import { StatSourceNotice } from "../stats/StatCoverage";
 import { DashboardFrame } from "./DashboardFrame";
 import d from "./Dashboards.module.css";
 import s from "./StatsDashboard.module.css";
@@ -54,7 +55,7 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
   const { data: me } = useMe(), product = can(me, "SYS_STAT_PRODUCT");
   const today = data.baseAt.slice(0, 10), clock = data.baseAt.slice(11, 16), p = periodOf(today, weeks);
   // 새로 고침은 기준 시각이 바뀌며 함께 다시 읽는다. 같은 기간이면 앞 값을 두고, 다른 기간의 값은 보이지 않는다
-  const sales = useQuery({ queryKey: ["mgmtSales", p.prevFrom, p.to, data.baseAt], queryFn: () => fetchSales(q2({ from: p.prevFrom, to: p.to })), staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: (v, q) => (q?.queryKey[1] === p.prevFrom ? v : undefined) });
+  const sales = useQuery({ queryKey: ["mgmtSalesReport", p.prevFrom, p.to, data.baseAt], queryFn: () => fetchSalesResult(q2({ from: p.prevFrom, to: p.to })), staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: (v, q) => (q?.queryKey[1] === p.prevFrom ? v : undefined) });
   const cats = useQuery({
     queryKey: ["mgmtCats", p.prevFrom, p.to, data.baseAt], enabled: product, staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: (v, q) => (q?.queryKey[1] === p.prevFrom ? v : undefined),
     queryFn: async () => {
@@ -66,7 +67,7 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
 
   // 보일 시즌이 없으면 큰 빈칸을 두지 않고 한 줄로 적는다. 읽다가 실패한 것은 카드 안의 "다시 시도"가 맡는다
   const noSeason = seasons.data === null ? "시즌 자료를 불러올 수 없습니다." : seasons.data?.seasons.length === 0 ? "등록된 시즌이 없습니다." : null;
-  const all = sales.data, now = all && daysOf(all, p.from, p.days, SALES_SUM_KEYS), prev = all && daysOf(all, p.prevFrom, p.days, SALES_SUM_KEYS);
+  const all = sales.data?.rows, now = all && daysOf(all, p.from, p.days, SALES_SUM_KEYS), prev = all && daysOf(all, p.prevFrom, p.days, SALES_SUM_KEYS);
   const t = now && total(now, SALES_SUM_KEYS), b = prev && total(prev, SALES_SUM_KEYS);
   const gone = now?.filter((x) => !x.row).length ?? 0, prevGone = prev?.filter((x) => !x.row).length ?? 0;
   const before = `앞 ${weeks}주`, todayBox = sec<Row>(data, "today")!;
@@ -81,6 +82,7 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
 
   return (
     <>
+      <StatSourceNotice coverage={sales.data?.coverage} />
       <p className={form.notice} role="note">과거 매출은 일별 집계 기준이며 결제·환불 원장과의 대조가 진행 중입니다. 차이가 해소되기 전에는 결산 확정값으로 사용하지 마세요.</p>
       <section className={s.top} aria-label={`${weeks}주 요약`}>
         <ColorKpi showTable={false} label={`${weeks}주 매출 요약`} items={[

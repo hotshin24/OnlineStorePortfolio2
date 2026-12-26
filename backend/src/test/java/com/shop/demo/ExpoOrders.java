@@ -40,8 +40,16 @@ public final class ExpoOrders {
                 throw new IllegalStateException("shop_expo DB만 허용");
             if (ctx.getBeansOfType(PgClient.class).values().stream().anyMatch(p -> !"FAKE".equals(p.environmentCode())))
                 throw new IllegalStateException("FAKE PG만 허용");
-            if (s.jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version = '343' AND success = 1", Integer.class) != 1)
-                throw new IllegalStateException("V343 적용 확인 필요 (실행기는 마이그레이션하지 않음)");
+            if (s.jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version REGEXP '^[0-9]+$' AND CAST(version AS UNSIGNED) >= 344 AND success = 1", Integer.class) < 1)
+                throw new IllegalStateException("V344 이상 적용 확인 필요 (실행기는 마이그레이션하지 않음)");
+            if (s.jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 0", Integer.class) != 0)
+                throw new IllegalStateException("실패한 마이그레이션 확인 필요");
+            var channels = SalesChannel.values();
+            long[] weights = new long[channels.length];
+            for (int i = 0; i < channels.length; i++)
+                weights[i] = s.jdbc.queryForObject("SELECT COUNT(*) FROM ORD_ORDER WHERE ORDERED_AT >= '2026-12-13' AND ORDERED_AT < '2026-12-20' AND SALES_CHANNEL_CD = ?", Long.class, channels[i].name());
+            channelIndex(0, 2400, weights); // 관측 주문이 없으면 임의 비율을 만들지 않고 중단
+            System.out.println("EXPO_CHANNEL_WEIGHTS " + java.util.Arrays.toString(weights));
             var members = s.members();
             if (members.isEmpty()) throw new IllegalStateException("성인 데모 회원 필요");
             var tx = new TransactionTemplate(ctx.getBean(PlatformTransactionManager.class));
@@ -54,7 +62,8 @@ public final class ExpoOrders {
                 try {
                     for (int i = offset; i < Math.min(entries.size(), offset + limit); i++) {
                         Entry e = entries.get(i);
-                        run(s, tx, members, e);
+                        int count = e.day().equals("2026-12-20") ? 2400 : e.day().equals("2026-12-26") ? 2596 : 2000;
+                        run(s, tx, members, e, channels[channelIndex(e.sequence(), count, weights)]);
                         System.out.println("EXPO_DONE next-offset=" + (i + 1) + " key=" + e.key());
                     }
                 } finally { lock.executeQuery("SELECT RELEASE_LOCK('expo-orders-v1')").close(); }
@@ -63,14 +72,14 @@ public final class ExpoOrders {
     }
 
     static void validate(List<Entry> entries, int offset, int limit) {
-        if (entries.size() != 15050 || offset < 0 || offset >= entries.size() || limit < 1 || limit > 500)
-            throw new IllegalArgumentException("15,050건 명세, 유효 offset, limit 1~500 필요");
-        // expo_draft.plan(2026-12-28T00:00)의 날짜별 분배. 명세 순서도 재시작 offset 계약이다.
-        int[] counts = {2004, 1904, 1904, 2204, 2525, 2305, 2204};
+        if (entries.size() != 14996 || offset < 0 || offset >= entries.size() || limit < 1 || limit > 500)
+            throw new IllegalArgumentException("14,996건 명세, 유효 offset, limit 1~500 필요");
+        // C42-025: 20~26일, 주말을 높인 가상 분배. 명세 순서도 재시작 offset 계약이다.
+        int[] counts = {2400, 2000, 2000, 2000, 2000, 2000, 2596};
         int cursor = 0;
         for (int d = 0; d < counts.length; d++) for (int sequence = 0; sequence < counts[d]; sequence++) {
             Entry e = entries.get(cursor++);
-            if (!e.day().equals(LocalDate.of(2026, 12, 21).plusDays(d).toString()) || e.sequence() != sequence)
+            if (!e.day().equals(LocalDate.of(2026, 12, 20).plusDays(d).toString()) || e.sequence() != sequence)
                 throw new IllegalArgumentException("날짜별 건수 또는 순번 불일치");
         }
         var keys = new java.util.HashSet<String>();
@@ -78,13 +87,13 @@ public final class ExpoOrders {
             LocalDate day = LocalDate.parse(e.day());
             String key = "expo-202612-v1_" + e.day() + "_" + String.format(java.util.Locale.ROOT, "%06d", e.sequence());
             String outcome = e.sequence() % 20 == 0 ? "CANCELED" : e.sequence() % 20 == 1 ? "RETURNED" : "DELIVERED";
-            if (day.isBefore(LocalDate.of(2026, 12, 21)) || day.isAfter(LocalDate.of(2026, 12, 27))
+            if (day.isBefore(LocalDate.of(2026, 12, 20)) || day.isAfter(LocalDate.of(2026, 12, 26))
                     || e.sequence() < 0 || !key.equals(e.key()) || !keys.add(key) || !outcome.equals(e.outcome()))
                 throw new IllegalArgumentException("변조되거나 중복된 명세");
         }
     }
 
-    static void run(DemoOrders.Scenario s, TransactionTemplate tx, List<DemoOrders.Member> members, Entry e) {
+    static void run(DemoOrders.Scenario s, TransactionTemplate tx, List<DemoOrders.Member> members, Entry e, SalesChannel channel) {
         var at = LocalDate.parse(e.day()).atTime(9, 0).plusSeconds(e.sequence() * 10L);
         s.clock.set(at);
         var existing = s.jdbc.queryForList("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_REQUEST_KEY_VAL = ?", Long.class, e.key());
@@ -95,7 +104,7 @@ public final class ExpoOrders {
             String name = "가상자료 수령인";
             var address = new OrderCreateRequest.Address(name, "010-0000-0000", a.postalCode(), a.roadAddr(), a.lotNumberAddr(),
                     "가상자료 배송지 (실제 배송 금지)", "DOOR", "FREE_ACCESS", null, null, a.legalDongCd());
-            o = new DemoOrders.Order(new DemoOrders.Member(original.id(), name, "010-0000-0000", address), SalesChannel.PC);
+            o = new DemoOrders.Order(new DemoOrders.Member(original.id(), name, "010-0000-0000", address), channel);
             var picked = s.lines().getFirst();
             var lines = List.of(new OrderCreateRequest.Line(picked.skuId(), 1));
             var q = s.quote(o, lines);
@@ -104,12 +113,18 @@ public final class ExpoOrders {
             o.orderId = s.jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, o.orderNo);
         } else {
             long id = existing.getFirst();
-            var row = s.jdbc.queryForMap("SELECT ORDER_NO, MEMBER_ID FROM ORD_ORDER WHERE ORDER_ID = ?", id);
+            var row = s.jdbc.queryForMap("SELECT ORDER_NO, MEMBER_ID, SALES_CHANNEL_CD FROM ORD_ORDER WHERE ORDER_ID = ?", id);
             long memberId = ((Number) row.get("MEMBER_ID")).longValue();
             var member = members.stream().filter(m -> m.id() == memberId).findFirst().orElseThrow();
-            o = new DemoOrders.Order(member, SalesChannel.PC);
+            o = new DemoOrders.Order(member, SalesChannel.valueOf((String) row.get("SALES_CHANNEL_CD")));
             o.orderId = id;
             o.orderNo = (String) row.get("ORDER_NO");
+            if (itemStatus(s, o).equals(e.outcome()) && s.jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ? AND REFUND_REQUEST_STATUS_CD <> 'COMPLETED'",
+                    Integer.class, id) == 0) {
+                System.out.println("EXPO_SKIP key=" + e.key());
+                return;
+            }
         }
         if (itemStatus(s, o).equals("PAYMENT_PENDING")) {
             long amount = s.jdbc.queryForObject("SELECT PAYMENT_AMT FROM ORD_ORDER WHERE ORDER_ID = ?", Long.class, o.orderId);
@@ -144,6 +159,22 @@ public final class ExpoOrders {
             s.refunds.process(refund);
         int pending = s.jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ? AND REFUND_REQUEST_STATUS_CD <> 'COMPLETED'", Integer.class, id);
         if (pending != 0) throw new IllegalStateException("환불 미완료: " + e.key());
+    }
+    static int channelIndex(int sequence, int count, long[] weights) {
+        long total = 0;
+        for (long weight : weights) {
+            if (weight < 0) throw new IllegalArgumentException("음수 채널 건수");
+            total = Math.addExact(total, weight);
+        }
+        if (total == 0 || count <= 0 || sequence < 0 || sequence >= count)
+            throw new IllegalArgumentException("직전 7일 채널 관측치와 유효 순번 필요");
+        long position = Math.multiplyExact((long) sequence, total) / count;
+        long cumulative = 0;
+        for (int i = 0; i < weights.length; i++) {
+            cumulative += weights[i];
+            if (position < cumulative) return i;
+        }
+        throw new IllegalStateException("채널 배분 실패");
     }
     static String itemStatus(DemoOrders.Scenario s, DemoOrders.Order o) {
         return s.jdbc.queryForObject("SELECT d.ORDER_ITEM_STATUS_CD FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = ?", String.class, o.orderId);

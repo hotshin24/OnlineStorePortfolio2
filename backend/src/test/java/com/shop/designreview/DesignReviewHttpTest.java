@@ -52,6 +52,8 @@ class DesignReviewHttpTest {
     @Test
     @DisplayName("로그인하지 않으면 401, 최고 관리자가 아니면 403, 최고 관리자는 200. 고치는 메서드는 없고, 부른 뒤에도 업무 자료가 그대로다")
     void access() throws Exception {
+        // 근거: C34-044 읽기 전후 대사 — 전용 DB의 이벤트 OFF를 실제 서버 변수로 확인한 뒤 비교한다.
+        assertThat(jdbc.queryForObject("SELECT @@GLOBAL.event_scheduler", String.class)).isEqualTo("OFF");
         String root = login(1), md = login(3), ich = login(21), before = tables();
         for (String path : PATHS) {
             assertThat(status(null, get(BASE + path))).as(path).isEqualTo(401);

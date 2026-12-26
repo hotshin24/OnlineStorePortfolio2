@@ -62,7 +62,7 @@ class FullReviewSeedTest {
                 owner.createStatement().execute("CALL C33_REVIEW_018()");
                 var first = snapshot(owner);
                 assertThat(first).hasSize(179);
-                assertThat(first.values().stream().mapToInt(List::size).sum()).isEqualTo(919);
+                assertThat(first.values().stream().mapToInt(List::size).sum()).isEqualTo(925);
                 assertForeignKeys(owner);
                 assertDeductionJsonReferences(owner);
                 owner.createStatement().execute("CALL C33_REVIEW_018()");

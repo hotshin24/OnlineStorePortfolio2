@@ -7,7 +7,7 @@ export type Card = { netSalesAmt?: number; paidOrderCnt?: number; paidAmt?: numb
 export type Summary = { today: string; sales?: { today: Card; yesterday: Card }; members?: { today: Card; yesterday: Card } };
 
 export const fetchSummary = () => adminCall<Summary>("/api/admin/stats/summary");
-export type Coverage = { missingDates: string[]; liveDate: string | null };
+export type Coverage = { missingDates: string[]; liveDate: string | null; statisticsOnlyRanges?: { from: string; to: string }[] };
 export type StatResult = { rows: Row[]; coverage?: Coverage; lateDates?: { statDt: string; createdDt: string }[] };
 /** 이전 배열 응답도 받아 새 메타데이터가 없으면 기존 표시를 유지한다. */
 async function fetchStat(path: string, q: URLSearchParams): Promise<StatResult> {

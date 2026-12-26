@@ -55,6 +55,88 @@ class SumChecksTest {
         checks = new SumChecks(mapper, tm, policy);
     }
 
+    @Test
+    @DisplayName("재고 번호가 10억 떨어져도 실제 행 두 개는 한 구간으로 모두 비교한다")
+    void sparseStockIdsUseOneSlice() {
+        SumChecks.Head h = new SumChecks.Head();
+        h.baseAt = LocalDateTime.of(2026, 12, 25, 5, 30);
+        h.connectionId = 7;
+        h.minId = 1L;
+        h.maxId = 1_000_000_001L;
+        h.total = 2;
+        when(mapper.head("INV_STOCK", "STOCK_ID")).thenReturn(h);
+        when(mapper.stockSliceLast(1L, h.maxId, 1_000L)).thenReturn(h.maxId);
+        when(mapper.seen(eq("INV_STOCK"), eq("STOCK_ID"), anyLong(), anyLong())).thenReturn(2L);
+        // 이전 번호 폭 방식이 계속 빈 구간을 돌면 세 번째 시도에서 중단한다.
+        when(ctx.stopReason()).thenReturn(null, null, "시험 구간 한도");
+        checks.check(ctx, SumChecks.INVENTORY.getFirst(), item);
+        assertThat(item).containsEntry("status", DailyChecks.PASSED).containsEntry("slices", 1)
+                .containsEntry("rowsSeen", 2L).containsEntry("rowsTotal", 2L);
+        verify(mapper).find(eq("STOCK_LEDGER_SUM"), eq(1L), eq(1_000_000_002L), any(), anyInt());
+    }
+
+    // 근거: bat_content.py 구현 IM-1022 A·STB-52 — 같은 시점의 전체 행을 읽고 위반을 남긴다.
+    @Test
+    void sparseStockSlicesKeepEveryBoundaryAndViolation() {
+        SumChecks.Rule stock = new SumChecks.Rule("STOCK_LEDGER_SUM", "INV_STOCK", "STOCK_ID", 2);
+        SumChecks.Head h = stockHead();
+        when(mapper.stockSliceLast(1L, h.maxId, 2L)).thenReturn(2L);
+        when(mapper.stockSliceLast(3L, h.maxId, 2L)).thenReturn(h.maxId);
+        when(mapper.seen("INV_STOCK", "STOCK_ID", 1L, 3L)).thenReturn(2L);
+        when(mapper.seen("INV_STOCK", "STOCK_ID", 3L, h.maxId + 1)).thenReturn(1L);
+        found(1, List.of("INV_STOCK:2"));
+        found(3, List.of("INV_STOCK:1000000001"));
+        assertThat(checks.check(ctx, stock, item)).isEqualTo(2);
+        var order = org.mockito.Mockito.inOrder(mapper);
+        order.verify(mapper).find(eq(stock.code()), eq(1L), eq(3L), any(), anyInt());
+        order.verify(mapper).find(eq(stock.code()), eq(3L), eq(h.maxId + 1), any(), anyInt());
+        verify(mapper, org.mockito.Mockito.times(2)).find(eq(stock.code()), anyLong(), anyLong(), any(), anyInt());
+        assertThat(item).containsEntry("status", DailyChecks.VIOLATED).containsEntry("rowsSeen", 3L)
+                .containsEntry("rowsTotal", 3L).containsEntry("slices", 2)
+                .containsEntry("rows", List.of("INV_STOCK:2", "INV_STOCK:1000000001"));
+    }
+
+    private SumChecks.Head stockHead() {
+        SumChecks.Head h = new SumChecks.Head();
+        h.baseAt = LocalDateTime.of(2026, 12, 25, 5, 30);
+        h.connectionId = 7;
+        h.minId = 1L;
+        h.maxId = 1_000_000_001L;
+        h.total = 3;
+        when(mapper.head("INV_STOCK", "STOCK_ID")).thenReturn(h);
+        return h;
+    }
+
+    // 근거: bat_content.py 구현 IM-1022 A — 끝까지 보지 못하면 미검증, 이미 찾은 위반은 보존한다.
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.NullSource
+    @org.junit.jupiter.params.provider.ValueSource(longs = {2L, 1_000_000_002L})
+    void missingOrInvalidStockBoundaryCannotPass(Long last) {
+        SumChecks.Head h = stockHead();
+        when(mapper.stockSliceLast(1L, h.maxId, 1_000L)).thenReturn(2L);
+        when(mapper.stockSliceLast(3L, h.maxId, 1_000L)).thenReturn(last);
+        when(mapper.seen("INV_STOCK", "STOCK_ID", 1L, 3L)).thenReturn(2L);
+        found(1, List.of("INV_STOCK:2"));
+        checks.check(ctx, SumChecks.INVENTORY.getFirst(), item);
+        verify(mapper, never()).find(anyString(), eq(3L), anyLong(), any(), anyInt());
+        assertThat(item).containsEntry("status", DailyChecks.UNVERIFIED).containsEntry("rowsSeen", 2L)
+                .containsEntry("rowsTotal", 3L).containsEntry("readTo", 2L)
+                .containsEntry("violations", 1L).containsEntry("rows", List.of("INV_STOCK:2"))
+                .containsEntry("error", "재고 구간 경계를 읽지 못함");
+    }
+
+    // 근거: bat_content.py 구현 IM-1022 A — 시간 초과 구간이 있으면 통과로 기록하지 않는다.
+    @Test
+    void stockBoundaryTimeoutCannotHideUnreadRows() {
+        SumChecks.Head h = stockHead();
+        when(mapper.stockSliceLast(1L, h.maxId, 1_000L)).thenThrow(new QueryTimeoutException("경계 조회 시간 한도"));
+        when(ctx.stopReason()).thenReturn(null, "시험 중단");
+        checks.check(ctx, SumChecks.INVENTORY.getFirst(), item);
+        verify(mapper, never()).find(anyString(), anyLong(), anyLong(), any(), anyInt());
+        assertThat(item).containsEntry("status", DailyChecks.UNVERIFIED).containsEntry("rowsSeen", 0L)
+                .containsEntry("rowsTotal", 3L).containsKey("failedSlices");
+    }
+
     private void found(long from, List<String> rows) {
         when(mapper.find(anyString(), eq(from), anyLong(), any(), anyInt())).thenReturn(rows);
     }

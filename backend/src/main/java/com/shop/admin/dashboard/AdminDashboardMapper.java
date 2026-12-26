@@ -31,6 +31,8 @@ public interface AdminDashboardMapper {
     List<Map<String, Object>> lowStockSkus(@Param("adminUserId") long adminUserId, @Param("now") LocalDateTime now, @Param("warehouseIds") List<Long> warehouseIds);
 
     // 3. 고객
+    long consentMemberTotal();
+
     Map<String, Object> memberCounts(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
     List<Map<String, Object>> recentMembers();
 

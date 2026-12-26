@@ -67,9 +67,17 @@ CREATE TABLE PAY_TAX_INVOICE (
 -- [BATCH] 세금계산서를 요청한 주문의 결제 수단은 가상계좌·계좌이체만 (6-6 A). 테이블이 달라 주문 행을 잠그고 검사한다
 -- [APP] 상태가 UNKNOWN(결과 불명)이면 ISSUE_REQUEST_NO로 조회한 뒤에만 다시 보낸다 (PYC-232 A)
 
+-- 기존 행에는 외부 발급 요청에 새로 쓰지 않는 PK 기반 고유 번호를 먼저 채운다.
+ALTER TABLE PAY_CASH_RECEIPT
+  ADD COLUMN ISSUE_REQUEST_NO VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL COMMENT '발급 요청 번호 | Issue Request Number | 업체를 부르기 전에 우리가 매겨 먼저 커밋하는 번호. 현금영수증 발급의 결과를 모르면 이 번호로 조회하고, 업체에 없다고 확인됐을 때만 같은 번호로 다시 보낸다. 업체가 번호 조회를 지원하지 않으면 다시 보내지 않고 담당자가 확인한다 (PYC-232 A).' AFTER ORIGINAL_CASH_RECEIPT_ID;
+
+UPDATE PAY_CASH_RECEIPT
+   SET ISSUE_REQUEST_NO = CONCAT('CR-LEGACY-', CASH_RECEIPT_ID)
+ WHERE ISSUE_REQUEST_NO IS NULL;
+
 ALTER TABLE PAY_CASH_RECEIPT
   DROP CHECK CK_PAY_CASH_RECEIPT_CASH_RECEIPT_PROCESS_STATUS_CD,
-  ADD COLUMN ISSUE_REQUEST_NO VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '발급 요청 번호 | Issue Request Number | 업체를 부르기 전에 우리가 매겨 먼저 커밋하는 번호. 현금영수증 발급의 결과를 모르면 이 번호로 조회하고, 업체에 없다고 확인됐을 때만 같은 번호로 다시 보낸다. 업체가 번호 조회를 지원하지 않으면 다시 보내지 않고 담당자가 확인한다 (PYC-232 A).' AFTER ORIGINAL_CASH_RECEIPT_ID,
+  MODIFY COLUMN ISSUE_REQUEST_NO VARCHAR(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '발급 요청 번호 | Issue Request Number | 업체를 부르기 전에 우리가 매겨 먼저 커밋하는 번호. 현금영수증 발급의 결과를 모르면 이 번호로 조회하고, 업체에 없다고 확인됐을 때만 같은 번호로 다시 보낸다. 업체가 번호 조회를 지원하지 않으면 다시 보내지 않고 담당자가 확인한다 (PYC-232 A).',
   ADD CONSTRAINT CK_PAY_CASH_RECEIPT_CASH_RECEIPT_PROCESS_STATUS_CD CHECK (CASH_RECEIPT_PROCESS_STATUS_CD IN ('REQUESTED', 'COMPLETED', 'FAILED', 'UNKNOWN')),
   ADD CONSTRAINT CK_PAY_CASH_RECEIPT_ISSUE_REQUEST_NO CHECK (REGEXP_LIKE(ISSUE_REQUEST_NO, '^CR', 'c')),
   ADD UNIQUE KEY UK_PAY_CASH_RECEIPT_ISSUE_REQUEST_NO (ISSUE_REQUEST_NO);

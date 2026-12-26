@@ -12,6 +12,9 @@ import java.util.Map;
 @Mapper
 public interface AdminHomeMapper {
 
+    /** 공급 기한이 오늘보다 앞인 미출고 상품 수. 공급 기한 목록의 overdueCnt와 같다. */
+    long countSupplyOverdue(@Param("today") LocalDate today);
+
     /** 환불 기한이 이날 이하인 끝나지 않은 환불 요청 수 (환불 요청 목록 dueBy 조건과 같음) */
     long countRefundsDue(@Param("dueBy") LocalDate dueBy);
 
