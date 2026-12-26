@@ -172,6 +172,7 @@
           JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
           JOIN INV_STOCK st ON st.SKU_ID = k.SKU_ID
          WHERE s.SALE_STATUS_CD = 'ON_SALE' AND k.SALE_STATUS_CD = 'ON_SALE' AND <include refid="brandScope"/>
+           <if test="warehouseIds != null"> AND st.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if>   <!-- 담당 창고의 것만 (AD-44 B, STB-170) -->
          GROUP BY s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, sc.COLOR_DISPLAY_NM, k.SIZE_CD, k.SKU_ID
         HAVING SUM(st.GENERAL_ORDERABLE_QTY) BETWEEN 1 AND 5
          ORDER BY orderableQty, k.SKU_ID
@@ -372,15 +373,15 @@
          ORDER BY w.WAREHOUSE_ID
     </select>
 
-    <!-- 날짜별 창고 출발 출고·배송 완료 운송장 [from, to) -->
+    <!-- 날짜별 창고 출발 출고·배송 완료 운송장 [from, to). 담당 창고의 것만 (AD-44 B, STB-170) -->
     <select id="logisticsTrend" resultType="java.util.LinkedHashMap">
         SELECT d.dt AS dt, SUM(d.shipped) AS shippedCnt, SUM(d.delivered) AS deliveredCnt
           FROM (
             SELECT DATE(SHIPPED_AT) AS dt, COUNT(*) AS shipped, 0 AS delivered FROM DLV_SHIPMENT
-             WHERE <include refid="anyShipmentStatus"/> AND SHIPPED_AT &gt;= #{from} AND SHIPPED_AT &lt; #{to} GROUP BY DATE(SHIPPED_AT)
+             WHERE <include refid="anyShipmentStatus"/> AND SHIPPED_AT &gt;= #{from} AND SHIPPED_AT &lt; #{to}<if test="warehouseIds != null"> AND DLV_SHIPMENT.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if> GROUP BY DATE(SHIPPED_AT)
             UNION ALL
-            SELECT DATE(DELIVERED_AT), 0, COUNT(*) FROM DLV_SHIPMENT_WAYBILL
-             WHERE DELIVERED_AT &gt;= #{from} AND DELIVERED_AT &lt; #{to} GROUP BY DATE(DELIVERED_AT)
+            SELECT DATE(wb.DELIVERED_AT), 0, COUNT(*) FROM DLV_SHIPMENT_WAYBILL wb<if test="warehouseIds != null"> JOIN DLV_SHIPMENT sh ON sh.SHIPMENT_ID = wb.SHIPMENT_ID</if>
+             WHERE wb.DELIVERED_AT &gt;= #{from} AND wb.DELIVERED_AT &lt; #{to}<if test="warehouseIds != null"> AND sh.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if> GROUP BY DATE(wb.DELIVERED_AT)
           ) d
          GROUP BY d.dt
     </select>
