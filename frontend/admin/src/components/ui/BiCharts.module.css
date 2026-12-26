@@ -1,0 +1,10 @@
+.chart { margin: var(--sp15) 0; min-width: 0; }
+.plot { width: 100%; height: 400px; display: block; overflow: visible; }
+.plot text { fill: var(--c-text); font-size: var(--fs12); }
+.plot :focus { outline: 2px solid var(--c-bi-neutral); }
+.heat { display: grid; grid-template-columns: 35px repeat(24,minmax(24px,1fr)); gap: 2px; overflow: auto; }
+.cell { min-height: 32px; border: 1px solid var(--c-line); color: var(--c-text); }
+.legend { display: flex; flex-wrap: wrap; gap: var(--sp10); margin: var(--sp10) 0; }
+.flow { display: flex; flex-wrap: wrap; gap: var(--sp10); padding: 0; list-style: none; }
+.flow button { background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-line); padding: var(--sp15); border-radius: var(--radius-small); display: grid; gap: var(--sp05); }
+.tip { min-height: 24px; padding: var(--sp10); background: var(--c-surface-alt); border: 1px solid var(--c-line); border-radius: var(--radius-small); }

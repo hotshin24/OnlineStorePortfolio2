@@ -153,6 +153,13 @@
 /* 관리자 앱 색 (관리자 30 IM-943 B, IM-944 A): 관리자 index.html이 <html data-app="admin">. 밝은 회색 바탕 + 흰 박스 + 흰 왼쪽 메뉴.
    관리자 화면은 이 덮어쓰기만으로 바뀐다 (색 값의 출처는 이 파일 하나) */
 :root[data-app="admin"] {
+  /* 흰 글자 대비 4.5:1 이상. 증감 방향은 화살표·숫자로도 제공. */
+  --c-bi-up: #176444;
+  --c-bi-down: #a54113;
+  --c-bi-neutral: #426682;
+  --c-bi-on: #ffffff;
+  --c-bi-missing: #e4e8ec;
+  --c-bi-area: #42668226;
   --c-bg: #f4f5f7;
   --c-surface: var(--gs00);
   --c-surface-alt: #eef0f3;
