@@ -43,7 +43,7 @@ export function OrdersDashboard() {
             <div className={d.insights}>
             <Section id="ord-trend" title="최근 14일 결제·환불" note="주문 금액과 건수는 표로 보기에서 확인">
               <div className={d.stack}>
-                <LineChart title="최근 14일 주문·결제 금액" labels={trend.map((r) => String(r.dt).slice(5))} format={won} tick={shortWon}
+                <LineChart title="최근 14일 실결제 (선)·환불 (막대)" labels={trend.map((r) => String(r.dt).slice(5))} format={won} tick={shortWon}
                   series={[
                     { name: "실결제", values: trend.map((r) => n(r.paidAmt)) },
                   ]} bars={pay ? { name: "환불 (막대)", values: trend.map((r) => n(r.refundAmt)) } : undefined} />
