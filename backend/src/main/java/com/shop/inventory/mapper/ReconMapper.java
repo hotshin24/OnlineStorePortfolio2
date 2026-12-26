@@ -14,12 +14,23 @@ public interface ReconMapper {
 
     ReconRunRow findRunByKey(@Param("key") String key);
 
+    /** 같은 유형·대상·기준일의 전체 범위 실행. 완료한 것이 있으면 그 행, 없으면 마지막 실행 (IC-336 A, IC-337 A) */
+    ReconRunRow findDoneOrLastRun(@Param("typeCd") String typeCd, @Param("targetCd") String targetCd, @Param("dt") LocalDate dt);
+
     ReconRunRow findRun(@Param("id") long id);
 
     /** 앞 실행이 실행 중으로 멈춘 행을 실패로 (같은 유형·대상·범위의 실행 중 행은 하나, UK_INV_RECONCILIATION_RUN_RUNNING) */
     int failStaleRunning(ReconRunRow r);
 
-    int insertRun(ReconRunRow r);
+    int insertRun(NewRun r);
+
+    /** 넣을 실행 행. 실패 재실행(RETRY)이면 다시 돌린 실행, 그 밖에는 null (IC-337 A, CK_INV_RECONCILIATION_RUN_RETRY) */
+    class NewRun extends ReconRunRow {
+        public Long retryOfReconciliationRunId;
+    }
+
+    /** 배치 실행의 기준 일자. 재실행이면 원래 실행의 것, 기준 일자가 없으면 null */
+    LocalDate findBatchBaseDt(@Param("batchRunId") long batchRunId);
 
     int completeRun(ReconRunRow r);
 
@@ -54,6 +65,9 @@ public interface ReconMapper {
     StockExceptionView findException(@Param("id") long id);
 
     int closeException(ReconExceptionWrite w);
+
+    /** 이 예외를 가리키는 피킹 결품 원장의 정상 수량 증감 합 (정정 포함, 없으면 0) */
+    int sumPickShortage(long stockExceptionId);
 
     List<ReconRunRow> listRuns(@Param("typeCd") String typeCd, @Param("from") LocalDate from, @Param("to") LocalDate to);
 }

@@ -4,6 +4,8 @@ spring:
   flyway:
     locations: classpath:db/migration
 shop:
+  ai:
+    hidden-chats: ""   # 숨긴 도우미의 1:1도 시험한다. 숨기는 것은 따로 본다
   environment: test   # 가짜 외부 업체를 쓰는 환경 (STB-48)
   crypto:
     encryption-keys:

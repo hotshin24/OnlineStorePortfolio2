@@ -87,6 +87,9 @@ class SizeBoundaryDbTest {
 
     private void measured(String json) { jdbc.update("UPDATE PRD_STYLE_CONTENT SET SIZE_MEASUREMENT_JSON = ? WHERE STYLE_ID = (SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = ?)", json, COAT); }
 
+    /** 로그의 글. 줄 앞의 시각은 뺀다: 15:07:59.760이 치수 59.7과 겹쳐 실패한 적이 있다. 서버가 켜진 시간(24.722초)도 같다 */
+    private static String logged(CapturedOutput log) { return log.getAll().replaceAll("(?m)^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(?=[Z+-])", "").replaceAll("(?m)(Started \\w+ in )[0-9.]+( seconds \\(process running for )[0-9.]+", "$1$2"); }
+
     @Test
     @DisplayName("치수를 비교한 회원이 정해진 물음 넷을 모두 눌러도, 모델이 받은 요청 전체와 AI 테이블 전체와 로그에 그 치수와 셈한 값이 없다. 비교는 모델을 부르지 않는다")
     void measurementNeverReachesTheModel(CapturedOutput log) throws Exception {
@@ -113,7 +116,7 @@ class SizeBoundaryDbTest {
         String[] secrets = {"97.3", "59.7", "18.7", "24.7", "1.3\"", ":1.3", memberNo};
         assertThat(sent.toString()).doesNotContain(secrets);
         assertThat(everythingStored()).doesNotContain(secrets);
-        assertThat(log.getAll()).doesNotContain("97.3", "59.7", "18.7", "24.7", "내 가슴");
+        assertThat(logged(log)).doesNotContain("97.3", "59.7", "18.7", "24.7", "내 가슴");
     }
 
     @Test
@@ -201,7 +204,7 @@ class SizeBoundaryDbTest {
         jdbc.update("UPDATE SYS_AI_RUN SET QUESTION_ENC = ? WHERE RUN_NO = ?", cipher.encrypt("chest 97.3 cm"), first.path("runNo").asString());
         finder(token, "ok-2", Map.of("agentCd", "PRODUCT_FINDER", "question", "Anything cheaper?", "conversationNo", first.path("conversationNo").asString()));
         assertThat(model.requests().subList(from, model.requests().size()).toString()).contains("Anything cheaper?").doesNotContain("97.3");
-        assertThat(log.getAll()).doesNotContain("97.3", "174에", "Zanzibar");
+        assertThat(logged(log)).doesNotContain("97.3", "174에", "Zanzibar");
     }
 
     private JsonNode finder(String token, String key, Map<String, Object> body) throws Exception {
@@ -223,7 +226,7 @@ class SizeBoundaryDbTest {
         String andReturnBody(int expected) throws Exception {
             String s = res.getContentAsString(StandardCharsets.UTF_8);
             assertThat(res.getStatus()).as(s).isEqualTo(expected);
-            return s;
+            return s.replaceAll("\"traceId\":\"[0-9a-f]+\"", "\"traceId\":\"\"");   // 무작위 추적 번호 973df01b…가 치수 973과 겹쳐 실패한 적이 있다
         }
     }
 

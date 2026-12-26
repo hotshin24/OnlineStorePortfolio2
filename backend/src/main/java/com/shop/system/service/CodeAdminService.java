@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -31,6 +32,7 @@ import java.util.regex.Pattern;
  *   <li>값 추가: CHECK 그룹·정책 그룹이 아닐 때만. 코드는 영문 대문자·숫자·밑줄 50자 이내, 추가 속성은 그룹의 칸별 형식대로 (CM-8 A).</li>
  *   <li>값 수정: 이름·영문 이름·설명·정렬은 언제나, 사용 여부·추가 속성은 CHECK 그룹이 아니고 화면 수정 허용(ADMIN_VALUE_EDIT_YN = Y)일 때만. 정책값은 정책값 수정으로.</li>
  *   <li>정책값 수정: 값(ATTR1)만. 단위·형식·범위는 바꾸지 않는다 (IM-572 A). 수정 금지 값은 409, 형식·범위를 벗어나면 400 (CM-56 A, IM-571 B).</li>
+ *   <li>정책값은 바꾸는 까닭이 필수이고 데이터 변경 로그에 바꾸기 전후 값, 담당자, 까닭, 시각이 남는다. 승인 기준은 DB의 수정 허용과 상관없이 막는다 (CM-61 A, STB-127).</li>
  *   <li>모든 수정은 행 버전이 화면에서 본 값과 같을 때만(CM-25 A), 바뀐 칸은 데이터 변경 로그(CM-20 A, SY-78 A), 커밋 뒤 이 서버의 캐시를 바로 다시 읽는다 (IM-570 A).</li>
  * </ul>
  */
@@ -38,6 +40,12 @@ import java.util.regex.Pattern;
 public class CodeAdminService {
 
     static final Pattern CODE = Pattern.compile("[A-Z0-9][A-Z0-9_]{0,49}");
+
+    /** 사람의 승인이 필요한지를 가르는 기준값. 한 사람이 올렸다 내리면 승인을 피할 수 있어 Flyway로만 바꾼다 (CM-61 A) */
+    static final Set<String> APPROVAL_CRITERIA = Set.of("STOCK_POLICY.STOCKTAKE_APPROVAL_QTY", "PRODUCT_POLICY.MAX_DISCOUNT_RATE_DEFAULT", "PAYMENT_POLICY.ADMIN_GRANT_APPROVAL_LIMIT_AMT");
+    static final int REASON_MAX = 500;
+    /** 바꾸면 언제부터 적용되나: NEW_TRANSACTION 새 거래부터, NEXT_DECISION 다음 판단부터, EXISTING_RECORD 이미 쌓인 기록까지 (CM-59 A). 원본은 tools/pdfgen/util/policy_range.py */
+    static final Map<String, String> APPLY_SCOPE = applyScopes();
 
     private final CodeMapper mapper;
     private final CodeCache cache;
@@ -49,6 +57,19 @@ public class CodeAdminService {
         this.cache = cache;
         this.changeLog = changeLog;
         this.clock = clock;
+    }
+
+    private static Map<String, String> applyScopes() {
+        try (java.io.InputStream in = CodeAdminService.class.getResourceAsStream("/ops/policy_apply_scope.tsv")) {
+            Map<String, String> m = new LinkedHashMap<>();
+            for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\n")) {
+                String[] c = line.split("\t");
+                m.put(c[0] + "." + c[1], c[2]);
+            }
+            return Map.copyOf(m);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /** 정책 그룹인가 (도메인 정책 그룹 {도메인}_POLICY, CM-15 A) */
@@ -102,6 +123,8 @@ public class CodeAdminService {
         return m;
     }
 
+    private static boolean approvalCriterion(CodeRows.Value v) { return APPROVAL_CRITERIA.contains(v.codeGroupCd + "." + v.codeCd); }
+
     private static Map<String, Object> valueView(CodeRows.Value v) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("codeId", v.codeId);
@@ -111,7 +134,12 @@ public class CodeAdminService {
         m.put("codeDesc", v.codeDesc);
         m.put("sortSn", v.sortSn);
         m.put("useYn", v.useYn);
-        m.put("adminValueEditYn", v.adminValueEditYn);
+        boolean criterion = approvalCriterion(v);
+        m.put("adminValueEditYn", criterion ? "N" : v.adminValueEditYn);
+        if (policyGroup(v.codeGroupCd)) {
+            m.put("editLockReasonCd", criterion ? "APPROVAL_CRITERION" : "N".equals(v.adminValueEditYn) ? "MIGRATION_ONLY" : null);
+            m.put("applyScopeCd", APPLY_SCOPE.get(v.codeGroupCd + "." + v.codeCd));   // 모르는 정책값이면 NULL (화면은 "확인되지 않음")
+        }
         String[] a = v.attrs();
         for (int i = 0; i < 5; i++) m.put("attr" + (i + 1) + "Val", a[i]);
         m.put("rowVer", v.rowVer);
@@ -222,6 +250,8 @@ public class CodeAdminService {
         mapper.lockGroup(v.codeGroupCd);
         v = mapper.findValue(codeId);
         checkVer(body, v.rowVer);
+        if (approvalCriterion(v))
+            throw new BusinessException(ErrorCode.CODE_LOCKED, "승인이 필요한지를 가르는 기준이라 화면과 API로 바꿀 수 없습니다. 개발 담당에게 변경 파일(Flyway)을 요청해 주세요 (CM-61 A).");
         if ("N".equals(v.adminValueEditYn))
             throw new BusinessException(ErrorCode.CODE_LOCKED, "삭제에 쓰는 보관 기간 등 화면에서 고칠 수 없는 정책값이라 Flyway로만 바꿉니다 (구현 IM-571 B).");
         Object raw = body.get("value");
@@ -229,11 +259,14 @@ public class CodeAdminService {
         String why = PolicyKey.check(v.attr3Val, value, v.attr4Val, v.attr5Val);
         if (why != null) throw new BusinessException(ErrorCode.POLICY_VALUE_INVALID, why,
                 Map.of("min", v.attr4Val == null ? "" : v.attr4Val, "max", v.attr5Val == null ? "" : v.attr5Val));
+        String reason = body.get("reason") == null ? "" : String.valueOf(body.get("reason")).strip();
+        if (reason.isEmpty() || reason.length() > REASON_MAX)
+            throw new BusinessException(ErrorCode.CODE_INPUT_INVALID, "바꾸는 까닭을 1~" + REASON_MAX + "자로 적어 주세요.", Map.of("field", "reason", "maxLength", REASON_MAX));
         if (value.equals(v.attr1Val)) return new Object[]{v.attr1Val, value};
         String old = v.attr1Val;
         v.attr1Val = value;
         RowVersions.requireUpdated(mapper.updateValue(v), "SYS_CODE", codeId);
-        changeLog.record("SYS_CODE", codeId, Map.of("ATTR1_VAL", new Object[]{old, value}), "SCREEN", null, null, now());
+        changeLog.record("SYS_CODE", codeId, Map.of("ATTR1_VAL", new Object[]{old, value}), "SCREEN", null, reason, now());
         reloadAfterCommit();
         return new Object[]{old, value};
     }

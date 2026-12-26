@@ -10,8 +10,10 @@ export type AiSource = { label: string; path?: string; readAt?: string };
 export type AiTable = { title?: string; columns: string[]; rows: string[][]; rowPaths?: (string | undefined)[] };
 export type AiDraft = { field: string; label: string; value: string; toCheck?: string[] | null };
 /** 답 블록. text 말고는 모두 선택이고, 표·초안·상품 칸의 자세한 모양은 3번과 확정 전 [초안] */
+/** 서버가 도구 호출과 조회한 기록에서 만든 실행 상태 (STB-156). AI의 글이 아니다 */
+export type AiExecution = { state: string; text: string; missed: string[]; records: { state: string; what: string; status: string; path?: string }[] };
 export type AiAnswer<P = unknown> = {
-  text: string; tables: AiTable[]; links: AiLink[]; checkPoints: string[]; drafts: AiDraft[]; products: P[]; sources: AiSource[]; fake: boolean;
+  text: string; tables: AiTable[]; links: AiLink[]; checkPoints: string[]; drafts: AiDraft[]; products: P[]; sources: AiSource[]; fake: boolean; execution?: AiExecution;
 };
 export type AiRun = {
   runNo: string; conversationNo?: string; status: AiStatus;
@@ -44,7 +46,7 @@ const STATUSES: readonly string[] = ["ACCEPTED", "RUNNING", ...TERMINAL];
 const PREFIX = "ai.";
 const MAX_TURNS = 10;
 const FIRST_POLL_MS = 1000;
-const MAX_POLL_MS = 5000;
+const MAX_POLL_MS = 1500;   // 끝난 답이 늦게 보이지 않게. 상태를 묻는 것은 하루 한도에 세지 않는다
 /** 실행이 시작된 뒤(차례를 기다린 시간은 빼고) 서버 한도 120초(AI-85 B)를 넘겨도 끝나지 않으면 조회를 멈추고 사람이 이어 확인한다 */
 export const GIVE_UP_MS = 150_000;
 
@@ -73,6 +75,16 @@ const numberText = (v: string, column: string) => (/^-?\d{4,15}$/.test(v) && COU
 /** 중간에서 꺾이면 읽기 어려운 짧은 칸: 숫자, 날짜, 주문번호, 코드 */
 export const keepTogether = (v: string) => v.length <= 24 && (!/\s/.test(v) || /^[\d\-:. ]+$/.test(v));
 
+function readExecution(raw: unknown): AiExecution | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const e = raw as Record<string, unknown>;
+  if (!str(e.state) || !str(e.text)) return undefined;
+  return {
+    state: str(e.state)!, text: str(e.text)!, missed: Array.isArray(e.missed) ? e.missed.filter((x): x is string => !!str(x)) : [],
+    records: list(e.records).flatMap((r) => (str(r.state) && str(r.what) && str(r.status) ? [{ state: str(r.state)!, what: str(r.what)!, status: str(r.status)!, path: safePath(r.path) }] : [])),
+  };
+}
+
 /** 답을 화면이 아는 모양으로만 읽는다. 읽을 것이 하나도 없으면 null (잘못된 결과) */
 export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
   if (typeof raw !== "object" || raw === null) return null;
@@ -96,6 +108,7 @@ export function readAnswer<P = unknown>(raw: unknown): AiAnswer<P> | null {
     products: list(a.products).filter((p) => str(p.styleNo)) as P[],
     sources: list(a.sources).flatMap((s) => (str(s.label) ? [{ label: str(s.label)!, path: safePath(s.path), readAt: str(s.readAt) }] : [])),
     fake: a.fake === true,
+    execution: readExecution(a.execution),
   };
   return out.text || out.tables.length || out.drafts.length || out.products.length || out.checkPoints.length ? out : null;
 }
@@ -201,7 +214,7 @@ export function useAiConversation(api: AiApi, agentCd: string, storageKey: strin
     });
   });
 
-  // 끝날 때까지 조회: 1초에서 시작해 5초까지 늘림. 잠깐 끊긴 연결은 5번까지 참는다
+  // 끝날 때까지 조회: 1초에서 시작해 1.5초까지 늘림. 잠깐 끊긴 연결은 5번까지 참는다
   useEffect(() => {
     if (!pollNo || !pollKey) return;
     let alive = true;

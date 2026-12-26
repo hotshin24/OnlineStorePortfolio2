@@ -118,6 +118,9 @@ public interface MemberAccountMapper {
     int clearPasswordFailures(@Param("loginAccountId") long loginAccountId, @Param("w") Write audit);
     // ---- 본인 정보 갱신·휴대폰 재할당 (구현 IM-377 A·IM-379 B) ----
     List<Long> findIdsByPhoneHashes(@Param("hashes") List<byte[]> hashes);
+
+    /** 회원 행만 잠근다. 다른 회원을 잠글 때 개인정보를 읽지 않으려고 ID만 돌려준다 */
+    Long lockMemberRow(long memberId);
     int updateIdentityMember(IdentityWrite w);
     int updateIdentityDetail(IdentityWrite w);
     int clearReassignedPhone(@Param("memberId") long memberId, @Param("w") Write audit);

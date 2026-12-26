@@ -7,6 +7,7 @@ import { useShell } from "@/components/layout/ShellProvider";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import form from "@/components/ui/Form.module.css";
 import { mediaSrc } from "@/config/site";
+import { SIZE_ENABLED } from "@/lib/ai";
 import { formatPrice } from "@/lib/format";
 import { addOutfit, changeOutfit, partName, undoOutfit, type BagResult, type Outfit, type Pick, type Piece, type Swap, type Swaps } from "@/lib/outfit";
 import { productHref, type ProductCardData } from "@/lib/product";
@@ -28,7 +29,7 @@ const items = (n: number) => `${n} ${n === 1 ? "item" : "items"}`;
 export function OutfitAnswer({ view: v, start, choices }: { view: AnswerView; start: Outfit | null; choices: ChoiceSet | null }) {
   return (
     <article className={ai.answer} aria-label="AI answer">
-      <span className={ai.badge}>{v.answer.fake ? "Test answer (not a real AI)" : "AI answer"}</span>
+      <span className={ai.badge}>{v.answer.fake ? "Test model answer (no external AI is called)" : "AI answer"}</span>
       {v.answer.text && <p>{v.answer.text}</p>}
       {start && <OutfitBox view={v} start={start} />}
       {choices && <Choices set={choices} now={[]} off={!v.active} onChoose={(o) => v.ask(o.label, { choice: { runNo: v.turn.run!.runNo, optionNo: o.optionNo } })} />}
@@ -259,6 +260,7 @@ function OutfitBox({ view: v, start }: { view: AnswerView; start: Outfit }) {
 
 function FindSize({ styleNo, name }: { styleNo: string; name: string }) {
   const { openAi } = useShell();
+  if (!SIZE_ENABLED) return null;
   return (
     <button type="button" className={ai.link} onClick={() => openAi("size", styleNo, name)}>
       Find my size<span className={form.srOnly}> for {name}</span>

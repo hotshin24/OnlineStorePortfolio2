@@ -338,3 +338,7 @@ export function revisionMode(s: Row): boolean {
 
 export const REVISION_SENT = "수정 심사로 보냈습니다. 요청한 사람이 아닌 승인 권한자가 승인하면 반영됩니다.";
 
+/** 상품 등록 도우미가 주는 칸 이름(서버 StyleTools.DRAFTS) → 상세 콘텐츠의 칸. 없는 이름이면 넣지 않는다 */
+export const AI_DRAFT_COLUMN: Record<string, string | undefined> = {
+  summaryDesc: "SUMMARY_DESC", designerNote: "DESIGNER_NOTE_CN", stylingTip: "STYLING_TIP_CN", metaTitle: "META_TITLE_NM", metaDescription: "META_DESC",
+};

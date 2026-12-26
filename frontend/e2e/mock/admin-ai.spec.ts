@@ -29,7 +29,7 @@ test("진행 단계는 서버 값 그대로, 답은 표·안전한 링크·출�
   await ask(page);
   await expect(page.getByRole("status").filter({ hasText: "재고를 읽는 중… (자료 2번 조회)" })).toBeVisible();
   const answer = page.getByRole("article", { name: "AI 답" });
-  await expect(answer).toContainText("가짜 모델 답 · 시험용");
+  await expect(answer).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답");
   await expect(answer).toContainText("<img src=x");   // 글자로만
   await expect(answer.locator("img")).toHaveCount(0);
   await expect(answer.getByRole("link", { name: "출고 목록" })).toHaveAttribute("href", "/shipments?holdOnly=true");
@@ -220,7 +220,7 @@ test("상품 초안: 칸에 넣어도 저장을 누르기 전에는 아무것도
   await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
   await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
   await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "DRAFT", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3, SUMMARY_DESC: "예전 설명" }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
-  await fakeAi(page, "admin", [ok({ drafts: [{ field: "SUMMARY_DESC", label: "요약 설명", value: "가벼운 울 코트", toCheck: ["cashmere", "waterproof"] }] })]);
+  await fakeAi(page, "admin", [ok({ drafts: [{ field: "summaryDesc", label: "요약 설명", value: "가벼운 울 코트", toCheck: ["cashmere", "waterproof"] }] })]);
   const writes: string[] = [];
   let saved: Record<string, unknown> | undefined;
   await page.route("**/api/admin/styles/1/content", (r) => ((saved = r.request().postDataJSON()), json(r, { id: 1, rowVer: 4 })));

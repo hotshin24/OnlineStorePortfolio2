@@ -1,0 +1,295 @@
+/* HACDS 대안 비교. 셋을 같은 크기와 같은 색으로: 어느 하나를 권하는 모양을 쓰지 않는다 */
+.item {
+  min-width: 0;
+}
+
+.item {
+  grid-column: 1 / -1;
+}
+
+.item:not([data-open]) .box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp25);
+  align-items: center;
+  height: auto;
+  padding: var(--sp10) var(--sp20);
+}
+
+.item:not([data-open]) .head {
+  align-items: center;
+}
+
+.item:not([data-open]) .note {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.item:not([data-open]) .decide {
+  margin: 0;
+}
+
+@container room (min-width: 1140px) {
+  .item[data-open] {
+    grid-row: span 2;
+    grid-column: span 3;
+  }
+}
+
+.box {
+  height: 100%;
+  padding: var(--sp20) var(--sp25);
+  background: var(--c-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  word-break: keep-all;
+}
+
+.map {
+  display: block;
+  width: min(100%, 860px);
+  margin: var(--sp10) auto 0;
+}
+
+.map text {
+  font-size: 15px;
+  fill: var(--c-text-sub);
+}
+
+.map .zone {
+  fill: color-mix(in srgb, var(--c-error) 8%, var(--c-surface));
+}
+
+.map .zoneText {
+  font-weight: 700;
+  fill: var(--c-error);
+}
+
+.limitLine {
+  stroke: var(--c-error);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+
+.refLine {
+  stroke: var(--c-text-sub);
+  stroke-dasharray: 4 5;
+}
+
+.baseLine {
+  stroke: var(--c-text-sub);
+}
+
+.map .amt {
+  font-size: 21px;
+  font-weight: 700;
+  fill: var(--c-text);
+}
+
+.map .diff {
+  font-size: 15px;
+  font-weight: 700;
+  fill: var(--c-error);
+}
+
+.map .rtText {
+  font-size: 19px;
+  font-weight: 700;
+  fill: var(--c-text);
+}
+
+/* 막대 위의 글이 한도 선과 겹쳐도 읽히게 */
+.map g text {
+  paint-order: stroke;
+  stroke: var(--c-surface);
+  stroke-width: 5px;
+}
+
+.noneBar rect {
+  fill: #7d8aa5;
+}
+
+.okBar rect {
+  fill: var(--c-series-1);
+}
+
+.overBar rect {
+  fill: var(--c-error);
+}
+
+.box h2 {
+  margin: 0;
+  font-size: var(--fs21);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp20);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.box h2 span {
+  margin-left: var(--sp10);
+  font-size: var(--fs15);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp15);
+  margin: var(--sp15) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container room (min-width: 1140px) {
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: var(--sp20);
+    align-items: start;
+  }
+
+  .pair .cards {
+    margin: 0;
+  }
+}
+
+.cards li {
+  padding: var(--sp15);
+  background: var(--c-surface-alt);
+  border-radius: var(--radius-small);
+}
+
+.cards h3 {
+  margin: 0 0 var(--sp05);
+  font-size: var(--fs19);
+}
+
+.cards dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--sp15);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--fs15);
+}
+
+.cards dt {
+  color: var(--c-text-sub);
+}
+
+.cards dd {
+  margin: 0;
+  font-size: var(--fs17);
+  font-weight: 700;
+}
+
+.cards dt small {
+  display: none;
+}
+
+.cards dd small {
+  display: block;
+}
+
+.cards dl small {
+  font-size: var(--fs15);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.over dd b {
+  color: var(--c-error);
+}
+
+.note {
+  margin: var(--sp10) 0 0;
+  font-size: var(--fs15);
+  color: var(--c-text-sub);
+}
+
+.decide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp25);
+  align-items: center;
+  margin-top: var(--sp15);
+  font-size: var(--fs18);
+}
+
+.decide p {
+  margin: 0;
+}
+
+.decide a {
+  padding: var(--sp10) var(--sp25);
+  font-size: var(--fs19);
+  font-weight: 700;
+  color: var(--c-on-hero);
+  text-decoration: none;
+  background: var(--c-ink-1);
+  border-radius: var(--radius-small);
+}
+
+@container room (min-width: 1140px) {
+  .item[data-open] .box {
+    padding: var(--sp10) var(--sp20);
+  }
+
+  .item[data-open] .note {
+    margin: 0;
+  }
+
+  .pair .map {
+    margin: 0;
+  }
+
+  .pair .cards {
+    gap: var(--sp10);
+  }
+
+  .cards li {
+    padding: var(--sp10) var(--sp15);
+  }
+
+  /* 이름과 값을 위아래로 세 칸: 세 장이 그래프 옆에 다 들어온다 */
+  .cards dl {
+    grid-template-rows: auto auto;
+    grid-template-columns: 96px 172px minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+
+  .cards dt {
+    grid-row: 1;
+  }
+
+  .cards dd {
+    grid-row: 2;
+  }
+
+  .cards dd small {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: var(--fs14);
+  }
+
+  .item[data-open] .decide {
+    margin-top: var(--sp05);
+  }
+
+  .item[data-open] .decide a {
+    padding: 6px var(--sp20);
+    font-size: var(--fs17);
+  }
+}
+
+.assume {
+  margin: var(--sp05) 0 0;
+  font-size: var(--fs15);
+  font-weight: 700;
+}

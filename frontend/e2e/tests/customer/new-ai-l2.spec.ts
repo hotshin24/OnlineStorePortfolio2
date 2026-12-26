@@ -7,7 +7,7 @@ import { sql } from "../../lib/l2db";
 import { signedIn } from "../../lib/member";
 import { openStudio } from "../../lib/ui";
 
-// 고객 AI 네 화면의 L2 시험 (실제 백엔드·DB + 가짜 모델): 사이즈, 스타일리스트, 사진 검색, 음성(글로). 모델의 답은 scripts/fake-l2.json의 대본이고 기대값은 DB와 상품 API에서 따로 읽는다.
+// 고객 AI 네 화면의 L2 시험 (실제 백엔드·DB + 테스트 모델): 사이즈, 스타일리스트, 사진 검색, 음성(글로). 모델의 답은 scripts/fake-l2.json의 대본이고 기대값은 DB와 상품 API에서 따로 읽는다.
 // 실제 모델의 말이나 사진을 알아보는 힘은 보지 않는다. AI_L2에 STYLIST가 있을 때만 등록
 if (process.env.AI_L2?.includes("STYLIST")) {
   test.beforeAll(() => startAgents("SIZE_HELPER", "STYLIST", "IMAGE_PRODUCT_FINDER", "VOICE_SHOPPING"));
@@ -46,7 +46,7 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     }
     await d.getByRole("button", { name: "How does it fit?" }).click();
     await expect(d.getByRole("article", { name: "AI answer" })).toBeVisible({ timeout: 60_000 });
-    await expect(d.getByText("Test answer (not a real AI)")).toBeVisible();
+    await expect(d.getByText("Test model answer (no external AI is called)")).toBeVisible();
     await shot(page, "live_size");
     expect(sent.some((x) => x.includes("/fit-notes/FIT"))).toBe(true);
     expect(sent.filter((x) => x.includes(mine.toFixed(1)))).toEqual([]);

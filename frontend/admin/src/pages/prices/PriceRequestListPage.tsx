@@ -9,6 +9,7 @@ import { errorText } from "../../lib/errors";
 import { can, useMe } from "../../lib/session";
 import { columnCodes, fetchStyleOptions } from "../../lib/products";
 import { fetchPriceRequests, PRICE_KEYS } from "../../lib/prices";
+import { fetchPendingLimits } from "../../lib/discountLimits";
 import { daysAgo, num, shortDateTime } from "../../lib/format";
 import { label } from "../../config/codes";
 import table from "../../components/ui/Table.module.css";
@@ -18,9 +19,9 @@ import styles from "../../components/ui/Page.module.css";
 // 관리자 09 가격 변경 요청 목록 (설계 관리자_가격_화면.pdf ①, 구현 IM-626 A·IM-627 A): 담당 브랜드 범위 안 요청만 서버가 준다. 최신 요청 먼저.
 const COLUMNS: [string, number | null][] = [
   ["요청 번호", 150], ["제목", 220], ["대상 품번", 140], ["요청자", 80], ["요청 일시", 110], ["스타일·행", 90], ["최대 할인율", 104],
-  ["한도 초과", 88], ["결재 상태", 110], ["결재", null],
+  ["특별 할인", 88], ["결재 상태", 110], ["결재", null],
 ];
-const NUMERIC = ["최대 할인율", "한도 초과"];
+const NUMERIC = ["최대 할인율", "특별 할인"];
 
 function defaults(p: URLSearchParams) {
   if (p.toString() !== "") return {};
@@ -39,6 +40,7 @@ export function PriceRequestListPage() {
     queryFn: () => fetchPriceRequests(query),
     placeholderData: keepPreviousData,
   });
+  const limits = useQuery({ queryKey: ["pendingLimits"], queryFn: fetchPendingLimits });
   const cols = useColumnWidths("priceRequests", COLUMNS.filter(([, w]) => w !== null).map(([, w]) => w as number));
   const approvals = columnCodes(o, "PRD_PRICE_CHANGE_REQUEST.PRICE_CHANGE_APPROVAL_STATUS_CD");
   const withdrawals = columnCodes(o, "PRD_PRICE_CHANGE_REQUEST.PRICE_REVOCATION_REASON_CD");
@@ -53,6 +55,15 @@ export function PriceRequestListPage() {
         <p className={form.notice} role="status">
           {notice}
         </p>
+      )}
+      {(limits.data?.length ?? 0) > 0 && (
+        <section className={form.notice} aria-label="할인 한도 승인 대기">
+          할인 한도 승인 대기 {limits.data!.length}건:{" "}
+          {limits.data!.slice(0, 10).map((l, i) => (
+            <span key={l.id}>{i > 0 && ", "}<Link to={`/products/styles/${l.styleId}`}>{l.styleNo}</Link> {l.beforeEffectiveRt}% → {l.afterEffectiveRt}% ({l.requestedByNm})</span>
+          ))}
+          {limits.data!.length > 10 && " …"}
+        </section>
       )}
       <form className={styles.filters} onSubmit={sf.submit(refetch)} aria-label="가격 변경 요청 검색">
         <div className={styles.filterRow}>

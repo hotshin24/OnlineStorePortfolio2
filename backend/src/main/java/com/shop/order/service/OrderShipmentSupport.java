@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -39,8 +40,13 @@ public class OrderShipmentSupport {
     private final OrderRecords records;
     private final com.shop.member.service.MemberLockSupport memberLocks;
 
+    private final com.shop.order.OrderPolicy policy;
+    private final DeliveryFeeRefundRule feeRule;
+
     public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records,
-                                com.shop.member.service.MemberLockSupport memberLocks) {
+                                com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy, DeliveryFeeRefundRule feeRule) {
+        this.feeRule = feeRule;
+        this.policy = policy;
         this.memberLocks = memberLocks;
         this.records = records;
         this.mapper = mapper;
@@ -122,8 +128,8 @@ public class OrderShipmentSupport {
         summary.resummarize(o, items);
     }
 
-    /** 결품 반영 결과. itemCanceled = 이번 결품으로 주문 상품 전량 취소, orderAllCanceled = 주문 상품이 모두 취소됨 */
-    public record ShortageApplied(boolean itemCanceled, boolean orderAllCanceled) {}
+    /** 결품 반영 결과. itemCanceled = 이번 결품으로 주문 상품 전량 취소, deliveryFeeRefundable = 이번 결품으로 주문이 모두 끝나 처음 낸 배송비를 돌려줌 (DeliveryFeeRefundRule) */
+    public record ShortageApplied(boolean itemCanceled, boolean deliveryFeeRefundable) {}
 
     /** 결품 (IM-81 A, 8-4 A). 호출자가 주문 행·주문 상품 상세를 잠근 뒤 부른다 */
     public ShortageApplied applyShortage(OrderShipmentOrder o, List<OrderShipmentItem> items, long orderItemId, int qty,
@@ -162,7 +168,7 @@ public class OrderShipmentSupport {
         }
         summary.resummarize(o, items);
         notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);   // 공급 곤란 통지 (OC-324 A, IM-225 A)
-        return new ShortageApplied(all, items.stream().allMatch(i -> "CANCELED".equals(i.orderItemStatusCd)));
+        return new ShortageApplied(all, feeRule.refundable(o.orderId, items));
     }
 
     /** 주문 당시의 상품명, 컬러, 사이즈 */
@@ -254,7 +260,8 @@ public class OrderShipmentSupport {
         if (!"SHIPPED".equals(it.orderItemStatusCd) || j.deliveredQty() < required || required < 1)
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "(" + it.orderItemStatusCd + ", 필요 " + required
                     + ", 인도 " + j.deliveredQty() + ")은 배송 완료로 바꿀 수 없습니다.");
-        deliveryChange(it, "DELIVERED", j.deliveredAt(), null, null);
+        LocalDateTime knownAt = mapper.findDeliveryKnownAt(orderItemId, j.deliveredAt());   // 같은 배송 완료를 전에 적었으면 그때가 처음 안 때다
+        deliveryChange(it, "DELIVERED", j.deliveredAt(), knownAt != null ? knownAt : basis != null ? basis.confirmedAt() : now, null, null);
         OrderItemStatusHistRow h = hist(it, "DELIVERED", "DELIVERY_UPDATE", j.deliveredAt());   // 업무 발생 일시 = 판정 근거 운송장의 배송 완료 일시 (OC-279 B)
         h.sourceShipmentId = j.basisShipmentId();
         h.deliveryJudgmentTriggerCd = j.triggerCd();
@@ -284,7 +291,7 @@ public class OrderShipmentSupport {
         OrderShipmentItem it = find(items, orderItemId);
         if (!"DELIVERED".equals(it.orderItemStatusCd))
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "의 상태가 " + it.orderItemStatusCd + "입니다.");
-        deliveryChange(it, "SHIPPED", null, null, null);
+        deliveryChange(it, "SHIPPED", null, null, null, null);
         OrderItemStatusHistRow h = hist(it, "SHIPPED", "CORRECTION", now);
         h.statusCorrectionTypeCd = "ADMIN_ENTRY_ERROR";
         h.statusChangeReasonCn = reasonCn;
@@ -303,7 +310,7 @@ public class OrderShipmentSupport {
         OrderShipmentItem it = find(items, orderItemId);
         if (!"DELIVERED".equals(it.orderItemStatusCd) || basis.deltaQty() < 1)
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "(" + it.orderItemStatusCd + ")은 미수령 정정을 할 수 없습니다.");
-        deliveryChange(it, "SHIPPED", null, null, null);
+        deliveryChange(it, "SHIPPED", null, null, null, null);
         OrderItemStatusHistRow h = hist(it, "SHIPPED", "CORRECTION", basis.confirmedAt());
         h.statusCorrectionTypeCd = "RECEIPT_SHORTAGE";
         h.statusChangeReasonCn = reasonCn;
@@ -365,7 +372,14 @@ public class OrderShipmentSupport {
                 .orElseThrow(() -> new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "주문 상품 " + orderItemId + "이 주문에 없습니다."));
     }
 
-    private void deliveryChange(OrderShipmentItem it, String newStatus, LocalDateTime deliveredAt, LocalDateTime confirmedAt, String methodCd) {
+    /**
+     * 늦게 안 배송 완료의 예정일 (배송 DC-277 B): 처음 안 때 + 48시간이 되는 날의 다음 날. V47이 옛 행을 채우는 셈과 같다.
+     * 날짜로만 세므로 02:00 배치가 이르게 확정하는 일이 없다. 자정~02:00에 안 것은 꼭 48시간보다 하루 늦어진다.
+     */
+    static LocalDate confirmableAfterNotice(LocalDateTime knownAt) { return knownAt.plus(PurchaseConfirmService.NOTICE_GRACE).toLocalDate().plusDays(1); }
+
+    /** @param knownAt 배송 완료를 처음 안 때. 배송 완료로 바꿀 때만 */
+    private void deliveryChange(OrderShipmentItem it, String newStatus, LocalDateTime deliveredAt, LocalDateTime knownAt, LocalDateTime confirmedAt, String methodCd) {
         OrderItemDeliveryChange c = new OrderItemDeliveryChange();
         c.orderItemId = it.orderItemId;
         c.beforeStatusCd = it.orderItemStatusCd;
@@ -373,11 +387,26 @@ public class OrderShipmentSupport {
         c.rowVer = it.rowVer;
         c.expectDeliveredAt = it.deliveredAt;
         c.deliveredAt = deliveredAt;
+        // 예정일은 배송 완료 때만 정한다. 되돌려도 비우지 않고, 다시 완료되면 늦은 날로 해 고객의 기간이 짧아지지 않게 한다 (OC-396 A)
+        LocalDate due = it.autoPurchaseConfirmDueDt;
+        String basis = it.autoPurchaseConfirmBasisCd;
+        if (deliveredAt != null) {
+            LocalDate next = deliveredAt.toLocalDate().plusDays(policy.autoPurchaseConfirmDays() + 1L);
+            LocalDate notice = confirmableAfterNotice(knownAt);   // 늦게 알았으면 늦은 쪽. 고객 화면과 매일 검증이 이 한 값을 본다 (STB-114와 STB-126)
+            if (notice.isAfter(next)) next = notice;
+            // 보류로 미룬 날이 더 늦어 그대로 남으면 근거도 남긴다. 예외였던 상품은 이제 그때의 정책을 아니 근거가 정책으로 바뀐다 (OC-398 A, OC-400 A)
+            if (due == null || !due.isAfter(next) || !"HOLD_EXTENDED".equals(basis)) basis = "POLICY_AT_DELIVERY";
+            if (due == null || next.isAfter(due)) due = next;
+        }
+        c.autoPurchaseConfirmDueDt = due;
+        c.autoPurchaseConfirmBasisCd = basis;
         c.purchaseConfirmedAt = confirmedAt;
         c.purchaseConfirmationMethodCd = methodCd;
         if (mapper.updateItemDelivery(c) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 상품 " + it.orderItemId + "이 다른 처리에서 바뀌었습니다.");
         it.rowVer++;
+        it.autoPurchaseConfirmDueDt = due;
+        it.autoPurchaseConfirmBasisCd = basis;
     }
 
     private void change(OrderShipmentItem it, String newStatus, LocalDateTime requestedAt, LocalDateTime shippedAt) {

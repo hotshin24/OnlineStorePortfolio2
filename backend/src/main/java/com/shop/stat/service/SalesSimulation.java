@@ -41,13 +41,16 @@ public final class SalesSimulation {
 
     /**
      * @param projectedAmt     수요대로 팔렸을 때의 상품 판매가 합계
-     * @param stockLimitedAmt  지금 재고로 팔 수 있는 만큼의 금액. 재고를 볼 수 없으면 null
+     * @param stockLimitedAmt  사이즈마다 가정한 주문량과 지금 재고 가운데 적은 쪽만큼 팔린 금액. 재고가 모두 팔린 금액이 아니다 (그것은 SellOut). 재고를 볼 수 없으면 null
      * @param discountGivenAmt 할인으로 덜 받는 금액
      * @param breakEvenRt      매출이 그대로이려면 필요한 주문 증가(%)
      * @param soldOut          SKU마다 며칠 뒤 떨어지는지. 순서는 받은 순서
      */
     public record Result(Assumption assumption, BigDecimal projectedQty, long projectedAmt, long diffAmt, BigDecimal diffRt, long discountGivenAmt, Long stockLimitedAmt,
-                         BigDecimal breakEvenRt, Long afterCostAmt, List<SoldOut> soldOut) {}
+                         BigDecimal breakEvenRt, Long afterCostAmt, List<SoldOut> soldOut, List<SellOut> sellOut) {}
+
+    /** 지금 재고가 모두 팔린다고 할 때의 금액 (재고 × 새 판매가). 판매량과 상관없고 수요의 예측이 아니다. 재고를 볼 수 없으면 null */
+    public record SellOut(long skuId, Long qty, Long amt) {}
 
     /** @param days 오늘부터 며칠 뒤. 기간에 팔리지 않았거나 재고를 볼 수 없으면 null */
     public record SoldOut(long skuId, Long days) {}
@@ -62,16 +65,18 @@ public final class SalesSimulation {
         BigDecimal priced = sum(selling.stream().map(s -> times(s.soldQty(), s.salePrice())).toList()), extra = sum(selling.stream().map(s -> times(s.soldQty(), s.extraPrice())).toList());
         return calculate(qty, dropped, priced, extra, assumptions, costRt, a -> selling.stream().anyMatch(s -> s.stockQty() == null) ? null : won(sum(selling.stream().map(s ->
                         demand(s.soldQty(), a).min(BigDecimal.valueOf(Math.max(0, s.stockQty()))).multiply(price(s.salePrice(), a).add(BigDecimal.valueOf(s.extraPrice())))).toList())),
-                a -> selling.stream().map(s -> new SoldOut(s.skuId(), days(s, periodDays, a))).toList());
+                a -> selling.stream().map(s -> new SoldOut(s.skuId(), days(s, periodDays, a))).toList(),
+                a -> selling.stream().map(s -> sellOut(s, a)).toList());
     }
 
     /** 전체: 상품마다 가격과 재고가 달라 지난 금액에 바로 곱하고 재고는 보지 않는다 */
     public static Outcome total(long soldQty, long soldAmt, List<Assumption> assumptions, Integer costRt) {
-        return calculate(soldQty, 0, BigDecimal.valueOf(soldAmt), BigDecimal.ZERO, assumptions, costRt, a -> null, a -> List.of());
+        return calculate(soldQty, 0, BigDecimal.valueOf(soldAmt), BigDecimal.ZERO, assumptions, costRt, a -> null, a -> List.of(), a -> List.of());
     }
 
     private static Outcome calculate(long qty, long dropped, BigDecimal priced, BigDecimal extra, List<Assumption> assumptions, Integer costRt,
-                                     java.util.function.Function<Assumption, Long> byStock, java.util.function.Function<Assumption, List<SoldOut>> soldOut) {
+                                     java.util.function.Function<Assumption, Long> byStock, java.util.function.Function<Assumption, List<SoldOut>> soldOut,
+                                     java.util.function.Function<Assumption, List<SellOut>> sellOut) {
         BigDecimal base = priced.add(extra);
         if (qty <= 0 || base.signum() <= 0) return new Outcome(null, List.of());
         long baseAmt = won(base);
@@ -82,7 +87,7 @@ public final class SalesSimulation {
             BigDecimal projected = part(one, 100 + a.qtyChangeRt());
             long amt = won(projected);
             out.add(new Result(a, demand(qty, a).setScale(1, RoundingMode.HALF_UP), amt, amt - baseAmt, percent(BigDecimal.valueOf(amt - baseAmt), base), won(part(grown, a.discountRt())),
-                    byStock.apply(a), percent(base.subtract(one), one), cost == null ? null : won(projected.subtract(part(cost, 100 + a.qtyChangeRt()))), soldOut.apply(a)));
+                    byStock.apply(a), percent(base.subtract(one), one), cost == null ? null : won(projected.subtract(part(cost, 100 + a.qtyChangeRt()))), soldOut.apply(a), sellOut.apply(a)));
         }
         return new Outcome(new Base(baseAmt, qty, dropped, cost == null ? null : won(base.subtract(cost))), out);
     }
@@ -96,6 +101,12 @@ public final class SalesSimulation {
     private static Long days(Sku s, long periodDays, Assumption a) {
         if (s.stockQty() == null || s.soldQty() <= 0) return null;
         return Math.max(0, s.stockQty()) * periodDays * 100 / (s.soldQty() * (100 + a.qtyChangeRt()));
+    }
+
+    private static SellOut sellOut(Sku s, Assumption a) {
+        if (s.stockQty() == null) return new SellOut(s.skuId(), null, null);
+        long qty = Math.max(0, s.stockQty());
+        return new SellOut(s.skuId(), qty, won(BigDecimal.valueOf(qty).multiply(price(s.salePrice(), a).add(BigDecimal.valueOf(s.extraPrice())))));
     }
 
     private static BigDecimal demand(long qty, Assumption a) { return part(BigDecimal.valueOf(qty), 100 + a.qtyChangeRt()); }

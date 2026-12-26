@@ -9,7 +9,7 @@
           FROM ORD_ORDER o
           JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
           JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
-         WHERE o.ORDER_ID = #{orderId} AND d.RETURNED_QTY &gt; 0
+         WHERE o.ORDER_ID = #{orderId}
          ORDER BY i.ORDER_ITEM_ID
     </select>
 
@@ -32,12 +32,18 @@
          WHERE ri.ORDER_ITEM_ID = #{orderItemId}
     </select>
 
+    <!-- 반품을 확인했거나, 반품이 있던 주문에 결품이나 못 받은 수량의 환불이 생긴 주문 -->
     <select id="findOrdersReturnedSince" resultType="long">
         SELECT DISTINCT i.ORDER_ID
           FROM INV_STOCK_LEDGER l
           JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(l.LEDGER_KEY_VAL, ':', 2), ':', -1) AS SIGNED)
          WHERE l.BUSINESS_DT &gt;= #{since} AND l.STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN'
            AND l.LEDGER_KEY_VAL LIKE 'WITHDRAW\\_RETURN:%' AND l.REVERSED_STOCK_LEDGER_ID IS NULL
-         ORDER BY i.ORDER_ID
+        UNION
+        SELECT r.ORDER_ID
+          FROM PAY_REFUND_REQUEST r
+         WHERE r.REQUESTED_AT &gt;= #{since} AND r.PAYMENT_REFUND_REASON_CD = 'OUT_OF_STOCK_REFUND'
+           AND EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = r.ORDER_ID AND d.RETURNED_QTY &gt; 0)
+         ORDER BY 1
     </select>
 </mapper>

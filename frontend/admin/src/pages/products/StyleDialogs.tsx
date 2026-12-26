@@ -11,6 +11,7 @@ import {
 } from "../../lib/products";
 import type { Row } from "../../lib/orders";
 import { label, type CodeList } from "../../config/codes";
+import { HideNote } from "./LifecycleDialogs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
 
@@ -498,6 +499,7 @@ export function ColorDialog({ options: o, style: s, color: c, onClose, onDone }:
           <Num label="정렬 순서" value={sort} onChange={setSort} />
         </div>
         <Check label="고객 화면에 노출" checked={display} onChange={setDisplay} />
+        <HideNote />
         <fieldset className={form.fieldset}>
           <legend className={form.legend}>일정 예외 (비우면 스타일 일정)</legend>
           <div className={styles.pair}>
@@ -596,6 +598,7 @@ export function SkuDialog({ options: o, style: s, color: c, sku: k, sizeSystem, 
           <Text label="광고 피드 상품 번호" value={feed} onChange={setFeed} disabled={!full} />
         </div>
         <Check label="고객 화면에 노출" checked={display} onChange={setDisplay} />
+        <HideNote />
         <MemoField label="사이즈 안내 문구" value={notice} onChange={setNotice} maxLength={167} disabled={!full} />
         <p className={form.small}>고객이 이 사이즈를 고르면 상품 상세에 적힌 그대로 보입니다. 고객 화면은 영문입니다. 영문으로 적어 주세요.</p>
         {adding && <p className={form.small}>SKU 코드는 품번-컬러-사이즈로 서버가 만듭니다. 추가 금액은 가격 변경 요청으로만 바뀝니다.</p>}

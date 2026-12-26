@@ -27,6 +27,8 @@ import java.util.Map;
 @Service
 public class AiOpsService {
 
+    /** 한 대화에서 보일 회차 */
+    private static final int TURN_MAX = 20;
     static final int ACTIVE_MAX = 100, ENDED_MAX = 20;
     private static final Duration NOW_KEEP = Duration.ofSeconds(2), TODAY_KEEP = Duration.ofSeconds(10);
 
@@ -119,11 +121,16 @@ public class AiOpsService {
                 x.put("durationMs", between(x.get("startedAt"), x.get("endedAt")));
                 x.put("calls", mine);
                 x.put("times", times(mine));
+                if (tree.size() == 1 || x != tree.getFirst()) x.put("reading", com.shop.ai.run.AiReading.of((String) x.get("status"), mine.stream().filter(c -> "TOOL".equals(c.get("kind"))).map(c -> new com.shop.ai.run.AiReading.Call(((Number) c.get("sn")).intValue(), (String) c.get("toolCd"), (String) c.get("status"),
+                        (String) c.get("rejectionCd"), (String) c.get("failureCd"), c.get("resultCnt") == null ? null : ((Number) c.get("resultCnt")).intValue(), (String) c.remove("scopeJson"))).toList()));   // 회의실 화면과 같은 규칙 (HX-32)
             }
+            calls.values().forEach(l -> l.forEach(c -> c.remove("scopeJson")));   // 총괄의 것
             tree.forEach(x -> x.put("usage", usage((List<Map<String, Object>>) x.get("calls"))));
             Map<String, Object> total = usage(calls.values().stream().flatMap(List::stream).toList());   // 부모와 자식의 호출을 한 번씩
             clean(tree);
-            return Map.of("run", tree.getFirst(), "children", tree.subList(1, tree.size()), "total", total);
+            List<Map<String, Object>> turns = mapper.findTurns(runNo, TURN_MAX);
+            turns.forEach(t -> { t.put("durationMs", between(t.get("startedAt"), t.get("endedAt"))); flag(t, "fake"); });
+            return Map.of("run", tree.getFirst(), "children", tree.subList(1, tree.size()), "total", total, "turns", turns);
         });
         if (r.value() != null && r.value().isEmpty()) throw notFound();
         return r;

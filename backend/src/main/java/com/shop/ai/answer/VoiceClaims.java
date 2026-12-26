@@ -27,6 +27,28 @@ final class VoiceClaims {
         return topic && !(s.strip().endsWith("?") && !PAST.matcher(s).find());
     }
 
+    private static final Pattern COUNTED = Pattern.compile("[0-9] ?(?:벌|개|켤레|장|가지|종류|번|명|사람|원|만|천|퍼센트|%|센티|사이즈)");
+    private static final Pattern SOLD = Pattern.compile("팔렸|품절|매진|(?:남은|재고)[가-힣 ]{0,8}없|다 ?나갔|동났");
+
+    /** 자료에 없는 수(낱말로 쓴 것도)와 읽지 않은 품절을 말한 문장을 뺀다. "한 벌"은 물건을 가리키는 말이라 보지 않는다 */
+    static String known(String text, String given, java.util.Collection<com.shop.ai.tool.AiToolGate.Outcome> evidence, java.util.function.Predicate<String> allowed) {
+        String data = evidence.stream().filter(com.shop.ai.tool.AiToolGate.Outcome::ok).map(o -> o.rows() + " " + o.summary() + " " + o.conditions()).collect(java.util.stream.Collectors.joining(" ")), asked = NumberWords.digits(given);
+        List<String> out = new ArrayList<>();
+        for (String s : SENTENCE.split(text)) {
+            if (s.isBlank()) continue;
+            if (claims(s)) {   // 담았다, 늘렸다는 말은 다음의 honest가 서버의 문장으로 바꾼다
+                out.add(s.strip());
+                continue;
+            }
+            if (SOLD.matcher(s).find() && !s.strip().endsWith("?") && !data.matches("(?s).*(?:sold ?out|soldOut|품절|sizesInStock=\\[]).*")) continue;
+            String n = NumberWords.digits(s.replaceAll("(?<![가-힣])한 ?(?=벌|개|켤레|장|가지|번)", ""));
+            if (!n.equals(s)) n = Pattern.compile("[0-9]+").matcher(n).replaceAll(m -> Pattern.compile("(?<![0-9])" + m.group() + "(?![0-9])").matcher(asked).find() ? " " : m.group());
+            if (!n.equals(s) && COUNTED.matcher(n).find() && !allowed.test(n)) continue;
+            out.add(s.strip());
+        }
+        return out.isEmpty() && !text.isBlank() ? "화면에서 확인해 주세요." : String.join(" ", out);
+    }
+
     /** @param actions 서버가 확인한 화면 동작의 종류 */
     static String honest(String text, List<String> actions) {
         List<String> out = new ArrayList<>();

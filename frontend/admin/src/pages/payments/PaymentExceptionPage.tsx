@@ -86,6 +86,7 @@ export function PaymentExceptionPage() {
                   <td>
                     {label(PAYMENT_STATUS, p.PAYMENT_STATUS_CD)}
                     {p.PG_PAYMENT_STATUS_RAW_VAL && <div className={styles.muted}>PG {p.PG_PAYMENT_STATUS_RAW_VAL}</div>}
+                    {!p.MANUAL_CHECK_RESOLVED_AT && String(p.PG_RESULT_CODE_RAW_VAL ?? "").startsWith("CANCELED_") && <div className={styles.muted}>{p.RESULT_CONFIRM_REASON_CN}</div>}
                   </td>
                   <td className={table.num}>{num(p.PAYMENT_STATUS_CD === "APPROVED" ? p.APPROVED_AMT : p.REQUEST_AMT)}</td>
                   <td className={table.nowrap}>
@@ -101,12 +102,13 @@ export function PaymentExceptionPage() {
                     ) : (
                       canWrite && (
                         <span className={styles.rowTools}>
-                          {/* 결과를 모르면 PG 조회만, 이미 정해졌으면 예외 완료만 (STB-105) */}
-                          {p.PAYMENT_STATUS_CD === "UNKNOWN" || p.PAYMENT_STATUS_CD === "AUTHENTICATED" ? (
+                          {/* 결과를 모르면 PG 조회만, 이미 정해졌으면 예외 완료만 (STB-105). PG가 전액 취소, 남은 금액 0원이라고 답한 결제는 둘 다 (PYC-243) */}
+                          {(p.PAYMENT_STATUS_CD === "UNKNOWN" || p.PAYMENT_STATUS_CD === "AUTHENTICATED") && (
                             <button type="button" className={styles.toolSmall} onClick={() => setOpen({ kind: "inquire", row: p })}>
                               PG에 다시 조회
                             </button>
-                          ) : (
+                          )}
+                          {((p.PAYMENT_STATUS_CD !== "UNKNOWN" && p.PAYMENT_STATUS_CD !== "AUTHENTICATED") || p.PG_RESULT_CODE_RAW_VAL === "CANCELED_NO_BALANCE") && (
                             <button type="button" className={styles.toolSmall} onClick={() => setOpen({ kind: "confirm", row: p })}>
                               예외 완료
                             </button>

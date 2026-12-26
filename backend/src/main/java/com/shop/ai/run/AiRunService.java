@@ -152,12 +152,15 @@ public class AiRunService {
         this.states = states.orderedStream().toList();
     }
 
-    /** 실제 모델은 고객에게 따로 열어야 한다. 요청의 어떤 값으로도 바꿀 수 없다 */
-    private boolean closed(AiSubject subject, AiDefinition d) { return closed(subject, d.vendor(), props.openToCustomers()); }
+    /** 1:1을 숨긴 도우미이거나 (관리자글-1 A), 닫아 둔 사진 검색이거나, 고객에게 아직 열지 않은 실제 모델. 요청의 어떤 값으로도 바꿀 수 없다 */
+    private boolean closed(AiSubject subject, AiDefinition d) { return props.hiddenChats().contains(d.code()) || d.image() && !props.photoOpen() || closed(subject, d.vendor(), props.openToCustomers()); }
 
     static boolean closed(AiSubject subject, String vendor, boolean open) { return subject instanceof AiSubject.Member && !"FAKE".equals(vendor) && !open; }
 
     private static boolean personal(String text) { return com.shop.ai.engine.AiBodyText.measured(text) || com.shop.ai.engine.AiBodyText.named(text); }
+
+    /** 저장한 질문에서 사람이 본 글만 본다. 단추에 딸린 실행 번호는 무작위라 숫자가 치수로 읽힐 수 있다 (100번에 두 번쯤 앞 답을 버리던 까닭) */
+    static boolean askedPersonal(String saved) { return personal(AiAsked.read(saved).text()); }
 
     /** 지금 쓸 수 있는 도우미: 사용 중인 설정이 있고, 도구를 하나라도 쓸 권한이 있는 것 */
     public List<Agent> agents(AiSubject subject) {
@@ -267,7 +270,7 @@ public class AiRunService {
     private void requireRoom(AiSubject subject, Long memberId, Long adminId, LocalDateTime today) {
         if (mapper.countActive(memberId, adminId) > 0) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.");
         if (mapper.countAcceptedSince(memberId, adminId, today) >= limit(subject instanceof AiSubject.Member ? PolicyKey.AI_MEMBER_DAILY_RUN_LIMIT : PolicyKey.AI_ADMIN_DAILY_RUN_LIMIT).intValue())
-            throw limited("오늘 쓸 수 있는 횟수를 모두 썼습니다.");
+            throw limited(noticed(subject) ? props.limitNotice() : "오늘 쓸 수 있는 횟수를 모두 썼습니다.");
     }
 
     private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, Context c, AiDefinition def, AiImage photo) {
@@ -288,7 +291,7 @@ public class AiRunService {
         if (versionId == null) throw unavailable();
         if (mapper.countSpendLimitAfter(props.spendLimitClearedAt(), spendCheckedAt == null ? null : spendCheckedAt.minusDays(1)) > 0) {
             log.error("업체 지출 한도로 AI 접수를 받지 않음. 풀려면 shop.ai.spend-limit-cleared-at을 지금으로");
-            throw unavailable();
+            throw noticed(subject) ? limited(props.limitNotice()) : unavailable();
         }
         spendCheckedAt = now;
         requireRoom(subject, memberId, adminId, today);
@@ -309,7 +312,7 @@ public class AiRunService {
             if (conv == null) throw new BusinessException(ErrorCode.AI_NOT_FOUND, "이어 물을 수 없는 대화입니다. 새로 질문해 주세요.");
             AiAnswerAccess.Viewer viewer = access.viewer(subject);
             before = mapper.findPreviousTurns(conv.aiConversationId, PREVIOUS_TURNS).stream().filter(p -> viewer.canSee(p.aiRunId, def.code()))   // 지금 볼 수 없는 옛 답을 모델에 다시 주지 않는다
-                    .filter(p -> !(subject instanceof AiSubject.Member) || !personal(cipher.decryptToString(p.questionEnc))).toList();   // 거절하기 전에 받아 둔 치수도 다시 보내지 않는다
+                    .filter(p -> !(subject instanceof AiSubject.Member) || !askedPersonal(cipher.decryptToString(p.questionEnc))).toList();   // 거절하기 전에 받아 둔 치수도 다시 보내지 않는다
             conv.startedAt = now;
             conv.expiresAt = now.plus(CONVERSATION);
             mapper.addQuestion(conv);
@@ -356,7 +359,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending())), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending())), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -435,13 +438,14 @@ public class AiRunService {
             total = total.add(s.amount);
             if (s.aiBudgetTypeCd.equals(budgetType)) own = own.add(s.amount);
         }
-        check(budgetType, own, cost, limit(switch (budgetType) {
+        String notice = budgetType.equals("ADMIN") && !text(props.limitNotice()).isBlank() ? props.limitNotice() : "지금은 AI 도우미를 쓸 수 없습니다. 화면의 기존 기능은 그대로 쓸 수 있습니다.";   // 보통은 비용 때문이라고 말하지 않는다
+        check(notice, budgetType, own, cost, limit(switch (budgetType) {
             case "CUSTOMER" -> PolicyKey.AI_CUSTOMER_DAILY_COST_LIMIT;
             case "ADMIN" -> PolicyKey.AI_ADMIN_DAILY_COST_LIMIT;
             case "TEST" -> PolicyKey.AI_TEST_DAILY_COST_LIMIT;
             default -> throw new IllegalArgumentException(budgetType);
         }));
-        check("전체", total, cost, limit(PolicyKey.AI_DAILY_COST_LIMIT));
+        check(notice, "전체", total, cost, limit(PolicyKey.AI_DAILY_COST_LIMIT));
     }
 
     /** 한도는 캐시(최대 1분 늦음)가 아니라 DB의 지금 값이다: 0으로 낮추면 다음 접수부터 막힌다. 읽을 수 없는 값이면 받지 않는다 */
@@ -454,11 +458,11 @@ public class AiRunService {
         return new BigDecimal(v);
     }
 
-    private static void check(String name, BigDecimal spent, BigDecimal cost, BigDecimal limit) {
+    private static void check(String notice, String name, BigDecimal spent, BigDecimal cost, BigDecimal limit) {
         BigDecimal after = spent.add(cost), alert = limit.multiply(new BigDecimal("0.8"));
         if (after.compareTo(limit) > 0) {
             log.warn("AI 하루 금액 한도로 거절: {} 쓴 돈 {} / {}", name, spent, limit);
-            throw limited("지금은 AI 도우미를 쓸 수 없습니다. 화면의 기존 기능은 그대로 쓸 수 있습니다.");   // 비용 때문이라고 말하지 않는다
+            throw limited(notice);
         }
         if (spent.compareTo(alert) < 0 && after.compareTo(alert) >= 0) log.warn("AI 하루 금액이 80%에 닿음: {} {} / {}", name, after, limit);
     }
@@ -472,6 +476,18 @@ public class AiRunService {
         return b.toString();
     }
 
+    /** 지금도 볼 수 있는 앞 회차의 값. 없으면 null */
+    private JsonNode previousMeeting(List<Run> before) { return before.isEmpty() ? null : AiRunStore.JSON.readTree(cipher.decryptToString(before.getFirst().answerEnc)).path("meeting"); }
+
+    /** 회의실의 다음 회차에 넘기는 것: 앞 회차가 찾은 품번과 조회한 값뿐이다. 글은 넘기지 않는다 (회의글-1 A) */
+    static String confirmed(JsonNode answer) {
+        Map<String, java.util.LinkedHashSet<String>> facts = new LinkedHashMap<>();
+        for (JsonNode c : answer.path("meeting").path("conflicts")) for (JsonNode s : c.path("sides"))
+            facts.computeIfAbsent(c.path("styleNo").asString(""), k -> new java.util.LinkedHashSet<>()).add(s.path("fact").asString("") + (s.path("stock").isObject() ? ", 모든 옵션을 더한 재고 " + s.path("stock").path("totalQty").asLong() : ""));
+        String all = facts.isEmpty() ? "갈린 판단으로 나온 상품 없음" : facts.entrySet().stream().map(e -> e.getKey() + ": " + String.join("; ", e.getValue())).collect(java.util.stream.Collectors.joining(" | "));
+        return all.length() > PREVIOUS_ANSWER ? all.substring(0, PREVIOUS_ANSWER) : all;
+    }
+
     private String prompt(LocalDateTime now, Context c, List<Run> before, Turn turn, AiDefinition def) {
         if (def.noFreeText()) return "[상품 " + c.targetNo() + "]\n" + turn.asked().forModel();   // 언제 누가 물어도 같은 글
         StringBuilder b = new StringBuilder();
@@ -479,6 +495,10 @@ public class AiRunService {
         java.util.Collections.reverse(old);
         for (Run r : old) {
             JsonNode answer = AiRunStore.JSON.readTree(cipher.decryptToString(r.answerEnc));
+            if (def.meeting()) {
+                b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 회차에서 조회한 값. 그때의 값이라 지금 값은 다시 조회해야 한다] ").append(confirmed(answer)).append('\n');
+                continue;
+            }
             String a = answer.path("text").asString("");
             b.append("[앞선 질문] ").append(AiAsked.read(cipher.decryptToString(r.questionEnc)).forModel()).append("\n[앞선 답] ").append(a.length() > PREVIOUS_ANSWER ? a.substring(0, PREVIOUS_ANSWER) : a).append('\n');
             // "두 번째 거"를 알아듣게 보여 준 차례대로
@@ -523,7 +543,8 @@ public class AiRunService {
 
     /** 화면 계약 frontend/shared/aiRun.ts. 토큰과 비용은 주지 않는다 (회의실의 부분별 값만 SYS_AI 조회 권한자에게) */
     private Map<String, Object> view(AiSubject subject, Run r, AiDefinition def) {
-        boolean hidden = r.endedAt != null && !access.viewer(subject).canSee(r.aiRunId, r.aiAgentCd == null ? def.code() : r.aiAgentCd);
+        boolean shut = r.answerEnc != null && props.hiddenChats().contains(r.aiAgentCd == null ? def.code() : r.aiAgentCd);   // 숨기기 전에 받은 답도 열지 않는다 (HX-45). 회의실의 부분으로 나온 답은 회의실이 보인다
+        boolean hidden = shut || r.endedAt != null && !access.viewer(subject).canSee(r.aiRunId, r.aiAgentCd == null ? def.code() : r.aiAgentCd);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("runNo", r.runNo);
         m.put("conversationNo", r.conversationNo);
@@ -553,13 +574,27 @@ public class AiRunService {
                 m.put("answer", a);
             }
         }
-        if (def.meeting() && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) m.put("children", children((AiSubject.Admin) subject, r.aiRunId));
+        if (def.meeting() && !"SUBJECT_REVOKED".equals(r.failureReasonCd)) {
+            List<Map<String, Object>> l = children((AiSubject.Admin) subject, r.aiRunId);
+            for (Map<String, Object> c : l) if (r.startedAt != null && c.get("startedAt") instanceof LocalDateTime s) c.put("startedMs", java.time.Duration.between(r.startedAt, s).toMillis());
+            m.put("children", l);
+            // 총괄이 이번에 부르지 않은 도우미: 실패도 권한 없음도 아니다
+            java.util.Set<Object> called = l.stream().map(c -> c.get("agentCd")).collect(java.util.stream.Collectors.toSet());
+            if (!l.isEmpty()) m.put("absent", AiMeeting.MEMBERS.stream().filter(c -> !called.contains(c) && engine.definitions().get(c) != null).map(c -> Map.of("agentCd", c, "name", engine.definitions().get(c).name())).toList());
+            if (r.startedAt != null && r.endedAt != null) {
+                long all = java.time.Duration.between(r.startedAt, r.endedAt).toMillis();
+                m.put("elapsedMs", all);
+                // 부분이 전체보다 길거나 밖에 있으면 어느 하나가 틀린 값이다: 보이지 않는다
+                for (Map<String, Object> c : l) if (c.get("elapsedMs") instanceof Long part && (!(c.get("startedMs") instanceof Long from) || from < 0 || from + part > all)) c.put("elapsedMs", null);
+            }
+        }
         if (r.failureReasonCd != null) {
-            m.put("failure", failure(r.failureReasonCd, r.startedAt != null, def.forAdmin()));
+            m.put("failure", r.failureReasonCd.equals("SPEND_LIMIT") && noticed(subject) ? Map.of("code", "SPEND_LIMIT", "message", props.limitNotice()) : failure(r.failureReasonCd, r.startedAt != null, def.forAdmin()));
             if (def.meeting() && "INTERNAL".equals(r.failureReasonCd) && mapper.findChildViews(r.aiRunId).stream().allMatch(c -> AiMeeting.Skip.is(c.failureReasonCd)))
                 m.put("failure", Map.of("code", "INTERNAL", "message", "시작한 부분이 없습니다. 볼 수 있는 메뉴와 도우미 설정을 확인하거나 다시 질문해 주세요."));
         }
-        if (hidden) m.put("failure", Map.of("code", "NOT_PERMITTED", "message", "권한이 바뀌어 이 답을 볼 수 없습니다."));
+        if (shut) m.put("failure", Map.of("code", "CHAT_CLOSED", "message", "지금은 이 도우미의 답을 열지 않습니다."));
+        else if (hidden) m.put("failure", Map.of("code", "NOT_PERMITTED", "message", "권한이 바뀌어 이 답을 볼 수 없습니다."));
         m.put("acceptedAt", r.acceptedAt);
         m.put("startedAt", r.startedAt);
         m.put("finishedAt", r.endedAt);
@@ -572,6 +607,8 @@ public class AiRunService {
         boolean usage = mine.contains("SYS_AI:READ");
         List<Map<String, Object>> out = new ArrayList<>();
         AiAnswerAccess.Viewer viewer = access.viewer(me);
+        Map<Long, List<AiReading.Call>> calls = mapper.findChildCalls(parentId).stream().collect(java.util.stream.Collectors.groupingBy(t -> t.aiRunId, java.util.stream.Collectors.mapping(
+                t -> new AiReading.Call(t.callSn, t.toolCd, t.toolCallStatusCd, t.rejectionReasonCd, t.failureReasonCd, t.resultCnt, t.appliedScopeJson), java.util.stream.Collectors.toList())));
         for (Run c : mapper.findChildViews(parentId)) {
             AiDefinition d = engine.definitions().get(c.aiAgentCd);
             if (d != null && AiMeeting.Skip.is(c.failureReasonCd)) {   // 시작하지 못한 부분: 그때의 까닭만
@@ -583,6 +620,7 @@ public class AiRunService {
                 continue;
             }
             Map<String, Object> m = child(d.code(), d.name(), c.aiRunStatusCd);
+            m.put("reading", AiReading.of(c.aiRunStatusCd, calls.getOrDefault(c.aiRunId, List.of())));
             m.put("question", c.questionEnc == null ? null : cipher.decryptToString(c.questionEnc));
             if (c.answerEnc != null) {
                 AiAnswer a = AiRunStore.JSON.readValue(cipher.decryptToString(c.answerEnc), AiAnswer.class);
@@ -590,9 +628,11 @@ public class AiRunService {
                 m.put("tables", a.tables());
                 m.put("checkPoints", a.checkPoints());
                 m.put("sources", a.sources());
+                m.put("facts", a.meeting() == null || a.meeting().products() == null ? List.of() : a.meeting().products());
                 m.put("fake", "FAKE".equals(c.modelVendorCd));
             }
             if ("FAILED".equals(c.aiRunStatusCd)) m.put("failure", message(c.failureReasonCd, true));
+            m.put("startedAt", c.startedAt);
             if (c.endedAt != null) m.put("elapsedMs", java.time.Duration.between(c.startedAt, c.endedAt).toMillis());
             if (usage) {
                 m.put("inputTokens", c.inputTokens);
@@ -610,7 +650,7 @@ public class AiRunService {
         m.put("name", name);
         m.put("status", status);
         for (String k : List.of("question", "text")) m.put(k, null);
-        for (String k : List.of("tables", "checkPoints", "sources")) m.put(k, List.of());
+        for (String k : List.of("tables", "checkPoints", "sources", "facts")) m.put(k, List.of());
         for (String k : List.of("failure", "elapsedMs", "inputTokens", "outputTokens", "costUsd")) m.put(k, null);
         return m;
     }
@@ -657,6 +697,8 @@ public class AiRunService {
     static BusinessException invalid(String m) { return new BusinessException(ErrorCode.AI_INPUT_INVALID, m); }
 
     static BusinessException limited(String m) { return new BusinessException(ErrorCode.AI_LIMITED, m); }
+
+    private boolean noticed(AiSubject s) { return s instanceof AiSubject.Admin && !text(props.limitNotice()).isBlank(); }
 
     private static BusinessException unavailable() { return new BusinessException(ErrorCode.AI_UNAVAILABLE, "지금은 AI 도우미를 쓸 수 없습니다."); }
 }

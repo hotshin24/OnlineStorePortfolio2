@@ -6,12 +6,15 @@ export type NewPrice = { color: string; currentAmt: number; newAmt: number; from
 export type Scenario = {
   discountRt: number; qtyChangeRt: number; projectedQty: number; projectedAmt: number; diffAmt: number; diffRt: number | null; discountGivenAmt: number; stockLimitedAmt: number | null;
   breakEvenRt: number; breakEvenInRange: boolean; afterCostAmt: number | null; prices: NewPrice[]; firstSoldOut: SoldOut | null; soldOut: SoldOut[];
+  /** 사이즈마다 지금 재고가 모두 팔린다고 할 때의 금액 (서버의 셈). 수요의 예측이 아니다 */
+  sellOut?: { skuNo: string; color: string; size: string; qty: number | null; amt: number | null }[];
 };
 export type Simulation = {
   styleNo: string | null; styleNm: string | null; from: string; to: string; days: number; readAt: string; costRt: number | null;
   actual: { soldQty: number; productSalesAmt: number; netSalesAmt: number | null; listPriceAmt: number | null; discountLimitRt: number | null; orderableQty: number | null; missingDays: number | null };
   base: { amt: number; priceChangeAmt: number; droppedQty: number; afterCostAmt: number | null } | null;
-  scenarios: Scenario[]; sizes: { skuNo: string; color: string; size: string; soldQty: number; orderableQty: number | null }[]; notes: string[];
+  scenarios: Scenario[]; /** 상품 하나일 때 날마다의 판매. 팔린 것이 없는 날은 0 */ daily?: { date: string; soldQty: number; salesAmt: number }[];
+  sizes: { skuNo: string; color: string; size: string; soldQty: number; orderableQty: number | null }[]; notes: string[];
 };
 
 /** 주소에 두는 조건. 원가율은 주소에 남기지 않고 화면 안에만 둔다 */

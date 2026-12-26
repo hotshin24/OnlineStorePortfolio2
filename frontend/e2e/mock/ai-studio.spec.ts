@@ -11,6 +11,9 @@ test("열림 설정: 적지 않은 서비스와 모르는 이름·값은 닫힌�
   expect(parseAiStudio("find,size=on,photo=OPEN,robot=open,voice=open=x,toString=open")).toEqual({});
 });
 
+// 배포 설정으로 빌드한 판은 as-deployed.spec.ts가 본다
+test.beforeEach(() => test.skip(["off", "find=demo"].includes(process.env.MOCK_AI_STUDIO ?? ""), "다섯 서비스를 연 판에서만"));
+
 test("메뉴는 한 번만 보인다: PC는 분류 줄의 끝, 휴대폰은 메뉴를 열지 않아도 보이는 오른쪽 위", async ({ page }, info) => {
   await memberSession(page);
   await page.goto(CUSTOMER);
@@ -45,7 +48,7 @@ test("허브: 다섯 서비스와 시험용 답 표시를 보이고, 서버가 �
     await expect(card(name)).toContainText("Not available yet");
     await expect(card(name).getByRole("button")).toHaveCount(0);
   }
-  await expect(page.getByText("Demo: Test answer (not a real AI).")).toBeVisible();
+  await expect(page.getByText("Demo: Test model answers. No external AI is called.")).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   expect((await new AxeBuilder({ page }).include("main").include("header").analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);

@@ -79,6 +79,16 @@ public class AiCatalog {
     /** 글을 쓰지 않고 항목만 고르는 도우미의 문장표 (AI-141 B). 여기에 있으면 지시문의 답 형식, 답의 모양, 답 검사가 모두 이 방식으로 바뀐다 */
     private static final Map<String, com.shop.ai.answer.AiPhrases> PHRASES = Map.of("PRICE_REVIEW", new PricePhrases());
 
+    /** 회의실의 규칙이 직접 읽는 것 (STB-158): 상품 하나의 재고 모두, 가격 변경 요청 하나, 오늘의 검사 실행. 모델에는 주지 않는다 */
+    public Map<String, AiTool> meetingReads() {
+        return java.util.stream.Stream.of(java.util.stream.Stream.of(operations.wholeStock()), prices.all().stream().filter(t -> t.name().equals("price_request") || t.name().equals("price_requests")), batches.all().stream().filter(t -> t.name().equals("batch_runs")),
+                        simulation.all().stream().filter(t -> t.name().equals("simulate_product"))).flatMap(s -> s)
+                .collect(java.util.stream.Collectors.toMap(AiTool::name, t -> t));
+    }
+
+    /** 매일 검증과 재고 대사의 작업 코드 */
+    public static java.util.Set<String> checkJobs() { return BatchTools.CHECK_JOBS; }
+
     public static com.shop.ai.answer.AiPhrases phrases(String agentCd) { return PHRASES.get(agentCd); }
 
     /** Claude Haiku 5.5, 100만 토큰당 USD. 입력이 10만 토큰을 넘으면 더 비싸므로 요청 입력을 그 아래로 막는다 (공식 문서 2026-12-24 확인) */
@@ -210,7 +220,7 @@ public class AiCatalog {
         List<String> start = List.of("SALES_ANALYST", "OPERATIONS_ASSISTANT", "PRICE_REVIEW", "DAILY_CHECK_EXPLAINER").stream().flatMap(c -> all.get(c).startPermissions().stream()).distinct().sorted().toList();
         Caps full = new Caps(12, 12, 120_000, 8_000, 60_000, 1_200, BigDecimal.ZERO, PRICES);
         return new AiDefinition("OPERATIONS_MEETING", "운영 회의실", List.of("오늘 아침 회의를 준비해 주세요. 급한 일, 밤사이 검증 결과, 최근 7일 매출을 정리해 주세요.", "지난주 매출을 앞 주와 비교하고 확인할 상품을 정리해 주세요.", "결재할 가격 변경 요청과 그 상품의 재고, 판매 순위를 함께 정리해 주세요."),
-                true, Lane.REALTIME, "ADMIN", AgentTexts.system("OPERATIONS_MEETING") + FORMAT, List.of(), start, LABELS, UNITS, Map.of(),
+                true, Lane.REALTIME, "ADMIN", AgentTexts.system("OPERATIONS_MEETING"), List.of(), start, LABELS, UNITS, Map.of(),
                 new Caps(12, 12, 120_000, 8_000, 60_000, 1_200, full.fullCost(), PRICES), 4, vendor, MODEL, Options.DEFAULT, RESULT, AiRunLoop.Timing.initial(), PRICE_VERIFIED);
     }
 

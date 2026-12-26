@@ -56,6 +56,8 @@ public interface PriceChangeMapper {
     record RequestFilter(long adminUserId, LocalDateTime now, String status, String approval, Long waitingFor, LocalDateTime from, LocalDateTime to,
                          String styleNo, int size, int offset) {}
 
+    String findStyleNo(@Param("styleId") long styleId);
+
     long countRequests(@Param("f") RequestFilter f);
 
     List<Map<String, Object>> findRequests(@Param("f") RequestFilter f);

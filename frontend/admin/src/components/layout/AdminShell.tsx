@@ -11,7 +11,7 @@ import { Loading } from "../ui/Loading";
 import { StatePage } from "../ui/StatePage";
 import state from "../ui/StatePage.module.css";
 import { AiPanel } from "../ai/AiPanel";
-import { useAgents } from "../../lib/ai";
+import { AGENT, hasChat, useAgents } from "../../lib/ai";
 import { useReviewScreens } from "../../lib/designReview";
 import { clearAiStorage } from "../../lib/aiRun";
 
@@ -23,7 +23,7 @@ export function AdminShell() {
   const qc = useQueryClient();
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
-  const agents = useAgents();
+  const agents = useAgents(), helpers = hasChat(agents) ? agents.filter((a) => a.agentCd !== AGENT.MEETING) : [];   // 1:1로 물을 도우미가 없으면 단추도 두지 않는다
   const review = useReviewScreens(me);   // 켜지 않은 서버에서는 메뉴가 없다
   const [aiOpen, setAiOpen] = useState(false);
   const aiButton = useRef<HTMLButtonElement>(null);
@@ -88,7 +88,7 @@ export function AdminShell() {
   );
 
   return (
-    <div className={`${styles.shell} ${aiOpen ? styles.withAi : ""}`}>
+    <div className={`${styles.shell} ${aiOpen && helpers.length > 0 ? styles.withAi : ""}`}>
       <header className={styles.top}>
         <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(!menuOpen)}>
           메뉴
@@ -99,7 +99,7 @@ export function AdminShell() {
         <span className={styles.who}>
           {me.adminNm} <span>({me.loginId})</span>
         </span>
-        {agents.length > 0 && (
+        {helpers.length > 0 && (
           <button ref={aiButton} type="button" className={styles.aiButton} aria-label="AI 도우미" aria-expanded={aiOpen} aria-controls="ai-panel" onClick={() => setAiOpen(!aiOpen)}>
             AI<span className={styles.wideOnly}> 도우미</span>
           </button>
@@ -167,7 +167,7 @@ export function AdminShell() {
       <main className={styles.content}>
         <Outlet />
       </main>
-      {aiOpen && agents.length > 0 && <AiPanel agents={agents} opener={aiButton} onClose={closeAi} />}
+      {aiOpen && helpers.length > 0 && <AiPanel agents={helpers} opener={aiButton} onClose={closeAi} />}
     </div>
   );
 }

@@ -119,6 +119,7 @@ class PriceChangeTest {
 
     @BeforeEach
     void save() {
+        LimitSeed.raise(jdbc, 3, 4, 5);   // 기준 30%, 한도 99% (STB-123)
         clock.set(NOW);
         maxHist = max("PRICE_HIST_ID", "PRD_PRICE_HIST");
         maxReq = max("PRICE_CHANGE_REQUEST_ID", "PRD_PRICE_CHANGE_REQUEST");
@@ -137,6 +138,7 @@ class PriceChangeTest {
 
     @AfterEach
     void restore() {
+        LimitSeed.restore(jdbc);
         saved.forEach((k, rows) -> {
             String[] t = k.split(":");
             List<String> names = Arrays.stream((RESTORE.get(k) + updCols).split(",")).map(String::trim).toList();

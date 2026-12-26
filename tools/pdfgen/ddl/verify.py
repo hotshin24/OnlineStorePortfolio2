@@ -163,6 +163,8 @@ def run_neg(m, pre, cases):
 
 
 def main():
+    # 작업 계정의 권한 파일이 V 파일과 어긋나면 정기 작업이 권한 오류로 실패한다. DB를 띄우기 전에 본다 (STB-117)
+    if subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'priv.py'), '--tsv', '--check']).returncode: sys.exit(1)
     keep = '--keep' in sys.argv
     detail = '--detail' in sys.argv  # 거부된 사례도 오류 번호·문구를 찍는다
     do_fill = '--fill' in sys.argv
@@ -180,8 +182,11 @@ def main():
     tail_sql, ntail = SEED.build_tail(); files.append((SEED.TAIL_FILE, tail_sql)); nseed += ntail
     for hf in SEED.HAND_FILES:  # 손으로 쓴 V31, V37: 작업 행 때문에 넣는다(프로시저는 여기서 부르지 않음)
         hand_sql = open(os.path.join(ROOT, 'db', 'migration', hf), encoding='utf-8').read(); nseed += SEED.hand_check(hand_sql, hf); files.append((hf, hand_sql))
-    for hf in ('V32__code_remote_area.sql', 'V45__sys_ai_run_not_started.sql'):  # 손으로 쓴 공통코드·값 목록 파일
-        files.append((hf, open(os.path.join(ROOT, 'db', 'migration', hf), encoding='utf-8').read()))
+    # 손으로 쓴 V47은 CHECK를 더한다: 빼면 거절 사례가 옛 규칙을 시험한다 (STB-126)
+    # 손으로 쓴 V48은 공통코드의 화면 수정 여부를 바꾼다: 빼면 시드 대조가 다르게 나온다 (STB-127)
+    # 손으로 쓴 V46은 할인 한도 표와 칸, CHECK를 더한다 (STB-123)
+    # 손으로 쓴 V44는 CHECK를 바꾼다: 빼면 거절 사례가 옛 규칙을 시험한다 (STB-109)
+    for hn in ('V32__code_remote_area.sql', 'V44__inv_transfer_arrival_hold.sql', 'V45__sys_ai_run_not_started.sql', 'V47__ord_auto_purchase_confirm_due.sql', 'V48__stock_policy_edit_lock.sql', 'V46__prd_discount_limit.sql'): files.append((hn, open(os.path.join(ROOT, 'db', 'migration', hn), encoding='utf-8').read()))
     files.sort(key=lambda f: int(re.match(r'V(\d+)', f[0]).group(1)))
     differ = 0
     for name, sql in files:  # 저장소 파일이 생성기 출력과 같은지

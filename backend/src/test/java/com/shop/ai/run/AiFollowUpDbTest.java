@@ -276,7 +276,7 @@ class AiFollowUpDbTest {
         model.thenText(AGENT, "{\"text\":\"Ok\"}");
         Map<String, Object> r = finish(accept(me, "key-fs-6", next(conv, "Tell me more", "more:" + styles.get(2), null, new Selected(no, hidden))));
         assertThat(r).containsEntry("status", "SUCCEEDED").containsEntry("question", "Tell me more");
-        assertThat(((Map<?, ?>) r.get("answer")).get("text")).as("저장 직전에 상태를 이어 적음").isEqualTo("Ok <kept more:" + styles.get(2) + ">");
+        assertThat(((Map<?, ?>) r.get("answer")).get("text")).as("저장 직전에 상태를 이어 적음").isEqualTo("I can search our products by category, color, size, material and price. What are you looking for? <kept more:" + styles.get(2) + ">");   // 상품 찾기의 글은 서버의 문장이다 (찾기글-1 A)
         assertThat(lastPrompt()).contains("[고른 상품 " + styles.get(2) + ", ", "Tell me more", "[지금 조건 more:" + styles.get(2) + "]");
     }
 

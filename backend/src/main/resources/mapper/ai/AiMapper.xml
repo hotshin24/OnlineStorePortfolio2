@@ -184,6 +184,20 @@
          ORDER BY r.CHILD_SN
     </select>
 
+    <select id="findStyleUnits" resultType="com.shop.ai.run.AiRows$StyleUnit">
+        SELECT s.STYLE_NO, s.STYLE_NM, c.LARGE_CATEGORY_CD FROM PRD_STYLE s JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID
+         WHERE s.STYLE_NO IN <foreach collection="styleNos" item="n" open="(" separator="," close=")">#{n}</foreach>
+    </select>
+
+    <select id="findNamedStyles" resultType="com.shop.ai.run.AiRows$StyleUnit">
+        SELECT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s WHERE CHAR_LENGTH(s.STYLE_NM) >= 4 AND LOCATE(s.STYLE_NM, #{text}) > 0 ORDER BY CHAR_LENGTH(s.STYLE_NM) DESC, s.STYLE_NO LIMIT 20
+    </select>
+
+    <select id="findChildCalls" resultType="com.shop.ai.run.AiRows$ToolCall">
+        SELECT t.AI_RUN_ID, t.CALL_SN, t.TOOL_CD, t.TOOL_CALL_STATUS_CD, t.REJECTION_REASON_CD, t.FAILURE_REASON_CD, t.RESULT_CNT, CAST(t.APPLIED_SCOPE_JSON AS CHAR) AS APPLIED_SCOPE_JSON
+          FROM SYS_AI_TOOL_CALL t JOIN SYS_AI_RUN r ON r.AI_RUN_ID = t.AI_RUN_ID WHERE r.PARENT_AI_RUN_ID = #{parentId} ORDER BY t.AI_RUN_ID, t.CALL_SN
+    </select>
+
     <update id="startRun">
         UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'RUNNING', STARTED_AT = #{startedAt}, EXPIRES_AT = #{expiresAt}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE AI_RUN_ID = #{aiRunId} AND AI_RUN_STATUS_CD = 'ACCEPTED'

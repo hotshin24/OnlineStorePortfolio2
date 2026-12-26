@@ -1,0 +1,277 @@
+package com.shop.inventory;
+
+import com.shop.TestcontainersConfiguration;
+import com.shop.common.actor.Actor;
+import com.shop.common.actor.ActorContext;
+import com.shop.common.crypto.FieldCipher;
+import com.shop.common.web.BusinessException;
+import com.shop.common.web.SalesChannel;
+import com.shop.inventory.service.StockTransferService;
+import com.shop.inventory.service.StockTransferService.TransferView;
+import com.shop.notification.NotificationTestSupport;
+import com.shop.notification.service.NotificationSender;
+import com.shop.order.service.OrderCancelService;
+import com.shop.order.service.OrderCreateRequest;
+import com.shop.order.service.OrderCreateService;
+import com.shop.payment.service.PaymentConfirmRequest;
+import com.shop.payment.service.PaymentService;
+import com.shop.payment.service.PaymentStartRequest;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 불량으로 모자란 창고 이동에서 앞 주문이 취소된 뒤의 배정 (재고 IC-471 A, 대기-31 B, 대기-58 B: tools/pdfgen/policy/inv_content.py 410줄).
+ * 취소가 생기지 않는 차례가 있으면 그 차례로 배정한다. 앞 주문의 취소로 뒤 주문을 채울 수 있게 되면 뒤 주문은 더 기다릴 까닭이 없다.
+ * 코트 블랙 M(SKU 1)을 부산(현재고 6)에서 이천(현재고 1)으로 옮긴다. 시각은 2026-12-06 12:00 고정.
+ * 이 클래스는 시계 설정이 달라 자기 DB를 따로 쓴다. 수량은 모두 처리 앞뒤의 차이로 본다.
+ */
+@SpringBootTest
+@ActiveProfiles("testdata")
+@Import({TestcontainersConfiguration.class, TransferReleaseAfterCancelTest.FixedClock.class})
+class TransferReleaseAfterCancelTest {
+
+    static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
+    static final long MEMBER = 1, SKU = 1, ICH = 1, BSN = 2, ICH_STOCK = 1, BSN_STOCK = 6;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedClock {
+        @Bean
+        @Primary
+        Clock transferReleaseClock() {
+            return Clock.fixed(NOW.atZone(KST).toInstant(), KST);
+        }
+    }
+
+    @Autowired JdbcTemplate jdbc;
+    @Autowired StockTransferService transfers;
+    @Autowired OrderCreateService orders;
+    @Autowired OrderCancelService cancels;
+    @Autowired PaymentService payments;
+    @Autowired NotificationSender sender;
+    @Autowired FieldCipher cipher;
+
+    /** 이천은 팔 수 있는 수량 0, 부산은 20: 주문이 부산 재고로 확보되어 이동에 실린다 */
+    @BeforeEach
+    void stocks() {
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY + SAFETY_STOCK_QTY, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, ?),"
+                + " SOLD_OUT_AT = COALESCE(SOLD_OUT_AT, ?) WHERE STOCK_ID = ?", NOW.minusDays(30), NOW.minusHours(1), ICH_STOCK);
+        jdbc.update("UPDATE INV_STOCK SET NORMAL_QTY = RESERVED_QTY + ALLOCATED_QTY + SAFETY_STOCK_QTY + 20, FIRST_GENERAL_ORDERABLE_AT = COALESCE(FIRST_GENERAL_ORDERABLE_AT, ?),"
+                + " SOLD_OUT_AT = NULL WHERE STOCK_ID = ?", NOW.minusDays(30), BSN_STOCK);
+    }
+
+    // ---------------------------------------------------------------- 시험
+
+    @Test
+    @DisplayName("A 3장·B 1장에 4장 출발, 양품 2·불량 2 도착 → A가 취소하면 B는 이천 재고로 할당되고 출고 대기, 남은 1장은 판매로, B의 환불은 없다")
+    void laterOrderIsAllocatedAfterCancel() {
+        Arrived x = arrived(3, 1, 2, 2);
+
+        cancels.cancelByCustomer(MEMBER, x.a().orderNo());
+
+        assertReleasedToB(x);
+        // 남은 1장은 다음 주문이 이천에서 살 수 있다
+        Paid next = paid(1);
+        assertThat(commitment(next)).containsEntry("STOCK_ID", ICH_STOCK);
+        // B를 채웠으니 접수를 닫을 때 취소할 주문이 없다
+        TransferView closed = as(() -> transfers.close(x.transferId())).transfer();
+        assertThat(closed.closeReasonCd()).isEqualTo("FULL_RECEIPT");
+        assertThat(refunds(x.b())).isZero();
+        assertThat(requestStatus(x.b())).isEqualTo("READY");
+        assertStockMatchesCommitments();
+    }
+
+    @Test
+    @DisplayName("A의 취소가 두 번 와도 결과는 한 번과 같다: B 할당 1장, 판매로 1장, A 환불 요청 1건")
+    void cancelTwice() {
+        Arrived x = arrived(3, 1, 2, 2);
+        cancels.cancelByCustomer(MEMBER, x.a().orderNo());
+        cancels.cancelByCustomer(MEMBER, x.a().orderNo());
+        assertReleasedToB(x);
+    }
+
+    @Test
+    @DisplayName("A의 취소 두 번이 동시에 와도 결과는 한 번과 같다")
+    void cancelTwiceAtOnce() throws Exception {
+        Arrived x = arrived(3, 1, 2, 2);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch go = new CountDownLatch(1);
+            Callable<String> cancel = () -> {
+                go.await();
+                try {
+                    cancels.cancelByCustomer(MEMBER, x.a().orderNo());
+                    return "OK";
+                } catch (BusinessException e) {
+                    return e.code().name();
+                }
+            };
+            Future<String> one = pool.submit(cancel), two = pool.submit(cancel);
+            go.countDown();
+            assertThat(List.of(one.get(60, TimeUnit.SECONDS), two.get(60, TimeUnit.SECONDS))).contains("OK");
+        } finally {
+            pool.shutdownNow();
+        }
+        assertReleasedToB(x);
+    }
+
+    @Test
+    @DisplayName("A가 취소해도 B를 다 채우지 못하면 B는 기다린다: 양품 1장은 팔지 않고 두고, B를 자동으로 취소하거나 환불하지 않는다")
+    void laterOrderStillShortKeepsWaiting() {
+        Arrived x = arrived(2, 2, 1, 3);
+
+        cancels.cancelByCustomer(MEMBER, x.a().orderNo());
+
+        assertThat(requestStatus(x.b())).isEqualTo("WAITING_STOCK");
+        assertThat(commitment(x.b())).containsEntry("STOCK_COMMITMENT_STATUS_CD", "WAITING_INBOUND").containsEntry("REMAINING_COMMITTED_QTY", 2);
+        assertThat(refunds(x.b())).isZero();
+        assertThat(canceledQty(x.b())).isZero();
+        Stock after = stock(ICH_STOCK);
+        assertThat(after.pending() - x.before().pending()).as("B의 몫으로 둔 양품").isEqualTo(1);
+        assertThat(after.orderable()).as("팔 수 있는 수량은 늘지 않는다").isEqualTo(x.before().orderable());
+        assertThat(after.allocated()).isEqualTo(x.before().allocated());
+        assertThat(transfers.detail(x.transferId()).transfer().shortageQty()).as("담당자가 정할 부족 수량").isEqualTo(1);
+        assertThat(ledgerGap()).isEqualTo(x.gap());
+        assertStockMatchesCommitments();
+    }
+
+    // ---------------------------------------------------------------- 도우미
+
+    record Paid(long orderId, String orderNo, long orderItemId, long requestId) {}
+
+    record Stock(int normal, int defective, int pending, int allocated, int orderable) {}
+
+    /** before = 도착 직전의 이천 현재고 */
+    record Arrived(Paid a, Paid b, long transferId, Stock before, List<String> gap) {}
+
+    /** A와 B를 모두 싣고 출발해 good + defective로 모두 도착했다. 아직 아무도 취소되지 않고 둘 다 기다린다 */
+    private Arrived arrived(int aQty, int bQty, int good, int defective) {
+        List<String> gap = ledgerGap();
+        Paid a = paid(aQty), b = paid(bQty);
+        long id = as(() -> transfers.register(SKU, BSN, ICH, aQty + bQty, LocalDate.of(2026, 12, 8))).inboundPlanId();
+        assertThat(as(() -> transfers.dispatch(id, aQty + bQty)).moved()).as("두 주문이 모두 이동에 실림").hasSize(2);
+        Stock before = stock(ICH_STOCK);
+        as(() -> transfers.arrive(id, good, defective, UUID.randomUUID().toString()));
+        for (Paid p : List.of(a, b)) {
+            assertThat(requestStatus(p)).isEqualTo("WAITING_STOCK");
+            assertThat(refunds(p)).as("도착만으로는 취소하지 않는다 (대기-58 B)").isZero();
+        }
+        return new Arrived(a, b, id, before, gap);
+    }
+
+    /** 3장 주문 A가 취소되고 양품 2장 가운데 1장은 B, 1장은 판매로 갔다 */
+    private void assertReleasedToB(Arrived x) {
+        assertThat(requestStatus(x.a())).isEqualTo("CANCELED");
+        assertThat(refunds(x.a())).isEqualTo(1);
+        assertThat(commitment(x.b())).as("B의 확보").containsEntry("STOCK_COMMITMENT_STATUS_CD", "ALLOCATED")
+                .containsEntry("STOCK_ID", ICH_STOCK).containsEntry("REMAINING_COMMITTED_QTY", 1);
+        assertThat(requestStatus(x.b())).as("B의 출고 요청").isEqualTo("READY");
+        assertThat(refunds(x.b())).isZero();
+        assertThat(canceledQty(x.b())).isZero();
+        Stock after = stock(ICH_STOCK);
+        assertThat(after.normal() - x.before().normal()).as("정상").isEqualTo(2);
+        assertThat(after.defective() - x.before().defective()).as("불량").isEqualTo(2);
+        assertThat(after.pending() - x.before().pending()).as("검수 대기").isZero();
+        assertThat(after.allocated() - x.before().allocated()).as("할당").isEqualTo(1);
+        assertThat(after.orderable() - x.before().orderable()).as("판매 가능").isEqualTo(1);
+        TransferView t = transfers.detail(x.transferId()).transfer();
+        assertThat(t.committedQty()).as("이동에 남은 확보").isZero();
+        assertThat(t.shortageQty()).isZero();
+        assertThat(ledgerGap()).as("원장 합계와 현재고의 차이는 처리 앞뒤가 같다").isEqualTo(x.gap());
+        assertStockMatchesCommitments();
+    }
+
+    /** 회원 1이 코트 블랙 M을 qty벌 사서 결제하고 계약 서면을 교부한다 */
+    private Paid paid(int qty) {
+        OrderCreateRequest.Address ad = new OrderCreateRequest.Address("김주문", "010-1234-5678", "06236", "서울특별시 강남구 테헤란로 123", null,
+                UUID.randomUUID().toString().substring(0, 8) + "호", "DOOR", null, null, null, null);
+        List<OrderCreateRequest.Line> lines = List.of(new OrderCreateRequest.Line(SKU, qty));
+        long amount = orders.quote(MEMBER, SalesChannel.APP, new OrderCreateService.QuoteRequest("BUY_NOW", lines)).paymentAmt();
+        String orderNo = orders.create(MEMBER, SalesChannel.APP, UUID.randomUUID().toString(), "127.0.0.1",
+                new OrderCreateRequest("BUY_NOW", "IOS", lines, amount, ad, "TERMS-2026-11")).orderNo();
+        String paymentNo = payments.start(MEMBER, orderNo, SalesChannel.APP, UUID.randomUUID().toString(), "127.0.0.1", new PaymentStartRequest("CARD", null)).paymentNo();
+        payments.confirm(MEMBER, paymentNo, new PaymentConfirmRequest("pk-" + UUID.randomUUID(), amount));
+        long orderId = jdbc.queryForObject("SELECT ORDER_ID FROM ORD_ORDER WHERE ORDER_NO = ?", Long.class, orderNo);
+        NotificationTestSupport.issueContract(sender, jdbc, cipher, orderId);
+        return new Paid(orderId, orderNo, jdbc.queryForObject("SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID = ?", Long.class, orderId),
+                jdbc.queryForObject("SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE ORDER_ID = ?", Long.class, orderId));
+    }
+
+    /** 그 주문의 진행 중 확보 한 행 */
+    private Map<String, Object> commitment(Paid p) {
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT CAST(STOCK_ID AS SIGNED) AS STOCK_ID, STOCK_COMMITMENT_STATUS_CD, REMAINING_COMMITTED_QTY FROM INV_STOCK_COMMITMENT"
+                + " WHERE ORDER_ITEM_ID = ? AND STOCK_COMMITMENT_STATUS_CD <> 'CLOSED'", p.orderItemId());
+        assertThat(rows).as("진행 중 확보").hasSize(1);
+        return rows.getFirst();
+    }
+
+    private String requestStatus(Paid p) {
+        return jdbc.queryForObject("SELECT SHIPMENT_REQUEST_STATUS_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, p.requestId());
+    }
+
+    private int refunds(Paid p) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM PAY_REFUND_REQUEST WHERE ORDER_ID = ?", Integer.class, p.orderId());
+    }
+
+    private int canceledQty(Paid p) {
+        return jdbc.queryForObject("SELECT CANCELED_QTY FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_ID = ?", Integer.class, p.orderItemId());
+    }
+
+    private Stock stock(long id) {
+        return jdbc.queryForObject("SELECT NORMAL_QTY, DEFECTIVE_QTY, INSPECTION_PENDING_QTY, ALLOCATED_QTY, GENERAL_ORDERABLE_QTY FROM INV_STOCK WHERE STOCK_ID = ?",
+                (rs, n) -> new Stock(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5)), id);
+    }
+
+    /** 현재고 − 원장 합계 (정상:검수 대기:불량). 시험 자료의 차이는 그대로 두고, 처리 앞뒤가 같은지 본다 */
+    private List<String> ledgerGap() {
+        return jdbc.queryForList("SELECT CONCAT_WS(':', s.STOCK_ID, s.NORMAL_QTY - COALESCE(SUM(l.NORMAL_DELTA_QTY), 0), s.INSPECTION_PENDING_QTY - COALESCE(SUM(l.INSPECTION_PENDING_DELTA_QTY), 0),"
+                + " s.DEFECTIVE_QTY - COALESCE(SUM(l.DEFECTIVE_DELTA_QTY), 0)) FROM INV_STOCK s LEFT JOIN INV_STOCK_LEDGER l ON l.STOCK_ID = s.STOCK_ID WHERE s.SKU_ID = 1"
+                + " GROUP BY s.STOCK_ID, s.NORMAL_QTY, s.INSPECTION_PENDING_QTY, s.DEFECTIVE_QTY ORDER BY s.STOCK_ID", String.class);
+    }
+
+    /** SKU 1 현재고마다 예약·할당 = 진행 중 확보 합계 */
+    private void assertStockMatchesCommitments() {
+        assertThat(jdbc.queryForList("""
+                SELECT s.STOCK_ID FROM INV_STOCK s LEFT JOIN INV_STOCK_COMMITMENT c ON c.STOCK_ID = s.STOCK_ID
+                 WHERE s.SKU_ID = 1 GROUP BY s.STOCK_ID, s.RESERVED_QTY, s.ALLOCATED_QTY
+                HAVING s.RESERVED_QTY <> COALESCE(SUM(CASE WHEN c.STOCK_COMMITMENT_STATUS_CD = 'RESERVED' THEN c.REMAINING_COMMITTED_QTY END), 0)
+                    OR s.ALLOCATED_QTY <> COALESCE(SUM(CASE WHEN c.STOCK_COMMITMENT_STATUS_CD = 'ALLOCATED' THEN c.REMAINING_COMMITTED_QTY END), 0)""")).isEmpty();
+    }
+
+    private static <T> T as(Callable<T> c) {
+        return ActorContext.callAs(Actor.admin(21), () -> {
+            try {
+                return c.call();
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+}

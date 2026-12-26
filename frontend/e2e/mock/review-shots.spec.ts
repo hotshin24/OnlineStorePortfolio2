@@ -83,7 +83,7 @@ test.describe("검토 자료 사진", () => {
     { file: "10", path: "/products/price-changes/PCR-20261224-001", perms: ["PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE"], agent: ["PRICE_REVIEW", "가격 결재"], routes: { "**/api/admin/styles/options": options, "**/api/admin/price-change-requests/PCR-20261224-001": price }, button: "결재 전에 확인할 점을 알려 주세요.",
       answer: { text: "니트 1개를 129,000원에서 51,600원으로 내리는 요청입니다. 상품의 할인 한도 50%를 넘습니다.", tables: [{ title: "바뀌는 가격", columns: ["품번", "지금", "요청", "할인율", "기간"], rows: [["MW26FWKN103", "129,000원", "51,600원", "60%", "12-26 ~ 12-31"]] }], checkPoints: ["한도를 넘는 까닭이 요청 설명에 있는지", "12월 31일 뒤 129,000원으로 돌아오는지"] } },
     { file: "11", path: "/products/styles/1", perms: ["PRD_STYLE:READ", "PRD_STYLE:WRITE"], agent: ["PRODUCT_DRAFT", "상품 등록 도우미"], routes: styleRoutes, button: "요약 설명과 검색엔진 문구 초안을 만들어 주세요.",
-      answer: { text: "상품 정보에 있는 사실만으로 썼습니다.", drafts: [{ field: "SUMMARY_DESC", label: "요약 설명", value: "A fine merino cardigan with a relaxed fit." }, { field: "META_TITLE_NM", label: "검색 노출 제목", value: "Fine Merino Cardigan | MONOWAVE" }] } },
+      answer: { text: "상품 정보에 있는 사실만으로 썼습니다.", drafts: [{ field: "summaryDesc", label: "요약 설명", value: "A fine merino cardigan with a relaxed fit." }, { field: "metaTitle", label: "검색 노출 제목", value: "Fine Merino Cardigan | MONOWAVE" }] } },
     { file: "12", path: "/products/styles/1", perms: ["PRD_STYLE:READ"], agent: ["AD_LABEL_REVIEW", "표시·광고 점검"], routes: styleRoutes, button: "표시·광고 문구에서 고칠 곳을 찾아 주세요.",
       answer: { text: "확인할 곳이 1개 있습니다.", tables: [{ title: "확인할 곳", columns: ["칸", "문구", "왜 확인하나"], rows: [["요약 설명", "100% waterproof", "방수 성능의 근거 자료가 상품 정보에 없음"]] }] } },
   ];

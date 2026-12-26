@@ -14,6 +14,7 @@ ORD_DAILY_CHECK	ORDERED_BEFORE_DISPLAY	상품이 고객에게 처음 공개되�
 ORD_DAILY_CHECK	CART_COUPON_SAME	한 주문 안에 서로 다른 장바구니 쿠폰이 적용됨 (쿠폰은 2차 기능)	ORDERS	개발 담당에게 전달
 ORD_DAILY_CHECK	STATUS_HIST_CHAIN	주문 상품의 상태 이력이 앞뒤로 이어지지 않음	ORDERS	개발 담당에게 전달
 ORD_DAILY_CHECK	WITHDRAWN_ORDER_PII	탈퇴한 회원의 끝난 주문에 옮겼어야 할 이름, 연락처, 상세 주소가 남아 있음	ORDERS	탈퇴 확정 작업이 실패했는지 확인
+ORD_DAILY_CHECK	CONFIRM_OVERDUE	자동 구매 확정 예정일이 이틀 넘게 지났는데 확정되지 않음	ORDERS	자동 구매 확정 배치의 실행 이력을 확인
 ORD_DAILY_CHECK	CONFIRMED_WITH_OPEN_CLAIM	끝나지 않은 반품 신청이 있는데 배치가 자동으로 구매 확정함 (최근 8일)	ORDERS	반품 신청의 진행을 확인하고 고객센터에 알림
 ORD_DAILY_CHECK	STATUS_CURRENT	주문 상품의 지금 상태가 마지막 이력과 다르거나 첫 이력이 없음	ORDERS	개발 담당에게 전달
 PAY_DAILY_CHECK	ONE_CLICK_SAVED_METHOD	원클릭 결제인데 저장된 결제수단이나 전용 가맹점 번호가 없음 (원클릭은 2차 기능)	PAYMENT_EXCEPTIONS	예외 처리함에서 확인

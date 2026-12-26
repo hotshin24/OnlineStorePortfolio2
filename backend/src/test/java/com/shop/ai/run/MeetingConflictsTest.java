@@ -60,13 +60,13 @@ class MeetingConflictsTest {
     }
 
     @Test
-    @DisplayName("조회 결과에서 꺼내기: 답이 한 창고의 줄만 골랐어도 그 사이즈의 다른 창고 줄을 더한다. 품절만, 일부 창고, 잘린 조회는 다 본 것이 아니다")
+    @DisplayName("조회 결과에서 꺼내기: 답이 고른 줄이 아니라 조회한 줄 모두를 견준다 (HX-11). 품절만, 일부 창고, 잘린 조회는 다 본 것이 아니다")
     void seen() {
         List<Map<String, Object>> rows = List.of(row("warehouse", "이천", "styleNo", A, "color", "Black", "size", "L", "orderableQty", 0L), row("warehouse", "부산", "styleNo", A, "color", "Black", "size", "L", "orderableQty", 60L),
                 row("warehouse", "이천", "styleNo", B, "color", "Black", "size", "L", "orderableQty", 1L));
         Seen s = MeetingConflicts.seen("운영 도우미", outcome(true, false, Map.of(), rows), List.of(0));
         assertThat(s.complete()).isTrue();
-        assertThat(s.rows()).hasSize(2);
+        assertThat(s.rows()).hasSize(3);
         assertThat(pairs(price(A, "결재 대기"), s)).isEmpty();
         assertThat(MeetingConflicts.seen("운영 도우미", outcome(true, false, Map.of("soldOut", "Y"), rows), List.of(0)).complete()).isFalse();
         assertThat(MeetingConflicts.seen("운영 도우미", outcome(false, false, Map.of(), rows), List.of(0)).complete()).isFalse();
@@ -77,8 +77,9 @@ class MeetingConflictsTest {
     @DisplayName("견주지 못한 것: 빠진 자료마다 까닭을 적고, 다 있으면 비어 있다")
     void notCompared() {
         assertThat(MeetingConflicts.notCompared(List.of())).hasSize(3);
-        assertThat(MeetingConflicts.notCompared(List.of(price(A, "승인"), rank(A, 1), stock(A, false, 3)))).singleElement().satisfies(x -> assertThat(x).contains("일부 창고만"));
-        assertThat(MeetingConflicts.notCompared(List.of(price(A, "승인"), rank(A, 1), stock(A, true, 3)))).isEmpty();
+        assertThat(MeetingConflicts.notCompared(List.of(price(A, "결재 대기"), rank(A, 1), stock(A, false, 3)))).singleElement().satisfies(x -> assertThat(x).contains("일부 창고만"));
+        assertThat(MeetingConflicts.notCompared(List.of(price(A, "결재 대기"), rank(A, 1), stock(A, true, 3)))).isEmpty();
+        assertThat(MeetingConflicts.notCompared(List.of(price(A, "승인"), rank(A, 1), stock(A, true, 3)))).as("결재를 기다리는 요청이 없으면 그렇다고 적는다").singleElement().satisfies(x -> assertThat(x).contains("결재를 기다리는 것이 없어"));
     }
 
     @Test
@@ -88,7 +89,27 @@ class MeetingConflictsTest {
                 row("warehouse", "이천", "styleNo", A, "color", "Black", "size", "M", "orderableQty", 1L), row("warehouse", "부산", "styleNo", A, "color", "Black", "size", "M", "orderableQty", 2L)), true);
         assertThat(MeetingConflicts.find(List.of(price(A, "결재 대기"), two), 5)).singleElement().satisfies(c -> {
             assertThat(c.styleNo()).isEqualTo(A);
-            assertThat(c.sides()).extracting(Side::fact).containsExactly("가격 변경 요청 PCR-20261220-001, 최대 할인율 60.0%, 결재 대기", "재고 Black / M 3장");
+            assertThat(c.sides()).extracting(Side::fact).containsExactly("가격 변경 요청 PCR-20261220-001, 최대 할인율 60.0%, 결재 대기", "재고 Black / M 3장 (주문 가능)");
+            assertThat(c.sides().getLast().stock()).as("옵션 하나의 수와 상품 전체의 수를 따로 준다").satisfies(s -> {
+                assertThat(s.options()).containsExactly(new com.shop.ai.answer.AiAnswer.Option("Black", "M", 3));
+                assertThat(s.totalQty()).isEqualTo(66);
+                assertThat(s.optionCnt()).isEqualTo(2);
+            });
         });
+    }
+
+    @Test
+    @DisplayName("할인과 순위의 값도 이름이 있는 칸으로 준다: 한도는 요청 상세를 읽었을 때만 있다")
+    void typedValues() {
+        Seen one = new Seen("가격 결재", "price_request", List.of(row("styleNo", A, "styleMaxDiscountRt", 60, "styleLimitRt", 50, "overLimit", "예")), true, null, null, row("requestNo", "PCR-20261220-009", "approvalStatus", "결재 대기"));
+        Seen rank = new Seen("매출 분석", "product_stat", List.of(row("styleNo", A, "rank", 1, "soldQty", 12, "salesAmt", 900_000)), true, "2026-12-20 ~ 2026-12-26", null, java.util.Map.of());
+        assertThat(MeetingConflicts.find(List.of(one, rank), 5)).singleElement().satisfies(c -> {
+            assertThat(c.sides().getFirst().discounts()).singleElement().satisfies(d -> assertThat(d.requestNo() + " " + d.maxDiscountRt() + " " + d.limitRt() + " " + d.overLimit()).isEqualTo("PCR-20261220-009 60 50 true"));
+            assertThat(c.sides().getLast().ranks()).singleElement().satisfies(r -> assertThat(r.rank() + " " + r.soldQty() + " " + r.salesAmt() + " " + r.from() + " " + r.to()).isEqualTo("1 12 900000 2026-12-20 2026-12-26"));
+        });
+        assertThat(MeetingConflicts.find(List.of(price(A, "결재 대기"), rank), 5)).singleElement().satisfies(c -> assertThat(c.sides().getFirst().discounts().getFirst().limitRt()).isNull());
+        assertThat(MeetingConflicts.waiting(List.of(price(A, "결재 대기"), rank))).hasSize(1);
+        assertThat(MeetingConflicts.waiting(List.of(price(A, "승인")))).isEmpty();
+        assertThat(MeetingConflicts.rankings(List.of(rank))).singleElement().satisfies(r -> assertThat(r.rows()).singleElement().satisfies(x -> assertThat(x.styleNo() + x.rank()).isEqualTo(A + "1")));
     }
 }

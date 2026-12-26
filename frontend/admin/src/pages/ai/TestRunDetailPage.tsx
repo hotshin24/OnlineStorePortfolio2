@@ -27,7 +27,7 @@ export function TestRunDetailPage() {
     <>
       {back}
       <div className={styles.head}>
-        <h1 className={styles.title}>시험 {r.runNo} <span className={r.fake ? table.badge : table.badgeStrong}>{r.fake ? "가짜 모델 · 실제 AI 결과가 아님" : "실제 모델"}</span></h1>
+        <h1 className={styles.title}>시험 {r.runNo} <span className={r.fake ? table.badge : table.badgeStrong}>{r.fake ? "테스트 모델 · 실제 AI 결과가 아님" : "실제 모델"}</span></h1>
         <p className={styles.sub}>{shortDateTime(r.openedAt)} ~ {shortDateTime(r.closedAt)} · {r.modelNm ?? "모델 미정"} · 이 시험의 비용 {usd(r.costUsd)} · DB {r.environmentNm ?? "이름 없음"}</p>
       </div>
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}

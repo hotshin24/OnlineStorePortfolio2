@@ -30,7 +30,7 @@ export function ContestListPage() {
               <tr key={r.id}>
                 <td className={table.nowrap}><Link to={`/ai/contests/${r.id}`}>{r.contestNo ?? r.id}</Link></td>
                 <td className={table.nowrap}>{shortDateTime(r.openedAt)}</td>
-                <td><span className={r.fake ? table.badge : table.badgeStrong}>{r.fake ? "가짜 모델" : "실제 모델"}</span> {r.modelNm}</td>
+                <td><span className={r.fake ? table.badge : table.badgeStrong}>{r.fake ? "테스트 모델" : "실제 모델"}</span> {r.modelNm}</td>
                 <td>{r.environmentNm ?? "이름 없음"}</td>
                 <td className={table.num}>{num(r.customerCnt)}</td><td className={table.num}>{num(r.successCnt)}</td>
                 <td className={table.num}>{usd(r.costUsd)}{r.fake && <div className={styles.muted}>계산값</div>}</td>

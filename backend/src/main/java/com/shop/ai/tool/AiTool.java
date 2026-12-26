@@ -152,6 +152,9 @@ public record AiTool(String name, String description, List<Param> params, String
         return m;
     }
 
+    /** 물은 값을 하나도 볼 권한이 없음. 0건으로 돌려주면 "없다"와 섞이므로 관문이 권한 거절로 답하고 그렇게 기록한다 (HX-32) */
+    public static final class NotPermitted extends RuntimeException {}
+
     /** 모양은 맞지만 쓸 수 없는 인자(끝이 앞선 기간, 내일 등). 관문이 "인자가 맞지 않음"으로 답해 모델이 고쳐 다시 부를 수 있다 */
     public static class BadArgument extends IllegalArgumentException {
         public BadArgument(String why) { super(why); }

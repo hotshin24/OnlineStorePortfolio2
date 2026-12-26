@@ -13,7 +13,7 @@ export const MIC_ERRORS: Record<VoiceError, string> = {
 
 export function sendErrorKo(e: AiError): string {
   if (e.code === NAME_BLOCKED) return "이름은 빼고 적어 주세요. AI에 보내지 않았어요.";
-  if (e.code === MEASUREMENT_BLOCKED) return "몸 치수가 들어 있는 것 같아 AI에 보내지 않았어요. 사이즈는 상품의 Find my size에서 견줘 보세요.";
+  if (e.code === MEASUREMENT_BLOCKED) return "몸 치수가 들어 있는 것 같아 AI에 보내지 않았어요. 사이즈는 상품 쪽의 Size & Fit에서 확인해 주세요.";
   if (e.status === 401) return "로그인이 끝났어요. 다시 로그인해 주세요.";
   if (e.code === "AI_STATE_CHANGED") return "앞의 결과가 바뀌었어요. 다시 말해 주세요.";
   if (e.status === 403 || e.status === 404) return "이 답은 볼 수 없어요.";

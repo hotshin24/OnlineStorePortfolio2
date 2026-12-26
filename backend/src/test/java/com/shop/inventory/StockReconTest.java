@@ -235,7 +235,7 @@ class StockReconTest {
     }
 
     @Test
-    @DisplayName("대사 하나 실패: ③만 실패 행(사유·내용, 새 예외 수 NULL), ②⑥은 완료, 같은 날 다시 돌려도 실패 행 키가 있어 건너뜀")
+    @DisplayName("대사 하나 실패: ③만 실패 행(사유·내용, 새 예외 수 NULL), ②⑥은 완료. 다시 돌리면 실패한 것을 다시 견주는 것은 ReconRetryTest")
     void oneReconFails() {
         reconService.setCompareHook(t -> { if (PLAN.equals(t)) throw new IllegalStateException("시험 실패 'secret'"); });
         BatchRunRow b = reconService.recon();
