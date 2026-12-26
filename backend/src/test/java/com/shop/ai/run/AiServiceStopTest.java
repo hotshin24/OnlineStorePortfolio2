@@ -22,7 +22,7 @@ class AiServiceStopTest {
     }
 
     private static AiProperties props(String customerOpen, boolean photoExternal, List<String> hidden, boolean photoOpen) {
-        return new AiProperties(null, "t", null, null, null, customerOpen, photoExternal, true, hidden, null, photoOpen);
+        return new AiProperties(new com.shop.ai.model.AiModelSettings(com.shop.ai.model.AiModelSettings.Mode.ANTHROPIC, false, null, null, null), "t", null, null, null, customerOpen, photoExternal, true, hidden, null, photoOpen);
     }
 
     @Test
@@ -36,6 +36,21 @@ class AiServiceStopTest {
         assertThat(AiRunService.stops(closed, real.get("SALES_ANALYST"))).containsExactly(Stop.HIDDEN);
         assertThat(AiRunService.stops(closed, real.get("PRICE_REVIEW"))).as("관리자 것은 고객에게 여는 값과 관계없다").isEmpty();
         real.values().forEach(d -> assertThat(AiRunService.stops(open, d)).as(d.code()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("실제 모델은 숨김 목록에서 제외한 도우미만 열고 일괄 설정은 닫는다")
+    void selectiveOpening() {
+        Map<String, AiDefinition> real = definitions("ANTHROPIC");
+        List<String> hidden = AiProperties.HIDDEN.stream().filter(a -> !a.equals("VOICE_SHOPPING")).toList();
+        AiProperties selected = props("true", false, hidden, true).closed(real.keySet());
+        assertThat(selected.hiddenChats()).containsExactlyElementsOf(hidden);
+        assertThat(AiRunService.stops(selected, real.get("VOICE_SHOPPING"))).isEmpty();
+        hidden.forEach(a -> assertThat(AiRunService.stops(selected, real.get(a))).contains(Stop.HIDDEN));
+        for (List<String> value : List.of(List.of("NONE"), List.<String>of(), List.of("UNKNOWN"))) {
+            AiProperties closed = props("true", false, value, true).closed(real.keySet());
+            assertThat(closed.hiddenChats()).containsAll(AiProperties.HIDDEN);
+        }
     }
 
     @Test

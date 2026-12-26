@@ -5,8 +5,7 @@ import java.util.regex.Pattern;
 
 /**
  * 모양으로 알아볼 수 있는 이메일, 인증정보, 주소 (결정 대기 25번 A). {@link AiPhoneNumber}와 같은 두 곳에서 쓴다: 질문을 받을 때 저장하기 전에 거절하고, 모델에 보내기 바로 앞에서 남은 것을 가린다.
- * <p>막지 못하는 것: 이름, 번호가 없는 주소("역삼동 스타벅스 옆"), 시·군·구 없이 도로 이름과 번호만 적은 것("테헤란로 152", "창고로 100"과 모양이 같다),
- * 본번이 두 자리까지인 지번("역삼동 12-3", 날짜와 모양이 같다), "비밀번호"라는 말 없이 적은 비밀번호, 글자만 있거나("비밀번호 qwerasdf") 숫자가 다섯 자리까지인("비번 1234") 비밀번호. 글의 모양만으로는 보통 말과 가를 수 없다.
+ * <p>이름, 번호 없는 주소, 표식 없는 인증정보는 글의 모양만으로 구별할 수 없다.
  */
 public final class AiPrivateText {
     public static final String EMAIL_HIDDEN = "[이메일]", SECRET_HIDDEN = "[인증정보]", ADDRESS_HIDDEN = "[주소]";
@@ -16,6 +15,7 @@ public final class AiPrivateText {
     private static final Pattern EMAIL = Pattern.compile("(?<!\\\\)(?:(?<![A-Za-z0-9._%+-])|(?<=\\\\[nrt]))[A-Za-z0-9._%+-]{1,64} ?(?:@|[(\\[] ?(?:at|골뱅이) ?[)\\]]|골뱅이) ?"
             + "(?:[A-Za-z0-9-]{1,63}(?:" + DOT + "[A-Za-z0-9-]{1,63}){0,4}" + DOT + "(?:[A-Za-z]{2,}|컴|넷)|[A-Za-z0-9가-힣-]{1,30}[.](?:[A-Za-z]{2,}|한국))", Pattern.CASE_INSENSITIVE);
 
+    private static final String PASSWORD = "(?i:비밀 ?번호|비번|암호|패스워드|(?<![a-z])(?:password|passwd|passcode|pwd|pw)(?![a-z]))";
     private static final String VALUE = "[A-Za-z0-9!@#$%^&*()_+=.~?/-]";
     private static final String LINK = "(?: ?(?:은|는|이|가|을|를|로|으로|is(?![a-z])))? ?(?:->|=>|[:=])? ?[\"'(\\[]?";
     private static final String CODE_WORD = "(?:인증 ?번호|인증 ?코드|(?<![a-z])(?:otp|cvc|cvv|pin|verification code|security code)(?![a-z]))";
@@ -23,6 +23,9 @@ public final class AiPrivateText {
     private static final Pattern SECRET = Pattern.compile("(?<![A-Za-z0-9])(?:eyJ[A-Za-z0-9_-]{8,}[.][A-Za-z0-9_-]{8,}(?:[.][A-Za-z0-9_-]*)?|(?:sk|pk|rk|ghp|gho|xox[abp])[-_][A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16})"
             + "|(?i:bearer +[A-Za-z0-9._~+/=-]{16,})"
             + "|(?i:비밀 ?번호|비번|암호|패스워드|(?<![a-z])(?:password|passwd|passcode|pwd|pw)(?![a-z]))" + LINK + "(?:(?=" + VALUE + "*[A-Za-z])(?=" + VALUE + "*[0-9!@#$%^&*])" + VALUE + "{4,}|[0-9]{6,}(?![0-9-]))"
+            + "|" + PASSWORD + LINK + "[0-9]{4,}(?![0-9]|[-./][0-9])(?! ?(?:건|개|번|년|월|일|원|명|회|차|%|자|자리|이상|이하|이내|미만|초과|오류|에러))"
+            + "|(?:비밀 ?번호|비번|암호|패스워드)" + LINK + "[A-Za-z]{4,}(?![A-Za-z])"
+            + "|" + PASSWORD + " ?(?:은|는|이|가)? ?(?:->|=>|[:=]) ?[\"'(\\[]?" + VALUE + "{4,}"
             + "|(?i:" + CODE_WORD + LINK + "[0-9]{3,8}(?![0-9]|[-./][0-9])(?! ?(?:건|개|번|년|월|일|원|명|회|차|%|이상|이하|이내|미만|초과|오류|에러|error|errors)))"
             + "|(?i:(?<![0-9])[0-9]{4,8}(?:이|가|은|는) ?" + CODE_WORD + ")");
 
@@ -33,10 +36,11 @@ public final class AiPrivateText {
     private static final Pattern ADDRESS = Pattern.compile(CITY + "(?: ?[가-힣]{1,8}[시군구읍면])* ?[가-힣0-9]{1,12}(?:" + NOT_ROAD + "로|길) ?[0-9]{1,4}(?: ?번?길 ?[0-9]{1,4})?(?:-[0-9]{1,4})?" + NOT_UNIT
             + "|[가-힣]{2,10}" + NOT_ROAD + "로 ?[0-9]{1,4}번?길 ?[0-9]{1,4}(?:-[0-9]{1,4})?" + NOT_UNIT
             + "|[가-힣]{2,10}(?<!그)대로 ?[0-9]{1,4}(?:-[0-9]{1,4})?" + NOT_UNIT
+            + "|[가-힣]{2,12}" + NOT_ROAD + "로 ?[0-9]{1,4}(?:-[0-9]{1,4})?" + NOT_UNIT
             + "|(?<![0-9])(?:[0-9]{1,4} ?동 ?[0-9]{1,5}|[0-9]{3,4}-[0-9]{3,4}) ?호(?!점|기)"
             + "|[가-힣]{1,6}[0-9]{0,2}[동리] ?(?:산 ?)?[0-9]{1,4}(?:-[0-9]{1,4})? ?번지"
-            + "|[가-힣]{1,6}(?<!이|활|행|변|작|운|연|출|부|아|가|공|(?<![가-힣])[자수])[0-9]{0,2}동 ?(?:산 ?)?[0-9]{3,4}-[0-9]{1,4}" + NOT_UNIT
-            + "|[가-힣]{1,6}(?<!관|정|처|우|수|분|거|유|머|승|심)[0-9]{0,2}리 ?(?:산 ?)?[0-9]{3,4}-[0-9]{1,4}" + NOT_UNIT
+            + "|[가-힣]{1,6}(?<!이|활|행|변|작|운|연|출|부|아|가|공|(?<![가-힣])[자수])[0-9]{0,2}동 ?(?:산 ?)?[0-9]{1,4}-[0-9]{1,4}" + NOT_UNIT
+            + "|[가-힣]{1,6}(?<!관|정|처|우|수|분|거|유|머|승|심)[0-9]{0,2}리 ?(?:산 ?)?[0-9]{1,4}-[0-9]{1,4}" + NOT_UNIT
             + "|(?i:(?<![a-z])[a-z]{2,}[0-9]*-(?:ro|gil|daero)(?![a-z]),? ?[0-9]{1,4}(?![0-9])|(?<![0-9])[0-9]{1,4}(?:-[0-9]{1,4})?,? [a-z]{2,}[0-9]*-(?:ro|gil|daero)(?![a-z]))");
 
     private AiPrivateText() {}
@@ -46,10 +50,12 @@ public final class AiPrivateText {
         return EMAIL.matcher(plain).find() || SECRET.matcher(plain).find() || ADDRESS.matcher(plain).find();
     }
 
-    /** 모델에 보낼 글에서 그 모양만 바꾼다. 나머지 글자는 그대로다 */
+    /** 모델에 보낼 글을 정규화해 검사한다. 개인정보가 없으면 원문을 유지한다. */
     public static String hide(String text) {
         if (text == null) return null;
-        String s = SECRET.matcher(text).replaceAll(Matcher.quoteReplacement(SECRET_HIDDEN));
+        String plain = AiPhoneNumber.plain(text);
+        String source = in(plain) ? plain : text;
+        String s = SECRET.matcher(source).replaceAll(Matcher.quoteReplacement(SECRET_HIDDEN));
         s = EMAIL.matcher(s).replaceAll(Matcher.quoteReplacement(EMAIL_HIDDEN));
         return ADDRESS.matcher(s).replaceAll(Matcher.quoteReplacement(ADDRESS_HIDDEN));
     }
