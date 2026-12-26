@@ -105,7 +105,13 @@ public class ReviewPhotoStore {
     }
 
     byte[] read(Media m) {
-        return storage.read(m.fileUrl);
+        try {
+            return storage.read(m.fileUrl);
+        } catch (java.io.UncheckedIOException e) {
+            if (e.getCause() instanceof java.nio.file.NoSuchFileException || e.getCause() instanceof java.io.FileNotFoundException)
+                throw new BusinessException(ErrorCode.REVIEW_NOT_FOUND, "사진이 없습니다.");
+            throw e;
+        }
     }
 
     private static BusinessException invalid(PhotoException.Reason reason, int index) {
