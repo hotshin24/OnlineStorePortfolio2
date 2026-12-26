@@ -97,6 +97,7 @@ class TransferArrivalOrderRaceTest {
     @Autowired NotificationSender sender;
     @Autowired FieldCipher cipher;
     private final StockTransferTest fixture = new StockTransferTest();
+    private com.shop.fixtures.AdultMemberFixture memberFixture;
     private ExecutorService pool;
     private JdbcTemplate observer;
     private long retries;
@@ -108,6 +109,7 @@ class TransferArrivalOrderRaceTest {
     void prepare() {
         fixture.jdbc = jdbc;
         fixture.save();
+        memberFixture = new com.shop.fixtures.AdultMemberFixture(jdbc);
         pool = Executors.newFixedThreadPool(7);
         observer = new JdbcTemplate(new DriverManagerDataSource(mysql.getJdbcUrl(), "root", mysql.getPassword()));
         gate = null;
@@ -135,6 +137,7 @@ class TransferArrivalOrderRaceTest {
         pool.shutdownNow();
         assertThat(pool.awaitTermination(30, TimeUnit.SECONDS)).as("복원 전에 모든 작업 종료").isTrue();
         fixture.restore();
+        memberFixture.close();
         CONNECTIONS.clear();
         ROLE.remove();
     }
@@ -178,7 +181,7 @@ class TransferArrivalOrderRaceTest {
         Move move = move(1, 3);
         setAvailable(0);
         balanceFixtureLedgers();
-        List<Long> members = jdbc.queryForList("SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_STATUS_CD='ACTIVE' AND CI_HASH IS NOT NULL AND BIRTH_DT <= '2006-12-06' AND MEMBER_ID<>1 ORDER BY MEMBER_ID LIMIT 5", Long.class);
+        List<Long> members = memberFixture.create(5, StockTransferTest.NOW.toLocalDate());
         assertThat(members).as("경합용 서로 다른 성인 회원 5명").hasSize(5);
         List<Draft> drafts = members.stream().map(this::draft).toList();
         assertThat(n("SELECT SUM(GENERAL_ORDERABLE_QTY) FROM INV_STOCK WHERE SKU_ID=1")).isZero();
