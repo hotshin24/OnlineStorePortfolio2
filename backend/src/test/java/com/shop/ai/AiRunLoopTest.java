@@ -674,4 +674,24 @@ class AiRunLoopTest {
     void ordinaryWordsStay(String text) {
         assertThat(orders("기한이 지난 주문은?", seen -> "{\"text\":\"" + text + "\"}").text()).isEqualTo(text);
     }
+
+    @Test
+    @DisplayName("STB-96 회의의 호출 수를 끊긴 호출을 다시 부르느라 다 썼으면 연결 때문이라고 하고, 끊긴 것이 없으면 호출 수가 모자란 것이다. 어느 쪽이든 더 부르지 않는다")
+    void callsUsedByLostOnes() {
+        for (boolean lost : new boolean[]{true, false}) {
+            AiRunAllowance whole = new AiRunAllowance(caps(12, 12));
+            whole.reserveModel(100).settle(new AiModelClient.Usage(100, 10, 0, 0));   // 나누기
+            List<AiRunAllowance> kids = new ArrayList<>();
+            for (int i = 0; i < 4; i++) kids.add(whole.share(3, new AiRunAllowance.Keep(1, 100, 100)));
+            for (AiRunAllowance k : kids) k.reserveModel(100).settle(new AiModelClient.Usage(100, 10, 0, 0));
+            for (AiRunAllowance k : kids.subList(0, 3)) {   // 셋이 먼저 둘째를 부르고, 끊겨서 다시 부른다
+                AiRunAllowance.Hold h = k.reserveModel(100);
+                if (lost) h.settleUnknown(); else h.settle(new AiModelClient.Usage(100, 10, 0, 0));
+                k.reserveModel(100).settle(new AiModelClient.Usage(100, 10, 0, 0));
+            }
+            AiRunAllowance.ExhaustedException e = org.assertj.core.api.Assertions.catchThrowableOfType(AiRunAllowance.ExhaustedException.class, () -> kids.get(3).reserveModel(100));
+            assertThat(e.failure()).as("끊김 " + lost).isEqualTo(lost ? Failure.MODEL_ERROR : Failure.CALL_LIMIT);
+            assertThat(whole.modelCalls()).isEqualTo(11);
+        }
+    }
 }
