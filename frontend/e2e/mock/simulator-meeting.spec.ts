@@ -683,6 +683,22 @@ test("회의실: 담당 브랜드 밖이라 서버가 거절하면 금액 없이
   await expect(box.getByRole("img")).toHaveCount(0);
 });
 
+// 관리자글-1 A의 기본 설정: 서버의 목록에 가격 결재 심사, 표시·광고 점검, 회의실만 있다
+test("1:1을 숨기면 위쪽 단추는 없고 가격 결재 화면의 심사 카드는 그대로다", async ({ page }) => {
+  await adminSession(page, ["PRD_PRICE_CHANGE:READ", "PRD_PRICE_CHANGE:APPROVE", "PRD_STYLE:READ"], [{ agentCd: "PRICE_REVIEW", agentNm: "가격 결재 도우미" }, { agentCd: "AD_LABEL_REVIEW", agentNm: "표시·광고 점검" }, ...ROOM]);
+  for (const path of ["/", "/products/price-changes", "/ai/meeting"]) {
+    await page.goto(ADMIN + path);
+    await expect(page.locator('a[href="/ai/meeting"]').first(), "도우미 목록을 읽음").toBeAttached();
+    await expect(page.getByRole("button", { name: "AI 도우미" }), path).toHaveCount(0);
+  }
+  await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
+  await page.route("**/api/admin/price-change-requests/PCR-1", (r) => json(r, { requestNo: "PCR-1", title: "연말 특가", approvalStatusCd: "PENDING", revokedAt: null, requestedByAdminUserId: 9, rows: [], endChanges: [], approvalBasis: [] }));
+  await page.goto(`${ADMIN}/products/price-changes/PCR-1`);
+  await expect(page.getByRole("heading", { name: "AI 검토" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "결재 전에 확인할 점을 알려 주세요." })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "AI 도우미" })).toHaveCount(0);
+});
+
 // 1:1 도우미를 숨긴 때: 서버의 목록에 회의실만 있다
 test("회의실만 열려 있으면 다른 화면에 빈 도우미 단추나 카드가 남지 않는다", async ({ page }) => {
   const broken: string[] = [];
