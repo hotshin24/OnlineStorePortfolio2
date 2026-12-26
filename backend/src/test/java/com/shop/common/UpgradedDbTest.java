@@ -20,8 +20,9 @@ import java.util.TreeMap;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** V41까지 쓰던 DB(옛 권한과 자료가 든 것)에 이 판을 올린 결과 (STB-117). 같은 상태에서 주문부터 정리까지의 흐름은 *AppAccountTest가 본다 */
-@SpringBootTest(properties = "shop.test.upgraded=1")   // 다른 시험이 자료를 바꾸지 않은 DB
+/** V41까지 쓰던 DB(옛 권한과 자료가 든 것)에 이 판을 올린 결과 (STB-117). 최신 자료에서 제한 계정의 주문부터 정리까지 흐름은 *AppAccountTest가 본다 */
+@SpringBootTest(properties = {"shop.test.upgraded=1",
+        "shop.test.app-account.locations=classpath:db/migration,classpath:db/callback"})   // 다른 시험이 자료를 바꾸지 않은 DB
 @Import(TestcontainersConfiguration.class)
 @AppAccount
 @DirtiesContext
