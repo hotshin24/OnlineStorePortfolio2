@@ -1,8 +1,8 @@
+import { materialFailure } from "./materialFailure";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { adminCall, adminDownload, isApiError } from "../../lib/api";
-import { errorText } from "../../lib/errors";
 import { can, useMe } from "../../lib/session";
 import { Dialog } from "../../components/ui/Dialog";
 import { MemoField, SelectField } from "../../components/ui/DialogParts";
@@ -12,7 +12,7 @@ import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
 
-export const materialFailure = (e: unknown) => isApiError(e) && e.status === 403 ? "이 작업의 권한 또는 담당 브랜드 범위가 없습니다." : isApiError(e) && e.status === 409 ? `${e.detail ?? "다른 관리자가 먼저 바꿨습니다."} 창을 닫고 최신 내용을 확인하세요.` : errorText(e);
+
 export type Part = { fiber: string; rate: number };
 type Fabric = { fabricId: number; rowVersion: number; code: string; name: string; structure: string; composition: Part[]; version: number; used: boolean; hasEvidence: boolean; verifiedAt?: string; verifiedByName?: string; changedByAdminUserId?: number; description?: string; weight?: number; thickness?: string; stretch?: string; sheerness?: string; careSymbols?: string[]; responsibleAdminUserId?: number; successorId?: number; stopReason?: string; stopDetail?: string; claimsToStop?: { claimId: number; styleNo: string; text: string }[]; styles?: { styleId: number; styleNo: string; styleName: string; verifiedVersion?: number; currentVersion?: number }[] };
 type Options = Record<string, { code: string; name: string }[]>;

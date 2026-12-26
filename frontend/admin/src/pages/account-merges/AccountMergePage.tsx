@@ -51,7 +51,7 @@ export function AccountMergePage() {
   const list = useQuery({ queryKey: ["account-merges", page, status], queryFn: () => adminCall<Merge[]>(`${base}?page=${page}${status ? `&status=${encodeURIComponent(status)}` : ""}`), enabled: can(me, "MBR_REQUEST") });
   const detail = useQuery({ queryKey: ["account-merge", id], queryFn: () => adminCall<Detail>(`${base}/${id}`), enabled: id > 0 && can(me, "MBR_REQUEST") });
   const d = detail.data;
-  const set = (name: string, value: string) => setSp(p => { const n = new URLSearchParams(p); value ? n.set(name, value) : n.delete(name); if (name === "status") { n.delete("page"); n.delete("id"); } return n; });
+  const set = (name: string, value: string) => setSp(p => { const n = new URLSearchParams(p); if (value) n.set(name, value); else n.delete(name); if (name === "status") { n.delete("page"); n.delete("id"); } return n; });
   const show = (kind: typeof open) => { setError(""); setReason(""); setConfirmed(false); setOpen(kind); setApproval(kind === "approve" && d?.preview && hash?.id === id ? { id, fingerprint: d.preview.fingerprint, evidenceHash: hash.value, source: d.merge.sourceMemberNo, target: d.merge.targetMemberNo } : null); if (kind === "new") { setKey(crypto.randomUUID()); setSource(""); setTarget(""); setVerified(""); setSourceVerified(""); setMethod(""); setReasonCd(""); setEvidenceType(""); setFile(null); setMasked(false); } };
   const refresh = async () => { await list.refetch(); if (id) await detail.refetch(); };
   const submit = async () => {
