@@ -1,5 +1,7 @@
 "use client";
 
+import { OrderFreebies } from "./OrderFreebies";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -162,6 +164,7 @@ export function OrderComplete() {
         </p>
       )}
 
+      <OrderFreebies item={order.freebie} />
       <h2 className={styles.sectionTitle}>Order confirmation</h2>
       <div className={styles.meta}>
         <span>Order date: {order.orderedAt?.slice(0, 10)}</span>

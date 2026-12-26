@@ -1,3 +1,4 @@
+import { ExternalMediaPanel } from "./ExternalMediaPanel";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
@@ -161,6 +162,7 @@ export function MediaPanel({ options: o, styleId, colors, media, canWrite, canAp
           {errorText(resume.error)}
         </p>
       )}
+      <ExternalMediaPanel styleId={styleId} canWrite={canWrite} />
       {open?.k === "upload" && <UploadDialog options={o} styleId={styleId} colors={colors} replaces={open.replaces} onClose={() => setOpen(null)} onDone={done} />}
       {open?.k === "info" && <InfoDialog options={o} media={open.media} onClose={() => setOpen(null)} onDone={done} />}
       {open?.k === "reject" && <ReasonDialog title="미디어 반려" media={open.media} onClose={() => setOpen(null)} onDone={done} />}

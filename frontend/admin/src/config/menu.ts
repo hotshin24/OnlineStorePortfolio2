@@ -34,6 +34,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { code: "MBR_TAG", name: "회원 태그", path: "/members/tags", screen: "관리자_회원_화면.pdf", tabOf: "MBR_MEMBER" },
       { code: "MBR_SANCTION", name: "회원 제재", path: "/members/sanctions", also: ["/members/employees"], screen: "관리자_회원_화면.pdf", tabOf: "MBR_MEMBER" },
       { code: "ORD_ORDER", name: "주문 목록·상세", path: "/orders", screen: "관리자_주문_화면.pdf" },
+      { code: "PAY_DEPOSIT", name: "예치금 출금", path: "/deposit-payouts", screen: "관리자_결제_화면.pdf" },
       { code: "PAY_PAYMENT", name: "결제·환불·예외 처리", path: "/payments", screen: "관리자_결제_화면.pdf", also: ["/refund-requests", "/payment-exceptions", "/payment-webhooks"] },
       { code: "CLM_INQUIRY", name: "고객센터", path: "/inquiries", screen: "관리자_고객센터_화면.pdf", also: ["/product-questions", "/faqs", "/inquiry-satisfaction"] },   // 22번 (IM-1411 A)
       { code: "CLM_PRODUCT_QNA", name: "상품 Q&A", path: "/product-questions", screen: "관리자_고객센터_화면.pdf", tabOf: "CLM_INQUIRY" },
@@ -44,7 +45,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   {
     name: "재고·물류",
     items: [
-      { code: "INV_STOCK", name: "재고 현황·조정·창고 이동·예외", path: "/stocks", screen: "관리자_재고_화면.pdf", also: ["/stock-exceptions", "/stock-transfers", "/set-conversions", "/stock-recon-runs", "/opening-stocks", "/supply-stocks", "/supply-items", "/supply-purchases", "/supply-transfers"] },
+      { code: "INV_STOCK", name: "재고 현황·조정·창고 이동·예외", path: "/stocks", screen: "관리자_재고_화면.pdf", also: ["/freebie-items", "/freebie-stocks", "/freebie-purchases", "/stock-exceptions", "/stock-transfers", "/set-conversions", "/stock-recon-runs", "/opening-stocks", "/supply-stocks", "/supply-items", "/supply-purchases", "/supply-transfers"] },
       { code: "INV_GRADE_STANDARD", name: "재고 등급 기준", path: "/stocks/grade-standards", screen: "관리자_재고_화면.pdf" },
       { code: "DLV_SHIPMENT", name: "출고·배송·택배 기준", path: "/shipments", screen: "관리자_출고작업_화면.pdf", also: ["/courier-rates", "/remote-areas", "/pickups", "/lost-claims", "/delivery-accidents"] },
       { code: "SCM_WAREHOUSE_SETUP", name: "창고·로케이션", path: "/warehouses", screen: "관리자_운영_화면.pdf" },

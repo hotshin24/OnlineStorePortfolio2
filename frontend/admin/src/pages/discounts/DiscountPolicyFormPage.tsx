@@ -38,6 +38,7 @@ const sameKey = (f: PolicyForm, k: keyof PolicyForm) => JSON.stringify(k === "ta
 
 function PolicyFormView({ title, back, start, saved, blocked }: { title: string; back: string; start: PolicyForm; saved?: PolicyDetail; blocked?: string | null }) {
   const navigate = useNavigate();
+  const [giftType, setGiftType] = useState(false);
   const [f, setF] = useState(start);
   const [base, setBase] = useState({ form: start, rowVer: saved?.policy.rowVer });   // 고치기 시작한 때의 값
   const [closed] = useState(blocked);
@@ -87,7 +88,26 @@ function PolicyFormView({ title, back, start, saved, blocked }: { title: string;
     <>
       <Link to={back} className={styles.back}>← {no ? `할인 정책 ${no}` : "할인 정책 목록"}</Link>
       <h1 className={styles.title}>{title}</h1>
-      <form className={own.stack} onSubmit={submit}>
+      {!no && <div className={styles.tools} aria-label="등록할 할인 유형">
+        <button type="button" className={styles.cancel} aria-pressed={!giftType} onClick={() => setGiftType(false)}>쿠폰</button>
+        <button type="button" className={styles.cancel} aria-pressed={giftType} onClick={() => setGiftType(true)}>사은품 유형</button>
+      </div>}
+      {giftType ? <section className={own.section} aria-label="사은품 유형 등록">
+        <h2>사은품 유형 등록</h2>
+        <p className={form.notice}>사은품 행사 등록·심사·시작은 서버 계약 확정 대기 중입니다. 현재 등록할 수 없습니다.</p>
+        <fieldset disabled>
+          <legend>등록에 필요한 정보 (서버 연결 전)</legend>
+          <div className={own.row}>
+            <label className={form.field}><span>사은품</span><select className={form.control}><option>서버 연결 대기</option></select></label>
+            <label className={form.field}><span>대체 사은품</span><select className={form.control}><option>서버 연결 대기</option></select></label>
+            <label className={form.field}><span>최소 구매 금액</span><input className={form.control} type="number" /></label>
+            <label className={form.field}><span>예산</span><input className={form.control} type="number" /></label>
+            <label className={form.field}><span>지급 한도</span><input className={form.control} type="number" /></label>
+          </div>
+          <button type="button" className={styles.ok}>등록 (연결 대기)</button>
+        </fieldset>
+        <p className={form.small}>한 주문의 사은품은 전량 함께 발송합니다. 재고가 부족해도 구매 상품의 출고를 늦추지 않으며, 사은품은 확보 후 배송비 없이 따로 발송합니다.</p>
+      </section> : <form className={own.stack} onSubmit={submit}>
         <fieldset className={own.section}>
           <legend>쿠폰 종류</legend>
           <div className={own.radios}>
@@ -183,7 +203,7 @@ function PolicyFormView({ title, back, start, saved, blocked }: { title: string;
             )}
           </div>
         </section>
-      </form>
+      </form>}
     </>
   );
 }

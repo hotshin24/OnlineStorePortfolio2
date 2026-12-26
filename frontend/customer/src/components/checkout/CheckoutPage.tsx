@@ -1,5 +1,7 @@
 "use client";
 
+import { OrderFreebies } from "./OrderFreebies";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -499,6 +501,7 @@ export function CheckoutPage() {
               );
             })}
           </ul>
+          {q && <OrderFreebies item={ready && !quoteError ? q.freebie : undefined} preview />}
           {quoteError && (
             <p className={form.alert} role="alert">
               {quoteError}{" "}

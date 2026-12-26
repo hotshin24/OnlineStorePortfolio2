@@ -1,3 +1,4 @@
+import type { FreebieResponse } from "./orderFreebies";
 import { adminCall, adminDownload } from "./api";
 import { reasonHeaders, type AccessReason } from "./accessReason";
 
@@ -6,7 +7,7 @@ export type Row = Record<string, string | number | null>;
 
 export type OrderPage = { page: number; size: number; totalCnt: number; items: Row[]; condition: string };
 
-export type OrderDetail = {
+export type OrderDetail = FreebieResponse & {
   order: Row;
   items: Row[];
   payments: Row[];
