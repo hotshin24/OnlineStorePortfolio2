@@ -9,6 +9,7 @@ import { CourierBasisPage } from "./pages/courier-basis/CourierBasisPage";
 import { EmployeePage } from "./pages/member-ops/EmployeePage";
 import { MemberTagPage } from "./pages/member-ops/MemberTagPage";
 import { SanctionPage } from "./pages/member-ops/SanctionPage";
+import { PaymentEnvironmentPage } from "./pages/payments/PaymentEnvironmentPage";
 import { TransferShortagePage } from "./pages/orders/TransferShortagePage";
 import { SupplyDeadlinePage } from "./pages/orders/SupplyDeadlinePage";
 import { StyleListPage } from "./pages/products/StyleListPage";
@@ -340,6 +341,7 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "refund-requests", element: <RefundListPage /> },
     { path: "refund-requests/:id", element: <RefundDetailPage /> },
     { path: "payment-exceptions", element: <PaymentExceptionPage /> },
+    { path: "payment-environment", element: <PaymentEnvironmentPage /> },
     { path: "payment-webhooks", element: <WebhookReviewPage /> },   // 운영 검토 웹훅 (IM-904 A)
   ],
   PAY_DEPOSIT: [{ path: "deposit-payouts", element: <DepositPayoutPage /> }],
