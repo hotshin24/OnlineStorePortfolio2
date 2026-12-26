@@ -1,3 +1,5 @@
+
+import { OrderFreebies } from "../../components/OrderFreebies";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -310,6 +312,7 @@ export function ShipmentDetailPage() {
       </div>
 
       {/* 요청 상품 (배송 2쪽 ③, IM-579 A) */}
+      <OrderFreebies item={data.freebie} />
       <section className={styles.block} aria-labelledby="sec-items">
         <h2 id="sec-items">요청 상품</h2>
         <div className={table.wrap}>

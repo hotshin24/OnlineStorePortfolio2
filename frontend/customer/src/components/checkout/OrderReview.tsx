@@ -1,5 +1,7 @@
 "use client";
 
+import { OrderFreebies } from "./OrderFreebies";
+
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import form from "@/components/ui/Form.module.css";
@@ -53,6 +55,7 @@ export function OrderReview({ open, quote: q, items, to, busy, onConfirm, onClos
           </tbody>
         </table>
       </div>
+      <OrderFreebies item={q.freebie} preview />
       <dl className={styles.list}>
         <dt>Subtotal</dt>
         <dd>{formatPrice(q.productTotalAmt!)}</dd>

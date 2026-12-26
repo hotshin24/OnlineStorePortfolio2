@@ -1,5 +1,7 @@
 "use client";
 
+import type { FreebieResponse } from "./orderFreebies";
+
 import type { components } from "@/api/schema";
 import { channelFromUserAgent } from "@/lib/channel";
 import { once } from "@/lib/once";
@@ -14,7 +16,7 @@ import type { AutoCancel, BetterPayment, OrderPayCondition, PayCondition, Paymen
 // 할인 칸 (2차, 16번 API계약_주문할인.md). 서버에 이 기능이 없으면 칸도 없다
 type Discounts = { promotionDiscountAmt?: number; couponDiscountAmt?: number };
 export type Quote = Omit<components["schemas"]["Quote"], "lines"> &
-  Discounts & {
+  Discounts & FreebieResponse & {
     lines?: (components["schemas"]["QuoteLine"] & { promotionDiscountAmt?: number; promotionNm?: string | null })[];
     /** 결제 수단 할인 (2차). 합계 promotionDiscountAmt에 이미 들어 있다 (상품 줄에는 따로) */
     paymentMethodDiscountAmt?: number;
@@ -27,7 +29,7 @@ export type Quote = Omit<components["schemas"]["Quote"], "lines"> &
   };
 type RawView = components["schemas"]["OrderView"];
 export type OrderView = Omit<RawView, "items"> &
-  Discounts & {
+  Discounts & FreebieResponse & {
     /** 구매를 확정하면 받을 적립금 (2차, 서버에 부탁함). 없으면 안내도 없다 */
     expectedPointAmt?: number;
     /** 결제 수단 할인을 받은 주문이 낼 수 있는 수단. 받지 않았으면 null */

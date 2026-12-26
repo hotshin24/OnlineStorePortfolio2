@@ -1,5 +1,7 @@
 "use client";
 
+import { OrderFreebies } from "../checkout/OrderFreebies";
+
 import { PREVIEW_ENABLED } from "@/config/preview";
 import Image from "next/image";
 import Link from "next/link";
@@ -295,6 +297,7 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
         </div>
       </div>
 
+      <OrderFreebies item={order.freebie} />
       {(order.refunds ?? []).length > 0 && (
         <section className={styles.block} aria-labelledby="od-refunds">
           <h2 id="od-refunds" className={styles.sectionTitle}>
