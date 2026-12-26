@@ -24,6 +24,8 @@ export function NotificationsDashboard() {
         const channelRows = CHANNELS.filter((c) => ch[c] !== undefined);
         const measured = channelRows.length > 0 && channelRows.every((c) => typeof ch[c].sent === "number" && typeof ch[c].failed === "number");
         const complete = channelRows.filter((c) => [ch[c].sent, ch[c].failed, ch[c].waiting].every((v) => typeof v === "number"));
+        const sent = channelRows.reduce((sum, c) => sum + n(ch[c].sent), 0);
+        const processed = channelRows.reduce((sum, c) => sum + n(ch[c].sent) + n(ch[c].failed), 0);
         const consent = sec<Row>(data, "consent");
         const trend = rows(data.sections.trend);
         const closed = trend.filter(r => String(r.dt) < data.baseAt.slice(0,10));
@@ -62,7 +64,10 @@ export function NotificationsDashboard() {
             <div className={d.insights}>
             <Section id="ntf-today" title="오늘 발송 현황" note="오늘 0시~지금 · 보낸 수 = 접수·도달">
               <div className={d.stack}>
-                {measured && <RatioGauge label="발송 성공률" used={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent), 0)} limit={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent) + n(ch[c]?.failed), 0)} description="접수·도달 / (접수·도달 + 실패), 대기·발송 안 함 제외" />}
+                {measured && <div>
+                  <p className={d.cellSub}>처리 완료 {num(processed)}건 중 접수·도달 {num(sent)}건 (대기·발송 안 함 제외)</p>
+                  <RatioGauge label="발송 성공률" used={sent} limit={processed} description={`처리 완료 ${num(processed)}건 중 접수·도달 ${num(sent)}건, 대기·발송 안 함 제외`} />
+                </div>}
                 {complete.length > 0 ? <>
                   {complete.every((c) => n(ch[c].sent) + n(ch[c].failed) + n(ch[c].waiting) === 0) && <p className={d.cellSub}>오늘 집계된 발송이 없어 채널 구성비를 계산하지 않습니다.</p>}
                   <DonutChart showTable={false} title="오늘 채널별 발송 비중" totalLabel="발송" format={(v) => `${num(v)}건`} parts={complete.map((c) => ({ label: label(NOTIFICATION_CHANNEL, c), color: CHANNEL_COLOR[c], value: n(ch[c].sent) + n(ch[c].failed) + n(ch[c].waiting) }))} />

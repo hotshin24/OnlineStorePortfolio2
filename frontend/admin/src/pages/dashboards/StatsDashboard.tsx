@@ -1,3 +1,4 @@
+import { channelComparison } from "../../lib/statReadability";
 import { useState, type ReactNode } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router";
@@ -239,12 +240,12 @@ function Channels({ all, p, before, prevGone }: { all: Row[]; p: Period; before:
   return (
     <ul className={s.channels}>
       {list.map((r) => {
-        const rt = changeRt(r.now, r.prev);
+        const comparison = channelComparison(r.now, r.prev);
         return (
           <li key={r.cd}>
             <Link to={`/stats/sales?channel=${r.cd}&from=${p.from}&to=${p.to}`}>{r.name}</Link><b>{won(r.now)}</b>
             {share && <span className={s.bar} aria-hidden="true"><i style={{ width: `${(r.now / sum) * 100}%` }} /></span>}
-            <small>{share && `${((r.now / sum) * 100).toFixed(1)}% · `}{prevGone > 0 ? `${before}의 집계가 ${prevGone}일 없어 견주지 않음` : rt === null ? "비교할 매출 없음" : `${before}보다 ${rt >= 0 ? "▲" : "▼"} ${Math.abs(rt).toFixed(1)}%`}</small>
+            <small>{before} 금액 {won(r.prev)} · {share && `${((r.now / sum) * 100).toFixed(1)}% · `}{prevGone > 0 ? `${before}의 집계가 ${prevGone}일 없어 견주지 않음` : comparison.kind === "none" ? "비교할 매출 없음" : comparison.kind === "small" ? "비교 기간 값이 작아 비율을 표시하지 않음" : `${before}보다 ${comparison.rate >= 0 ? "▲" : "▼"} ${Math.abs(comparison.rate).toFixed(1)}%`}</small>
           </li>
         );
       })}

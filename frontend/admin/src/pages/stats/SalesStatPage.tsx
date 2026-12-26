@@ -1,3 +1,4 @@
+import { chartValues } from "../../lib/statReadability";
 import { StatCoverage } from "./StatCoverage";
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -70,8 +71,8 @@ export function SalesStatPage() {
           </p>
           <StatCoverage coverage={q.data.coverage} />
           {/* 그래프 (관리자 30 IM-946): 일별 금액은 꺾은선, 채널 몫은 원, 할인 출처는 가로 막대. 같은 숫자는 아래 표에 */}
-          <LineChart title="일별 순매출·결제·환불 (원)" format={won} tick={shortWon} labels={days.map((d) => d.date.slice(5))}
-            series={[["netSalesAmt", "순매출"], ["paidAmt", "결제 금액"], ["refundTotalAmt", "취소·환불"]].map(([k, n]) => ({ name: n, values: days.map((d) => n0(d.total[k])) }))} />
+          <LineChart empty="집계 전·자료 없음" title="일별 순매출·결제·환불 (원)" format={won} tick={shortWon} labels={days.map((d) => `${d.date.slice(5)}${d.live || d.date === q.data?.coverage?.liveDate ? " 집계 전" : ""}`)}
+            series={[["netSalesAmt", "순매출"], ["paidAmt", "결제 금액"], ["refundTotalAmt", "취소·환불"]].map(([k, n]) => ({ name: n, values: chartValues(days, k, q.data?.coverage?.liveDate) }))} />
           <div className={styles.grid2}>
             {!oneChannel && (
               <DonutChart title="판매 채널별 순매출" format={won} centerFormat={(n) => `${shortWon(n)}원`}
