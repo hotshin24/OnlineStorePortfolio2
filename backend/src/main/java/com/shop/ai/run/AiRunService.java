@@ -138,7 +138,7 @@ public class AiRunService {
         this.products = products;
         this.versions = versions;
         this.mapper = mapper;
-        this.props = props;
+        this.props = props.closed();
         this.authz = authz;
         this.names = names;
         this.policies = policies;
