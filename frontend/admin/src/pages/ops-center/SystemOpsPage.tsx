@@ -1,3 +1,4 @@
+import { RatioGauge } from "../../components/ui/RatioGauge";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { KpiGrid } from "../../components/ui/KpiGrid";
@@ -44,7 +45,12 @@ export function SystemOpsPage() {
             <>
               <section className={page.block} aria-labelledby="sys-now">
                 <h2 id="sys-now">지금</h2>
-                <KpiGrid label="서버 상태" items={[
+                <div className={page.grid2}>
+                  {n.processCpuPct !== null && <RatioGauge used={n.processCpuPct} limit={100} label="서버 CPU 사용률" description={`${one(n.processCpuPct)}%`} />}
+                  {n.heapUsedMb !== null && d.heapMaxMb !== null && <RatioGauge used={n.heapUsedMb} limit={d.heapMaxMb} label="Heap 사용률" description={`${num(n.heapUsedMb)} / ${num(d.heapMaxMb)} MB`} />}
+                  {n.dbActive !== null && d.db.max !== null && <RatioGauge used={n.dbActive} limit={d.db.max} label="DB 연결 사용률" description={`${num(n.dbActive)} / ${num(d.db.max)}개`} />}
+                </div>
+                <KpiGrid colored label="서버 상태" items={[
                   { key: "cpu", label: "이 서버의 CPU", value: n.processCpuPct, unit: "%", format: one, empty: CANT }, { key: "sys", label: `컴퓨터 전체 CPU (${d.cpuCount}개)`, value: n.systemCpuPct, unit: "%", format: one, empty: CANT },
                   { key: "heap", label: "Heap", value: n.heapUsedMb, unit: "MB", empty: CANT, sub: d.heapMaxMb === null ? "상한은 잴 수 없음" : `상한 ${num(d.heapMaxMb)}MB` },
                   { key: "gc", label: `GC (최근 ${Math.round(n.seconds)}초)`, value: n.gcCount, unit: "번", empty: CANT, sub: n.gcMs === null ? undefined : `멈춘 시간 ${one(n.gcMs)}ms` },
