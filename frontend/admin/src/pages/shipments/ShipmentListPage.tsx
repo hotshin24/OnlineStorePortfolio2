@@ -12,6 +12,7 @@ import { errorText } from "../../lib/errors";
 import { fetchShipments, fetchStallCounts, SHIPMENT_KEYS } from "../../lib/shipments";
 import { date, daysAgo, num, shortDateTime } from "../../lib/format";
 import { DELIVERY_SERVICE_TYPE, label, REQUEST_REASON, SHIPMENT_HOLD_REASON, SHIPMENT_REQUEST_STATUS, WAREHOUSE } from "../../config/codes";
+import { ShipmentTabs } from "./ShipmentTabs";
 import table from "../../components/ui/Table.module.css";
 import { SelectField } from "../../components/ui/DialogParts";
 import form from "../../components/ui/Form.module.css";
@@ -74,6 +75,7 @@ export function ShipmentListPage() {
         <h1 className={styles.title}>출고·배송</h1>
         <AccessReasonBar />
       </div>
+      <ShipmentTabs />
       <form className={styles.filters} onSubmit={sf.submit(refetch)} aria-label="출고 요청 검색">
         <div className={styles.filterRow}>
           <label className={form.field}>
@@ -215,7 +217,7 @@ export function ShipmentListPage() {
             </table>
           </div>
           <Pagination page={data.page} size={data.size} total={data.totalCnt} onPage={(p) => go({ page: String(p) })} onSize={(s) => go({ size: String(s), page: "" })} />
-          <p className={form.small}>회수(반품·교환)는 2차 회수 요청 화면에서 봅니다. 받는 사람 이름은 가려 보이고, 목록 조회는 개인정보 접속 기록(대량 조회)에 남습니다.</p>
+          <p className={form.small}>받는 사람 이름은 가려 보이고, 목록 조회는 개인정보 접속 기록(대량 조회)에 남습니다.</p>
         </section>
       )}
     </>

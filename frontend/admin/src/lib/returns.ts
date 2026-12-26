@@ -47,7 +47,7 @@ export function openClaimFor(claims: Claim[] | undefined, orderItemId: number): 
 export const RETURN_KEYS = ["status", "reason", "fault", "from", "to", "orderNo", "claimNo", "late", "sort", "page", "size"] as const;
 export type ReturnRow = {
   claimItemId: number; claimNo: string; orderNo: string; orderItemId: number; styleNm: string; colorNm: string; sizeNm: string;
-  requestedAt: string; closedAt: string | null; applicantTypeCd: string; faultPartyCd: string; reasonCd: string;
+  requestedAt: string; closedAt: string | null; applicantTypeCd: string; faultPartyCd: string; reasonCd: string; confirmedReasonCd?: string | null; faultDecided?: boolean;
   requestedQty: number; receivedQty: number; statusCd: "WAITING" | "COMPLETED" | "WITHDRAWN" | "NOT_ARRIVED";
   remainQty: number; rowVersion: number; deliveredAt: string | null; warehouseId: number | null;
 };

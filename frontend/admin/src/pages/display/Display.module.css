@@ -1,0 +1,281 @@
+/* 기획전·공지 화면의 배치만 (22번). 모양은 공용 Page·Table·Form·FormSections */
+.images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp20);
+}
+
+.images figure {
+  margin: 0;
+  max-width: 100%;
+}
+
+.images figcaption {
+  margin-bottom: var(--sp05);
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.images img {
+  display: block;
+  max-width: 100%;
+  height: 160px;
+  object-fit: contain;
+  background: var(--c-surface-alt);
+}
+
+.thumb {
+  display: block;
+  width: 45px;
+  height: 45px;
+  object-fit: contain;
+  background: var(--c-surface-alt);
+}
+
+.tab + .tab {
+  margin-top: var(--sp30);
+  padding-top: var(--sp20);
+  border-top: 1px solid var(--c-line);
+}
+
+.tab h3 {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs14);
+  font-weight: 500;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 폼의 탭 이름. 폼 구역의 h2는 한 줄을 다 쓰므로 여기서는 풀어 줌 */
+.head h2 {
+  width: auto;
+  margin: 0;
+}
+
+.moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05);
+}
+
+.short {
+  width: 70px;
+}
+
+.text {
+  margin: 0;
+  font-size: var(--fs14);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.body textarea {
+  width: 100%;
+}
+
+.image {
+  flex: 1 1 250px;
+  min-width: 0;
+}
+
+.image img {
+  margin: var(--sp10) 0;
+}
+
+.hits {
+  margin: var(--sp10) 0 0;
+  padding: 0;
+  max-height: 300px;
+  overflow: auto;
+  list-style: none;
+}
+
+.hits li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp05) 0;
+  border-bottom: 1px solid var(--c-line);
+  font-size: var(--fs14);
+}
+
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05);
+}
+
+.blocks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 사진 위의 점: 사진을 자르지 않아 폭이 달라도 같은 곳을 가리킨다 */
+.photo {
+  position: relative;
+  display: block;
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dot,
+.dotOn {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  font-size: var(--fs13);
+  line-height: 22px;
+  text-align: center;
+  color: var(--c-text);
+  background: var(--c-paper);
+  border: 1px solid var(--c-text);
+  border-radius: 50%;
+}
+
+.dotOn {
+  color: var(--c-paper);
+  background: var(--c-text);
+}
+
+.place {
+  position: relative;
+  max-width: 420px;
+}
+
+/* 사진 전체를 덮는 단추. 누른 곳이 점의 자리가 된다 */
+.place button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: none;
+  border: 1px solid var(--c-line);
+  cursor: crosshair;
+}
+
+.scroll {
+  max-width: 100%;
+  max-height: 80vh;
+  overflow: auto;
+  background: var(--c-surface-alt);
+}
+
+.frame,
+.framePc {
+  width: 375px;
+  margin: 0 auto;
+  padding: var(--sp20);
+  background: var(--c-paper);
+}
+
+.framePc {
+  width: 1000px;
+}
+
+.previewTitle {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs20);
+}
+
+.previewHeading {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs17);
+}
+
+.block {
+  margin-top: var(--sp30);
+}
+
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+  margin: var(--sp15) 0 0;
+  padding: 0;
+  font-size: var(--fs13);
+  list-style: none;
+}
+
+.cards li {
+  display: flex;
+  gap: var(--sp10);
+}
+
+.cover {
+  max-height: 200px;
+}
+
+/* 메인 화면 편성 (22번, 관리자화면/17) */
+.banner {
+  max-width: 100%;
+  max-height: 320px;
+}
+
+.tiles,
+.beside {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp15);
+}
+
+/* 구역과 칸, 조건: 줄 사이를 띄우고 제목과 단추를 한 줄에 */
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp15);
+}
+
+.part.part > * {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.part .part {
+  padding: var(--sp15);
+  background: var(--c-surface-alt);
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp10);
+}
+
+.part .line h2,
+.part .line h3 {
+  flex: 1 1 200px;
+  width: auto;
+  margin: 0;
+  font-size: var(--fs15);
+}
+
+/* 고른 단추 */
+.moves button[aria-pressed="true"] {
+  color: var(--c-paper);
+  background: var(--c-text);
+}
+
+/* 고객 메뉴의 나무: 깊이만큼 들여 쓴다 */
+.level2 {
+  margin-left: var(--sp20);
+}
+
+.level3 {
+  margin-left: var(--sp40);
+}

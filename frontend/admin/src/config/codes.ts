@@ -1006,7 +1006,164 @@ export const CLAIM_APPLICANT: CodeList = [
 export const RETURN_STATUS: CodeList = [["WAITING", "도착 대기"], ["COMPLETED", "완료"], ["WITHDRAWN", "철회"], ["NOT_ARRIVED", "오지 않아 닫음"]];
 /** 반품이 오지 않은 까닭 (STB-103). 고객이 보내지 않은 것이 확인된 때만 신청이 닫힌다 */
 export const NOT_ARRIVED_CAUSE: CodeList = [["CUSTOMER", "고객이 보내지 않음"], ["CARRIER", "택배사 (분실, 지연)"], ["SELLER", "회사 (접수나 창고 확인 누락)"], ["UNKNOWN", "아직 모름"]];
-export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER", "판매자 부담"]];
+export const RETURN_FAULT: CodeList = [["CUSTOMER", "고객 부담"], ["SELLER", "판매자 부담"], ["UNDECIDED", "확정 전"]];
+
+// ---------------------------------------------------------------- 회수 (22번, 배송 확정 설계 DC-237~DC-268, 값은 V51 공통코드와 같음)
+export const PICKUP_REQUEST_STATUS: CodeList = [
+  ["PICKUP_READY", "접수 대기"], ["PICKUP_BOOKED", "접수 완료"], ["PICKUP_FAILED", "회수 실패"], ["ARRIVAL_CHECKING", "수량 확인 중"], ["PICKUP_COMPLETED", "회수 완료"], ["CANCELED", "취소"],
+];
+export const PICKUP_REASON: CodeList = [["RETURN_PICKUP", "반품"], ["EXCHANGE_PICKUP", "교환"], ["REPAIR_PICKUP", "수선"]];
+export const PICKUP_ITEM_STATUS: CodeList = [["WAITING", "접수 대기"], ["IN_PROGRESS", "회수 중"], ["EXCEPTION_CHECKING", "예외 확인 중"], ["COMPLETED", "완료"], ["CANCELED", "취소"]];
+/** 택배 접수(DLV_PICKUP) 상태 */
+export const PICKUP_STATUS: CodeList = [
+  ["PICKUP_REQUESTED", "회수 접수"], ["PICKUP_FAILED", "회수 실패"], ["IN_TRANSIT", "배송 중"], ["DELIVERED", "창고 도착"], ["CANCELED", "취소"], ["LOST", "분실"], ["CLOSED_MIXED", "혼합 종결"],
+];
+/** 회수 박스(운송장) 상태 */
+export const PICKUP_WAYBILL_STATUS: CodeList = [
+  ["INVOICE_ISSUED", "송장 발번"], ["PICKED_UP", "집화"], ["IN_TRANSIT", "이동 중"], ["DELIVERED", "창고 도착"], ["PICKUP_FAILED", "회수 실패"], ["LOST", "분실"], ["INVOICE_CANCELED", "송장 취소"],
+];
+export const PICKUP_FAILURE_REASON: CodeList = [
+  ["CUSTOMER_ABSENT", "고객 부재"], ["ITEM_NOT_READY", "상품 미준비"], ["ADDRESS_ERROR", "주소 오류"], ["CUSTOMER_REFUSED", "고객 거부"], ["COURIER_MISSED", "택배사 미방문"], ["OTHER", "기타"],
+];
+export const PICKUP_CANCEL_REASON: CodeList = [["CLAIM_WITHDRAWN", "고객 철회"], ["ADDRESS_CHANGED", "회수지 변경"], ["SPLIT_TO_NEW_RETURN", "새 반품으로 분리"], ["NOT_BOOKED_AT_COURIER", "택배사에 접수되지 않음"], ["CUSTOMER_SEND", "고객이 직접 보냄"], ["OTHER", "기타"]];
+/** 취소 창에서 고를 까닭 (DC-273 B, 16번) */
+export const PICKUP_CANCEL_CHOICE: Record<"cancel" | "cancelBooking", CodeList> = { cancel: [["CUSTOMER_SEND", "고객이 직접 보내기로 함"], ["OTHER", "기타"]], cancelBooking: [["ADDRESS_CHANGED", "회수지 변경"], ["OTHER", "기타"]] };
+export const PICKUP_MANUAL_CHECK_REASON: CodeList = [["PICKUP_RETRY_LIMIT_EXCEEDED", "재접수 한도 초과"], ["INTERNAL_TARGET_EXCEEDED", "내부 목표 초과"], ["COURIER_INTERFACE_FAILED", "택배사 연동 실패"], ["OTHER", "기타"]];
+export const PICKUP_CHANGE_REASON: CodeList = [
+  ["PICKUP_REQUEST_CREATED", "요청 생성"], ["PICKUP_BOOKED", "택배 접수"], ["VISIT_FAILED", "방문 실패"], ["PICKUP_REBOOKED", "재접수"], ["PICKUP_DEPARTED", "회수 출발"], ["WAREHOUSE_ARRIVED", "창고 도착"],
+  ["CLAIM_WITHDRAWN", "고객 철회"], ["ACCIDENT_RESULT", "사고 조사 결과"], ["ADMIN_ACTION", "관리자 처리"], ["CORRECTION", "정정"], ["OTHER", "기타"], ["COUNT_STARTED", "수량 확인 시작"],
+  ["COUNT_COMPLETED", "수량 확인 완료"], ["PICKUP_CANCELED", "접수 취소"], ["SENDER_ADDRESS_CHANGED", "회수지 변경"], ["NOT_BOOKED_CONFIRMED", "접수되지 않음 확인"], ["LOSS_CONFIRMED", "분실 확정"], ["PICKUP_LINKED", "접수 연결"],
+];
+export const TRACKING_DECISION: CodeList = [
+  ["APPLIED", "반영"], ["STATUS_UNCHANGED", "변경 없음"], ["STALE_EVENT", "지난 이벤트"], ["UNMAPPED_CODE", "대응 없음"], ["CANCELED_WAYBILL", "취소 송장"], ["INVALID_TRANSITION", "허용 안 되는 변경"], ["ORDER_UNCERTAIN", "순서 확인 필요"],
+];
+/** 사람이 고르는 세는 방법. 박스 분실(BOX_LOST)은 분실 확정 처리가 서버에서 넣음 */
+export const COUNT_METHOD: CodeList = [["BARCODE_SCAN", "바코드 스캔"], ["MANUAL_COUNT", "수기 확인"]];
+export const EXCESS_HANDLING: CodeList = [["RETURN_TO_CUSTOMER", "고객에게 반송"], ["REGISTER_NEW_RETURN", "새 반품으로 접수"]];
+
+// ---------------------------------------------------------------- 상품평 (22번, 값은 리뷰 정의서와 3차재설계의 새 코드 값. 표가 만들어지면 공통코드와 다시 대조)
+export const REVIEW_STATUS: CodeList = [["PUBLISHED", "게시"], ["HIDDEN", "숨김"], ["DELETED_BY_WRITER", "작성자 삭제"], ["DELETED_BY_ADMIN", "관리자 삭제"]];
+export const REVIEW_HIDDEN_REASON: CodeList = [
+  ["ABUSIVE", "욕설·비방"], ["PERSONAL_INFO_EXPOSED", "개인정보 노출"], ["ADVERTISEMENT", "광고·홍보"], ["UNRELATED", "상품과 무관"], ["COPYRIGHT_PORTRAIT", "저작권·초상권 침해"],
+  ["REPORT_ACCUMULATED", "신고 누적"], ["ORDER_RETURNED", "반품 완료"], ["DELIVERY_REVERTED", "배송 완료 취소"], ["SANCTIONED", "작성 제한 제재"], ["RIGHTS_INFRINGEMENT_TEMP", "권리침해 임시조치"], ["OTHER", "기타"],
+];
+/** 관리자가 고르는 숨김 사유 6개. 나머지는 그 처리가 스스로 붙인다 */
+export const REVIEW_HIDE_CHOICE: CodeList = REVIEW_HIDDEN_REASON.filter(([c]) => ["ABUSIVE", "PERSONAL_INFO_EXPOSED", "ADVERTISEMENT", "UNRELATED", "COPYRIGHT_PORTRAIT", "OTHER"].includes(c));
+export const REVIEW_REPORT_TARGET: CodeList = [["BODY", "글"], ["MEDIA", "사진"], ["SELLER_REPLY", "답글"]];
+export const REVIEW_REPORT_RESULT: CodeList = [["PENDING", "대기"], ["ACCEPTED", "인정"], ["DISMISSED", "기각"], ["CANCELED", "신고한 사람이 거둠"]];
+export const REVIEW_OBJECTION_RESULT: CodeList = [["ACCEPTED", "인정 (다시 게시)"], ["REJECTED", "기각 (숨김 유지)"]];
+export const REVIEW_SIZE_FEEDBACK: CodeList = [["SMALL", "작아요"], ["TRUE_TO_SIZE", "정사이즈"], ["LARGE", "커요"]];
+export const REVIEW_MODERATION_TRIGGER: CodeList = [["REPORT_ACCUMULATED", "신고 누적 (자동)"], ["AUTO_CHECK", "자동 검사"], ["ADMIN", "관리자"], ["RIGHTS_REQUEST", "권리침해 요청"], ["ORDER_RETURNED", "반품 완료 (자동)"], ["SANCTIONED", "작성 제한 제재"]];
+export const REVIEW_MODERATION_STATE: CodeList = [["ACTIVE", "진행 중"], ["REPUBLISHED", "다시 게시"], ["DELETION_CONFIRMED", "삭제 확정"], ["CLOSED_BY_WRITER_DELETION", "작성자 삭제로 끝남"], ["SUPERSEDED", "다른 제한으로 바뀜"]];
+/** 자동 숨김에 세지 않은 까닭 (처리한 신고는 따로 적지 않음) */
+export const REVIEW_NOT_COUNTED: CodeList = [["OLD_VERSION", "고치기 전 글의 신고"], ["FALSE_REPORTER", "허위 신고로 제한된 회원"], ["DUPLICATE", "같은 회원이 또 신고함"], ["NEW_MEMBER", "가입한 지 얼마 안 된 회원"]];
+export const REVIEW_HELPFUL_EXCLUDED: CodeList = [["CONCENTRATED", "짧은 때에 몰림"], ["EXCESSIVE_REACTION", "되풀이하거나 하루 한도를 넘음"], ["SANCTIONED_MEMBER", "제재된 회원"], ["ADMIN_DECISION", "관리자 판단"]];
+export const REVIEW_PRESERVED_FOR: CodeList = [["RIGHTS_REQUEST", "권리침해 요청"], ["REPORT_OR_OBJECTION", "신고나 이의"]];
+export const REVIEW_RIGHTS_NOTIFY: CodeList = [["PHONE", "전화"], ["EMAIL", "이메일"]];
+export const REVIEW_PHOTO_INSPECTION: CodeList = [["PENDING", "검사 중"], ["PASSED", "통과"], ["BLOCKED", "차단됨"]];
+
+// 할인·쿠폰 (22번, 서버 com.shop.promotion). 첫 범위는 쿠폰 3종 (IM-1407 A). 고를 수 없는 값은 _PICK 목록에서 뺀다
+export const DISCOUNT_TYPE: CodeList = [["PRODUCT_COUPON", "상품 쿠폰"], ["CART_COUPON", "장바구니 쿠폰"], ["DELIVERY_FEE_COUPON", "배송비 쿠폰"]];
+export const DISCOUNT_BENEFIT: CodeList = [["FIXED_AMOUNT", "정액"], ["RATE", "정률"], ["FREE_SHIPPING", "무료배송"]];
+export const DISCOUNT_STATUS: CodeList = [
+  ["SCHEDULED", "시작 예정"], ["RUNNING", "진행 중"], ["ENDED", "종료"], ["STOPPED", "중지"], ["APPROVAL_PENDING", "결재 대기"], ["APPROVAL_REJECTED", "반려"], ["APPROVAL_REVOKED", "요청 거둠"], ["BUDGET_EXHAUSTED", "예산 소진"], ["ISSUE_EXHAUSTED", "발급 소진"],
+];
+export const DISCOUNT_APPROVAL_STATUS: CodeList = [["PENDING", "결재 대기"], ["APPROVED", "승인"], ["REJECTED", "반려"], ["REVOKED", "요청 거둠"]];
+export const DISCOUNT_APPROVAL_TYPE: CodeList = [["INITIAL_START", "최초 시작"], ["CHANGE_BEFORE_START", "시작 전 변경"], ["CHANGE_AFTER_START", "시작 뒤 변경"]];
+export const DISCOUNT_APPROVAL_TRIGGER: CodeList = [["RATE_EXCEEDED", "할인율이 기준을 넘음"], ["COST_EXCEEDED", "비용이 기준을 넘음"], ["COST_NOT_CALCULABLE", "비용을 계산할 수 없음"], ["RATE_COST_EXCEEDED", "할인율과 비용이 기준을 넘음"], ["RATE_EXCEEDED_COST_NOT_CALCULABLE", "할인율이 기준을 넘고 비용을 계산할 수 없음"]];
+export const DISCOUNT_COST_BASIS: CodeList = [["BUDGET_AMOUNT", "예산 금액"], ["ISSUE_LIMIT", "총 발급 수 × 한 장의 최대 할인액"], ["NO_ISSUE_LIMIT", "총 발급 수를 정하지 않음"], ["NO_MAX_DISCOUNT", "한 장의 최대 할인액을 알 수 없음"], ["NO_BUDGET", "예산을 정하지 않음"]];
+export const DISCOUNT_REJECTION_REASON: CodeList = [["DISCOUNT_TOO_HIGH", "할인 과다"], ["COST_TOO_HIGH", "비용 과다"], ["TARGET_INAPPROPRIATE", "대상 부적절"], ["INSUFFICIENT_BASIS", "근거 부족"], ["OTHER", "기타"]];
+export const COUPON_PACK_TYPE: CodeList = [["GRADE_MONTHLY", "등급 월 쿠폰"], ["JOIN", "가입"], ["FIRST_PURCHASE", "첫 구매"]];
+export const COUPON_PACK_STOP: CodeList = [["OPERATION_ENDED", "운영 종료"], ["INPUT_ERROR", "입력 오류"], ["REPLACED", "다른 팩으로 바꿈"], ["OTHER", "기타"]];
+export const COUPON_PACK_ITEM_STOP: CodeList = [["INPUT_ERROR", "입력 오류"], ["POLICY_STOPPED", "쿠폰 정책이 멈춤"], ["BUDGET", "예산"], ["OTHER", "기타"]];
+export const CAMPAIGN_TYPE: CodeList = [["SEASON_SALE", "시즌 할인"], ["NEW_ARRIVAL", "신상품"], ["BRAND", "브랜드"], ["ANNIVERSARY", "기념일"], ["CUSTOMER_RETENTION", "고객 유지"], ["STOCK_CLEARANCE", "재고 정리"]];
+export const CAMPAIGN_STATUS: CodeList = [["PLANNING", "기획 중"], ["CONFIRMED", "확정"], ["CLOSED", "종료"], ["CANCELED", "취소"]];
+export const CAMPAIGN_COST_BASIS: CodeList = [["BUDGET", "정책의 예산"], ["COMPUTED", "계산한 최대 비용"], ["UNCAPPED", "상한 없음"], ["STOPPED_USED", "중지하기 전에 쓴 금액"]];
+export const DISCOUNT_STOP_REASON: CodeList = [["PLANNED_END", "정상 조기 종료"], ["INPUT_ERROR", "입력 오류"], ["OTHER", "기타"]];
+export const COUPON_ISSUE_METHOD: CodeList = [["AUTO", "자동 발급"], ["DOWNLOAD", "다운로드"], ["CODE_ENTRY", "코드 입력"], ["ADMIN_GRANT", "관리자 지급"]];
+export const COUPON_ISSUE_METHOD_PICK = COUPON_ISSUE_METHOD.filter(([c]) => c === "CODE_ENTRY" || c === "ADMIN_GRANT");
+export const COUPON_USAGE_PERIOD: CodeList = [["FIXED_END", "정한 날까지"], ["DAYS_AFTER_ISSUE", "받은 날부터 며칠"]];
+export const COUPON_LIMIT_PERIOD: CodeList = [["ALL", "전체 기간"], ["YEAR", "해마다"], ["MONTH", "달마다"]];
+export const DISCOUNT_TARGET_TYPE: CodeList = [["STYLE", "상품"], ["STYLE_COLOR", "상품의 컬러"], ["CATEGORY", "관리 분류"], ["BRAND", "브랜드"], ["SEASON", "시즌"], ["MEMBER_GRADE", "회원 등급"]];
+export const DISCOUNT_INCLUSION: CodeList = [["INCLUDE", "포함"], ["EXCLUDE", "제외"]];
+export const COUPON_GRANT_RESULT: CodeList = [
+  ["ISSUED", "지급함"], ["ALREADY_ISSUED", "이미 지급함 (이번 요청)"], ["MEMBER_NOT_FOUND", "없는 회원번호"], ["COUPON_MEMBER_NOT_ELIGIBLE", "이 쿠폰의 조건에 맞지 않는 회원"], ["COUPON_LIMIT_REACHED", "1인 한도만큼 받음"],
+  ["COUPON_SOLD_OUT", "총 발급 수나 예산을 다 씀"], ["COUPON_NOT_ISSUABLE", "지금 발급할 수 없는 정책"], ["COUPON_ISSUE_CONFLICT", "같은 요청으로 다른 쿠폰이 있음"],
+];
+export const DISCOUNT_EXCLUSION_REASON: CodeList = [["NEW_ARRIVAL", "신상품"], ["LIMITED_EDITION", "한정판"], ["ALREADY_DISCOUNTED", "이미 특가"], ["LOW_MARGIN", "마진 부족"], ["BRAND_REQUEST", "브랜드 요청"], ["OTHER", "기타"]];
+export const COUPON_STATUS: CodeList = [["AVAILABLE", "사용 가능"], ["RESERVED", "결제 대기 주문이 잡음"], ["USED", "사용함"], ["EXPIRED", "만료"], ["REVOKED", "거둠"]];
+export const COUPON_ISSUE_ROUTE: CodeList = [
+  ["JOIN", "가입"], ["FIRST_PURCHASE", "첫 구매"], ["BIRTHDAY", "생일"], ["GRADE_COUPON_PACK", "등급 쿠폰팩"], ["DOWNLOAD", "다운로드"], ["CODE_ENTRY", "코드 입력"], ["ADMIN_GRANT", "관리자 지급"], ["CLAIM_COMPENSATION", "클레임 보상"],
+];
+export const COUPON_EVENT: CodeList = [["ISSUED", "발급"], ["RESERVED", "주문이 잡음"], ["RESERVATION_RELEASED", "주문에서 풀림"], ["USED", "사용"], ["RESTORED", "복원"], ["EXPIRED", "만료"], ["REVOKED", "거둠"], ["MEMBER_MERGED", "회원 병합으로 옮김"]];
+export const COUPON_EVENT_REASON: CodeList = [
+  ["PAYMENT_EXPIRED", "결제 기한 지남"], ["PAYMENT_FAILED", "결제 실패"], ["CANCELED_BEFORE_PAYMENT", "결제 전 취소"], ["ORDER_CANCELED", "주문 취소"], ["ORDER_RETURNED", "반품"], ["MERGE_LIMIT", "병합 뒤 한도 넘음"], ["POLICY_STOPPED", "정책 중지"], ["ADMIN_REVOKED", "관리자가 거둠"],
+];
+
+// 고객센터 (22번, 서버 18번 V96·V97)
+export const INQUIRY_STATUS: CodeList = [["RECEIVED", "접수"], ["IN_PROGRESS", "처리 중"], ["WAITING_CUSTOMER", "고객 답변 대기"], ["ANSWERED", "답변 완료"], ["CLOSED", "종료"], ["WITHDRAWN", "철회"]];
+export const INQUIRY_CLOSE_REASON: CodeList = [["AGENT_CLOSED", "상담원 종료"], ["DUPLICATE_SPAM", "중복·스팸"], ["ANSWER_PERIOD_PASSED", "답변 뒤 기간 지남"], ["NO_CUSTOMER_RESPONSE", "고객 무응답"], ["MEMBER_WITHDRAWN", "회원 탈퇴"]];
+/** 악성 표시의 까닭 (CL-224 A. 서버의 값이 정해지면 맞춤). 불만이나 낮은 만족도는 까닭이 아니다 */
+export const INQUIRY_ABUSE_REASON: CodeList = [["INSULT", "욕설·비방"], ["THREAT", "협박"], ["SEXUAL", "성적인 말"], ["REPEATED", "같은 글 되풀이"], ["OTHER", "기타"]];
+export const INQUIRY_KIND: CodeList = [["GENERAL", "일반"], ["RIGHTS_INFRINGEMENT", "권리침해 요청"], ["AFTER_SERVICE", "A/S 접수"], ["PRIVACY_REQUEST", "개인정보 요구"]];
+export const INQUIRY_TYPE: CodeList = [
+  ["DELIVERY_STATUS", "배송 조회·지연"], ["DELIVERY_ADDRESS_CHANGE", "배송지 변경"], ["DELIVERY_SHORTAGE_DAMAGE", "미수령·훼손 신고"], ["ORDER_CHANGE", "주문 변경·취소"], ["PAYMENT_REFUND", "결제·환불"], ["RETURN", "반품"], ["EXCHANGE", "교환"],
+  ["PRODUCT_INFO", "상품 정보·사이즈"], ["AFTER_SERVICE", "A/S·수선"], ["ACCOUNT", "회원 정보·탈퇴"], ["BENEFIT", "등급·혜택"], ["PRIVACY_REQUEST", "개인정보 요구"], ["RIGHTS_INFRINGEMENT", "권리침해 요청"], ["OTHER_INQUIRY", "기타 문의"],
+];
+/** 문의 유형의 대분류. 자주 묻는 질문의 분류로도 쓴다 */
+export const INQUIRY_GROUP: CodeList = [["DELIVERY", "배송"], ["ORDER_PAYMENT", "주문·결제"], ["CLAIM", "교환·반품"], ["PRODUCT", "상품"], ["MEMBER", "회원·혜택"], ["PRIVACY_RIGHTS", "개인정보·권리침해"], ["ETC", "기타"]];
+export const INQUIRY_WRITER: CodeList = [["CUSTOMER", "고객"], ["AGENT", "상담원"], ["SYSTEM", "시스템"]];
+export const QUESTION_TYPE: CodeList = [["SIZE", "사이즈"], ["MATERIAL", "소재"], ["CARE", "세탁·관리"], ["DELIVERY", "배송"], ["RESTOCK", "재입고"], ["OTHER", "기타"]];
+export const QUESTION_HIDDEN_REASON: CodeList = [["ABUSIVE", "욕설·비방"], ["ADVERTISEMENT", "광고"], ["PERSONAL_INFO_EXPOSED", "개인정보 노출"], ["OTHER", "기타"], ["WRITER_REQUEST", "작성자가 지움"]];
+
+// 기획전·공지 (22번, 서버 18번 V103). 상품 순서는 서버가 받는 셋만
+export const EXHIBITION_TYPE: CodeList = [["CAMPAIGN", "일반 기획전"], ["COLLECTION", "컬렉션"], ["SALE", "세일"], ["BRAND_WEEK", "브랜드 위크"], ["NEW_ARRIVAL", "신상품"]];
+export const NOTICE_TYPE: CodeList = [["GENERAL", "일반"], ["EVENT_RESULT", "이벤트 결과"], ["PII_BREACH", "개인정보 유출"], ["REVIEW_POLICY", "상품평 운영 정책"], ["TERMS_CHANGE", "약관·처리방침 변경"]];
+export const DISPLAY_STATUS: CodeList = [["DRAFT", "작성"], ["IN_REVIEW", "검수 대기"], ["SCHEDULED", "예약"], ["PUBLISHED", "공개"], ["ENDED", "종료"], ["REVOKED", "철회"], ["EMERGENCY_HIDDEN", "긴급 숨김"]];
+export const DISPLAY_SORT: CodeList = [["RECOMMEND", "정한 순서"], ["NEW", "신상품순"], ["PRICE_ASC", "낮은 가격순"]];
+export const PUBLISH_CHANGE_REASON: CodeList = [["WORDING_CHANGE", "문구 수정"], ["BENEFIT_CHANGE", "혜택 변경"], ["ERROR_CORRECTION", "잘못된 내용 바로잡음"], ["INITIAL", "처음 공개"], ["REPUBLISHED", "다시 공개"]];
+export const PUBLISH_END_REASON: CodeList = [["NEW_VERSION", "새 내용으로 바뀜"], ["PERIOD_ENDED", "기간 끝"], ["REVOKED", "철회"], ["EMERGENCY_HIDDEN", "긴급 숨김"]];
+// 메인 화면 편성과 고객 메뉴 (22번, 서버 HomePageService·MenuAdminService)
+export const HOME_SECTION: CodeList = [["BANNER", "배너"], ["PRODUCT_LIST", "상품 줄"], ["AUTO", "신상품 줄"], ["EXHIBITION_LIST", "기획전 줄"], ["TEXT", "글"]];
+export const BANNER_LAYOUT: CodeList = [["HERO", "화면 가득 크게"], ["IMAGE_LEFT", "사진 왼쪽"], ["IMAGE_RIGHT", "사진 오른쪽"], ["TILE", "타일"]];
+export const HOME_TARGET: CodeList = [["PRODUCT", "상품"], ["EXHIBITION", "기획전"], ["CONTENT", "매거진·룩북"], ["MENU", "고객 메뉴"], ["URL", "주소"]];
+export const DISPLAY_GENDER: CodeList = [["MALE", "남성"], ["FEMALE", "여성"], ["UNISEX", "공용"]];
+export const MENU_SORT: CodeList = [["NEW", "신상품순"], ["PRICE_ASC", "낮은 가격순"]];
+export const MENU_RULE: CodeList = [["CATEGORY", "관리 분류"], ["GENDER", "성별"], ["BRAND", "브랜드"], ["SEASON", "시즌"]];
+export const MENU_INCLUSION: CodeList = [["INCLUDE", "넣기"], ["EXCLUDE", "빼기"]];
+export const MENU_STOP: CodeList = [["MERGED", "다른 메뉴와 합침"], ["RESTRUCTURED", "메뉴를 다시 짬"], ["SEASON_END", "시즌이 끝남"], ["OTHER", "기타"]];
+export const DISPLAY_ITEM_KEY: CodeList = [
+  ["name", "고객에게 보일 이름"], ["summary", "요약"], ["benefitNotice", "혜택과 유의 사항"], ["maxDiscountRt", "최대 할인율 문구"], ["pcImageUrl", "PC 이미지"], ["mobileImageUrl", "모바일 이미지"], ["startAt", "시작"], ["endAt", "종료"],
+  ["channels", "보일 채널"], ["detailPriority", "상품 상세에 보임"], ["sections", "탭과 상품"], ["title", "제목"], ["body", "본문"], ["topFixed", "맨 위 고정"],
+  ["thumbnail", "목록 사진"], ["thumbnailAlt", "목록 사진 설명"], ["blocks", "본문과 연결한 상품"], ["usageUntil", "사진을 쓸 수 있는 날"], ["sponsorText", "광고 표시 문구"], ["type", "종류"],
+];
+/** 매거진·룩북 (22번, PM-404 B, IM-1418 A. 서버의 값이 정해지면 맞춤) */
+export const CONTENT_TYPE: CodeList = [["LOOK", "코디"], ["LOOKBOOK", "룩북"], ["MAGAZINE", "매거진"]];
+export const CONTENT_BLOCK: CodeList = [["TEXT", "글"], ["PHOTO", "사진"], ["PRODUCTS", "상품 묶음"]];
+export const CONTENT_USAGE: CodeList = [["NONE", "제한 없음"], ["OK", "쓸 수 있음"], ["ENDS_BEFORE_POST", "게시 종료보다 먼저 끝남"], ["EXPIRED", "지남"]];
+// ---------------------------------------------------------------- 배송 사고 (13번, 값은 배송 정의서와 16번의 계약 5장)
+export const ACCIDENT_KIND: CodeList = [["shipment", "출고 박스"], ["pickup", "회수 박스"]];
+export const ACCIDENT_TYPE: CodeList = [["TOTAL_LOSS", "전부 분실"], ["PARTIAL_LOSS", "일부 분실"], ["DAMAGE", "훼손"], ["DELAY", "연착"], ["MISDELIVERY", "오배송"]];
+/** 처리 순서 그대로 */
+export const ACCIDENT_STATUS: CodeList = [
+  ["RECEIVED", "접수"], ["COURIER_NOTIFIED", "택배사 통지"], ["COURIER_ACCEPTED", "접수 확인"], ["COMPENSATION_CLAIMED", "배상 청구"], ["COMPENSATION_DECIDED", "배상 결정"], ["CLOSED", "종결"],
+];
+export const ACCIDENT_DETECTION: CodeList = [["COURIER_NOTICE", "택배사가 알려 줌"], ["CUSTOMER_REPORT", "고객이 알려 줌"], ["RETURN_INSPECTION", "반품 확인 중 발견"], ["INTERNAL_CHECK", "우리가 확인"]];
+export const ACCIDENT_METHOD: CodeList = [["BANK_TRANSFER", "계좌 이체"], ["FREIGHT_OFFSET", "운임에서 뺌"], ["MIXED", "섞어서"]];
+export const ACCIDENT_DECISION: CodeList = [["APPROVED_FULL", "전액 승인"], ["APPROVED_PARTIAL", "일부 승인"], ["REJECTED", "거절"]];
+export const ACCIDENT_CLOSE_REASON: CodeList = [
+  ["CLAIM_WITHDRAWN", "청구 철회"], ["NO_LOSS", "손해 없음"], ["DUPLICATE_CASE", "중복 접수"], ["LIABILITY_EXPIRED", "책임 기간 지남"],
+  ["SETTLEMENT_CONFIRMED", "승인액을 모두 받음"], ["REJECTION_ACCEPTED", "거절을 받아들임"],
+];
+/** 사고 승인 요청의 유형과 상태 (배송 DC-281 A, DC-282 A) */
+export const APPROVAL_TYPE: CodeList = [["REDUCED_SETTLEMENT", "덜 받기"], ["CLAIM_AMOUNT_REDUCTION", "청구액 낮추기"], ["CLAIM_WITHDRAWAL", "청구 철회"], ["DUPLICATE_CLAIM", "다시 청구"], ["COMPENSATION_REPAYMENT", "배상금 돌려주기"]];
+export const APPROVAL_STATUS: CodeList = [["PENDING", "대기"], ["APPROVED", "승인"], ["REJECTED", "반려"], ["WITHDRAWN", "철회"], ["INVALIDATED", "무효"]];
+/** 상태 이력에 남는 배상 처리 (서버 CompensationService의 까닭 코드) */
+export const ACCIDENT_EVENT: CodeList = [
+  ["COMPENSATION_CLAIMED", "배상 청구"], ["COURIER_DECIDED", "택배사 결정"], ["DECISION_CORRECTED", "결정 고침"], ["OBJECTION_FILED", "이의 제기"], ["REDUCTION_APPROVED", "덜 받기로 승인"], ["DUPLICATE_CLAIM_APPROVED", "다시 청구 승인"],
+  ["COMPENSATION_REPAYMENT_APPROVED", "배상금 반환 승인"],
+];
+export const ACCIDENT_DEADLINE: CodeList = [["NOTICE", "통지"], ["SUPPLEMENT", "서류 보완"], ["COMPENSATION", "배상"], ["LIABILITY", "책임 소멸"]];
 
 /** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드의 이름은 countryName */
 export const COUNTRY: CodeList = [
@@ -1014,15 +1171,13 @@ export const COUNTRY: CodeList = [
   ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"],
 ];
 
-/** 나라 이름: 목록에 없는 나라도 코드 대신 이름으로 (STB-107). ISO가 나라에 주지 않는 코드(ZZ, XA 등)와 코드가 아닌 값은 그대로 */
-const REGION = new Intl.DisplayNames(["ko"], { type: "region", fallback: "none" });
-export function countryName(c: string): string {
-  const own = COUNTRY.find(([k]) => k === c)?.[1];
-  return own ?? (/^(?!AA|ZZ|Q[M-Z]|X[A-JL-Z])[A-Z]{2}$/.test(c) ? REGION.of(c) ?? c : c);
-}
+// 오지 않은 반품 상품의 심사 (22번, CL-220). 단계는 목록의 STAGE, 한 일은 이력의 사유 코드
+export const LOST_CLAIM_STAGE: CodeList = [["START", "심사 시작 전"], ["REVIEW", "결정 대기"], ["REJECTED", "거절함"], ["APPROVED", "승인함"]];
+export const LOST_CLAIM_STEP: CodeList = [["LOST_CLAIM_REVIEW_REQUESTED", "심사 요청"], ["LOST_CLAIM_APPROVED", "승인"], ["LOST_CLAIM_REJECTED", "거절"], ["LOST_CLAIM_OBJECTED", "고객의 이의"]];
+export const LOST_CLAIM_OPINION: CodeList = [["ACCEPT", "환불해 주는 것이 맞음"], ["REJECT", "환불하지 않는 것이 맞음"]];
 
-/** 글을 AI가 쓰지 않는 도우미의 표지 (AI-141 B, AI-표지 B): AI가 한 일이 무엇인지 그대로 적는다. 나머지는 "AI 제안 · 확정 전" */
-export const AI_BADGE: Record<string, string> = {
-  AD_LABEL_REVIEW: "AI가 선택한 확인 항목",
-  PRICE_REVIEW: "시스템 검증 결과 및 AI 분석 참고 정보",
-};
+// 어울리는 상품 (22번, PC-406 A, 서버 18번)
+export const RELATION_TYPE: CodeList = [["COORDINATION", "함께 입기"], ["SETUP_PAIR", "셋업 짝"], ["SUBSTITUTE", "품절 때 대신"], ["SUCCESSOR", "후속 상품"]];
+export const RELATION_STATUS: CodeList = [
+  ["VISIBLE", "보임"], ["HIDDEN", "숨김"], ["BEFORE_PERIOD", "기간 전"], ["ENDED", "끝남"], ["WAITING", "기준 상품이 품절되면 보임"], ["SOLD_OUT", "품절"], ["SUSPENDED", "판매 중지"], ["DISCONTINUED", "단종"], ["NOT_DISPLAYED", "진열하지 않음"],
+];

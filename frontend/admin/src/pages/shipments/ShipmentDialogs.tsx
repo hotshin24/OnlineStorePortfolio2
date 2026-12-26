@@ -822,7 +822,7 @@ export function ShippedAtDialog({ shipment, onClose, onDone }: { shipment: Row; 
     <Shell title="출고 일시 정정" onClose={onClose} busy={m.isPending} ok={!!at && !same && reasonOk(reason)} okText="정정">
       <form id={FORM} className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
         <p className={styles.lead}>출고 {String(shipment.SHIPMENT_NO)} · 지금 출고 일시 {dateTime(shipment.SHIPPED_AT)}</p>
-        <p className={form.small}>출발 확정 뒤 다음 집화에 실제로 떠났을 때 씁니다. 송장 발급 뒤부터 지금까지만 넣을 수 있고, 주문 상품의 첫 출고 일시도 함께 고칩니다(주문 처리 기록).</p>
+        <p className={form.small}>출발 확정 뒤 다음 집화에 실제로 떠났을 때 씁니다. 송장 발급 뒤부터 지금까지만 넣을 수 있고(택배사의 첫 기록이 있으면 그때까지), 주문 상품의 첫 출고 일시도 함께 고칩니다(주문 처리 기록).</p>
         {m.error && <p className={form.alert} role="alert">{errorText(m.error)}</p>}
         <label className={form.field}><span>실제 출고 일시</span>
           <input type="datetime-local" step={1} className={form.control} value={at} onChange={(e) => setAt(e.target.value)} /></label>

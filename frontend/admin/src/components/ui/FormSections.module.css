@@ -1,0 +1,64 @@
+/* 구역으로 나눈 긴 폼과 구역 카드 상세의 배치 (새 공용, 22번: 할인·쿠폰에서 만들고 기획전·공지와 함께 씀) */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+/* 등록 쪽: 구역마다 카드, 칸은 줄바꿈 */
+.section {
+  min-width: 0;
+  margin: 0;
+  padding: var(--sp20);
+  border: 0;
+  background: var(--c-surface);
+}
+
+.section legend,
+.section h2 {
+  float: left;
+  width: 100%;
+  margin: 0 0 var(--sp15);
+  padding: 0;
+  font-size: var(--fs15);
+  font-weight: 500;
+}
+
+.section legend + *,
+.section h2 + * {
+  clear: both;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+  align-items: flex-end;
+}
+
+.row + .row,
+.row + p,
+.section > p + .row {
+  margin-top: var(--sp15);
+}
+
+.wide {
+  flex: 1 1 300px;
+}
+
+.radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp20);
+}
+
+/* 막힌 단추의 까닭: 아래 목록과 띄움 */
+.why {
+  margin-bottom: var(--sp10);
+}
+
+/* 표 한 줄의 단추 둘 */
+.acts {
+  display: flex;
+  gap: var(--sp05);
+}

@@ -70,6 +70,37 @@ import { PaymentExceptionPage } from "./pages/payments/PaymentExceptionPage";
 import { ShipmentListPage } from "./pages/shipments/ShipmentListPage";
 import { NonOrderNewPage } from "./pages/shipments/NonOrderNewPage";
 import { ShipmentDetailPage } from "./pages/shipments/ShipmentDetailPage";
+import { ContentDetailPage } from "./pages/display/ContentDetailPage";
+import { ContentEditPage, ContentNewPage } from "./pages/display/ContentFormPage";
+import { ContentListPage } from "./pages/display/ContentListPage";
+import { DisplayMenuPage } from "./pages/display/DisplayMenuPage";
+import { HomePageDetailPage } from "./pages/display/HomePageDetailPage";
+import { HomePageFormPage } from "./pages/display/HomePageFormPage";
+import { HomePageListPage } from "./pages/display/HomePageListPage";
+import { ExhibitionListPage } from "./pages/display/ExhibitionListPage";
+import { ExhibitionDetailPage } from "./pages/display/ExhibitionDetailPage";
+import { ExhibitionEditPage, ExhibitionNewPage } from "./pages/display/ExhibitionFormPage";
+import { NoticeDetailPage, NoticeEditPage, NoticeListPage, NoticeNewPage } from "./pages/display/NoticePages";
+import { SatisfactionPage } from "./pages/inquiries/SatisfactionPage";
+import { InquiryListPage } from "./pages/inquiries/InquiryListPage";
+import { InquiryDetailPage } from "./pages/inquiries/InquiryDetailPage";
+import { ProductQuestionPage } from "./pages/inquiries/ProductQuestionPage";
+import { FaqPage } from "./pages/inquiries/FaqPage";
+import { DiscountPolicyListPage } from "./pages/discounts/DiscountPolicyListPage";
+import { DiscountPolicyDetailPage } from "./pages/discounts/DiscountPolicyDetailPage";
+import { CampaignPage } from "./pages/discounts/CampaignPage";
+import { CouponPackPage } from "./pages/discounts/CouponPackPage";
+import { MemberCouponPage } from "./pages/discounts/MemberCouponPage";
+import { DiscountPolicyEditPage, DiscountPolicyNewPage } from "./pages/discounts/DiscountPolicyFormPage";
+import { ReviewListPage } from "./pages/reviews/ReviewListPage";
+import { ReviewDetailPage } from "./pages/reviews/ReviewDetailPage";
+import { PickupListPage } from "./pages/pickups/PickupListPage";
+import { LostClaimPage } from "./pages/pickups/LostClaimPage";
+import { LostClaimDetailPage } from "./pages/pickups/LostClaimDetailPage";
+import { PickupDetailPage } from "./pages/pickups/PickupDetailPage";
+import { AccidentApprovalPage } from "./pages/accidents/AccidentApprovalPage";
+import { AccidentListPage } from "./pages/accidents/AccidentListPage";
+import { AccidentDetailPage } from "./pages/accidents/AccidentDetailPage";
 import { StockListPage } from "./pages/stocks/StockListPage";
 import { StockDetailPage } from "./pages/stocks/StockDetailPage";
 import { StockExceptionListPage } from "./pages/stocks/StockExceptionListPage";
@@ -150,6 +181,54 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "products/styles", element: <StyleListPage /> },
     { path: "products/styles/:styleId", element: <StyleDetailPage /> },
   ],
+  PRM_DISCOUNT_POLICY: [
+    { path: "discounts", element: <DiscountPolicyListPage key="all" mode="all" /> },
+    { path: "discounts/approvals", element: <DiscountPolicyListPage key="approvals" mode="approvals" /> },
+    { path: "discounts/new", element: <DiscountPolicyNewPage /> },
+    { path: "discounts/:policyNo", element: <DiscountPolicyDetailPage /> },
+    { path: "discounts/:policyNo/edit", element: <DiscountPolicyEditPage /> },
+    { path: "campaigns", element: <CampaignPage /> },
+    { path: "coupon-packs", element: <CouponPackPage /> },
+  ],
+  PRM_MEMBER_COUPON: [{ path: "discounts/member-coupons", element: <MemberCouponPage /> }],
+  PRM_EXHIBITION: [
+    { path: "exhibitions", element: <ExhibitionListPage /> },
+    { path: "exhibitions/new", element: <ExhibitionNewPage /> },
+    { path: "exhibitions/:id", element: <ExhibitionDetailPage /> },
+    { path: "exhibitions/:id/edit", element: <ExhibitionEditPage /> },
+  ],
+  PRM_DISPLAY_PAGE: [
+    { path: "home-pages", element: <HomePageListPage /> },
+    { path: "home-pages/:id", element: <HomePageDetailPage /> },
+    { path: "home-pages/:id/edit", element: <HomePageFormPage /> },
+  ],
+  PRM_DISPLAY_CATEGORY: [{ path: "display-menus", element: <DisplayMenuPage /> }],
+  PRM_DISPLAY_CONTENT: [
+    { path: "contents", element: <ContentListPage /> },
+    { path: "contents/new", element: <ContentNewPage /> },
+    { path: "contents/:id", element: <ContentDetailPage /> },
+    { path: "contents/:id/edit", element: <ContentEditPage /> },
+  ],
+  PRM_NOTICE: [
+    { path: "notices", element: <NoticeListPage /> },
+    { path: "notices/new", element: <NoticeNewPage /> },
+    { path: "notices/:id", element: <NoticeDetailPage /> },
+    { path: "notices/:id/edit", element: <NoticeEditPage /> },
+  ],
+  CLM_INQUIRY: [
+    { path: "inquiries", element: <InquiryListPage /> },
+    { path: "inquiries/:id", element: <InquiryDetailPage /> },
+    { path: "inquiry-satisfaction", element: <SatisfactionPage /> },
+  ],
+  CLM_PRODUCT_QNA: [{ path: "product-questions", element: <ProductQuestionPage /> }],
+  CLM_FAQ: [{ path: "faqs", element: <FaqPage /> }],
+  PRM_REVIEW: [
+    { path: "reviews", element: <ReviewListPage key="all" mode="all" /> },
+    { path: "reviews/reports", element: <ReviewListPage key="reports" mode="reports" /> },
+    { path: "reviews/objections", element: <ReviewListPage key="objections" mode="objections" /> },
+    { path: "reviews/rights", element: <ReviewListPage key="rights" mode="rights" /> },
+    { path: "reviews/:reviewId", element: <ReviewDetailPage /> },
+  ],
   PRD_PRICE_CHANGE: [
     { path: "products/price-changes", element: <PriceRequestListPage /> },
     { path: "products/price-changes/new", element: <PriceRequestNewPage /> },
@@ -202,6 +281,15 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "shipments", element: <ShipmentListPage /> },
     { path: "shipments/non-order/new", element: <NonOrderNewPage /> },
     { path: "shipments/:id", element: <ShipmentDetailPage /> },
+    // 회수 (22번, IM-1403 A: 출고 메뉴 안의 탭)
+    { path: "pickups", element: <PickupListPage /> },
+    { path: "pickups/:id", element: <PickupDetailPage /> },
+    { path: "lost-claims", element: <LostClaimPage /> },
+    { path: "lost-claims/:id", element: <LostClaimDetailPage /> },
+    // 배송 사고 (13번, IM-1403 A: 출고 메뉴 안의 탭)
+    { path: "delivery-accidents", element: <AccidentListPage /> },
+    { path: "delivery-accidents/approvals", element: <AccidentApprovalPage /> },
+    { path: "delivery-accidents/:kind/:id", element: <AccidentDetailPage /> },
   ],
   // 관리자 05 재고: 재고·예외·대사 실행, 관리자 06: 창고 이동·세트 풀기·되묶기 (IM-587 A). 탭은 목록에만 (IM-582 A)
   INV_STOCK: [
