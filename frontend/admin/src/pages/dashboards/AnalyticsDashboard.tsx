@@ -63,7 +63,7 @@ export function AnalyticsDashboard() {
                   <BarChart title="일별 결제 완료 주문" format={(v) => `${num(v)}건`}
                     bars={trend.map((r) => ({ label: String(r.dt).slice(5), value: n(r.paidOrderCnt) }))} />
                 </div>
-                <div className={table.wrap}>
+                <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
                     <thead><tr><th>날짜</th><th className={table.num}>순매출</th><th className={table.num}>결제 완료 주문</th><th className={table.num}>구매당 매출</th></tr></thead>
                     <tbody>
@@ -76,7 +76,7 @@ export function AnalyticsDashboard() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </div></details>
               </div>
             </Section>
             {utm && (
