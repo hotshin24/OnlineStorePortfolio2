@@ -30,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 경영 통계의 숫자를 손으로 센 값과 대조한다. 기대값의 근거는 SYS_STAT_DAILY_SALES의 칸 설명(V4)과 통계 결정 ST-6·14·15·17·20·25 A/B,
  * docs/관리자대시보드_고도화_2026-12-25.md 3장(같은 이름은 어느 화면에서나 같은 식). 제품의 조회 SQL은 기대값에 쓰지 않는다.
  * 다른 주문이 없는 날(2026-10-28 낮 12시)로 시계를 옮기고 자기 주문만 만든다. 지난 날은 집계 작업을 돌려 저장된 행으로, 오늘은 바로 센 값으로 읽는다.
+ * 새 경영 통계 화면의 기간(1·4·13주)은 같은 문서 11장. 자르는 날짜와 기대한 금액은 PERIODS 표에 있고 화면을 만드는 쪽이 그대로 쓴다.
  * 환불은 결제 행 없이 만들 수 있게 적립금 복원으로 만든다(환불 금액은 수단과 관계없이 합계로 센다, ST-20 B).
  */
 @SpringBootTest
@@ -38,9 +39,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ManagementNumbersTest {
 
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
-    static final LocalDate DAY = LocalDate.of(2026, 10, 28), FIRST = DAY.minusDays(16);
+    static final LocalDate DAY = LocalDate.of(2026, 10, 28), FIRST = DAY.minusDays(190);
     static final String BY = "mgn-test";
     static final long ADMIN = 1;   // 시험 자료의 최고 관리자. 역할은 2026-10-01부터
+
+    /**
+     * 기준 시각이 2026-10-28 12:00(한국 시각)일 때 기간을 자르는 표. 끝난 날만 세므로 오늘(28일)은 어느 기간에도 들지 않는다. 시작일과 끝날을 모두 포함한다.
+     * <pre>
+     * 고르는 것 | 일수 | 이번 기간                | 바로 앞 기간
+     * 1주       |   7  | 2026-10-21 ~ 2026-10-27 | 2026-10-14 ~ 2026-10-20
+     * 4주       |  28  | 2026-09-30 ~ 2026-10-27 | 2026-09-02 ~ 2026-09-29
+     * 13주      |  91  | 2026-07-29 ~ 2026-10-27 | 2026-04-29 ~ 2026-07-28
+     * </pre>
+     * 증감률 = (이번 − 앞) ÷ 앞. 앞이 0원이면 계산하지 않고 "비교할 매출 없음" (0%, 100%, 무한대로 적지 않음).
+     * 끝난 날의 값도 확정 매출이 아니다. 환불은 그것이 끝난 날에서 빠지고, 최근 며칠은 밤마다 다시 센다.
+     */
+    record Period(int days, String from, String to, String prevFrom, String prevTo, long expected, long prevExpected) {}
+
+    /** 금액은 periodsCutAtYesterday의 주문을 손으로 더한 값 (원) */
+    static final List<Period> PERIODS = List.of(
+            new Period(7, "2026-10-21", "2026-10-27", "2026-10-14", "2026-10-20", 3_000, 12_000),            // 1 + 2, 4 + 8
+            new Period(28, "2026-09-30", "2026-10-27", "2026-09-02", "2026-09-29", 31_000, 96_000),          // 3 + 12 + 16, 32 + 64
+            new Period(91, "2026-07-29", "2026-10-27", "2026-04-29", "2026-07-28", 511_000, 1_536_000));     // 31 + 96 + 128 + 256, 512 + 1,024
 
     static class NoonClock extends Clock {
         @Override public ZoneId getZone() { return KST; }
@@ -124,8 +144,11 @@ class ManagementNumbersTest {
     }
 
     /** 매일 밤의 집계를 그날 밤처럼 돌린다. 한 번에 기준 일자와 앞 7일을 다시 센다 (ST-8 A) */
-    private void aggregate() {
-        for (LocalDate base : List.of(DAY.minusDays(9), DAY.minusDays(1))) {
+    private void aggregate() { aggregate(9, 1); }
+
+    /** 오늘에서 며칠 앞을 기준 일자로 할지. 오래된 것부터 */
+    private void aggregate(int... daysAgo) {
+        for (LocalDate base : java.util.Arrays.stream(daysAgo).mapToObj(DAY::minusDays).toList()) {
             jdbc.update("CALL SYS_STAT_DAILY_AGGREGATE_RUN('SCHEDULED', NULL, ?, NULL)", base);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID WHERE j.JOB_CD = 'SYS_STAT_DAILY_AGGREGATE' AND r.BASE_DT = ? AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED'",
                     Integer.class, base)).as("집계 " + base).isEqualTo(1);
@@ -134,6 +157,8 @@ class ManagementNumbersTest {
 
     /** 통계 화면의 한 칸을 그날 모든 판매 채널에서 더한 값 */
     private long sum(LocalDate day, String col) { return stats.sales(day, day, null).stream().mapToLong(r -> n(r.get(col))).sum(); }
+
+    private long net(LocalDate from, LocalDate to) { return stats.sales(from, to, null).stream().mapToLong(r -> n(r.get("netSalesAmt"))).sum(); }
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> section(String dashboard, String name) { return (Map<String, Object>) dashboards.dashboard(ADMIN, dashboard, 7).sections().get(name); }
@@ -250,17 +275,30 @@ class ManagementNumbersTest {
     }
 
     @Test
-    @DisplayName("앞 기간은 같은 일수다. 7일을 보면 바로 앞 7일과 견주고 그 앞날은 들지 않는다")
-    void previousPeriodHasTheSameDays() {
-        paid(DAY.atTime(9, 0), 20_000);
-        paid(DAY.minusDays(6).atTime(9, 0), 10_000);
-        paid(DAY.minusDays(7).atTime(9, 0), 3_000);
-        paid(DAY.minusDays(13).atTime(9, 0), 4_000);
-        paid(DAY.minusDays(14).atTime(9, 0), 500_000);
+    @DisplayName("1주, 4주, 13주는 어제까지 끝난 7, 28, 91일이다. 앞 기간은 바로 앞의 같은 일수이고 오늘은 들지 않는다")
+    void periodsCutAtYesterday() {
+        // 기간의 첫날과 끝날, 그 바로 바깥 날에 하나씩. 금액이 배로 커져 하루라도 어긋나면 합이 달라진다 (천 원: 1, 2, 4 … 2,048)
+        int[] daysAgo = {1, 7, 8, 14, 28, 29, 56, 57, 91, 92, 182, 183};
+        for (int i = 0; i < daysAgo.length; i++) paid(DAY.minusDays(daysAgo[i]).atTime(9, 0), 1_000L << i);
+        paid(DAY.atTime(9, 0), 9_000_000);   // 오늘. 어느 기간에도 없어야 한다
+        aggregate(182, 91, 56, 28, 9, 1);
+        for (Period p : PERIODS) {
+            LocalDate from = LocalDate.parse(p.from), to = LocalDate.parse(p.to), prevFrom = LocalDate.parse(p.prevFrom), prevTo = LocalDate.parse(p.prevTo);
+            assertThat(List.of(from.plusDays(p.days - 1), to.plusDays(1), prevFrom.plusDays(p.days - 1), prevTo.plusDays(1))).as(p.days + "일의 날짜").containsExactly(to, DAY, prevTo, from);
+            assertThat(net(from, to)).as(p.days + "일").isEqualTo(p.expected);
+            assertThat(net(prevFrom, prevTo)).as("앞 " + p.days + "일").isEqualTo(p.prevExpected);
+        }
+    }
+
+    @Test
+    @DisplayName("앞 기간에 매출이 없으면 0원 그대로 준다. 증감률을 셀 수 없는 경우를 화면이 알아볼 수 있다")
+    void previousPeriodWithoutSales() {
+        paid(DAY.minusDays(7).atTime(9, 0), 50_000);
         aggregate();
-        Map<String, Object> s = section("analytics", "sales");
-        // 22~28일: 10,000 + 20,000 = 30,000, 주문 2. 15~21일: 4,000 + 3,000 = 7,000. 14일의 500,000은 어느 쪽도 아님
-        assertThat(List.of(n(s.get("totalAmt")), n(s.get("prevTotalAmt")), n(s.get("paidOrderCnt")))).containsExactly(30_000L, 7_000L, 2L);
+        Period week = PERIODS.get(0);
+        // 이번 50,000, 앞 0 → 증감률 없음 ("비교할 매출 없음")
+        assertThat(net(LocalDate.parse(week.from), LocalDate.parse(week.to))).isEqualTo(50_000);
+        assertThat(net(LocalDate.parse(week.prevFrom), LocalDate.parse(week.prevTo))).isZero();
     }
 
     @Test
