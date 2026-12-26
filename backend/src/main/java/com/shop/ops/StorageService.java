@@ -22,6 +22,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * DB 저장 용량 관제 (저장용량_관제_설계.md). 1시간에 한 번 스레드 하나가 읽어 메모리에 두고, 화면은 그 값만 받는다. 화면을 몇 개 열어도 DB 조회는 늘지 않는다.
@@ -149,10 +150,14 @@ public class StorageService implements DisposableBean {
         m.put("enabled", enabled);
         m.put("database", database(now));
         StorageOutside.View out = outside.read();
+        StorageOutside.View home = outside.readHome();
         m.put("outside", out);
+        m.put("home", home);
         m.put("expectedBackupDbs", expectedDbs);
-        Map<String, StorageAlarm.Forecast> forecasts = forecasts(out, now.toLocalDate());
-        m.put("alarms", StorageAlarm.outside(out, forecasts, expectedDbs, now, LIMITS));
+        Map<String, StorageAlarm.Forecast> forecasts = forecasts(out, home, now.toLocalDate());
+        m.put("alarms", alarms(out, home, forecasts, now));
+        m.put("testGates", gates(out, home));
+        m.put("growth", growth(now.toLocalDate()));
         m.put("limits", limits());
         m.put("forecasts", forecasts);
         m.put("history", db == null ? null : StorageHistory.shown(db.history(), now.toLocalDate()));
@@ -169,22 +174,51 @@ public class StorageService implements DisposableBean {
         m.put("warnDays", LIMITS.warnDays());
         m.put("dangerDays", LIMITS.dangerDays());
         m.put("backupDays", LIMITS.backupAge().toDays());
+        m.put("warnFreeBytes", LIMITS.warnFreeBytes());
+        m.put("testStopBytes", LIMITS.testStopBytes());
+        m.put("goalFreeBytes", LIMITS.goalFreeBytes());
         m.put("dangerFreeBytes", LIMITS.dangerFreeBytes());   // 없는 디스크는 화면이 "기준 없음"으로 보인다
         return m;
     }
 
     private List<StorageAlarm.Alarm> alarms() {
         LocalDateTime now = LocalDateTime.now(clock).withNano(0);
-        StorageOutside.View out = outside.read();
-        return StorageAlarm.outside(out, forecasts(out, now.toLocalDate()), expectedDbs, now, LIMITS);
+        StorageOutside.View out = outside.read(), home = outside.readHome();
+        return alarms(out, home, forecasts(out, home, now.toLocalDate()), now);
+    }
+
+    private List<StorageAlarm.Alarm> alarms(StorageOutside.View out, StorageOutside.View home, Map<String, StorageAlarm.Forecast> f, LocalDateTime now) {
+        return Stream.concat(StorageAlarm.outside(out, f, expectedDbs, now, LIMITS).stream(), StorageAlarm.home(home, f, now, LIMITS).stream()).toList();
+    }
+
+    /** 재기를 켠 장비의 디스크만. 값을 모르면 UNKNOWN */
+    private static Map<String, StorageAlarm.TestGate> gates(StorageOutside.View out, StorageOutside.View home) {
+        Map<String, StorageAlarm.TestGate> m = new LinkedHashMap<>();
+        if (out.state() != StorageOutside.State.OFF) for (String c : List.of("INTERNAL", "EXTERNAL")) m.put(c, StorageAlarm.testGate(c, free(out, c), LIMITS));
+        if (home.state() != StorageOutside.State.OFF) for (String c : List.of("HOME_C", "HOME_D")) m.put(c, StorageAlarm.testGate(c, free(home, c), LIMITS));
+        return m;
+    }
+
+    private static Long free(StorageOutside.View v, String code) {
+        return v.disks() == null ? null : v.disks().stream().filter(d -> d.code().equals(code)).map(StorageOutside.Disk::freeBytes).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
+    /** 디스크 네 개와 DB(DATABASE)의 하루·이레 증가량. 하루 기록을 읽지 못했으면 null */
+    private Map<String, StorageHistory.Growth> growth(LocalDate today) {
+        Db d = db;
+        if (d == null) return null;
+        Map<String, StorageHistory.Growth> m = new LinkedHashMap<>();
+        m.put("DATABASE", StorageHistory.growth(d.history().stream().filter(r -> r.domains() != null).map(r -> new StorageAlarm.Day(r.date(), r.totalBytes())).toList(), today));
+        for (String c : List.of("INTERNAL", "EXTERNAL", "HOME_C", "HOME_D")) m.put(c, StorageHistory.growth(StorageHistory.used(d.history(), c), today));
+        return m;
     }
 
     /** 디스크마다 하루 기록으로 짐작한다. 지금 남은 양을 모르거나 하루 기록을 읽지 못했으면 줄이 없다 */
-    private Map<String, StorageAlarm.Forecast> forecasts(StorageOutside.View out, LocalDate today) {
+    private Map<String, StorageAlarm.Forecast> forecasts(StorageOutside.View out, StorageOutside.View home, LocalDate today) {
         Map<String, StorageAlarm.Forecast> m = new LinkedHashMap<>();
         Db d = db;
-        if (d == null || out.state() != StorageOutside.State.OK || out.disks() == null) return m;
-        for (StorageOutside.Disk x : out.disks()) if (x.freeBytes() != null) m.put(x.code(), StorageAlarm.forecast(StorageHistory.used(d.history(), x.code()), x.freeBytes(), today));
+        if (d == null) return m;
+        for (StorageOutside.View v : List.of(out, home)) if (v.disks() != null) for (StorageOutside.Disk x : v.disks()) if (x.freeBytes() != null) m.put(x.code(), StorageAlarm.forecast(StorageHistory.used(d.history(), x.code()), x.freeBytes(), today));
         return m;
     }
 

@@ -101,6 +101,8 @@ public class StyleAdminService {
                            LocalDateTime saleEndAt, LocalDate shipmentExpectedStartDt, LocalDate shipmentExpectedEndDt, Integer perOrderLimitQty,
                            String sizeNoticeCn, String sizeMeasurementOverrideJson, String boxSizeCd, String advertisingFeedItemNo) {}
 
+    private static final int SIZE_NOTICE_MAX = 167;
+
     public record Decided(long id, String statusCd, boolean published, int displayHistRows) {}
 
     // ================================================================ 생성 (품번 발급, IM-181 A)
@@ -540,6 +542,33 @@ public class StyleAdminService {
             rv++;
         }
         return new Saved(skuId, rv);
+    }
+
+    /**
+     * 승인된(이미 파는) SKU의 사이즈 안내 문구만 바로 고친다 (사이즈수정 A). 실측, 고시, 소재, 제조국처럼 다른 칸은 이 길로 고칠 수 없다.
+     * 바꾸기 전과 뒤의 문구, 고친 관리자, 시각은 데이터 변경 기록에 남는다
+     * @param sizeNotice 비우면 문구를 없앤다
+     */
+    @Transactional
+    public Saved updateSizeNotice(long skuId, long seenRowVer, String sizeNotice) {
+        requireAdmin();
+        Long styleId = mapper.findStyleOfSku(skuId);
+        if (styleId == null) throw notFound("SKU", skuId);
+        String notice = blank(sizeNotice == null ? null : sizeNotice.strip());
+        if (notice != null && notice.length() > SIZE_NOTICE_MAX) throw invalid("사이즈 안내는 " + SIZE_NOTICE_MAX + "자까지입니다.");
+        lock(styleId);
+        Map<String, Object> cur = mapper.findSkuRow(skuId);
+        Map<String, Object> color = mapper.findColorRow(((Number) cur.get("STYLE_COLOR_ID")).longValue());
+        if (color.get("FIRST_APPROVED_AT") == null) throw new BusinessException(ErrorCode.STYLE_NOT_EDITABLE, "아직 승인되지 않은 컬러입니다. SKU 편집에서 고치세요.");
+        RowVersions.requireUpdated(((Number) cur.get("ROW_VER")).longValue() == seenRowVer ? 1 : 0, "PRD_SKU", skuId);
+        if (Objects.equals(cur.get("SIZE_NOTICE_CN"), notice)) return new Saved(skuId, seenRowVer);
+        StyleAdminRows.Sku k = new StyleAdminRows.Sku();
+        k.skuId = skuId;
+        k.rowVer = seenRowVer;
+        k.sizeNoticeCn = notice;
+        RowVersions.requireUpdated(mapper.updateSkuSizeNotice(k), "PRD_SKU", skuId);
+        changes.sku(skuId, cur, notice, cur.get("SIZE_MEASUREMENT_OVERRIDE_JSON"));
+        return new Saved(skuId, seenRowVer + 1);
     }
 
     // ================================================================ 조회

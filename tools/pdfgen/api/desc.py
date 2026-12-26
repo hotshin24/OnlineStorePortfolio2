@@ -264,6 +264,13 @@ _('POST /api/admin/waybills/{id}/delivery', '배송 완료 입력 (일시·확�
 _('POST /api/admin/waybills/{id}/delivery-revert', '배송 완료 되돌림 (구매 확정 뒤면 예외 표시)')
 _('POST /api/admin/waybills/{id}/shortage-confirmation', '미수령 확정 (줄별 수량, 다시 판정)')
 _('POST /api/admin/waybills/{id}/missing-reshipments', '출고 누락 재발송 요청 (201)')
+_('GET /api/admin/waybills/{id}/missing-refunds/quote', '못 받은 수량 환불 예정액과 한도 (수량을 비우면 한도만, IM-979)')
+_('POST /api/admin/waybills/{id}/missing-refunds', '못 받은 수량 환불 (확인한 금액·행 버전·근거 필수, 재고가 있으면 고객 요청 근거도)')
+_('GET /api/admin/waybills/{id}/missing-refunds', '이 박스에서 만든 환불과 진행 상태')
+_('GET /api/admin/shipments/refund-status', '저장한 뒤 답을 못 받았을 때 요청 키로 환불이 저장됐는지와 진행 상태 (담당 창고만)')
+_('GET /api/admin/shipments/refund-status/{refundRequestId}', '환불 하나의 진행 상태 (못 받은 수량·반품, 담당 창고만)')
+_('POST /api/admin/order-items/{id}/withdrawal-returns/preview', '반품 확인 전 환불 예정액 (아무것도 저장하지 않음, IM-980)')
+_('GET /api/admin/order-items/{id}/withdrawal-returns', '반품마다 상품 몫·뺀 배송비·돌려준 배송비 (다시 계산, IM-981)')
 # 창고 설정
 _('GET /api/admin/warehouses/options', '창고 화면 고를 값 (용도·중지 사유·역할·관리자)')
 _('GET /api/admin/warehouses', '창고 목록')
@@ -298,12 +305,16 @@ _('POST /api/admin/stock-transfers/{id}/arrival-corrections', '창고 이동 도
 _('GET /api/admin/pii-purge-review', '개인정보 파기 결과 확인 요약 (파기 작업마다 실행·성공·실패)')
 _('POST /api/admin/pii-purge-review/complete', '파기 결과 확인 완료 (작업 로그 PII_PURGE_REVIEW)')
 _('GET /api/admin/pii-breaches', '개인정보 유출 사고 목록')
-_('GET /api/admin/pii-breaches/{incidentNo}', '유출 사고 상세 (단계 기록, 통지 대상 수, 발송 여부)')
-_('POST /api/admin/pii-breaches', '유출 사고 등록 (사고 번호 PIB + 인지 일자 + 순번)')
+_('GET /api/admin/pii-breaches/{incidentNo}', '유출 사고 상세 (상태, 통지 기한, 빠진 항목, 보낸 통지의 결과 수, 단계 기록)')
+_('GET /api/admin/pii-breaches/options', '담당자로 고를 수 있는 관리자')
+_('PUT /api/admin/pii-breaches/{incidentNo}/content', '통지 내용 고치기 (올려 둔 대상은 다시 올려야 함)')
+_('POST /api/admin/pii-breaches/{incidentNo}/status', '유출 확정 또는 유출 아님으로 바꾸기')
+_('PUT /api/admin/pii-breaches/{incidentNo}/responsible', '담당자 바꾸기')
+_('POST /api/admin/pii-breaches', '유출 사고 등록 (의심 또는 확정, 사고 번호 PIB + 처음 안 날짜 + 순번)')
 _('GET /api/admin/pii-breaches/target-template', '통지 대상 회원번호 엑셀 양식')
-_('POST /api/admin/pii-breaches/{incidentNo}/notice-requests', '통지 대상 올리기 (회원번호 엑셀, 다운로드 접속 기록) (IM-898 A)')
+_('POST /api/admin/pii-breaches/{incidentNo}/notice-requests', '통지 종류(의심·확정·추가·유출 아님)와 대상 올리기 (회원번호 엑셀, 다운로드 접속 기록) (IM-898 A)')
 _('POST /api/admin/pii-breaches/{incidentNo}/send', '유출 통지 발송 (최고 관리자, 대상을 올린 사람 제외) (IM-899 A)')
-_('POST /api/admin/pii-breaches/{incidentNo}/steps', '유출 대응 단계 기록 (게시 시작·종료, 신고, 종결)')
+_('POST /api/admin/pii-breaches/{incidentNo}/steps', '유출 대응 단계 기록 (게시 시작·종료, 신고, 기한을 넘긴 까닭, 종결)')
 # 2026-12-20~21 소셜 로그인, 주소록, 반품 신청, 관리자 홈·대시보드
 _('GET /api/members/social/demo/authorize', '[데모 전용] 데모 동의 화면 (제공자 대신)')
 _('POST /api/members/social/{provider}/start', '소셜 로그인·가입 시작 (동의 화면 주소)')
@@ -348,6 +359,7 @@ _('GET /api/admin/ops/ai', '관제: 도는 AI 실행, 방금 끝난 실행, 오�
 _('GET /api/admin/ops/ai/runs/{runNo}', '관제: AI 실행 한 건의 모델·도구 호출 순서와 하위 실행. 질문과 답은 나오지 않음')
 _('GET /api/admin/ops/integrity', '관제: 도메인별 검증 상태 (결함, 미검증, 정상 예외, 정상). 마지막 결과를 읽기만 하고 검증을 다시 돌리지 않음')
 _('GET /api/admin/ops/test-results', '관제: 미리 잰 부하·장애 시험 결과. 지금 값이 아님')
+_('GET /api/admin/ops/storage', '관제: DB·디스크·Docker·백업의 크기와 경보, 맥북과 홈서버를 나눔. 서버 밖의 값은 수집기가 남긴 파일을 읽기만 함')
 
 # 권한이 @AdminPermission에 없거나 서비스·컨트롤러가 더 확인하는 API. 키: '메서드 경로' (AUTH는 권한 칸을 바꾸고, AUTH_MORE는 뒤에 붙인다)
 AUTH = {
@@ -358,7 +370,7 @@ AUTH = {
     'GET /api/admin/ai/agent-versions': '최고 관리자만',
     'POST /api/admin/ai/agent-versions/{id}/start': '최고 관리자만',
 }
-AUTH_MORE = {k: ' + 최고 관리자만' for k in ('GET /api/admin/ops/system', 'GET /api/admin/ops/ai', 'GET /api/admin/ops/ai/runs/{runNo}', 'GET /api/admin/ops/integrity', 'GET /api/admin/ops/test-results')}
+AUTH_MORE = {k: ' + 최고 관리자만' for k in ('GET /api/admin/ops/system', 'GET /api/admin/ops/ai', 'GET /api/admin/ops/ai/runs/{runNo}', 'GET /api/admin/ops/integrity', 'GET /api/admin/ops/test-results', 'GET /api/admin/ops/storage')}
 
 # 시험 환경에서만 되는 API (주황 줄)
 TEST_ONLY = {'POST /api/admin/ai/runs/{runNo}/customers', 'POST /api/admin/ai/runs/{runNo}/steps'}

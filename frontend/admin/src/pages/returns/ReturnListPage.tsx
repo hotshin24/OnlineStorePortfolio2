@@ -185,7 +185,7 @@ export function ReturnListPage() {
         <ReturnDialog
           target={{
             orderItemId: target.orderItemId, name: `${target.styleNm} ${target.colorNm}/${target.sizeNm}`, remain: target.remainQty,
-            qty: Math.min(target.remainQty, target.requestedQty - target.receivedQty), rowVersion: target.rowVersion,
+            appliedQty: target.requestedQty - target.receivedQty, rowVersion: target.rowVersion,
             deliveredAt: target.deliveredAt, requestedAt: target.requestedAt,
           }}
           onClose={() => setTarget(null)}

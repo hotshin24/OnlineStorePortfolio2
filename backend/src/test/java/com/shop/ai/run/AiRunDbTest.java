@@ -533,6 +533,63 @@ class AiRunDbTest {
     }
 
     @Test
+    @DisplayName("고객 도우미는 첫 호출의 연결이 끊겨도 한 번 다시 불러 도구까지 쓰고 답한다. 실제 지시문과 도구 설명의 크기로 확인 (AI-85 B, STB-96)")
+    void customerRetryAfterDisconnect() {
+        AiSubject me = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
+        for (String agent : List.of("PRODUCT_FINDER", "SIZE_HELPER")) {
+            int from = model.requests().size();   // 앞선 시험의 호출은 세지 않는다
+            model.thenError(agent, com.shop.ai.model.AiModelException.Kind.CONNECTION);
+            // 사용량은 보낸 글의 3분의 1을 토큰으로 본다 (영어는 4글자쯤이 토큰 하나)
+            model.then(agent, q -> new com.shop.ai.model.AiModelClient.Reply("", List.of(agent.equals("PRODUCT_FINDER") ? new com.shop.ai.model.AiModelClient.ToolCall("t1", "find_products", Map.of("maxPrice", 100_000_000))
+                    : new com.shop.ai.model.AiModelClient.ToolCall("t1", "closest_size", Map.of("styleNo", "MW26FWCT001", "part", "가슴단면", "cm", 61.7))), com.shop.ai.model.AiModelClient.Stop.TOOL_USE, usage(q), "f", "f"));
+            model.then(agent, q -> new com.shop.ai.model.AiModelClient.Reply("{\"text\":\"Here you go\"}", List.of(), com.shop.ai.model.AiModelClient.Stop.END, usage(q), "f", "f"));
+            AiRunService.Accepted a = as(me, () -> runs.accept(me, com.shop.common.web.SalesChannel.PC, "key-retry-" + agent, new AiRunService.Start(agent, null, "Anything close to what I own?", null)));
+            Map<String, Object> r = done(me, no(a));
+            assertThat(r).as(agent + " " + r).containsEntry("status", "SUCCEEDED");
+            assertThat(model.requests().stream().skip(from).filter(q -> q.agent().equals(agent)).count()).as(agent).isEqualTo(3);
+        }
+    }
+
+    @Test
+    @DisplayName("고객 도우미의 다시 부르기는 실행 전체에서 한 번이다. 두 번째 끊김은 비용 상한에 걸려 더 부르지 않고 실패로 끝난다 (대기-52 A)")
+    void customerRetryOnlyOnce() {
+        AiSubject me = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
+        int from = model.requests().size();
+        model.thenError("PRODUCT_FINDER", com.shop.ai.model.AiModelException.Kind.CONNECTION);
+        model.then("PRODUCT_FINDER", q -> new com.shop.ai.model.AiModelClient.Reply("", List.of(new com.shop.ai.model.AiModelClient.ToolCall("t1", "find_products", Map.of("maxPrice", 100_000_000))), com.shop.ai.model.AiModelClient.Stop.TOOL_USE, usage(q), "f", "f"));
+        model.thenError("PRODUCT_FINDER", com.shop.ai.model.AiModelException.Kind.CONNECTION);
+        model.thenText("PRODUCT_FINDER", "{\"text\":\"Here you go\"}");
+        AiRunService.Accepted a = as(me, () -> runs.accept(me, com.shop.common.web.SalesChannel.PC, "key-retry-once", new AiRunService.Start("PRODUCT_FINDER", null, "Anything close to what I own?", null)));
+        assertThat(done(me, no(a))).containsEntry("status", "FAILED");
+        assertThat(model.requests().stream().skip(from).filter(q -> q.agent().equals("PRODUCT_FINDER")).count()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT SUM(m.COST_AMT) FROM SYS_AI_MODEL_CALL m JOIN SYS_AI_RUN r ON r.AI_RUN_ID = m.AI_RUN_ID WHERE r.RUN_NO = ?", java.math.BigDecimal.class, no(a))).as("비용은 한 건 상한 안").isLessThanOrEqualTo(new java.math.BigDecimal("0.0064"));
+        model.clear();
+    }
+
+    @Test
+    @DisplayName("처음에만 송장번호라고 적고 네 번을 더 이어 물어도, 번호만 든 앞선 답의 송장번호는 원래 모양으로 모델에 가지 않는다. 사람이 보는 답에는 원래 번호가 있다")
+    void invoiceInLongConversation() {
+        String conv = null;
+        Map<String, Object> last = null;
+        int from = model.requests().size();
+        for (int i = 0; i < 6; i++) {
+            model.then(OPS, q -> {   // 받은 이름을 그대로 넣어 번호만 있는 답을 만든다
+                var m = java.util.regex.Pattern.compile("REF-[A-Z0-9]{4}").matcher(q.messages().getFirst().text());
+                return new com.shop.ai.model.AiModelClient.Reply("{\"text\":\"" + (m.find() ? m.group() : "없음") + " 확인\"}", List.of(), com.shop.ai.model.AiModelClient.Stop.END, FakeAiModelClient.USAGE, "f", "f");
+            });
+            AiRunService.Accepted a = ask(root, "key-inv-" + i, i == 0 ? "송장번호 5612-3456-7890 어디쯤이야?" : "그건 " + i + "번째로 다시 봐 줘", conv);
+            conv = (String) a.run().get("conversationNo");
+            last = done(root, no(a));
+        }
+        assertThat(last.toString()).contains("5612-3456-7890");
+        assertThat(model.requests().stream().skip(from).map(q -> q.messages().getFirst().text())).hasSize(6).allSatisfy(q -> assertThat(q).contains("REF-").doesNotContain("5612-3456-7890").doesNotContain("561234567890"));
+    }
+
+    private static com.shop.ai.model.AiModelClient.Usage usage(com.shop.ai.model.AiModelClient.Request q) {
+        return new com.shop.ai.model.AiModelClient.Usage(q.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length / 3, 200, 0, 0);
+    }
+
+    @Test
     @DisplayName("#1 상품 찾기: 회원이 묻고, 지금 상품이 있는 분류만 모델에 가고, 찾은 상품은 지금의 카드(가격·사이즈)로 나온다. 볼 때 숨긴 상품은 빠지고 관리자는 쓸 수 없다")
     @SuppressWarnings("unchecked")
     void productFinder(@Autowired com.shop.product.service.ProductQueryService products) {

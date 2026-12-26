@@ -176,6 +176,7 @@ function SidePanel({ me, roleNms }: { me: Me; roleNms: string | null | undefined
             </li>
             <li><Link to="/shipments?cancelStalled=true&sort=DUE">출발 전 취소 확인 지연 {num(stall.data.cancelStalledCnt)}건</Link> <small>요청 후 {stall.data.cancelStalledHours}시간</small></li>
             <li><Link to="/shipments?dispatchStalled=true&sort=DUE">출발 대기 정체 {num(stall.data.dispatchStalledCnt)}건</Link> <small>{stall.data.dispatchStalledHours}시간</small></li>
+            <li><Link to="/shipments?missingOpen=true">못 받은 수량 처리 대기 {num(stall.data.missingOpenCnt)}건</Link> <small>재발송이나 환불을 정하지 않음</small></li>
           </ul>
         </SectionCard>
       )}

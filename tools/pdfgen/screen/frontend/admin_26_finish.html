@@ -49,23 +49,29 @@ ul.note { padding-left: 14px; margin: 2px 0; }
   └ TestAccountDialog MemoField 사유 1~200자 · PUT /{no}/test-account {testAccount: !지금}
  MBR_REQUEST는 사이드바에 넣지 않음 (설계 화면 "없음", 권한 이름으로만)
 
-② 개인정보 유출 대응  (IM-902 A 새 메뉴)   config/menu.ts "관리자·보안" { SYS_PII_BREACH "개인정보 유출 대응" /pii-breaches }
+② 개인정보 유출 대응  (IM-902 A, 2026-12-25 의심·확정·유출 아님과 기한을 더함, 유출화면-1 A)   config/menu.ts "관리자·보안" { SYS_PII_BREACH "개인정보 유출 대응" /pii-breaches }
  App.tsx SCREENS.SYS_PII_BREACH  /pii-breaches · /pii-breaches/:incidentNo          lib/breaches.ts
  BreachListPage   div.pageHead h1 + button.toolSmall[사고 등록] (WRITE) → RegisterDialog → 201 → 상세로
-   table: 사고 번호 · 제목 · 처음 기록 · 마지막 기록 · 단계 수 · 통지 발송(없으면 "미발송")   GET /api/admin/pii-breaches  (행 클릭 → 상세)
- BreachDetailPage  GET /{no}  (작업 로그 단계 행, 회원 개인정보 없음)
-   h1 번호 · 제목 + badge 통지 보냄|통지 전
-   div.grid ├ SectionCard "사고 내용 (법 34조 1항)" dl 인지 일자 + 7항목(dd.lines) + 등록 일시·관리자
-            └ SectionCard "통지" dl 대상 n명(올린 일시·관리자) · 없는 회원번호 · 발송
-               buttons [통지 대상 (다시) 올리기] (WRITE, 발송 전) · [통지 보내기] (APPROVE, 대상 있음, 올린 사람이면 막고 안내)
-   SectionCard "단계 기록" tools [단계 기록] (WRITE)  table 일시 · 단계(STEP_NAME 7개) · 관리자 · 내용 요약
- BreachDialogs.tsx  RegisterDialog  date 인지 일자(오늘 이하) + input 3(200자 이하) + MemoField 4 → POST /api/admin/pii-breaches
-                    TargetDialog    fieldset 회원번호 엑셀 [양식 받기](GET /target-template) input[file .xlsx]
-                                    fieldset 다운로드 기록 (IM-903 B) table 체크 · 일시 · 관리자 · 대상 수 · 조건
-                                      ← GET /api/admin/pii-access-logs?from=90일 전&to=오늘&accessTypeCd=DOWNLOAD&resultCd=SUCCESS&size=100 (대상 0 뺌)
-                                    multipart POST /{no}/notice-requests?downloadAccessLogIds=… → 대상 n명, 없는 번호 m개
-                    SendDialog      "n명에게 보내기" → POST /{no}/send {targetCnt}
-                    StepDialog      SelectField 단계(게시 시작·종료·신고·종결) + MemoField 1000자 → POST /{no}/steps
+   table: 사고 번호 · 제목 · 상태 · 담당자 · 다음 통지 기한(지났으면 badgeStrong "기한 지남") · 처음 기록 · 마지막 통지(없으면 "미발송")   GET /api/admin/pii-breaches
+ BreachDetailPage  GET /{no}  (작업 로그 단계 행에서 만든 지금 상태, 회원 개인정보 없음)
+   h1 번호 · 제목 + badge 유출 의심|유출 확정|유출 아님 (+ 종결이면 단추가 모두 없음)
+   div.grid ├ SectionCard "상태와 기한" [담당자 바꾸기]  dl 처음 안 때 · 의심한 때 · 확정한 때 · 추가로 확인한 때 · 담당자
+            │    table[aria-label="통지 기한"] 할 일 · 기한 · 한 때 · 상태   (모두 처음 안 때부터 72시간, 확정해도 다시 세지 않음, 추가 통지와 유출 아님은 즉시)
+            │    p.alert 늦은 까닭이 빠졌으면 안내 + [늦은 까닭 남기기]
+            │    [유출로 확정] [유출 아님으로 확인] (의심일 때, WRITE)
+            └ SectionCard "통지" dl 올린 통지 · 대상 n명 · 연락할 수 없는 회원 · 없는 회원번호
+                 [통지 대상 (다시) 올리기] [추가로 확인함] (WRITE) · [통지 보내기] (APPROVE, 올린 사람이거나 내용이 바뀐 대상이면 막고 안내)
+   SectionCard "통지 내용" [내용 고치기]  p.alert 빠진 항목 + dl 8항목 (법 34조 1항)
+   SectionCard "보낸 통지" table 차수 · 종류 · 보낸 때 · 대상 · 도달 · 기다림 · 실패
+   SectionCard "단계 기록" [단계 기록] table 일시 · 단계 · 관리자 · 내용
+ BreachDialogs.tsx  RegisterDialog  radio 의심|확정 + datetime-local 처음 안 때, 의심(확정)한 때 + 담당자 + 제목 + 8항목 [권리 안내 예시 넣기] → POST /api/admin/pii-breaches
+                    ContentDialog   바뀐 항목만 PUT /{no}/content            StatusDialog  판단한 때 + 판단 근거 → POST /{no}/status
+                    AssignDialog    담당자 PUT /{no}/responsible
+                    TargetDialog    통지 종류 의심|확정|추가|유출 아님 → multipart POST /{no}/notice-requests?kind=…
+                                      의심·확정: 회원번호 엑셀 [양식 받기] + 다운로드 기록 표 (IM-903 B, GET /api/admin/pii-access-logs 최근 90일), 확정은 "의심 통지를 받은 회원을 모두 넣기"
+                                      추가: 추가로 확인한 때 + 내용      유출 아님: 확인한 결과 + "확정 통지를 모두 보냈습니다" 체크(확정된 사고일 때)
+                    SendDialog      "n명에게 보내기" → POST /{no}/send {noticeRequestLogId, targetCnt}
+                    StepDialog      SelectField 단계(게시 시작·종료·신고·기한을 넘긴 까닭·추가로 확인함·종결) + 늦은 일과 까닭 | 확인한 때 + MemoField 1000자 → POST /{no}/steps
 
 ③ 운영 처리 단추 5곳
  (a) 관리자 04 출고 상세 /shipments/:id   ShipmentDetailPage

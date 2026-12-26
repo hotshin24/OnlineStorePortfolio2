@@ -89,6 +89,7 @@ public class AdminStockTransferController {
         return ResponseEntity.status(r.replayed() ? HttpStatus.OK : HttpStatus.CREATED).body(r);
     }
 
+    /** 채우지 못하는 주문이 남아 있으면 409 TRANSFER_SHORTAGE_UNCONFIRMED와 cancelQty. 주문 담당이 먼저 취소를 확정한다 (STB-109, AdminTransferShortageController) */
     @PostMapping("/{id}/close")
     @AdminPermission(menu = "INV_STOCK", action = "WRITE")
     public StockTransferService.CloseResult close(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable long id) {
@@ -131,9 +132,10 @@ public class AdminStockTransferController {
                                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate plannedTo,
                                                 @RequestParam(required = false) String styleNo, @RequestParam(required = false) String skuNo,
                                                 @RequestParam(defaultValue = "false") boolean overdue, @RequestParam(defaultValue = "false") boolean lossPending,
+                                                @RequestParam(defaultValue = "false") boolean decisionPending,
                                                 @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
         return queries.transfers(new AdminStockMoveQueryService.TransferSearch(status, fromWarehouseId, toWarehouseId, plannedFrom, plannedTo, styleNo, skuNo,
-                overdue, lossPending), page, size, authz.warehouseScopes(p.adminUserId()));
+                overdue, lossPending, decisionPending), page, size, authz.warehouseScopes(p.adminUserId()));
     }
 
     /** 상세 (구현 IM-589 A): 걸린 주문 확보(주문번호)와 원장 포함 */

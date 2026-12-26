@@ -8,9 +8,10 @@ public interface MemberAccessGuard {
 
     /**
      * @param deviceId 토큰의 기기 행 ID (없으면 null)
+     * @param session  토큰을 만든 로그인 (없으면 null)
      * @return 막으면 거절 이유, 통과면 null
      */
-    Denial check(long memberId, Long deviceId, String method, String path);
+    Denial check(long memberId, Long deviceId, String session, String method, String path);
 
     record Denial(com.shop.common.web.ErrorCode code, String detail) {}
 }

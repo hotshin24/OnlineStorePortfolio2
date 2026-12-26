@@ -105,36 +105,41 @@ class AdminPiiBreachTest {
         Login md = login("md.kim", 7);
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
         mvc.perform(md.with(get("/api/admin/pii-breaches"))).andExpect(status().isForbidden());
-        String body = "{\"detectedDt\": \"" + today + "\", \"title\": \"회원 명단 파일 외부 유출\", \"leakedItems\": \"이름, 휴대폰 번호\","
+        String body = "{\"detectedAt\": \"" + today + "T00:00:00\", \"judgedAt\": \"" + today + "T00:00:00\", \"leakStatus\": \"CONFIRMED\", \"title\": \"회원 명단 파일 외부 유출\", \"content\": {\"leakedItems\": \"이름, 휴대폰 번호\","
                 + " \"leakedAtDesc\": \"" + today + " 10시경\", \"causeDesc\": \"내려받은 명단 파일을 메일로 잘못 보냄\", \"measuresDesc\": \"받은 사람에게 삭제 요청·확인\","
-                + " \"remedyDesc\": \"고객센터로 피해 신고 접수\", \"contactDesc\": \"개인정보 보호 담당 02-0000-0000\"}";
+                + " \"selfProtectionDesc\": \"사칭 문자의 링크를 누르지 않기\", \"rightsDesc\": \"손해배상 청구와 분쟁조정 신청\","
+                + " \"remedyDesc\": \"고객센터로 피해 신고 접수\", \"contactDesc\": \"개인정보 보호 담당 02-0000-0000\"}}";
         MvcResult reg = mvc.perform(officer.with(post("/api/admin/pii-breaches")).content(body)).andExpect(status().isCreated()).andReturn();
         String no = JsonPath.read(reg.getResponse().getContentAsString(), "$.incidentNo");
         assertThat(no).matches("PIB" + today.toString().replace("-", "") + "-[0-9]{2}");
 
         String url = "/api/admin/pii-breaches/" + no;
         byte[] xlsx = excel("M4821097365", "M1093847562", "M0000000000");
-        mvc.perform(upload(root, url + "/notice-requests", xlsx))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.targetCnt").value(2)).andExpect(jsonPath("$.unknownMemberNos[0]").value("M0000000000"));
-        mvc.perform(root.with(post(url + "/send")).content("{\"targetCnt\": 2}")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ADMIN_SELF_CHANGE"));
-        mvc.perform(upload(officer, url + "/notice-requests", xlsx)).andExpect(status().isCreated());
-        mvc.perform(officer.with(post(url + "/send")).content("{\"targetCnt\": 2}")).andExpect(status().isForbidden());   // 담당은 발송(승인) 권한 없음
-        mvc.perform(root.with(post(url + "/send")).content("{\"targetCnt\": 3}")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PII_BREACH_STATE_CONFLICT"));
+        MvcResult rootUp = mvc.perform(upload(root, url + "/notice-requests", xlsx))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.targetCnt").value(2)).andExpect(jsonPath("$.unknownMemberNos[0]").value("M0000000000")).andReturn();
+        int rootReq = ((Number) JsonPath.read(rootUp.getResponse().getContentAsString(), "$.adminActionLogId")).intValue();
+        mvc.perform(root.with(post(url + "/send")).content(sendBody(rootReq, 2))).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ADMIN_SELF_CHANGE"));
+        MvcResult up = mvc.perform(upload(officer, url + "/notice-requests", xlsx)).andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("CONFIRMED")).andReturn();
+        int req = ((Number) JsonPath.read(up.getResponse().getContentAsString(), "$.adminActionLogId")).intValue();
+        mvc.perform(officer.with(post(url + "/send")).content(sendBody(req, 2))).andExpect(status().isForbidden());   // 담당은 발송(승인) 권한 없음
+        mvc.perform(root.with(post(url + "/send")).content(sendBody(req, 3))).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PII_BREACH_STATE_CONFLICT"));
         // 발송이 커밋되지 못하면 알림도 "보냄" 기록도 남지 않아 다시 보낼 수 있다
         tx.executeWithoutResult(t -> {
-            assertThat(breaches.send(1, no, 2, "127.0.0.1").requestedCnt()).isEqualTo(2);
+            assertThat(breaches.send(1, no, req, 2, "127.0.0.1").requestedCnt()).isEqualTo(2);
             t.setRollbackOnly();
         });
-        assertThat(breaches.detail(no).sent()).isFalse();
+        assertThat(breaches.detail(no).notices()).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ?", Integer.class, "SYS_PII_BREACH_NOTICE:" + no + ":%")).isZero();
-        mvc.perform(root.with(post(url + "/send")).content("{\"targetCnt\": 2}")).andExpect(status().isOk()).andExpect(jsonPath("$.requestedCnt").value(2));
+        mvc.perform(root.with(post(url + "/send")).content(sendBody(req, 2))).andExpect(status().isOk()).andExpect(jsonPath("$.requestedCnt").value(2));
         assertThat(jdbc.queryForList("SELECT CONCAT(NOTIFICATION_TYPE_CD, ':', RECIPIENT_TYPE_CD, ':', MEMBER_ID) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE ? AND SEND_ATTEMPT_SN = 1 ORDER BY MEMBER_ID",
                 String.class, "SYS_PII_BREACH_NOTICE:" + no + ":%")).containsExactly("SYS_PII_BREACH_NOTICE:MEMBER:1", "SYS_PII_BREACH_NOTICE:MEMBER:2");
-        mvc.perform(root.with(post(url + "/send")).content("{\"targetCnt\": 2}")).andExpect(status().isConflict());
+        mvc.perform(root.with(post(url + "/send")).content(sendBody(req, 2))).andExpect(status().isConflict());
         mvc.perform(officer.with(post(url + "/steps")).content("{\"step\": \"POSTING_STARTED\", \"memo\": \"홈페이지 공지 게시\"}")).andExpect(status().isCreated());
         mvc.perform(officer.with(post(url + "/steps")).content("{\"step\": \"NOTICE_SENT\", \"memo\": \"x\"}")).andExpect(status().isBadRequest());
-        mvc.perform(officer.with(get(url))).andExpect(status().isOk()).andExpect(jsonPath("$.sent").value(true))
-                .andExpect(jsonPath("$.steps.length()").value(5));
+        mvc.perform(officer.with(get(url))).andExpect(status().isOk()).andExpect(jsonPath("$.notices[0].requestedCnt").value(2)).andExpect(jsonPath("$.notices[0].waitingCnt").value(2))
+                .andExpect(jsonPath("$.steps.length()").value(5)).andExpect(jsonPath("$.steps[1].referenceJson").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("targetMemberIds"))));
+        mvc.perform(officer.with(get("/api/admin/pii-breaches/options"))).andExpect(status().isOk()).andExpect(jsonPath("$.responsibleAdmins[*].adminUserId").value(org.hamcrest.Matchers.hasItems(1, 3)));
+        mvc.perform(officer.with(get("/api/admin/pii-breaches"))).andExpect(status().isOk()).andExpect(jsonPath("$[0].leakStatus").value("CONFIRMED"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND ACTION_TYPE_CD = 'PII_BREACH_RESPONSE'", Integer.class, maxLogId))
                 .isEqualTo(5);
     }
@@ -168,6 +173,10 @@ class AdminPiiBreachTest {
                 .containsExactly("UPDATE:SYS_ADMIN_USER:ADMIN_SELF:9:SYSTEM_OPERATION");
     }
 
+    private static String sendBody(long requestLogId, int cnt) {
+        return "{\"noticeRequestLogId\": " + requestLogId + ", \"targetCnt\": " + cnt + "}";
+    }
+
     private static byte[] excel(String... memberNos) throws Exception {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             XSSFSheet s = wb.createSheet("통지 대상");
@@ -179,7 +188,7 @@ class AdminPiiBreachTest {
     }
 
     private static org.springframework.test.web.servlet.RequestBuilder upload(Login l, String url, byte[] xlsx) {
-        var b = multipart(url).file(new MockMultipartFile("file", "t.xlsx", "application/octet-stream", xlsx));
+        var b = multipart(url + "?kind=CONFIRMED").file(new MockMultipartFile("file", "t.xlsx", "application/octet-stream", xlsx));
         b.cookie(l.session(), l.csrf()).header("X-CSRF-Token", l.csrf().getValue());
         return b;
     }

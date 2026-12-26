@@ -99,7 +99,7 @@ td.k { width: 18px; text-align: center; }
 <table class="grid"><tr><th>이동</th><th>출발</th><th><span class="n">8</span>도착 양품</th><th>불량</th><th>남은 이동 중</th></tr>
 <tr><td>#501</td><td>8</td><td><span class="in">6</span></td><td><span class="in">1</span></td><td>1</td></tr></table>
 <div class="row" style="font-size:8pt;margin-top:3px"><span><span class="n">9</span>걸린 확보 3: 양품 6이라 모두 실물 전환 (입고 대기 → 할당)</span><span class="btn" style="font-size:9pt;padding:3px 12px">검수 마감</span></div>
-<div class="muted warn"><span class="n">10</span>양품이 확보보다 적으면 출고 기한이 이른 순으로 넘는 확보를 공급 곤란 해제하고, 결제를 마친 확보는 같은 트랜잭션에서 배송 결품·주문 취소·결제 환불 요청을 씁니다.</div></div>
+<div class="muted warn"><span class="n">10</span>양품이 기다리는 주문보다 적어도 바로 취소하지 않습니다. 어느 주문에 쓸지 정하지 않은 양품은 검수 대기로 두고 "주문 확인 대기 n장"을 보입니다. 물류는 도착과 불량만 적습니다. 기다릴지 취소할지는 주문 담당자가 정하고, 도착을 적은 사람은 확정할 수 없습니다.</div></div>
 <div class="sec"><h3><span class="n">11</span>이동 중 분실 정리 (재고 예외)</h3>
 <table class="grid"><tr><th>재고 예외</th><th>이동</th><th>미도착</th><th>결론</th><th><span class="n">12</span>원장 (이천 행)</th></tr>
 <tr><td>#88 내부 대사 ⑥ 창고 이동</td><td>#501</td><td>1</td><td>분실</td><td>창고 이동 입고 +1, 실사 조정 −1</td></tr></table>
@@ -114,7 +114,7 @@ td.k { width: 18px; text-align: center; }
 <tr><td class="k">7</td><td>도착 검수</td><td>이천 행 원장 사유 <code>TRANSFER_IN</code>(정상·불량 +), <code>INBOUND_PLAN_ID</code> 필수. 입고 예정 <code>RECEIVED_QTY</code>·<code>INSPECTED_NORMAL_QTY</code>·<code>INSPECTED_DEFECTIVE_QTY</code>를 같이 늘림. 파손분은 불량</td><td>IC-358 C, IC-362 B</td></tr>
 <tr><td class="k">8</td><td>이동 중 수량</td><td>기준 시각까지 출발한 모든 이동의 (출발 원장 합계 − 도착 원장 합계, 분실 정리 행 포함). 차수 상태는 조건에 두지 않음. 컬럼 없음</td><td>IC-358 C, IC-484 A</td></tr>
 <tr><td class="k">9</td><td>실물 전환</td><td>해제·전환 이력 <code>TO_ON_HAND</code>, 요청 키 <code>WMS_INSPECT:{입고 예정 ID}:</code>, 판단 당시 남은 양품 <code>BEFORE_REMAINING_INSPECTED_NORMAL_QTY</code></td><td>IC-205 A, IC-427 A, IC-481 A</td></tr>
-<tr><td class="k">10</td><td>검수 양품 부족</td><td>해제 사유 <code>SUPPLY_UNAVAILABLE</code>, 요청 키 <code>INSPECT_SHORT:{입고 예정 ID}:</code>(판단 당시 양품 수량 필수 CK). 결제 완료 확보는 같은 키를 결품 처리 키로 배송 결품 수량, 주문 상품 취소 수량, 결제 환불 요청과 한 트랜잭션. 다시 돌려도 키 UK로 한 번만</td><td>IC-471 A, IC-476 A, IC-485 A, 배송 DC-169 A, 주문 OC-322 A, 결제 PYC-190 A</td></tr>
+<tr><td class="k">10</td><td>검수 양품 부족</td><td>기다릴지 정하지 않은 양품은 현재고 <code>INSPECTION_PENDING_QTY</code>와 원장 <code>INSPECTION_PENDING_DELTA_QTY</code>로 둠. 취소될 주문이 남아 있으면 접수를 닫을 수 없음. 주문 담당자가 취소를 확정할 때 해제 사유 <code>SUPPLY_UNAVAILABLE</code>, 요청 키 <code>INSPECT_SHORT:{입고 예정 ID}:</code>(판단 당시 양품 수량 필수 CK). 결제 완료 확보는 같은 키를 결품 처리 키로 배송 결품 수량, 주문 상품 취소 수량, 결제 환불 요청과 한 트랜잭션. 다시 돌려도 키 UK로 한 번만</td><td>IC-471 A, IC-476 A, IC-485 A, 대기-58 B·이동불량 B(STB-109), 배송 DC-169 A, 주문 OC-322 A, 결제 PYC-190 A</td></tr>
 <tr><td class="k">11</td><td>분실 정리</td><td>내부 대사 ⑥이 남긴 <code>INV_STOCK_EXCEPTION</code>(<code>INTERNAL_RECONCILIATION_TRANSFER</code>). 대사 실행은 <code>INV_RECONCILIATION_RUN</code></td><td>IC-361 B, IC-362 B</td></tr>
 <tr><td class="k">12</td><td>분실 원장</td><td>한 트랜잭션에 창고 이동 입고 +1(분실 정리 행, <code>STOCK_EXCEPTION_ID</code>, 키 <code>TRANSFER_IN:EXC:{재고 예외 ID}:{현재고 ID}</code>)과 실사 조정 −1(세부 사유 이동 중 분실). 입고·검수 누계는 고치지 않음. 분실이 승인 기준(10장)을 넘으면 요청 관리자를 지정하고 호출자가 승인</td><td>IC-362 B, IC-479 A, 구현 IM-310 A</td></tr>
 <tr><td class="k">13</td><td>잔량 정리</td><td><code>TRANSFER_LOST_QTY</code>, <code>UNRECEIVED_CANCELED_QTY</code>, <code>QTY_SETTLED_AT</code>. 입고 + 분실 = 출발, 취소 = 예정 − 출발 (CK). 종료 사유 <code>TRANSFER_SHORTAGE</code>(입고 &lt; 출발)·<code>FULL_RECEIPT</code></td><td>IC-435 A, IC-436 A, IC-466 B, IC-477 A</td></tr>
