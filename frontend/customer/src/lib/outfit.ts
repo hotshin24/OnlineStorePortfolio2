@@ -1,4 +1,5 @@
 import { addToBag, BAG_MAX_LINES, BAG_MAX_QTY, readBag, removeFromBag, setBagQty } from "@/components/layout/bag";
+import { readMemberBag, removeMember, setMemberQty, usesMemberBag } from "@/components/layout/memberBag";
 import { memberCall } from "./order";
 import type { ProductCardData } from "./product";
 
@@ -43,13 +44,14 @@ export async function changeOutfit(at: { conversationNo: string; runNo: string }
 }
 
 /** 담은 결과를 상품마다 알린다. ready: 담을 수 있었지만 다른 상품 때문에 담지 않음 */
-export type BagResult = { styleNo: string; name: string; state: "added" | "ready" | "soldOut" | "limit" | "full" };
+export type BagResult = { styleNo: string; name: string; state: "added" | "ready" | "soldOut" | "limit" | "full" | "failed"; error?: string };
 
 /**
- * 방금 서버가 다시 확인한 코디를 담는다. 하나라도 안 되면 아무것도 담지 않는다 (AI-245). 서버의 장바구니가 아니라 이 브라우저의 장바구니라 여기서 나눠질 일은 없다.
+ * 방금 서버가 다시 확인한 코디를 담는다. 사전 검사에 실패하면 담지 않는다.
+ * 회원 장바구니는 상품별 저장 응답을 기다리며, 일부만 저장되면 그 결과를 그대로 알린다.
  */
-export function addOutfit(o: Outfit): BagResult[] {
-  const lines = readBag(), want = o.pieces.filter((p) => p.included);
+export async function addOutfit(o: Outfit): Promise<BagResult[]> {
+  const lines = currentLines(), want = o.pieces.filter((p) => p.included);
   const free = BAG_MAX_LINES - lines.length - want.filter((p) => !lines.some((l) => l.skuId === p.skuId)).length;
   const out = want.map((p): BagResult => {
     const now = lines.find((l) => l.skuId === p.skuId)?.qty ?? 0;
@@ -57,15 +59,32 @@ export function addOutfit(o: Outfit): BagResult[] {
       state: !p.inStock || p.skuId === null ? "soldOut" : now + 1 > Math.min(BAG_MAX_QTY, p.perOrderLimitQty || BAG_MAX_QTY) ? "limit" : free < 0 && !now ? "full" : "ready" };
   });
   if (!out.length || out.some((r) => r.state !== "ready")) return out;
-  want.forEach((p) => addToBag(p.skuId!));
-  return out.map((r) => ({ ...r, state: "added" }));
+  for (let i = 0; i < want.length; i++) {
+    let error: string;
+    try { error = await addToBag(want[i].skuId!); }
+    catch { error = "We couldn't update your bag. Please check your bag before trying again."; }
+    out[i] = { ...out[i], state: error ? "failed" : "added", error };
+    if (error) break;
+  }
+  return out;
 }
 
 /** 담은 하나씩만 뺀다. 그사이 고객이 바꾼 수량은 지킨다 */
-export function undoOutfit(skuIds: number[]): void {
+const currentLines = () => usesMemberBag() ? readMemberBag() : readBag();
+
+export async function undoOutfit(skuIds: number[]): Promise<number[]> {
+  const remaining: number[] = [];
   for (const id of skuIds) {
-    const left = (readBag().find((l) => l.skuId === id)?.qty ?? 0) - 1;
-    if (left > 0) setBagQty(id, left);
-    else removeFromBag(id);
+    try {
+      const line = currentLines().find((l) => l.skuId === id);
+      if (!line) continue;
+      const left = line.qty - 1;
+      if (usesMemberBag()) {
+        const error = left > 0 ? await setMemberQty(id, left) : await removeMember([id]);
+        if (error) remaining.push(id);
+      } else if (left > 0) setBagQty(id, left);
+      else removeFromBag(id);
+    } catch { remaining.push(id); }
   }
+  return remaining;
 }

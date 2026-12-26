@@ -44,7 +44,8 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
   const onReturns = useCallback((v: ReturnsView) => setReturns(v), []);
 
   const reviews = useOrderReviews(orderNo);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
+  useEffect(() => { setNow(Date.now()); }, []);
 
   const load = useCallback(
     () =>
@@ -68,7 +69,8 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
 
   // 결제를 보내는 사이 로그인이 바뀌었다 돌아옴 (STB-118): 결과가 정해질 때까지 묻고, 그 전에는 다시 결제하는 단추를 두지 않는다
   const asked = useSearchParams().get("payment");
-  const [own] = useState(() => (paying() === orderNo ? payingPayment() : null));
+  const [own, setOwn] = useState<string | null>(null);
+  useEffect(() => { setOwn(paying() === orderNo ? payingPayment() : null); }, [orderNo]);
   const [settled, setSettled] = useState<string | null>(null);
   // 같은 쪽에 있던 채 로그인하면 결제번호가 주소에 나중에 붙으므로 그릴 때마다 본다
   const waiting = asked ?? own;

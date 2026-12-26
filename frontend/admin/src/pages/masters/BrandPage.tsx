@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errors";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -84,6 +85,7 @@ export function BrandPage() {
       notice={notice}
       list={
         <>
+            {list.error && <p className={form.alert} role="alert">{errorText(list.error)} <button type="button" disabled={list.isFetching} onClick={() => void list.refetch()}>다시 불러오기</button></p>}
           <div className={styles.filters}>
             <div className={styles.filterRow}>
               <SelectField label="사용" value={useYn} onChange={(v) => setSp(v ? { useYn: v } : {})} list={USE} empty="전체" />
@@ -102,6 +104,7 @@ export function BrandPage() {
               </thead>
               <tbody>
                 {list.isPending && <LoadingRow cols={5} />}
+                  {!list.error && list.data?.length === 0 && <tr><td colSpan={5} className={table.empty}>조건에 맞는 항목이 없습니다.</td></tr>}
                 {all.map((r) => (
                   <tr key={String(r.brandId)} className={`${table.clickable} ${Number(r.brandId) === id ? m.selected : ""}`} onClick={() => pick(Number(r.brandId))}
                     aria-selected={Number(r.brandId) === id}>
@@ -118,7 +121,7 @@ export function BrandPage() {
         </>
       }
       detail={
-        !id ? <EmptyDetail text="목록에서 브랜드나 라인을 고르세요." /> : !b ? (one.isError ? <EmptyDetail text="불러오지 못했습니다." /> : <Loading />) : (
+        !id ? <EmptyDetail text="목록에서 브랜드나 라인을 고르세요." /> : !b ? (one.isError ? <p className={form.alert} role="alert">{errorText(one.error)} <button type="button" disabled={one.isFetching} onClick={() => void one.refetch()}>다시 불러오기</button></p> : <Loading />) : (
           <>
             <div className={styles.head}>
               <h2 className={styles.title}>
