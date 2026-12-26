@@ -1,10 +1,4 @@
 정책그룹	키	미확인까닭	선언 또는 기준파일 근거
-CLAIM_POLICY	CLAIM_APPROVAL_DUE_BUSINESS_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V220__phase2_policy_values.sql:53
-CLAIM_POLICY	CLAIM_PAYMENT_WAIT_LIMIT_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V220__phase2_policy_values.sql:54
-CLAIM_POLICY	COURIER_LOSS_AUTO_REFUND_MAX_AMT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V334__clm_loss_refund_values.sql:13
-CLAIM_POLICY	COURIER_LOSS_REFUND_DUE_BUSINESS_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V334__clm_loss_refund_values.sql:10
-CLAIM_POLICY	COURIER_LOSS_REPEAT_HOLD_COUNT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V334__clm_loss_refund_values.sql:12
-CLAIM_POLICY	COURIER_LOSS_REPEAT_PERIOD_MONTHS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V334__clm_loss_refund_values.sql:11
 DELIVERY_POLICY	PICKUP_COUNT_DUE_BUSINESS_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:22
 DELIVERY_POLICY	REMOTE_AREA_RECHECK_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V229__phase2_values_ns127.sql:23
 INQUIRY_POLICY	GUEST_PRIVACY_ALTERNATIVE_YN	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V302__clm_guest_privacy_alternative_seed.sql:10
