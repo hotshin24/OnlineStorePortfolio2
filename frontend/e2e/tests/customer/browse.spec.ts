@@ -88,14 +88,26 @@ test("상세: 상세 정보 아코디언과 You may also like", async ({ page })
   await expect(page.getByRole("list", { name: "You may also like" })).toBeVisible();
 });
 
+// 근거: 고객 목록 화면 IM-399 B·IM-842 C — 구매 가능한 사이즈를 골라 담고 장바구니를 다시 읽는다.
 test("카드에서 바로 담기: 사이즈 고르기 → Add to Bag", async ({ page }) => {
   await page.goto("/category");
-  const card = page.getByRole("article").filter({ has: page.getByRole("button", { name: "Add to Bag" }) }).first();
+  const response = await page.request.get("/api/products?size=40", { headers: H });
+  expect(response.ok(), await response.text()).toBe(true);
+  const products = await response.json() as { items: { styleNo: string; colors?: { sizes?: { sizeCd: string; purchasable: boolean }[] }[] }[] };
+  const candidate = products.items.find(p => p.colors?.[0]?.sizes?.some(s => s.purchasable));
+  expect(candidate, "자료 부족: 첫 컬러에서 구매 가능한 목록 상품 필요").toBeTruthy();
+  const selectedSize = candidate!.colors![0].sizes!.find(s => s.purchasable)!;
+  const card = page.getByRole("article").filter({ has: page.locator(`a[href^='/products/${candidate!.styleNo}']`) });
   await card.hover();
   await card.getByRole("combobox", { name: /Size/ }).click();
-  await page.getByRole("option").and(page.locator(":not([aria-disabled='true'])")).first().click();
+  await page.getByRole("option", { name: selectedSize.sizeCd, exact: true }).click();
   await card.getByRole("button", { name: "Add to Bag" }).click();
-  await expect(page.locator("dialog[open]").filter({ hasText: "My Bag" })).toBeVisible();
+  const drawer = page.locator("dialog[open]").filter({ hasText: "My Bag" });
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("link", { name: "View Bag" }).click();
+  await expect(page).toHaveURL(/\/bag(?:\?|$)/);
+  await page.reload();
+  await expect(page.locator(`main a[href^='/products/${candidate!.styleNo}']`).first()).toBeVisible();
 });
 
 for (const [path, heading] of [["/shipping-returns", /Shipping/], ["/track-order", /Track Your Order/], ["/terms", /Terms/], ["/privacy", /Privacy/], ["/customer-service", /Contact Us/]] as const) {
@@ -112,9 +124,22 @@ test("없는 주소는 404 쪽과 홈으로 단추", async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
 });
 
+// 근거: 상품 상세 메타 정보 IM-892 B — 대표 사진이 있는 상품의 공유 미리 보기에 그 사진이 나온다.
 test("상세: 탭 제목·검색 설명·공유 미리 보기(Open Graph) 메타 정보", async ({ page }) => {
-  await page.goto("/category");
-  await page.locator("main a[href^='/products/']").first().click();
+  const list = await page.request.get("/api/products?size=40", { headers: H });
+  expect(list.ok(), await list.text()).toBe(true);
+  let photographed: string | undefined;
+  for (const item of (await list.json()).items) {
+    const detail = await page.request.get(`/api/products/${item.styleNo}`, { headers: H });
+    expect(detail.ok(), await detail.text()).toBe(true);
+    const product = await detail.json();
+    if (product.media?.some((m: { mediaKindCd: string; mediaUrl: string | null }) => m.mediaKindCd !== "VIDEO" && m.mediaUrl)) {
+      photographed = item.styleNo;
+      break;
+    }
+  }
+  expect(photographed, "자료 부족: 공유 미리 보기를 검증할 사진 있는 상품 필요").toBeTruthy();
+  await page.goto(`/products/${photographed}`);
   await expect(page).toHaveTitle(/ \| MONOWAVE$/);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /\S/);
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /\S/);

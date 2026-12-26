@@ -18,7 +18,7 @@ test("F045 통합 대시보드: 실제 응답 숫자, 기간 변경과 모바일
     const card = cards.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) });
     await expect(card.locator("b")).toHaveText(`${data.runs[key].toLocaleString("ko-KR")}건`);
   }
-  const recent = page.getByRole("group", { name: "최근 실행", exact: true });
+  const recent = page.getByRole("region", { name: "최근 실행", exact: true }).last();
   await expect(recent, "실제 최근 실행 자료가 있어야 표 끝을 검증할 수 있다").toBeVisible();
   await expect(recent.locator("tbody tr").first()).toBeVisible();
   await recent.evaluate(el => { el.scrollLeft = el.scrollWidth; });
