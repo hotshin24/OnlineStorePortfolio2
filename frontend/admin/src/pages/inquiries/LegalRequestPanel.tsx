@@ -26,7 +26,7 @@ export function LegalRequestPanel(p: Props) {
   const unmask = useSafeAction([], () => adminCall<{ name: string | null; mobile: string | null }>(`/api/admin/inquiries/${d.inquiryId}/applicant/unmask`, { method: "POST", headers: reasonHeaders(reason) }), setContact);
   const r = d.legalRequest, a = d.applicant;
   if (!r && !a) return null;
-  const active = !["CLOSED", "AUTO_CLOSED"].includes(d.status) && !r?.settled;
+  const active = !["CLOSED", "WITHDRAWN"].includes(d.status) && !r?.settled;
   const representative = a?.type === "LEGAL_REPRESENTATIVE" || a?.type === "DELEGATE";
   return <SectionCard title={r ? "법정 요구" : "신청인"}>
     {notice && <p className={form.notice} role="status">{notice}</p>}
@@ -57,6 +57,7 @@ function LegalDialog({ d, queryKey, reason, mode, onClose, onDone }: Props & { m
   const m = useDetailAction(queryKey, ["inquiries", "inquiryCounts"], () => inquiryCall(d.inquiryId, path, body, reason), onDone);
   const ok = unlock ? called : decision ? !!result && identityOk && (!needsReason || !!text.trim()) && (result !== "DEFERRED" || !!until) : !!text.trim();
   return <FormDialog id="legal-request" title={unlock ? "문의 조회 잠금 풀기" : decision ? "개인정보 요구 결과" : "대리권 확인"} okText="저장" ok={ok} busy={m.isPending} error={m.error} onClose={onClose} onSubmit={() => m.mutate(undefined)}>
+    <fieldset className={form.fieldset} disabled={m.isPending}>
     {unlock ? <label className={form.check}><input type="checkbox" checked={called} onChange={(e) => setCalled(e.target.checked)} />접수 때 적은 번호로 다시 걸어 확인했습니다.</label> : <>
       {decision && <SelectField label="처리 결과" value={result} onChange={setResult} list={RESULTS} empty="고르세요" />}
       {!identityOk && <p className={form.alert}>본인이나 대리권을 확인한 뒤에 수용·일부 제한을 정할 수 있습니다.</p>}
@@ -64,5 +65,6 @@ function LegalDialog({ d, queryKey, reason, mode, onClose, onDone }: Props & { m
       {result === "DEFERRED" && <label className={form.field}><span>연기 종료일 (내일 이후)</span><input type="date" className={form.control} value={until} onChange={(e) => setUntil(e.target.value)} /></label>}
       {decision && <p className={form.small}>결과와 필요한 사유를 저장하고 고객 통지를 요청합니다. 연기 뒤에는 최종 결과를 정할 수 있습니다.</p>}
     </>}
+    </fieldset>
   </FormDialog>;
 }
