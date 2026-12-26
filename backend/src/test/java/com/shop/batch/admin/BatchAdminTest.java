@@ -122,11 +122,11 @@ class BatchAdminTest {
     // ---------------------------------------------------------------- 조회
 
     @Test
-    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 배치 56개, 이름으로 부르는 DB 프로시저 23개, 소셜 연결 폐기 재시도 IM-929 A, 회원 보관 정리 BT-78 A, 재판매 의심 보류 알림 IM-853 C, 알림 기한 감시 IM-534 A, 시스템 매일 검증 IM-547 A, 공통코드 매일 검증 IM-566 A), 마지막 실행과 실행 이력·재실행 묶음 조회")
+    @DisplayName("작업 목록: 작업 행 전부, 코드가 있는 작업만 runnable(앱 배치 57개, 이름으로 부르는 DB 프로시저 23개, 소셜 연결 폐기 재시도 IM-929 A, 회원 보관 정리 BT-78 A, 재판매 의심 보류 알림 IM-853 C, 알림 기한 감시 IM-534 A, 시스템 매일 검증 IM-547 A, 공통코드 매일 검증 IM-566 A), 마지막 실행과 실행 이력·재실행 묶음 조회")
     void listJobs() {
         List<JobView> list = service.jobs();
         assertThat(list).hasSize(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_BATCH_JOB WHERE DELETED_AT IS NULL", Integer.class));
-        assertThat(jobs.codes()).hasSize(56);
+        assertThat(jobs.codes()).hasSize(57);
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
         // 작업 행이 서버 코드보다 먼저 오면 여기서 이름을 적어 뺀다. 서버를 합치면 그 이름을 지운다

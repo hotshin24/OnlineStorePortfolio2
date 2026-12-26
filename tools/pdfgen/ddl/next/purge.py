@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(N.ROOT, 'tools', 'pdfgen', 'rvw'))
 import purge_p3 as RVW3   # 상품평의 단계 (순서는 17번)
 import importlib.util as _iu   # 고객센터의 단계 (주인 9번). 파일 이름이 상품평 것과 같아 경로로 읽는다
 _sp = _iu.spec_from_file_location('cs_purge_p3', os.path.join(N.ROOT, 'tools', 'pdfgen', 'cs', 'purge_p3.py')); CS3 = _iu.module_from_spec(_sp); _sp.loader.exec_module(CS3)
+_sc = _u.spec_from_file_location('clm_purge_p4', os.path.join(N.ROOT, 'tools', 'pdfgen', 'clm', 'purge_p4.py')); CLM4 = _u.module_from_spec(_sc); _sc.loader.exec_module(CLM4)   # 판매 후 환불 상세 (주인 10번, WC-466 A)
 MIG = os.path.join(N.ROOT, 'db', 'migration'); BASE = 'V26__purge_batch_events.sql'; PROC = 'ORD_TEN_YEAR_PURGE_ONE'
 # 끼우는 자리: V26의 문장 바로 앞. 이 문장이 바뀌면 멈춘다
 SLOT = {
@@ -32,6 +33,7 @@ SLOT = {
 # (이름, 자리, 차수, 근거, SQL[, 필요한 작업 코드들]). 필요한 작업은 이 단계보다 먼저 돌아야 하는 배치이고, 그 작업 행을 넣는 V 파일이 없으면 검사가 실패한다.
 # SQL 안에서 주문 번호는 p_order, 지울 출고는 TMP_ORD10_SHIPMENT(SHIPMENT_ID)
 STEPS = [
+    *CLM4.STEPS,    # 환불 요청, 클레임 상품, 운송장 상품, 출고 요청 상품을 가리켜 넷보다 먼저
     *CS3.STEPS,     # 문의의 칸을 비우는 일은 상품평과 클레임을 지우기 전이어야 한다
     *DLV2.STEPS, *PRM2.STEPS, *PAY2.STEPS, *ORD2.STEPS, *RVW3.STEPS,
 ]
