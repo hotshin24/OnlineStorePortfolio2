@@ -1168,7 +1168,7 @@ export const ACCIDENT_DEADLINE: CodeList = [["NOTICE", "통지"], ["SUPPLEMENT",
 /** 자주 쓰는 제조국 (ISO 3166-1 alpha-2). 국가 공통코드 그룹(COUNTRY)은 파일 적재 예정이라 화면 목록 + 직접 입력 (반영 해석). 목록에 없는 코드의 이름은 countryName */
 export const COUNTRY: CodeList = [
   ["KR", "대한민국"], ["CN", "중국"], ["VN", "베트남"], ["IT", "이탈리아"], ["PT", "포르투갈"], ["IN", "인도"],
-  ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"],
+  ["BD", "방글라데시"], ["ID", "인도네시아"], ["TR", "튀르키예"], ["JP", "일본"], ["FR", "프랑스"], ["US", "미국"], ["GB", "영국"], ["ES", "스페인"],
 ];
 
 /** 나라 이름: 목록에 없는 나라도 코드 대신 이름으로 (STB-107). ISO가 나라에 주지 않는 코드(ZZ, XA 등)와 코드가 아닌 값은 그대로 */
@@ -1193,3 +1193,116 @@ export const RELATION_TYPE: CodeList = [["COORDINATION", "함께 입기"], ["SET
 export const RELATION_STATUS: CodeList = [
   ["VISIBLE", "보임"], ["HIDDEN", "숨김"], ["BEFORE_PERIOD", "기간 전"], ["ENDED", "끝남"], ["WAITING", "기준 상품이 품절되면 보임"], ["SOLD_OUT", "품절"], ["SUSPENDED", "판매 중지"], ["DISCONTINUED", "단종"], ["NOT_DISPLAYED", "진열하지 않음"],
 ];
+/** 목록에 없는 코드가 이미 쓰이고 있으면 (상품 고시, 저장된 값) 그 코드도 고를 수 있게 뒤에 붙인다 */
+export const countriesWith = (used: readonly (string | null | undefined)[]): CodeList =>
+  [...COUNTRY, ...[...new Set(used)].filter((c): c is string => !!c && !COUNTRY.some(([k]) => k === c)).map((c): readonly [string, string] => [c, c])];
+
+/** 4차 협력사·발주 (30번, 설계 원본 sou/data.py CODES) */
+export const SUPPLIER_TRADE_STATUS: CodeList = [["REVIEWING", "신규 검토"], ["ACTIVE", "거래 중"], ["NEW_ORDER_HOLD", "신규 발주 보류"], ["TERMINATED", "거래 종료"]];
+export const COMPANY_SIZE: CodeList = [["SME", "중소기업"], ["MIDSIZE", "중견기업"], ["LARGE", "대기업"], ["OVERSEAS", "해외 법인"]];
+/** 선급과 잔금(PREPAID_BALANCE), 임가공(CMT)은 처음에 열지 않아 고를 수 없다 (WC-435 A) */
+export const PAYMENT_TERM: CodeList = [["MONTH_END", "월말 마감"], ["SHIPMENT_BASED", "선적 기준"], ["RECEIPT_BASED", "입고 기준"]];
+export const PRODUCTION_METHOD: CodeList = [["FOB", "완사입"], ["ODM", "ODM"]];
+export const PURCHASE_ORDER_STATUS: CodeList = [
+  ["DRAFT", "작성 중"], ["APPROVAL_PENDING", "결재 대기"], ["CONFIRMED", "발주 확정"], ["RECEIVED", "입고 완료"], ["CANCELING", "취소 정산 중"], ["CANCELED", "취소"],
+];
+/** 거래 종료를 막는 남은 일 (서버 openWork의 종류) */
+export const SUPPLIER_OPEN_WORK: CodeList = [["PURCHASE_ORDER", "끝나지 않은 발주"], ["PURCHASE_ORDER_CHANGE", "끝나지 않은 발주 변경"], ["RECEIPT", "끝나지 않은 입고·검수"]];
+export const PURCHASE_ORDER_CHANGE_REASON: CodeList = [
+  ["QTY_CHANGE", "수량 변경"], ["DUE_CHANGE", "납기 변경"], ["PRICE_CHANGE", "단가 변경"], ["OVER_DELIVERY_ACCEPTED", "초과분 수락"], ["REMAINDER_CANCELED", "잔량 취소"],
+  ["COST_ADJUSTMENT_REQUEST", "공급원가 변동 조정 신청"], ["ORDER_CANCEL", "발주 취소"], ["OTHER", "기타"],
+];
+export const PURCHASE_ORDER_CHANGE_STATUS: CodeList = [["REQUESTED", "요청"], ["AGREED", "협력사 합의"], ["APPROVED", "결재"], ["APPLIED", "반영"], ["REJECTED", "반려"]];
+export const CHANGE_REQUEST_SIDE: CodeList = [["COMPANY", "본사"], ["SUPPLIER", "협력사"]];
+/** 납기를 늦출 때의 까닭. 입고 예정(INV_INBOUND_PLAN)에 저장되는 값 4개. 납기 확인·공정 일정의 까닭 7개와 다른 목록이다 */
+export const DUE_DELAY_REASON: CodeList = [["PRODUCTION_DELAY", "생산 지연"], ["CARGO_SHIPMENT_DELAY", "선적 지연"], ["QUALITY_ISSUE", "품질 문제"], ["OTHER", "기타"]];
+export const ORDER_DOCUMENT_KIND: CodeList = [["INITIAL", "최초"], ["CHANGE", "변경"]];
+export const ORDER_DOCUMENT_STATUS: CodeList = [["DRAFT", "작성 중"], ["ISSUED", "지금 효력 있음"], ["SUPERSEDED", "대체됨"]];
+export const DOCUMENT_ISSUE_METHOD: CodeList = [["E_CONTRACT", "전자계약"], ["EMAIL", "이메일"], ["PAPER", "종이"]];
+export const DOCUMENT_SIGN_METHOD: CodeList = [["E_SIGNATURE", "전자서명"], ["SEAL", "기명날인"]];
+export const PRICE_LINKAGE: CodeList = [["LINKED", "연동"], ["EXEMPT_90_DAYS", "기재 예외 90일 이내"], ["EXEMPT_100M", "기재 예외 1억 이하"], ["NOT_LINKED_AGREED", "미연동 합의"]];
+/** 발주서를 발급하려면 있어야 하는데 빈 칸 (서버 missing의 이름) */
+export const ORDER_TERM_MISSING: CodeList = [
+  ["file", "발주서 파일"], ["issueMethodCd", "발급 방법"], ["signMethodCd", "서명 방법"], ["inspectionMethodCn", "검사 방법과 시기"], ["paymentMethodCn", "대금 지급 방법과 기일"], ["priceLinkageCd", "하도급 대금 연동"],
+];
+/** 입고 작업의 상태 */
+export const RECEIPT_WORK_STATUS: CodeList = [["WAITING", "대기"], ["IN_PROGRESS", "진행 중"], ["COMPLETED", "완료"], ["CANCELED", "취소"]];
+
+/** 4차 협력사 대금·업체 반품·입고 원가 (30번, V134 공통코드와 같은 이름) */
+export const SUPPLIER_PAYMENT_STATUS: CodeList = [
+  ["DRAFT", "작성"], ["SUPPLIER_CONFIRMED", "협력사 확인"], ["REQUESTED", "지급 요청"], ["APPROVED", "승인"], ["SENDING", "송금 중"], ["RESULT_UNKNOWN", "결과 불명"], ["FAILED", "송금 실패"],
+  ["PAID", "지급 완료 (사람이 확인함)"], ["RECONCILED", "은행과 맞춤"], ["CANCELED", "취소"],
+];
+/** 선급과 지연 이자는 아직 열지 않아 작성 화면의 선택지에서 뺀다 */
+export const SUPPLIER_PAYMENT_TYPE: CodeList = [["MONTHLY", "월 정산"], ["BALANCE", "잔금"], ["NETTING", "서로 지움"], ["PREPAYMENT", "선급"], ["LATE_INTEREST", "지연 이자"]];
+export const SUPPLIER_PAYMENT_DUE_BASE: CodeList = [["RECEIPT_DATE", "받은 날"], ["TAX_INVOICE_DATE", "약정한 세금계산서 발행일"]];
+export const SUPPLIER_EVIDENCE_TYPE: CodeList = [["TAX_INVOICE", "전자 세금계산서"], ["INVOICE_EXEMPT", "계산서 (면세)"]];
+export const FOREIGN_EVIDENCE_TYPE: CodeList = [["FOREIGN_INVOICE", "해외 거래명세서"]];
+export const PURCHASE_LEDGER_EVENT: CodeList = [["CONFIRM", "매입 확정"], ["DEDUCTION", "차감"], ["CORRECTION", "정정"], ["SUPPLIER_REFUND", "협력사 반환"], ["PREPAYMENT_OFFSET", "선급 상계"], ["PREPAYMENT_REFUND", "선급 반환"]];
+export const PURCHASE_DEDUCTION_REASON: CodeList = [["DEFECT", "불량 차감"], ["DELAY_PENALTY", "납기 지연 배상"], ["AGREED_REDUCTION", "합의 감액"], ["OTHER", "기타"]];
+/** 받은 회사 계좌 (공통코드 COMPANY_BANK_ACCOUNT, V159) */
+export const COMPANY_BANK_ACCOUNT: CodeList = [["OPERATING", "운영 계좌"], ["REFUND", "환불·출금 계좌"]];
+export const VENDOR_RETURN_STATUS: CodeList = [["DRAFT", "작성"], ["APPROVED", "승인"], ["CARRIED_OUT", "반출됨"], ["COMPLETED", "완료"], ["CANCELED", "취소"]];
+export const VENDOR_RETURN_TYPE: CodeList = [["RETURN_DEDUCT", "반품 후 차감"], ["RETURN_REPLACE", "반품 후 대체 납품"], ["DEDUCT_ONLY", "반품 없이 차감"]];
+export const VENDOR_RETURN_FAULT: CodeList = [["SUPPLIER", "협력사"], ["COMPANY_MATERIAL_DEFECT", "회사가 준 원재료 불량"], ["COMPANY_MATERIAL_DELAY", "회사의 원재료 공급 지연"], ["OTHER", "기타"]];
+export const RECEIPT_COST_STATUS: CodeList = [["PROVISIONAL", "임시"], ["CONFIRMED", "확정"]];
+// 운영자재 (4차, 30번, IM-1597 A)
+export const SUPPLY_TYPE: CodeList = [["BOX", "택배 박스"], ["POLY_BAG", "폴리백"], ["CUSHIONING", "완충재"], ["TAPE", "테이프"], ["LABEL", "라벨"], ["BUTTON", "단추"], ["THREAD", "실"], ["ZIPPER", "지퍼"], ["OTHER_REPAIR_MATERIAL", "기타 수선 부자재"]];
+export const SUPPLY_UNIT: CodeList = [["PIECE", "개"], ["ROLL", "롤"], ["SHEET", "장"]];
+export const SUPPLY_ITEM_STOP: CodeList = [["PREPARING", "사용 시작 전"], ["OPERATION_ENDED", "더 쓰지 않음"], ["REPLACED", "다른 품목으로 바꿈"], ["OTHER", "기타"]];
+export const SUPPLY_LEDGER_REASON: CodeList = [
+  ["OPENING_STOCK", "처음 수량"], ["PURCHASE_INBOUND", "구매 입고"], ["PACKAGING_USE", "포장에 씀"], ["REPAIR_MATERIAL_USE", "수선에 씀"], ["STOCKTAKE_ADJUSTMENT", "실사 조정"], ["DISPOSAL", "폐기"], ["VENDOR_RETURN", "업체 반품"], ["BULK_SALE", "매각"],
+  ["TRANSFER_OUT", "다른 창고로 보냄"], ["TRANSFER_IN", "다른 창고에서 받음"],
+];
+export const SUPPLY_PURCHASE_STATUS: CodeList = [["PLANNED", "오는 중"], ["PARTIALLY_RECEIVED", "일부 받음"], ["COMPLETED", "끝남"], ["CANCELED", "취소"]];
+export const SUPPLY_TRANSFER_STATUS: CodeList = [["IN_TRANSIT", "이동 중"], ["DONE", "끝남"], ["CANCELED", "취소"]];
+/** 인도 조건: 어디서 물건이 우리 것이 되나 (외화 거래에서만 국내 납품이 아닌 것을 고른다) */
+export const INCOTERMS: CodeList = [["DOMESTIC", "국내 납품"], ["FOB", "선적항에서 배에 실을 때 (FOB)"], ["CIF", "운임·보험료 포함 (CIF)"], ["DDP", "관세까지 내고 우리 창고로 (DDP)"]];
+// 생산 계획과 진행 (4차, 30번, IM-1593 A)
+export const PRODUCTION_PLAN_STATUS: CodeList = [["DRAFT", "작성"], ["APPROVED", "승인"], ["ORDERED", "발주함"], ["CLOSED", "끝남"], ["CANCELED", "취소"]];
+export const COST_METHOD: CodeList = [["FOB", "완사입"], ["CMT", "임가공"], ["ODM", "ODM"]];
+export const PRODUCTION_STEP: CodeList = [["FABRIC_INBOUND", "원단 입고"], ["CUTTING", "재단"], ["SEWING", "봉제"], ["FINISHING", "마무리"], ["FINAL_INSPECTION", "최종 검품"], ["EX_FACTORY", "공장 출고"], ["SHIPPING", "선적"]];
+export const PRODUCTION_DELAY: CodeList = [["FABRIC_DELAY", "원단 입고 지연"], ["PRODUCTION_DELAY", "생산 지연"], ["QUALITY_REWORK", "품질 재작업"], ["SHIPPING_DELAY", "선적 지연"], ["CUSTOMS_DELAY", "통관 지연"], ["COMPANY_CAUSE", "우리 쪽 까닭"], ["OTHER", "기타"]];
+export const CONFIRM_CHANNEL: CodeList = [["PHONE", "전화"], ["EMAIL", "이메일"], ["MESSENGER", "메신저"], ["VISIT", "방문"]];
+export const FACTORY_INSPECTION_KIND: CodeList = [["INLINE", "중간 검품"], ["FINAL", "최종 검품"]];
+export const FACTORY_JUDGMENT: CodeList = [["PASSED", "합격"], ["FAILED", "불합격"], ["CONDITIONAL", "조건부 합격"]];
+export const SWATCH_STATUS: CodeList = [["STORED", "보관"], ["LENT", "빌려줌"], ["DISPOSED", "폐기"]];
+// 해외 조달 (4차, 30번, IM-1594 A·IM-1595 A)
+export const CARGO_STAGE: CodeList = [["SHIPPED", "운송 중"], ["ARRIVED", "도착"], ["DECLARED", "통관 중"], ["CLEARED", "통관 완료"]];
+export const TRANSPORT_MODE: CodeList = [["SEA", "해상"], ["AIR", "항공"], ["EXPRESS", "특송"]];
+export const LANDED_COST_TYPE: CodeList = [["SEA_FREIGHT", "해상 운임"], ["AIR_FREIGHT", "항공 운임"], ["DOMESTIC_FREIGHT", "국내 운임"], ["CUSTOMS_FEE", "통관 수수료"], ["CUSTOMS_DUTY", "관세"], ["INSURANCE", "보험료"], ["INSPECTION_FEE", "검사비"], ["OTHER", "기타"]];
+export const LANDED_CHARGE_STATUS: CodeList = [["RECEIVED", "받음"], ["ALLOCATED", "원가에 나눔"], ["CANCELED", "취소"]];
+export const RATE_TYPE: CodeList = [["BASE_RATE", "매매기준율"], ["CUSTOMS_RATE", "과세환율"]];
+// 해외 운송 손실 청구 (4차, 30번, IM-1607 A)
+export const LOSS_CLAIM_TYPE: CodeList = [["INSURANCE", "보험금"], ["DUTY_REFUND", "관세 환급"], ["CARRIER_COMPENSATION", "운송사 배상"]];
+export const LOSS_CLAIM_STATUS: CodeList = [["DRAFT", "작성 중"], ["SUBMITTED", "청구함"], ["DECIDED", "답 받음"], ["PARTIALLY_RECEIVED", "일부 받음"], ["RECEIVED", "모두 받음"], ["OVER_RECEIVED", "더 받음"], ["CLOSED_SHORT", "덜 받고 끝냄"], ["CANCELED", "취소"]];
+export const LOSS_EVIDENCE_KIND: CodeList = [["LOSS_REPORT", "손실 보고서"], ["INSURANCE_POLICY", "보험 증권"], ["TRANSPORT_DOCUMENT", "운송 서류"], ["CUSTOMS_DOCUMENT", "통관 서류"], ["DECISION", "상대의 답"], ["OTHER", "그 밖"]];
+// 협력사 지급 계좌 (4차, 30번, IM-1599 A). 은행은 시드 BANK 그룹(금융결제원 표준 코드)
+export const SUPPLIER_ACCOUNT_STATUS: CodeList = [["REGISTERED", "확인 대기"], ["VERIFIED", "승인 대기"], ["APPROVED", "사용 중"], ["SUSPENDED", "멈춤"], ["ENDED", "끝남"], ["REJECTED", "반려"]];
+export const ACCOUNT_VERIFY_METHOD: CodeList = [["PHONE", "전화"], ["VISIT", "방문"], ["VIDEO_CALL", "화상 통화"]];
+export const ACCOUNT_CONTACT_SOURCE: CodeList = [["SUPPLIER_CONTACT", "저장된 담당자"], ["CONTRACT", "계약서"], ["OFFICIAL_REGISTRY", "공공 등록 정보"]];
+export const TRADE_CURRENCY: CodeList = [["KRW", "원화 (KRW)"], ["USD", "미국 달러 (USD)"], ["CNY", "중국 위안 (CNY)"], ["VND", "베트남 동 (VND)"], ["EUR", "유로 (EUR)"], ["JPY", "일본 엔 (JPY)"]];
+export const BANK: CodeList = [["002", "KDB산업은행"], ["003", "IBK기업은행"], ["004", "KB국민은행"], ["007", "수협은행"], ["011", "NH농협은행"], ["020", "우리은행"], ["023", "SC제일은행"], ["027", "한국씨티은행"], ["031", "iM뱅크"], ["032", "부산은행"], ["034", "광주은행"], ["035", "제주은행"], ["037", "전북은행"], ["039", "경남은행"], ["045", "새마을금고"], ["048", "신협"], ["071", "우체국"], ["081", "하나은행"], ["088", "신한은행"], ["089", "케이뱅크"], ["090", "카카오뱅크"], ["092", "토스뱅크"]];
+
+// 4차 정산 (30번, docs/db/4차재설계/확정_정산20표.md의 값 목록)
+export const SETTLEMENT_CLOSING_STATUS: CodeList = [["OPEN", "미마감"], ["PRE_CLOSED", "가마감"], ["CLOSED", "마감"], ["FINALIZED", "결산 확정"]];
+export const SETTLEMENT_BALANCE_TYPE: CodeList = [["DEPOSIT", "예치금"], ["POINT_CONFIRMED", "적립금 확정"], ["POINT_EXPECTED", "적립금 예정"], ["UNRECOGNIZED_FREIGHT", "아직 비용이 아닌 운임"]];
+export const VAT_EVIDENCE_TYPE: CodeList = [["CARD_SLIP", "카드전표"], ["CASH_RECEIPT", "현금영수증"], ["TAX_INVOICE", "세금계산서"], ["NONE", "증빙 없음"], ["IMPORT_TAX_INVOICE", "수입세금계산서"]];
+export const VAT_LINE_KIND: CodeList = [["SALES", "일반 매출"], ["EMPLOYEE_DISCOUNT", "임직원 할인 차액"], ["FREE_SUPPLY", "무상 제공"], ["IMPORT_PURCHASE", "수입 매입"], ["DOMESTIC_PURCHASE", "국내 매입"], ["EXPENSE_PURCHASE", "경비 매입"]];
+export const RECONCILIATION_KIND: CodeList = [["PG_FEE", "PG 정산·수수료"], ["PG_DEPOSIT", "PG 입금"], ["ESCROW_PAYOUT", "결제대금예치 지급"], ["BANK_WITHDRAWAL", "회사 계좌 출금"], ["COURIER_BILL", "택배 청구"], ["NOTIFICATION_BILL", "알림 청구"], ["EASY_PAY_PROMOTION", "외부 적립 청구"], ["STATISTICS", "통계 순매출"]];
+export const DIFFERENCE_TYPE: CodeList = [["AMOUNT_MISMATCH", "금액 다름"], ["FEE_MISMATCH", "수수료 다름"], ["FEE_CONTRACT_MISSING", "수수료 계약 없음"], ["BOX_SIZE_MISMATCH", "박스 규격 다름"], ["COUNT_MISMATCH", "건수 다름"], ["ONLY_COUNTERPART", "상대에만 있음"], ["ONLY_OURS", "우리에만 있음"], ["COMPENSATION_MISMATCH", "배상 상계 다름"], ["ESCROW_OVERDUE", "예치 지급 지연"], ["UNIDENTIFIED_WITHDRAWAL", "주인 없는 출금"], ["STAT_NOT_DELIVERED", "통계: 배송 완료 전"], ["STAT_PRIOR_PAYMENT", "통계: 지난 달 결제분"], ["STAT_POINT_USED", "통계: 적립금 사용"], ["STAT_RETURN_TIMING", "통계: 반품 반영일"], ["STAT_OTHER", "통계: 기타"], ["STAT_UNEXPLAINED", "통계: 설명 안 되는 차이"], ["DUPLICATE_BILLED", "두 번 청구됨"], ["PAYEE_ACCOUNT_MISMATCH", "받은 계좌가 다름"]];
+export const DIFFERENCE_STATUS: CodeList = [["OPEN", "미처리"], ["IN_PROGRESS", "처리 중"], ["RESOLVED", "해결"], ["EXPLAINED", "설명됨"]];
+export const ADJUSTMENT_STATUS: CodeList = [["REQUESTED", "승인 대기"], ["APPROVED", "승인"], ["REJECTED", "반려"], ["WITHDRAWN", "거둠"]];
+export const ADJUSTMENT_TYPE: CodeList = [
+  ["CLOSED_MONTH_ADJUSTMENT", "마감 뒤 조정 (지난달 누락)"], ["REFUND_OVERPAYMENT_LOSS", "과다 환불 손실"], ["INVENTORY_VALUATION", "재고 평가 차이"], ["OTHER", "기타"], ["CHARGEBACK_LOSS", "차지백 손실"], ["LOSS_RECOVERY", "손실 회수"],
+  ["COURIER_COMPENSATION", "택배사 배상"], ["AFFILIATE_CARRYOVER_LOSS", "제휴 이월 손실"], ["LATE_LANDED_COST", "늦은 부대비"], ["FOREIGN_EXCHANGE_DIFFERENCE", "환차손익"], ["BULK_SALE", "창고 일괄 매각"], ["TRANSIT_LOSS", "운송 중 손실"],
+];
+export const DIFFERENCE_RESOLUTION: CodeList = [["OUR_RECORD_FIXED", "우리 기록을 고침"], ["COUNTERPART_CORRECTED", "상대가 고침"], ["LOSS_POSTED", "손실로 처리"], ["ACCEPTED", "차이를 인정"], ["NEXT_PERIOD_MATCHED", "다음 기간에 맞음"]];
+export const COST_BASIS_STATUS: CodeList = [["CONFIRMED", "확인됨"], ["ESTIMATED", "추정 승인"], ["UNKNOWN", "미확인"]];
+export const TAXATION: CodeList = [["TAXABLE", "과세"], ["TAX_EXEMPT", "면세"]];
+export const SETTLEMENT_FILE_TYPE: CodeList = [["PG_SETTLEMENT", "PG 정산"], ["COURIER_BILL", "택배 청구서"], ["NOTIFICATION_BILL", "알림 업체 청구서"], ["EASY_PAY_PROMOTION_BILL", "외부 적립 청구서"], ["BANK_STATEMENT", "은행 거래 내역"]];
+export const SETTLEMENT_FILE_STATUS: CodeList = [["RECEIVED", "받음"], ["LOADED", "읽음"], ["FAILED", "읽지 못함"], ["SUPERSEDED", "새 파일로 바뀜"]];
+export const SETTLEMENT_RUN_STATUS: CodeList = [["RUNNING", "도는 중"], ["COMPLETED", "끝남"], ["FAILED", "실패"]];
+export const BANK_DIRECTION: CodeList = [["DEPOSIT", "입금"], ["WITHDRAWAL", "출금"]];
+export const SETTLEMENT_MATCH_STATUS: CodeList = [["UNMATCHED", "안 맞춤"], ["MATCHED", "맞음"], ["DIFFERENT", "금액 다름"], ["EXCLUDED", "대상 아님"], ["RETURNED", "되돌아옴"]];
+export const BANK_MATCH_TARGET: CodeList = [["PG_PAYOUT", "PG 지급"], ["DEPOSIT_WITHDRAWAL", "예치금 출금"], ["REFUND_TRANSFER", "계좌 송금 환불"], ["AFFILIATE_PAYOUT", "제휴 지급"], ["VENDOR_BILL", "업체 대금"], ["SUPPLIER_PAYMENT", "생산 협력사 대금"], ["COMPANY_TRANSFER", "회사 계좌 간 이체"], ["COURIER_COMPENSATION", "택배사 배상"], ["OTHER", "기타"], ["SUPPLIER_REFUND", "협력사 환급"]];

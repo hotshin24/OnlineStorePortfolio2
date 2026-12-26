@@ -40,10 +40,29 @@ export const MENU_GROUPS: MenuGroup[] = [
   {
     name: "재고·물류",
     items: [
-      { code: "INV_STOCK", name: "재고 현황·조정·창고 이동·예외", path: "/stocks", screen: "관리자_재고_화면.pdf", also: ["/stock-exceptions", "/stock-transfers", "/set-conversions", "/stock-recon-runs", "/opening-stocks"] },
+      { code: "INV_STOCK", name: "재고 현황·조정·창고 이동·예외", path: "/stocks", screen: "관리자_재고_화면.pdf", also: ["/stock-exceptions", "/stock-transfers", "/set-conversions", "/stock-recon-runs", "/opening-stocks", "/supply-stocks", "/supply-items", "/supply-purchases", "/supply-transfers"] },
       { code: "INV_GRADE_STANDARD", name: "재고 등급 기준", path: "/stocks/grade-standards", screen: "관리자_재고_화면.pdf" },
       { code: "DLV_SHIPMENT", name: "출고·배송 완료·재발송", path: "/shipments", screen: "관리자_출고작업_화면.pdf", also: ["/pickups", "/lost-claims", "/delivery-accidents"] },
       { code: "SCM_WAREHOUSE_SETUP", name: "창고·로케이션", path: "/warehouses", screen: "관리자_운영_화면.pdf" },
+    ],
+  },
+  {
+    name: "생산·구매",   // 4차 (30번, IM-1408 A). 입고·검수는 "재고·물류"에 둔다
+    items: [
+      { code: "SCM_SUPPLIER", name: "협력사", path: "/suppliers", screen: "관리자_생산소싱_화면.pdf", also: ["/supplier-account-checks"] },
+      { code: "SCM_PURCHASE_ORDER", name: "발주", path: "/purchase-orders", screen: "관리자_생산소싱_화면.pdf", also: ["/purchase-order-changes"] },
+      { code: "SCM_PRODUCTION_QUALITY", name: "생산 진행", path: "/production-progress", screen: "관리자_생산소싱_화면.pdf", also: ["/color-swatches"] },
+      { code: "SCM_SUPPLIER_PAYMENT", name: "협력사 대금", path: "/supplier-payments", screen: "관리자_생산소싱_화면.pdf", also: ["/purchase-ledger", "/supplier-bank-accounts"] },
+      { code: "SCM_IMPORT_COST", name: "입고 원가", path: "/receipt-costs", screen: "관리자_생산소싱_화면.pdf", also: ["/cargo-shipments", "/landed-cost-charges", "/exchange-rates", "/cargo-loss-claims"] },
+      { code: "SCM_WAREHOUSE_WORK", name: "입고·검수", path: "/receipts", screen: "관리자_창고_화면.pdf", also: ["/receipt-inspections", "/vendor-return-carry-outs"] },
+    ],
+  },
+  {
+    name: "정산",   // 4차 (30번, IM-1602~1606 A). 제휴 지급은 화면이 생길 때 더한다
+    items: [
+      { code: "SCM_SETTLEMENT_CLOSING", name: "월 마감", path: "/settlement-closings", screen: "관리자_정산_화면.pdf" },
+      { code: "SCM_SETTLEMENT_RECONCILIATION", name: "대사", path: "/settlement-differences", screen: "관리자_정산_화면.pdf", also: ["/settlement-runs", "/settlement-files", "/bank-transactions"] },
+      { code: "SCM_SETTLEMENT_ADJUSTMENT", name: "손실·조정", path: "/settlement-adjustments", screen: "관리자_정산_화면.pdf" },
     ],
   },
   {
@@ -82,6 +101,12 @@ export const MENU_GROUPS: MenuGroup[] = [
  * anyOf: 이 메뉴 READ 중 하나라도 있으면 보임 (백엔드 AdminReturnListController와 같음). after: 왼쪽 메뉴에서 이 메뉴 바로 아래
  */
 export const RETURNS_PAGE = { label: "반품", path: "/returns", group: "회원·주문", after: "ORD_ORDER", anyOf: ["ORD_ORDER", "DLV_SHIPMENT"] };
+
+/** 업체 반품 (4차, 30번, IM-1590 A): 발주와 같은 권한이라 메뉴표에 넣지 않고 발주 바로 아래에 둔다 */
+export const VENDOR_RETURNS_PAGE = { label: "업체 반품", path: "/vendor-returns", group: "생산·구매", after: "SCM_PURCHASE_ORDER", anyOf: ["SCM_PURCHASE_ORDER"] };
+/** 생산 계획 (4차, 30번, IM-1593 A): 이것도 발주와 같은 권한이다. 시즌 계획과 목표 원가는 이 화면의 탭 */
+export const PRODUCTION_PLANS_PAGE = { label: "생산 계획", path: "/production-plans", group: "생산·구매", after: "SCM_PURCHASE_ORDER", anyOf: ["SCM_PURCHASE_ORDER"] };
+export const SHARED_PAGES = [RETURNS_PAGE, PRODUCTION_PLANS_PAGE, VENDOR_RETURNS_PAGE];
 
 export const MENUS: MenuItem[] = MENU_GROUPS.flatMap((g) => g.items);
 

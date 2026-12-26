@@ -110,6 +110,56 @@ import { TransferListPage } from "./pages/stocks/TransferListPage";
 import { TransferDetailPage } from "./pages/stocks/TransferDetailPage";
 import { SetConversionPage } from "./pages/stocks/SetConversionPage";
 import type { ReactNode } from "react";
+import { PurchaseOrderChangePage } from "./pages/purchase-orders/PurchaseOrderChangePage";
+import { PurchaseOrderDetailPage } from "./pages/purchase-orders/PurchaseOrderDetailPage";
+import { PurchaseOrderEditPage, PurchaseOrderNewPage } from "./pages/purchase-orders/PurchaseOrderFormPage";
+import { PurchaseOrderListPage } from "./pages/purchase-orders/PurchaseOrderListPage";
+import { InspectionPage } from "./pages/receipts/InspectionPage";
+import { PurchaseLedgerPage } from "./pages/payables/PurchaseLedgerPage";
+import { SupplierAccountListPage } from "./pages/payables/SupplierAccountListPage";
+import { SupplyPurchaseDetailPage, SupplyPurchaseListPage } from "./pages/supplies/SupplyPurchasePages";
+import { SupplyTransferDetailPage, SupplyTransferListPage } from "./pages/supplies/SupplyTransferPages";
+import { CargoShipmentDetailPage } from "./pages/importing/CargoShipmentDetailPage";
+import { CargoShipmentListPage } from "./pages/importing/CargoShipmentListPage";
+import { CargoShipmentNewPage } from "./pages/importing/CargoShipmentNewPage";
+import { CustomsPage } from "./pages/importing/CustomsPage";
+import { ExchangeRatePage } from "./pages/importing/ExchangeRatePage";
+import { ChargePage } from "./pages/importing/ChargePage";
+import { ColorSwatchPage } from "./pages/production/ColorSwatchPage";
+import { PlanDetailPage } from "./pages/production/PlanDetailPage";
+import { PlanListPage } from "./pages/production/PlanListPage";
+import { ProductionProgressPage } from "./pages/production/ProductionProgressPage";
+import { SeasonPlanPage } from "./pages/production/SeasonPlanPage";
+import { TargetCostPage } from "./pages/production/TargetCostPage";
+import { SupplyItemPage } from "./pages/supplies/SupplyItemPage";
+import { SupplyStockDetailPage } from "./pages/supplies/SupplyStockDetailPage";
+import { SupplyStockListPage } from "./pages/supplies/SupplyStockListPage";
+import { AdjustmentLedgerPage } from "./pages/settlement/AdjustmentLedgerPage";
+import { AdjustmentPage } from "./pages/settlement/AdjustmentPage";
+import { BankPage } from "./pages/settlement/BankPage";
+import { ClosingDetailPage } from "./pages/settlement/ClosingDetailPage";
+import { ClosingListPage } from "./pages/settlement/ClosingListPage";
+import { DifferencePage } from "./pages/settlement/DifferencePage";
+import { FilePage } from "./pages/settlement/FilePage";
+import { RunPage } from "./pages/settlement/RunPage";
+import { SupplierAccountCheckPage } from "./pages/suppliers/SupplierAccountCheckPage";
+import { SupplierPaymentDetailPage } from "./pages/payables/SupplierPaymentDetailPage";
+import { SupplierPaymentEditPage, SupplierPaymentNewPage } from "./pages/payables/SupplierPaymentFormPage";
+import { SupplierPaymentListPage } from "./pages/payables/SupplierPaymentListPage";
+import { ReceiptCostListPage } from "./pages/receipt-costs/ReceiptCostListPage";
+import { CargoLossListPage } from "./pages/cargo-loss/CargoLossListPage";
+import { CargoLossDetailPage } from "./pages/cargo-loss/CargoLossDetailPage";
+import { CargoLossFormPage } from "./pages/cargo-loss/CargoLossFormPage";
+import { VendorReturnCarryOutListPage, VendorReturnCarryOutPage } from "./pages/vendor-returns/VendorReturnCarryOutPages";
+import { VendorReturnDetailPage } from "./pages/vendor-returns/VendorReturnDetailPage";
+import { VendorReturnListPage } from "./pages/vendor-returns/VendorReturnListPage";
+import { VendorReturnNewPage } from "./pages/vendor-returns/VendorReturnNewPage";
+import { ReceiptDetailPage } from "./pages/receipts/ReceiptDetailPage";
+import { ReceiptListPage } from "./pages/receipts/ReceiptListPage";
+import { ReceiptNewPage } from "./pages/receipts/ReceiptNewPage";
+import { SupplierListPage } from "./pages/suppliers/SupplierListPage";
+import { SupplierNewPage } from "./pages/suppliers/SupplierNewPage";
+import { SupplierDetailPage } from "./pages/suppliers/SupplierDetailPage";
 import { BatchJobPage } from "./pages/batches/BatchJobPage";
 import { BatchRunListPage } from "./pages/batches/BatchRunListPage";
 import { BatchRunDetailPage } from "./pages/batches/BatchRunDetailPage";
@@ -291,8 +341,80 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
     { path: "delivery-accidents/approvals", element: <AccidentApprovalPage /> },
     { path: "delivery-accidents/:kind/:id", element: <AccidentDetailPage /> },
   ],
+  // 4차 생산·구매 (30번)
+  SCM_SUPPLIER: [
+    { path: "suppliers", element: <SupplierListPage /> },
+    { path: "supplier-account-checks", element: <SupplierAccountCheckPage /> },
+    { path: "suppliers/new", element: <SupplierNewPage /> },
+    { path: "suppliers/:vendorId", element: <SupplierDetailPage /> },
+  ],
+  SCM_PRODUCTION_QUALITY: [   // 생산 진행 (4차, IM-1593 A)
+    { path: "production-progress", element: <ProductionProgressPage /> },
+    { path: "color-swatches", element: <ColorSwatchPage /> },
+  ],
+  SCM_PURCHASE_ORDER: [
+    { path: "production-plans", element: <PlanListPage /> },   // 생산 계획 (4차, IM-1593 A)
+    { path: "production-plans/:planId", element: <PlanDetailPage /> },
+    { path: "season-plans", element: <SeasonPlanPage /> },
+    { path: "target-costs", element: <TargetCostPage /> },
+    { path: "purchase-orders", element: <PurchaseOrderListPage /> },
+    { path: "purchase-orders/new", element: <PurchaseOrderNewPage /> },
+    { path: "purchase-orders/:orderNo", element: <PurchaseOrderDetailPage /> },
+    { path: "purchase-orders/:orderNo/edit", element: <PurchaseOrderEditPage /> },
+    { path: "purchase-order-changes", element: <PurchaseOrderChangePage /> },
+    { path: "vendor-returns", element: <VendorReturnListPage /> },
+    { path: "vendor-returns/new", element: <VendorReturnNewPage /> },
+    { path: "vendor-returns/:returnNo", element: <VendorReturnDetailPage /> },
+  ],
+  SCM_SUPPLIER_PAYMENT: [
+    { path: "supplier-payments", element: <SupplierPaymentListPage /> },
+    { path: "supplier-payments/new", element: <SupplierPaymentNewPage /> },
+    { path: "supplier-payments/:paymentNo", element: <SupplierPaymentDetailPage /> },
+    { path: "supplier-payments/:paymentNo/edit", element: <SupplierPaymentEditPage /> },
+    { path: "purchase-ledger", element: <PurchaseLedgerPage /> },
+    { path: "supplier-bank-accounts", element: <SupplierAccountListPage /> },   // 지급 계좌 (IM-1599 A)
+  ],
+  SCM_SETTLEMENT_CLOSING: [
+    { path: "settlement-closings", element: <ClosingListPage /> },
+    { path: "settlement-closings/:ym", element: <ClosingDetailPage /> },
+  ],
+  SCM_SETTLEMENT_RECONCILIATION: [
+    { path: "settlement-differences", element: <DifferencePage /> },
+    { path: "settlement-runs", element: <RunPage /> },
+    { path: "settlement-files", element: <FilePage /> },
+    { path: "bank-transactions", element: <BankPage /> },
+  ],
+  SCM_SETTLEMENT_ADJUSTMENT: [{ path: "settlement-adjustments", element: <AdjustmentPage /> }, { path: "settlement-adjustments/ledger", element: <AdjustmentLedgerPage /> }],
+  SCM_IMPORT_COST: [
+    { path: "cargo-shipments", element: <CargoShipmentListPage /> },   // 해외 조달 (4차, IM-1594 A·IM-1595 A)
+    { path: "cargo-shipments/new", element: <CargoShipmentNewPage /> },
+    { path: "cargo-shipments/:shipmentId", element: <CargoShipmentDetailPage /> },
+    { path: "cargo-shipments/:shipmentId/customs", element: <CustomsPage /> },
+    { path: "landed-cost-charges", element: <ChargePage /> },
+    { path: "exchange-rates", element: <ExchangeRatePage /> },
+    { path: "receipt-costs", element: <ReceiptCostListPage /> },
+    { path: "cargo-loss-claims", element: <CargoLossListPage /> },
+    { path: "cargo-loss-claims/new", element: <CargoLossFormPage key="new" /> },
+    { path: "cargo-loss-claims/:claimNo", element: <CargoLossDetailPage /> },
+    { path: "cargo-loss-claims/:claimNo/edit", element: <CargoLossFormPage key="edit" /> },
+  ],
+  SCM_WAREHOUSE_WORK: [
+    { path: "receipts", element: <ReceiptListPage /> },
+    { path: "receipts/new", element: <ReceiptNewPage /> },
+    { path: "receipts/:receiptNo", element: <ReceiptDetailPage /> },
+    { path: "receipt-inspections/:inspectionNo", element: <InspectionPage /> },
+    { path: "vendor-return-carry-outs", element: <VendorReturnCarryOutListPage /> },
+    { path: "vendor-return-carry-outs/:returnNo", element: <VendorReturnCarryOutPage /> },
+  ],
   // 관리자 05 재고: 재고·예외·대사 실행, 관리자 06: 창고 이동·세트 풀기·되묶기 (IM-587 A). 탭은 목록에만 (IM-582 A)
   INV_STOCK: [
+    { path: "supply-stocks", element: <SupplyStockListPage /> },   // 운영자재 (4차, IM-1597 A)
+    { path: "supply-stocks/:stockId", element: <SupplyStockDetailPage /> },
+    { path: "supply-items", element: <SupplyItemPage /> },
+    { path: "supply-purchases", element: <SupplyPurchaseListPage /> },
+    { path: "supply-purchases/:planId", element: <SupplyPurchaseDetailPage /> },
+    { path: "supply-transfers", element: <SupplyTransferListPage /> },
+    { path: "supply-transfers/:transferNo", element: <SupplyTransferDetailPage /> },
     { path: "stocks", element: <StockListPage /> },
     { path: "stocks/:stockId", element: <StockDetailPage /> },
     { path: "stock-exceptions", element: <StockExceptionListPage /> },

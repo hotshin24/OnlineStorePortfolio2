@@ -15,6 +15,7 @@ export function StockTabs() {
         { to: "/set-conversions", text: "세트 풀기·되묶기" },
         { to: "/stock-recon-runs", text: "대사 실행" },
         { to: "/opening-stocks", text: "기초 재고" },
+        { to: "/supply-stocks", text: "운영자재" },   // 4차 (IM-1597 A)
       ]}
     />
   );

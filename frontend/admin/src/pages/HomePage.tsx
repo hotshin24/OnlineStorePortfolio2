@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { can, useMe } from "../lib/session";
 import { fetchSummary, type Card } from "../lib/stats";
 import { num, won } from "../lib/format";
-import { MENU_GROUPS, RETURNS_PAGE, shownItems } from "../config/menu";
+import { MENU_GROUPS, SHARED_PAGES, shownItems } from "../config/menu";
 import { AI_CENTER_NAME, aiNavigation } from "../config/aiMenu";
 import { useAgents } from "../lib/ai";
 import { useReviewScreens } from "../lib/designReview";
@@ -69,21 +69,21 @@ export function HomePage() {
       )}
       {menu && MENU_GROUPS.map((g) => {
         const items = shownItems(g.items, (c) => can(me, c));
-        const returns = g.name === RETURNS_PAGE.group && RETURNS_PAGE.anyOf.some((m) => can(me, m));
+        const shared = SHARED_PAGES.filter((p) => p.group === g.name && p.anyOf.some((m) => can(me, m)));
         const extra = g.name === "운영" ? operationPages : [];
-        if (items.length === 0 && !returns && extra.length === 0) return null;
+        if (items.length === 0 && shared.length === 0 && extra.length === 0) return null;
         return (
           <section key={g.name}>
             <h2 className={styles.groupTitle}>{g.name}</h2>
             <ul className={styles.cards}>
-              {returns && (
-                <li>
-                  <Link to={RETURNS_PAGE.path}>
-                    <small>{RETURNS_PAGE.anyOf.join(" · ")}</small>
-                    {RETURNS_PAGE.label}
+              {shared.map((p) => (
+                <li key={p.path}>
+                  <Link to={p.path}>
+                    <small>{p.anyOf.join(" · ")}</small>
+                    {p.label}
                   </Link>
                 </li>
-              )}
+              ))}
               {extra.map(p => <li key={p.path}><Link to={p.path}>{p.label}</Link></li>)}
               {items.map((m) => (
                 <li key={m.code}>

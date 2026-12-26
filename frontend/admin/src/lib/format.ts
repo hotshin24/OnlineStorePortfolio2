@@ -43,3 +43,20 @@ export function phone(s: unknown): string {
   if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
   return s;
 }
+
+/** datetime-local 칸에 넣는 지금 (한국 시각). 16은 분까지, 19는 초까지 */
+export const nowLocal = (length = 16) => new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, length);
+
+/** 거래 통화의 금액. 원화면 "1,000원", 외화면 "USD 1,000.00" (동과 엔은 소수 없음). 통화 칸이 없는 응답은 원화다 */
+/** 거래 통화로 적는 금액 칸의 모양. 원, 엔, 동은 소수점이 없고 나머지는 둘째 자리까지 */
+export function isAmount(v: string, currency?: string | null): boolean {
+  return (!currency || ["KRW", "JPY", "VND"].includes(currency) ? /^\d{1,14}$/ : /^\d{1,12}(\.\d{1,2})?$/).test(v.trim());
+}
+/** 단가. 외화 단가는 소수 4자리까지 있다 */
+export const unitPrice = (n: unknown, currency?: string | null): string => (!currency || currency === "KRW" ? won(n) : typeof n === "number" ? `${currency} ${n.toLocaleString("ko-KR", { maximumFractionDigits: 4 })}` : "-");
+export function money(n: unknown, currency?: string | null): string {
+  if (!currency || currency === "KRW") return won(n);
+  if (typeof n !== "number") return "-";
+  const d = currency === "VND" || currency === "JPY" ? 0 : 2;
+  return `${currency} ${n.toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
+}
