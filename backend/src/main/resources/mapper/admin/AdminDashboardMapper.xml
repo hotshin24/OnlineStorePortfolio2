@@ -300,7 +300,7 @@
     <!-- 오늘 결제된 주문 상품 SKU별 수량 TOP n -->
     <select id="todayTopSkus" resultType="java.util.LinkedHashMap">
         SELECT i.STYLE_ID AS styleId, i.STYLE_NM AS styleNm, i.COLOR_DISPLAY_NM AS colorNm, i.SIZE_NM AS sizeNm,
-               SUM(i.ORDER_QTY) AS qty, SUM(i.ITEM_PAYMENT_AMT) AS amt
+               SUM(i.ORDER_QTY) AS qty, SUM(i.PRODUCT_AMT) AS amt
           FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID
          WHERE <include refid="paidRange"/> AND <include refid="notTest"/>
          GROUP BY i.SKU_ID, i.STYLE_ID, i.STYLE_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM
