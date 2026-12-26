@@ -9,7 +9,8 @@ class ExpoV343Test(unittest.TestCase):
     def test_runner_disables_schema_changes_and_guards_version(self):
         source = (ROOT / 'backend/src/test/java/com/shop/demo/ExpoOrders.java').read_text()
         self.assertIn('--spring.flyway.enabled=false', source)
-        self.assertIn('version = \'343\'', source)
+        self.assertIn('CAST(version AS UNSIGNED) >= 344', source)
+        self.assertIn('WHERE success = 0', source)
         self.assertIn('ORD_ORDER_ITEM_DETAIL', source)
         self.assertIn('shop_expo', source)
 

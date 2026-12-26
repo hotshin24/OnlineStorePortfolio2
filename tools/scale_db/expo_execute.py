@@ -10,7 +10,8 @@ def manifest():
     draft = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(draft)
     rows = []
-    for day in draft.plan(dt.datetime(2026, 12, 28)):
+    for index, count in enumerate([2400, 2000, 2000, 2000, 2000, 2000, 2596]):
+        day = {'day': str(dt.date(2026, 12, 20) + dt.timedelta(days=index)), 'orders': count}
         for sequence in range(day['orders']):
             rows.append(dict(day=day['day'], sequence=sequence,
                              key=draft.request_key(day['day'], sequence).replace(':', '_'),
