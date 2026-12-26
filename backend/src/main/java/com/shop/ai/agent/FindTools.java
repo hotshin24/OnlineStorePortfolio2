@@ -117,7 +117,7 @@ class FindTools {
         if (c.args().get("maxPrice") != null && c.args().get("priceBelow") != null) throw new BadArgument("maxPrice와 priceBelow");
         List<List<com.shop.product.domain.CategoryNode>> read = new ArrayList<>(1);
         java.util.function.Supplier<List<com.shop.product.domain.CategoryNode>> tree = () -> {   // 한 번 부를 때 분류 목록은 한 번만 읽는다
-            if (read.isEmpty()) read.add(products.categories(SalesChannel.PC));
+            if (read.isEmpty()) read.add(products.categories(c.talk().screen().channel()));
             return read.getFirst();
         };
         // 있는 분류만: 분류 자리에 쓴 다른 말(성별 등)이 도구 기록에 남지 않고, 모델이 고쳐 다시 부른다 (AI-126)
@@ -186,7 +186,7 @@ class FindTools {
         List<Kind> remove = list(c, "askToRemove").stream().map(Kind::valueOf).map(k -> k == Kind.MAX_PRICE && !state.has(k) ? Kind.PRICE_BELOW : k).toList();
         remove = new ArrayList<>(remove);
         for (Kind k : READ) if (state.has(k) && !remove.contains(k) && asked.stream().noneMatch(a -> a.kind() == k) && stated.takesBack(k, state.values(k))) remove.add(k);   // 거두는 말을 모델이 알아듣지 못해도 말없이 남기지 않는다 (AI-104 B: 누르는 것이 동의다)
-        Result r = search.search(s, c.code("more") != null, c.code("soldOut") != null && said.soldOut(), ProductSearch.CANDIDATES, remove, asked);
+        Result r = search.search(c.talk().screen().channel(), s, c.code("more") != null, c.code("soldOut") != null && said.soldOut(), ProductSearch.CANDIDATES, remove, asked);
         r = r.telling(stated.notes(r.state(), r.categories()), gone);
         List<Map<String, Object>> rows = Stream.concat(r.hits().stream().map(h -> line(h, h.liningOnly() ? "the material is only in the lining" : h.seen() ? "already shown" : null)),
                 r.soldOutHits().stream().limit(SOLD_OUT).map(h -> line(h, "sold out"))).toList();

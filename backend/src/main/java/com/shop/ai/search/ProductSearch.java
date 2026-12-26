@@ -84,7 +84,15 @@ public class ProductSearch {
      * @param change      고객이 말한 것을 확인하지 못한 필수 조건의 새 값. 마찬가지로 세기만 한다
      */
     public Result search(SearchState asked, boolean more, boolean withSoldOut, int limit, Collection<Kind> remove, Collection<Condition> change) {
-        Read read = read(asked);
+        return search(SalesChannel.PC, asked, more, withSoldOut, limit, remove, change);
+    }
+
+    public Result search(SalesChannel channel, SearchState asked, boolean more, boolean withSoldOut, int limit) {
+        return search(channel, asked, more, withSoldOut, limit, List.of(), List.of());
+    }
+
+    public Result search(SalesChannel channel, SearchState asked, boolean more, boolean withSoldOut, int limit, Collection<Kind> remove, Collection<Condition> change) {
+        Read read = read(channel, asked);
 
         SearchState used = asked;
         List<Condition> relaxed = new ArrayList<>();
@@ -110,7 +118,7 @@ public class ProductSearch {
         if (more) rows.removeIf(Hit::seen);
         else if (used.sort() == Sort.MATCH) rows.sort(Comparator.comparing(Hit::seen).thenComparing(Hit::liningOnly));   // 정렬을 골랐으면 그 차례를 지킨다
         return new Result(used, List.copyOf(relaxed), all.size(), remaining, List.copyOf(rows.subList(0, Math.min(limit, rows.size()))), !read.cut, sold.size(),
-                withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories(), List.of(), withoutPrice(read, used), List.of());
+                withSoldOut ? List.copyOf(sold.subList(0, Math.min(limit, sold.size()))) : List.of(), options(read, used, all.isEmpty(), remove, change), categories(channel), List.of(), withoutPrice(read, used), List.of());
     }
 
     private static Integer withoutPrice(Read read, SearchState s) {
@@ -118,9 +126,9 @@ public class ProductSearch {
         return read.cut || free.conditions().size() == s.conditions().size() ? null : (Integer) match(read, free, true).size();
     }
 
-    private Read read(SearchState s) {
+    private Read read(SalesChannel channel, SearchState s) {
         boolean[] cut = {false};
-        List<ProductCard> cards = load(s, cut);
+        List<ProductCard> cards = load(channel, s, cut);
         Set<String> not = new HashSet<>(s.excluded());
         cards.removeIf(p -> not.contains(p.styleNo));
         Map<Long, SearchText> texts = new HashMap<>();
@@ -128,9 +136,9 @@ public class ProductSearch {
         return new Read(cards, products.colorFamilies(), texts, cut[0]);
     }
 
-    private Map<String, String> categories() {
+    private Map<String, String> categories(SalesChannel channel) {
         Map<String, String> out = new LinkedHashMap<>();
-        products.categories(SalesChannel.PC).forEach(n -> walk(n, out));
+        products.categories(channel).forEach(n -> walk(n, out));
         return out;
     }
 
@@ -143,7 +151,7 @@ public class ProductSearch {
     private static Hit seen(Hit h) { return new Hit(h.styleNo, h.styleNm, h.price, h.discountRt, h.colorCd, h.colors, h.sizesInStock, h.materials, h.summary, h.liningOnly, true); }
 
     /** 분류가 여럿이면 합쳐 신상품부터. 상위와 하위 분류를 함께 줘도 한 번만 센다 */
-    private List<ProductCard> load(SearchState s, boolean[] cut) {
+    private List<ProductCard> load(SalesChannel channel, SearchState s, boolean[] cut) {
         List<String> categories = s.values(Kind.CATEGORY);
         ProductQueryService.Gender gender = s.has(Kind.GENDER) ? ProductQueryService.Gender.valueOf(s.values(Kind.GENDER).getFirst()) : null;
         Map<String, ProductCard> byNo = new LinkedHashMap<>();
@@ -151,7 +159,7 @@ public class ProductSearch {
             String cursor = null;
             int read = 0;
             do {
-                ProductQueryService.Page p = products.list(SalesChannel.PC, category, gender, ProductQueryService.Sort.NEW, cursor, 100);
+                ProductQueryService.Page p = products.list(channel, category, gender, ProductQueryService.Sort.NEW, cursor, 100);
                 p.items().forEach(c -> byNo.putIfAbsent(c.styleNo, c));
                 read += p.items().size();
                 cursor = p.nextCursor();

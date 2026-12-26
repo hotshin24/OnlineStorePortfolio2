@@ -80,7 +80,7 @@ public class ProductSearchDesk {
         } catch (SearchTokens.Rejected | Refused e) {
             throw new BusinessException(ErrorCode.AI_STATE_CHANGED, "Your results have changed. Please check the latest answer and try again.");
         }
-        Result r = search.search(s, more, false, ProductSearch.SHOWN);
+        Result r = search.search(channel, s, more, false, ProductSearch.SHOWN);
         Map<String, Hit> hits = new LinkedHashMap<>();
         r.hits().forEach(h -> hits.put(h.styleNo(), h));
         List<Map<String, Object>> cards = products.cards(channel, List.copyOf(hits.keySet())).stream().map(c -> card(c, hits.get(c.styleNo))).toList();
