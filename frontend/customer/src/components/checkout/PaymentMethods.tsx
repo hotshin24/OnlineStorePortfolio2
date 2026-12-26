@@ -1,11 +1,13 @@
 "use client";
 
+import Image from "next/image";
 import { benefitText } from "@/lib/coupons";
 import { formatPrice } from "@/lib/format";
 import { fits, OTHER_CARD, payName, pickOf, choiceOf, type BetterPayment, type PaymentOffer } from "@/lib/paymentDiscount";
 import { PAY_METHODS } from "@/lib/payment";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import form from "@/components/ui/Form.module.css";
+import choices from "@/components/ui/ChoiceCards.module.css";
 import styles from "./PaymentMethods.module.css";
 
 // 결제 수단 고르기와 수단에 붙은 할인 (결제수단할인-화면 A). 할인이 붙는지, 얼마인지, 무엇이 더 유리한지는 서버의 미리 보기가 정한다.
@@ -43,17 +45,17 @@ export function PaymentMethods({ method, card, onChange, offers, applied, better
 
   return (
     <div className={styles.box}>
-      <fieldset className={styles.methods} disabled={locked}>
+      <fieldset className={choices.group} disabled={locked}>
         <legend className={styles.srOnly}>Payment method</legend>
-        {PAY_METHODS.map((m) => (
-          <label key={m.code} className={form.check}>
-            <input type="radio" name="pay" value={m.code} checked={method === m.code} onChange={() => onChange(m.code, "")} />
-            <span>
-              {m.label}
-              {hint(m.code) && <span className={styles.hint}> {hint(m.code)}</span>}
-            </span>
-          </label>
-        ))}
+        {(["CARD", "EASY_PAY"] as const).map((kind) => <div key={kind}>
+          <h3 className={choices.heading}>{kind === "CARD" ? "Card" : "Easy pay"}</h3>
+          <div className={choices.cards}>{PAY_METHODS.filter((m) => m.paymentMethodCd === kind).map((m) => (
+            <label key={m.code} className={choices.choice} data-selected={method === m.code}>
+              <input type="radio" name="pay" value={m.code} checked={method === m.code} onChange={() => onChange(m.code, "")} />
+              <span>{m.code === "TOSS_PAY" ? <Image src="/payments/toss-pay.png" alt={m.label} width={124} height={40} className={choices.logo} unoptimized /> : m.label}{hint(m.code) && <span className={styles.hint}> {hint(m.code)}</span>}</span><span className={choices.tick} aria-hidden="true">{method === m.code ? "✓" : ""}</span>
+            </label>
+          ))}</div>
+        </div>)}
       </fieldset>
       {method === "CARD" && cards.length > 0 && !locked && (
         <ListboxSelect

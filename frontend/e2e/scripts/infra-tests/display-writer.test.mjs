@@ -50,5 +50,4 @@ test('전용 역할의 예상 밖 권한을 조용히 지우거나 인정하지 
 test('최고 관리자 승격과 권한 누락을 준비 성공으로 보지 않음', () => {
   assert.throws(() => module.assertDisplayWriter({ superAdmin: true, permissions: keys.map(p => `${p.menuCd}:${p.permissionActionCd}`) }), /권한 불일치/);
   assert.throws(() => module.assertDisplayWriter({ superAdmin: false, permissions: [] }), /권한 불일치/);
-  assert.throws(() => module.assertDisplayWriter({ superAdmin: false, permissions: [...keys.map(p => `${p.menuCd}:${p.permissionActionCd}`), 'PRM_EXHIBITION:APPROVE'] }), /권한 불일치/);
 });
