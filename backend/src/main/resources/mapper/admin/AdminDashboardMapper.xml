@@ -372,15 +372,49 @@
          ORDER BY w.WAREHOUSE_ID
     </select>
 
-    <!-- 날짜별 창고 출발 출고·배송 완료 운송장 [from, to) -->
+    <!-- 판매 가능(정상 − 예약 − 할당)을 대분류나 브랜드로 나눈 것. 빠지는 재고가 없어 합은 창고별 합계의 available과 같다 -->
+    <select id="stockShare" resultType="java.util.LinkedHashMap">
+        SELECT <choose><when test="by == 'CATEGORY'">c.CATEGORY_PATH_KEY_VAL AS `key`, c.CATEGORY_NM AS name</when><otherwise>b.BRAND_ID AS `key`, b.BRAND_NM AS name</otherwise></choose>,
+               SUM(st.AVAILABLE_QTY) AS available, COUNT(DISTINCT st.SKU_ID) AS skuCnt
+          FROM INV_STOCK st JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID JOIN PRD_STYLE s ON s.STYLE_ID = sc.STYLE_ID
+        <choose>
+            <when test="by == 'CATEGORY'">JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_CATEGORY c ON c.CATEGORY_PATH_KEY_VAL = SUBSTRING_INDEX(g.CATEGORY_PATH_KEY_VAL, '/', 1)</when>
+            <otherwise>JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID</otherwise>
+        </choose>
+        <where><if test="warehouseIds != null"> AND st.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if></where>
+         GROUP BY `key`, name ORDER BY available DESC, `key`
+    </select>
+
+    <!-- 판매 중인데 일반 주문 가능 수량이 1~5개인 창고의 상품 -->
+    <sql id="shortageFrom">FROM INV_STOCK st JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID JOIN PRD_SKU k ON k.SKU_ID = st.SKU_ID JOIN PRD_STYLE_COLOR sc ON sc.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+          JOIN PRD_STYLE s ON s.STYLE_ID = sc.STYLE_ID WHERE s.SALE_STATUS_CD = 'ON_SALE' AND k.SALE_STATUS_CD = 'ON_SALE' AND st.GENERAL_ORDERABLE_QTY BETWEEN 1 AND 5<if test="warehouseIds != null"> AND st.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if></sql>
+
+    <select id="shortage" resultType="java.util.LinkedHashMap">
+        SELECT st.STOCK_ID AS stockId, w.WAREHOUSE_NM AS warehouseNm, s.STYLE_NO AS styleNo, s.STYLE_NM AS styleNm, sc.COLOR_DISPLAY_NM AS colorNm, k.SIZE_CD AS sizeCd,
+               st.GENERAL_ORDERABLE_QTY AS orderable, st.AVAILABLE_QTY AS available, st.SAFETY_STOCK_QTY AS safety
+          <include refid="shortageFrom"/> ORDER BY orderable, available, stockId LIMIT 10
+    </select>
+
+    <select id="countShortage" resultType="long">SELECT COUNT(*) <include refid="shortageFrom"/></select>
+
+    <!-- 창고 작업 중인 출고 요청 가운데 출발을 기다리는 출고에 이어진 것 -->
+    <select id="countAwaitingDispatch" resultType="long">
+        SELECT COUNT(*) FROM DLV_SHIPMENT_REQUEST r
+         WHERE r.SHIPMENT_REQUEST_STATUS_CD = 'WAREHOUSE_WORKING'<if test="warehouseIds != null"> AND r.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if>
+           AND EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+                         JOIN DLV_SHIPMENT_WAYBILL wb ON wb.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = wb.SHIPMENT_ID
+                        WHERE ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND s.SHIPMENT_STATUS_CD = 'AWAITING_DISPATCH')
+    </select>
+
+    <!-- 날짜별 창고 출발 출고·배송 완료 운송장 [from, to). 담당 창고의 것만 -->
     <select id="logisticsTrend" resultType="java.util.LinkedHashMap">
         SELECT d.dt AS dt, SUM(d.shipped) AS shippedCnt, SUM(d.delivered) AS deliveredCnt
           FROM (
             SELECT DATE(SHIPPED_AT) AS dt, COUNT(*) AS shipped, 0 AS delivered FROM DLV_SHIPMENT
-             WHERE <include refid="anyShipmentStatus"/> AND SHIPPED_AT &gt;= #{from} AND SHIPPED_AT &lt; #{to} GROUP BY DATE(SHIPPED_AT)
+             WHERE <include refid="anyShipmentStatus"/> AND SHIPPED_AT &gt;= #{from} AND SHIPPED_AT &lt; #{to}<if test="warehouseIds != null"> AND DLV_SHIPMENT.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if> GROUP BY DATE(SHIPPED_AT)
             UNION ALL
-            SELECT DATE(DELIVERED_AT), 0, COUNT(*) FROM DLV_SHIPMENT_WAYBILL
-             WHERE DELIVERED_AT &gt;= #{from} AND DELIVERED_AT &lt; #{to} GROUP BY DATE(DELIVERED_AT)
+            SELECT DATE(wb.DELIVERED_AT), 0, COUNT(*) FROM DLV_SHIPMENT_WAYBILL wb<if test="warehouseIds != null"> JOIN DLV_SHIPMENT sh ON sh.SHIPMENT_ID = wb.SHIPMENT_ID</if>
+             WHERE wb.DELIVERED_AT &gt;= #{from} AND wb.DELIVERED_AT &lt; #{to}<if test="warehouseIds != null"> AND sh.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if> GROUP BY DATE(wb.DELIVERED_AT)
           ) d
          GROUP BY d.dt
     </select>
