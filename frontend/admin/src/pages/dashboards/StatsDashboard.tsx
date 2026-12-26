@@ -177,7 +177,7 @@ function Steps({ t }: { t: Row }) {
   if (steps.every((x) => x.value === 0)) return <PanelEmpty>조회된 집계에 결제와 환불이 없습니다. 집계가 빠진 날의 실적은 확인할 수 없습니다.</PanelEmpty>;
   return (
     <>
-      {ok ? <WaterfallChart label="상품 판매가에서 순매출까지" format={won} steps={steps.filter((x) => x.value !== 0 || x.total)} />
+      {ok ? <WaterfallChart showTable={false} label="상품 판매가에서 순매출까지" format={won} steps={steps.filter((x) => x.value !== 0 || x.total)} />
         : <p className={form.notice} role="note">단계의 금액을 더한 값이 결제 금액이나 순매출과 맞지 않아 그림을 그리지 않았습니다. 아래 표는 서버의 값 그대로입니다.</p>}
       <PanelNote>{ok && zero.length > 0 && `${zero.join(", ")}: 이 기간 0원. `}취소·환불은 환불이 끝난 날로 셉니다. 이 기간의 주문이 아닌 환불도 들어 있습니다.</PanelNote>
       <ChartTable label="순매출이 되기까지"><thead><tr><th scope="col">단계</th><th scope="col" className={table.num}>금액</th></tr></thead><tbody>{steps.map((x) => <tr key={x.key}><td>{x.name}</td><td className={table.num}>{x.total ? won(x.value) : signed(x.value, won)}</td></tr>)}</tbody></ChartTable>

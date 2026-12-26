@@ -6,10 +6,10 @@ import styles from "./StageBars.module.css";
 export type Stage = { key: string; name: string; count: number; note?: ReactNode; to?: string };
 
 /** 단계 막대 (새 공용, 재고·물류). 지금 단계마다 머문 건수다. 앞 단계에서 뒤로 얼마나 갔는지가 아니므로 비율을 적지 않는다 */
-export function StageBars({ label, stages, unit = "건" }: { label: string; stages: Stage[]; unit?: string }) {
+export function StageBars({ label, stages, unit = "건", compact = false }: { label: string; stages: Stage[]; unit?: string; compact?: boolean }) {
   const max = Math.max(1, ...stages.map((s) => s.count));
   return (
-    <ol className={styles.stages} aria-label={label}>
+    <ol className={`${styles.stages} ${compact ? styles.compact : ""}`} aria-label={label}>
       {stages.map((s, i) => {
         const body = (
           <>

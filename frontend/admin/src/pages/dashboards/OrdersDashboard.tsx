@@ -42,7 +42,7 @@ export function OrdersDashboard() {
               ...(pay ? [{ key: "refund", label: "오늘 환불", value: n(t.refundAmt), format: won, sub: `이번 달 ${won(n(m.refundAmt))} / ${num(n(m.refundRequestCompletedCnt))}건`, to: `/refund-requests?status=COMPLETED&from=${monthFrom}&to=${today}` }] : []),
             ]} />
             <Section id="ord-flow" title="주문 단계 흐름" note="최근 92일 · 지금 각 단계에 머문 주문 수 (단계 간 전환율 아님)">
-              <StageBars label="결제 대기 → 출고 준비 → 배송 중 → 배송 완료 → 구매 확정" stages={[
+              <StageBars compact label="결제 대기 → 출고 준비 → 배송 중 → 배송 완료 → 구매 확정" stages={[
                 ["PAYMENT_PENDING", "결제 대기"], ["PAID", "결제 완료"], ["SHIPMENT_REQUESTED", "출고 준비"],
                 ["PARTIALLY_SHIPPED", "부분 출고"], ["SHIPPED", "배송 중"], ["DELIVERED", "배송 완료"], ["COMPLETED", "구매 확정"],
               ].flatMap(([key, name]) => {

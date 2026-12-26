@@ -105,3 +105,6 @@
 @container (min-width: 900px) { .charts { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; } }
 .fit > section > ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 767px) { .fit > section > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 카드 아래 빈 여백을 만들던 그래프 자체의 바깥 여백 제거. */
+.charts > figure { margin-bottom: 0; }
