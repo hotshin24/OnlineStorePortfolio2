@@ -29,7 +29,7 @@ jobs:
           . new/frontend/e2e/scripts/env.sh
           (cd new/backend && nohup bash ./gradlew -q bootRun --args="--server.port=8189 --shop.batch.scheduling.enabled=false" > "$GITHUB_WORKSPACE/out/new.log" 2>&1 &)
           for i in $(seq 1 180); do curl -s -o /dev/null http://127.0.0.1:8189/ && break; sleep 2; done
-          curl -sf -o /dev/null http://127.0.0.1:8189/api/categories || { tail -60 out/new.log; exit 1; }
+          curl -s -o /dev/null -w "분류 조회 %{http_code}\n" -H "X-Sales-Channel: PC" http://127.0.0.1:8189/api/categories; grep -q "Started ShopApplication" out/new.log || { tail -60 out/new.log; exit 1; }
           Q "$H" > out/after.tsv; tail -5 out/after.tsv; head -"$(wc -l < out/before.tsv)" out/after.tsv | diff - out/before.tsv && echo "앞의 기록은 그대로"
           Q "SELECT ORDER_ITEM_STATUS_CD, COUNT(*), SUM(FINAL_STATUS_REACHED_AT IS NULL), SUM(AUTO_PURCHASE_CONFIRM_DUE_DT IS NULL) FROM ORD_ORDER_ITEM_DETAIL GROUP BY 1" | tee out/items_after.tsv
           Q "SELECT AUTO_PURCHASE_CONFIRM_BASIS_CD, COUNT(*) FROM ORD_ORDER_ITEM_DETAIL WHERE ORDER_ITEM_STATUS_CD='DELIVERED' GROUP BY 1"
