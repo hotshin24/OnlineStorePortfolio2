@@ -64,12 +64,13 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 /** 외화 발주 → 선적 → 통관 → 부대비 → 입고 (WC-409 A, WC-413 A, WC-414 A, WC-240 A). 시각 2026-12-06 12:00 고정 */
 @SpringBootTest
 @ActiveProfiles("testdata")
-@Import({com.shop.EvidencePdfTestConfiguration.class, TestcontainersConfiguration.class, ImportFlowTest.Config.class})
+@Import({com.shop.fixtures.DomainEvidenceConfiguration.class, TestcontainersConfiguration.class, ImportFlowTest.Config.class})
 class ImportFlowTest {
 
     static final long WRITER = 21, APPROVER = 22, ICH = 1, M = 1, L = 2;
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
-    static final byte[] PDF = com.shop.EvidencePdfTestConfiguration.document();
+    // 근거: C34-041·C34-049 — 정상 증빙은 공용 정제 고정점 자료로 올리고 재조회 바이트를 비교한다.
+    static final byte[] PDF = com.shop.fixtures.DomainEvidenceConfiguration.document();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Config {

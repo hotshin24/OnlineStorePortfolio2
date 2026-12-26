@@ -59,7 +59,8 @@ class MigrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_ADMIN_ROLE_PERMISSION rp JOIN SYS_ADMIN_PERMISSION p ON p.ADMIN_PERMISSION_ID = rp.ADMIN_PERMISSION_ID"
                 + " WHERE p.MENU_CD = 'INV_STOCK' AND p.PERMISSION_ACTION_CD = 'APPROVE'", Integer.class)).isEqualTo(1);
         // 알림 템플릿 13 (주문 법정 통지 3종 × 3채널, 최종 실패 알림, 인증번호 문자·이메일, 배치 감시 알림, IM-228 A·IM-233 A·IM-252 A)
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(74);   // 상품평 알림 5행 (V92). 개인정보 유출 통지 3행 (구현 IM-899 A), 배송 지연 안내 2행 (구현 IM-870 A), 재판매 의심 보류 알림 1행 (구현 IM-853 C), 출고 취소 안내 2행 (구현 IM-824 B), 공급 기한 감시 1행 (구현 IM-603 A), 광고 수신 처리 결과 통지 3행 (구현 IM-534 A), 배송·결제 고객 안내 6행 (구현 IM-262 A), 결제 감시 1행 (구현 IM-332 A), 비밀번호 재설정 링크 1행 (구현 IM-373 B), 환불 완료 안내 2행 (구현 IM-408 A)
+        // 근거: 시드 V13 35 + V43 12 + V59 1 + V92 5 + V97 3 + V101 2 + V222 2 + V229 16 + V280 7 + V302 2 + V308 1 + V334 3 = 89행.
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_TEMPLATE", Integer.class)).isEqualTo(89);
     }
 
     @Test
