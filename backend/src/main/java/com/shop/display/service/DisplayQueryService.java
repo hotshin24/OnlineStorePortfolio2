@@ -198,7 +198,7 @@ public class DisplayQueryService {
     }
 
     private static NoticeView notice(Version v, JsonNode c) {
-        return new NoticeView(v.noticeId, str(c, "type"), str(c, "title"), c.get("topFixed").asBoolean(), v.firstStartAt);
+        return new NoticeView(v.noticeId, str(c, "type"), str(c, "title"), c.path("topFixed").asBoolean(false), v.firstStartAt);
     }
 
     // ----------------------------------------------------------------
