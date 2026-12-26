@@ -55,7 +55,7 @@ export function howToRead(text: string): string {
     .replace(/[-−](?=\d)/g, "마이너스 ")
     .replace(/(\d[\d,]*(?:\.\d+)?)\s*%p/g, (_, n: string) => `${number(n)} 퍼센트포인트`)
     .replace(/(\d[\d,]*(?:\.\d+)?)\s*%/g, (_, n: string) => `${number(n)} 퍼센트`)
-    .replace(new RegExp(`${N}(개월|개|장|켤레|건|명|벌|시(?!간)|시간)`, "g"), (_, n: string, u: string) => (u === "개월" ? `${sino(num(n))} 개월` : num(n) === 0 ? `영 ${u}` : `${native(num(n))} ${u}`))
+    .replace(new RegExp(`${N}(개월|개|가지|장|켤레|건|명|벌|시(?!간)|시간)`, "g"), (_, n: string, u: string) => (u === "개월" ? `${sino(num(n))} 개월` : num(n) === 0 ? `영 ${u}` : `${native(num(n))} ${u}`))
     .replace(new RegExp(`${N}([만억])`, "g"), (_, n: string, u: string) => sino(num(n)) + u)
     .replace(new RegExp(`${N}(원|위|일|분|초|년|주)`, "g"), (_, n: string, u: string) => sino(num(n)) + (u === "원" ? " 원" : u))
     .replace(/\d[\d,]*\.\d+/g, number)
