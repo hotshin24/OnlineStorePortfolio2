@@ -113,6 +113,8 @@ shop:
     customer-open: ${SHOP_AI_CUSTOMER_OPEN:}
     # 고객 사진을 실제 AI 업체에 보내는 스위치. 법무 확인 전에는 켜지 않는다. 꺼져 있으면 가짜 모델에서만 사진 검색이 열린다
     photo-external-enabled: ${SHOP_AI_PHOTO_EXTERNAL_ENABLED:false}
+    # 고객의 사진 검색을 여는 스위치. false면 가짜 모델이어도 보이지 않는다
+    photo-open: ${SHOP_AI_PHOTO_OPEN:true}
     # 아래 둘은 발표 전 임시 안정화 정책이다 (사용자 2026-12-26 08:42). 발표 뒤의 개선 과제: STB-165
     # 고객 상품 찾기는 서버의 문장과 카드로만 답한다 (찾기글-1 A)
     finder-server-text: ${SHOP_AI_FINDER_SERVER_TEXT:true}

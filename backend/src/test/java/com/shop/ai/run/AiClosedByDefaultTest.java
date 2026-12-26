@@ -25,6 +25,8 @@ class AiClosedByDefaultTest {
         assertThat(p.hiddenChats()).as("관리자글-1 A").containsExactly("OPERATIONS_ASSISTANT", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER", "BUSINESS_SIMULATOR", "PRODUCT_DRAFT", "STYLIST", "VOICE_SHOPPING", "SIZE_HELPER");
         assertThat(read(Map.of("SHOP_AI_HIDDEN_CHATS", "")).hiddenChats()).as("비우면 모두 보인다").isEmpty();
         assertThat(read(Map.of("SHOP_AI_FINDER_SERVER_TEXT", "false")).finderServerText()).isFalse();
+        assertThat(p.photoOpen()).as("사진 검색은 열려 있다").isTrue();
+        assertThat(read(Map.of("SHOP_AI_PHOTO_OPEN", "false")).photoOpen()).isFalse();
         AiProperties photo = read(Map.of("SHOP_AI_PHOTO_EXTERNAL_ENABLED", "true"));
         assertThat(photo.photoExternalEnabled()).isTrue();
         assertThat(photo.openToCustomers()).isFalse();
