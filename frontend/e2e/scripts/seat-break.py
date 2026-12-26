@@ -45,7 +45,6 @@ for k in sys.argv[1:] or [*WHEN, "stuck"]:
     if k != "close": os.close(fd)
     left = ports(8397, 8398, 5197); marks = [f for f in ("seat.pids", "seat.gate.pid", "seat.starting") if os.path.exists(os.path.join(L, f))]; bar = os.path.exists(os.path.join(D, "../../admin/dist-show/index.html.fake"))
     # 되돌린 서버가 보통의 끄기 신호를 듣는가: 무시하게 물려받으면 그 뒤로 켜지도 끄지도 못한다
-    srv = subprocess.run(["lsof", "-nP", "-t", "-iTCP:8199", "-sTCP:LISTEN"], capture_output=True, text=True).stdout.split()[0]; deaf = int(subprocess.run(["ps", "-o", "sigignore=", "-p", srv], capture_output=True, text=True).stdout.strip() or "0", 16) >> (signal.SIGTERM - 1) & 1
-    row(not deaf, f"{name}: 되돌린 서버가 끄는 신호를 들음")
+    r = subprocess.run(["bash", SEAT, "fake"], capture_output=True, text=True); row(r.returncode == 0 and bool(ports(8199)), f"{name}: 그 뒤에도 서버를 끄고 다시 띄울 수 있음 (끝값 {r.returncode}) {r.stderr.strip()[-120:]}")
     row(shut < 15 and not left and not marks and not bar, f"{name}: 문이 닫히기까지 {shut:.1f}초, 테스트 모델로 돌아오기까지 {again:.0f}초, 남은 포트 {left}, 남은 표식 {marks}")
 sys.exit(bool(bad))
