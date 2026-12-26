@@ -17,6 +17,9 @@ export E2E_DB_CONTAINER="$SEAT_DB" E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CU
 # 14번이 통과시킨 문의 커밋만 여기에 적는다(공백으로 나눔). 비어 있으면 실제 AI는 켜지지 않는다. bde3932c6은 통과가 거두어졌다(STB-166)
 GATE_OK=""
 gate_ok() { local c; for c in $GATE_OK; do (cd "$R" && git cat-file -e "$c^{commit}" 2>/dev/null && git diff --quiet "$c" -- tools/ai_vc) && { echo "통과한 문: $c"; return 0; }; done; return 1; }
+# 고객 앱의 npm run build는 공용 파일을 관리자 앱에도 덮는다. 파일이 커밋과 다르거나 빌드에 시스템 검증의 결과(systemCheck)가 없으면 자리를 쓰지 않는다
+clean_src() { git -C "$R" diff --quiet HEAD -- frontend/admin frontend/shared backend/src tools/ai_vc; }
+has_check() { grep -rqs systemCheck "$R/frontend/admin/dist-show/assets" --include='*.js'; }
 bye() { echo "켜지 않았습니다: $1" >&2; exit 1; }
 listen() { lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null; }
 stop_port() { local p; for p in $(listen "$1"); do kill "$p" 2>/dev/null; done; for _ in $(seq 1 40); do [ -z "$(listen "$1")" ] && return 0; sleep 0.5; done; return 1; }
@@ -57,7 +60,9 @@ back() { stop_port 8199; for p in 8398 8397 5197; do [ -f "$L/seat.pids" ] && st
 case "${1:-}" in
   ready)
     docker ps -a --format '{{.Names}}' | grep -qx "$SEAT_DB" && bye "${SEAT_DB}가 이미 있습니다. 쓴 DB는 다시 쓰지 않습니다"
+    clean_src || bye "폴더의 파일이 커밋과 다릅니다. git status를 보세요"
     bash "$DIR/show-hacds.sh" up || bye "자리를 띄우지 못했습니다"
+    clean_src && has_check || bye "화면의 빌드에 시스템 검증 결과가 빠졌거나 파일이 바뀌었습니다"
     [ -f "$GATE" ] || bye "7번의 문(paid2_gate.mjs)이 이 폴더에 없습니다"
     P=$(listen 8199 | head -1); [ -n "$P" ] || bye "서버(8199)가 없습니다"; ps -o command= -p "$P" | cut -d' ' -f1 >"$L/seat.java"
     (cd "$R/backend" && nice -n 10 bash ./gradlew -q --no-daemon bootJar) || bye "실행 파일을 짓지 못했습니다"
