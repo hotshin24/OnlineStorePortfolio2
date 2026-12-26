@@ -1,0 +1,29 @@
+/* 재고·물류 대시보드의 배치만. 글자와 색은 공용 부품과 토큰 */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+}
+
+.basis {
+  margin: 0;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  margin-bottom: var(--sp15);
+}
+
+.gapTop {
+  margin-top: var(--sp15);
+}
+
+@media (min-width: 1200px) {
+  .grid {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
