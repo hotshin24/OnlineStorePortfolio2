@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 
 // L2 시험의 DB 직접 확인. 시험 컨테이너에만 붙는다: 이름이 다른 DB(데모·대용량)를 잘못 만지지 않게 막는다
 const BOX = process.env.E2E_DB_CONTAINER ?? "shop-e2e";
-if (!/^shop-(e2e|l2)$/.test(BOX)) throw new Error(`시험 DB가 아님: ${BOX}`);
+if (!/^shop-(e2e|l2|ai-seat)$/.test(BOX)) throw new Error(`시험 DB가 아님: ${BOX}`);
 
 export function sql(q: string): string[][] {
   const out = execFileSync("docker", ["exec", "-e", `MYSQL_PWD=${process.env.MYSQL_ROOT_PASSWORD}`, BOX, "mysql", "-uroot", "--default-character-set=utf8mb4", "-N", "-B", "shop", "-e", q], { encoding: "utf8", maxBuffer: 1 << 26 });

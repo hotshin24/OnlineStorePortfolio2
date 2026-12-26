@@ -65,7 +65,7 @@ case "${1:-}" in
     curl -s -m 1 http://127.0.0.1:8398/health | grep -q '"seat"' || { tail -2 "$L/seat-gate.log"; back; bye "문이 열리지 않아 가짜 모델로 되돌렸습니다"; }
     stop_port 8199; serve ANTHROPIC; OK=$?
     [ $OK = 0 ] && agents ANTHROPIC && page "$KIND" || { grep -E "IllegalState|Caused by|문이 아니라" "$L/seat-server.log" | head -2 | cut -c1-200; back; bye "서버를 바꾸지 못해 가짜 모델로 되돌렸습니다"; }
-    echo "$KIND 켜짐. Chrome에서 http://127.0.0.1:5199/ai/meeting 을 새로고침하세요. 끝나면: bash $DIR/real-seat.sh off" ;;
+    echo "$KIND 켜짐. Chrome에서 http://127.0.0.1:5199/ai/meeting 을 새로고침하세요. 이제 물어도 됩니다. 끝나면: bash $DIR/real-seat.sh off" ;;
   fake) back && echo "실제 AI를 껐습니다. 지금은 가짜 모델입니다. 화면을 새로고침하세요" ;;
   off)
     docker ps -a --format '{{.Names}}' | grep -qx shop-ai-seat || bye "실제 모델 자리가 없습니다. 아무것도 끄지 않았습니다"

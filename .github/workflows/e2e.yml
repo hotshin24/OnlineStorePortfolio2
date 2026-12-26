@@ -32,7 +32,7 @@ jobs:
       # agents=SEAT: 실제 모델 자리를 켜고 되돌리는 차례를 가짜 업체로 (키 없음, 돈 0원)
       - if: inputs.agents == 'SEAT'
         run: |
-          S=frontend/e2e/scripts; T() { (cd frontend/e2e && export E2E_DB_CONTAINER=shop-l2 E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199 && . scripts/env.sh && CI= AI_L2=$1 npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line); }
+          S=frontend/e2e/scripts; T() { (cd frontend/e2e && export E2E_DB_CONTAINER=shop-ai-seat E2E_DB_PORT=3327 E2E_BACKEND_PORT=8199 E2E_CUSTOMER_PORT=3199 E2E_ADMIN_PORT=5199 && . scripts/env.sh && CI= AI_L2=$1 npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line); }
           NO() { if "$@" >/dev/null 2>&1; then echo "되면 안 되는 것이 됨: $*"; exit 1; fi; }
           NO bash $S/real-seat.sh on
           bash $S/real-seat.sh ready
