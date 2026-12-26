@@ -55,6 +55,8 @@ public interface ClosingMapper {
     String lockStatusForLedger(@Param("ym") String ym);
     /** 상태를 바꾸는 쪽: 모든 달을 연월 순으로 배타로 잠근다 */
     List<Row> lockAll();
+    /** 재고 마감 행을 잠근 뒤 같은 달 정산의 확정 여부를 읽는다 (IC-528 A). */
+    String settlementStatus(@Param("ym") String ym);
     List<Row> findAll();
     int insertOpen(Row row);
     int update(Row row);
