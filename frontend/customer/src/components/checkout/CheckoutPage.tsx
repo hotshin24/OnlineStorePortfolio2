@@ -526,7 +526,7 @@ function CheckoutContent({ paymentMode = "FAKE", paymentUsesWidget = false, toss
                     <div className={choices.cards}>{PAY_METHODS.filter((m) => m.paymentMethodCd === kind).map((m) => (
                       <label key={m.code} className={choices.choice} data-selected={method === m.code}>
                         <input type="radio" name="pay" value={m.code} checked={method === m.code} disabled={!!unavailable(m.code)} onChange={() => setMethod(m.code)} />
-                        <span className={choices.details}>{m.code === "CARD" && <svg aria-hidden="true" width="28" height="20" viewBox="0 0 28 20" fill="none"><rect x="1" y="1" width="26" height="18" rx="3" stroke="currentColor"/><path d="M1 6h26M5 14h7" stroke="currentColor"/></svg>}{m.code === "TOSS_PAY" ? <Image src="/payments/toss-pay.png" alt={m.label} width={124} height={40} className={choices.logo} unoptimized /> : <strong>{m.label}</strong>}<small className={choices.description}>{unavailable(m.code) ?? (m.code === "CARD" ? "All major Korean cards" : "Continue with your wallet")}</small></span><span className={choices.tick} aria-hidden="true">{method === m.code ? "✓" : ""}</span>
+                        <span className={choices.details}>{m.code === "CARD" && <svg aria-hidden="true" width="28" height="20" viewBox="0 0 28 20" fill="none"><rect x="1" y="1" width="26" height="18" rx="3" stroke="currentColor"/><path d="M1 6h26M5 14h7" stroke="currentColor"/></svg>}{m.code === "TOSS_PAY" ? <span className={choices.logo}><Image src="/payments/toss-pay.png" alt={m.label} width={7501} height={2500} unoptimized /></span> : <strong>{m.label}</strong>}<small className={choices.description}>{unavailable(m.code) ?? (m.code === "CARD" ? "All major Korean cards" : "Continue with your wallet")}</small></span><span className={choices.tick} aria-hidden="true">{method === m.code ? "✓" : ""}</span>
                       </label>
                     ))}</div>
                   </div>)}
@@ -638,7 +638,7 @@ const browserSafari = () => isSafari(navigator.userAgent);
 export function CheckoutPage(props: CheckoutProps = {}) {
   const params = useSearchParams();
   const retryOrder = params.get("retryOrder");
-  if (retryOrder) return <RetryCheckout key={retryOrder} orderNo={retryOrder} />;
+  if (retryOrder) return <RetryCheckout key={retryOrder} orderNo={retryOrder} canceled={params.get("paymentCanceled") === "1"} />;
   if (props.paymentMode) return <CheckoutContent {...props} />;
   return <TossCheckout render={(paymentProps) => <CheckoutContent {...paymentProps} />} />;
 }

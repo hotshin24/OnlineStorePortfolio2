@@ -10,7 +10,9 @@
 @media (max-width: 767px) { .cards { grid-template-columns: minmax(0, 1fr); } }
 
 .tick { margin-left: auto; font-size: var(--fs20); }
-.logo { display: block; width: 86px; height: auto; object-fit: contain; }
+/* 원본의 넓은 여백은 표시 영역에서 가리고 실제 로고를 다른 이름과 왼쪽 정렬한다. */
+.logo { display: block; position: relative; overflow: hidden; width: 104px; height: 21px; }
+.logo > img { position: absolute; width: 223px; max-width: none; height: auto; left: -59.5px; top: -27px; }
 
 .details { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: var(--sp10); }
 .details > strong, .details > .logo { grid-column: 1 / -1; }
