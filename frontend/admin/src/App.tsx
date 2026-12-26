@@ -1,3 +1,4 @@
+import { CourierBasisPage } from "./pages/courier-basis/CourierBasisPage";
 import { EmployeePage } from "./pages/member-ops/EmployeePage";
 import { MemberTagPage } from "./pages/member-ops/MemberTagPage";
 import { SanctionPage } from "./pages/member-ops/SanctionPage";
@@ -333,6 +334,8 @@ const SCREENS: Record<string, { path: string; element: ReactNode }[]> = {
   ],
   // 관리자 04 출고·배송: 출고 요청 목록·상세, 출고 작업은 상세 안 (IM-577 A)
   DLV_SHIPMENT: [
+    { path: "courier-rates", element: <CourierBasisPage /> },
+    { path: "remote-areas", element: <CourierBasisPage remote /> },
     { path: "shipments", element: <ShipmentListPage /> },
     { path: "shipments/non-order/new", element: <NonOrderNewPage /> },
     { path: "shipments/:id", element: <ShipmentDetailPage /> },
