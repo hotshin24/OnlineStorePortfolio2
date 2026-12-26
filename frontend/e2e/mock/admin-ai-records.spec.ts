@@ -32,7 +32,7 @@ test("사용량: 실제·추정·예약·남은 예산을 따로 보이고 서�
   await expect(page.getByRole("row", { name: /^시험/ })).toContainText("새 실행 멈춤");
   await expect(page.getByRole("list", { name: "토큰과 비용" })).toContainText("$0.0160");
   await expect(page.getByText("<$0.0001")).toBeVisible();   // 아주 작은 금액을 0으로 보이지 않음
-  await expect(page.getByText("테스트 모델 · 청구 없음")).toBeVisible();
+  await expect(page.getByText("테스트 모델 · 요금 없음")).toBeVisible();
   await expect(page.getByRole("row", { name: /매출 분석/ })).toContainText("시간 초과");
   const note = page.getByRole("note");
   await expect(note).toContainText("지금 보는 DB: 로컬 데모");
@@ -106,7 +106,7 @@ test("AI 칸에는 저장·승인·실행 단추가 없고, 묻고 답해도 AI 
   expect(writes).toEqual(["/api/admin/ai/runs"]);
 });
 
-test("실제 모델과 가짜 모델의 기록이 섞이면 그렇다고 적고, 가짜 줄에만 표지를 둔다", async ({ page }) => {
+test("실제 모델과 테스트 모델의 기록이 섞이면 그렇다고 적고, 가짜 줄에만 표지를 둔다", async ({ page }) => {
   await adminSession(page, MENU, []);
   await page.route("**/api/admin/ai/usage?*", (r) => json(r, { ...usage, environmentNm: null, models: [usage.models[0], { ...use, vendorNm: "Anthropic", modelNm: "claude-haiku-5-5", fake: false }] }));
   await page.route("**/api/admin/ai/usage/runs?*", (r) => json(r, { page: 1, size: 50, totalCnt: 0, items: [] }));

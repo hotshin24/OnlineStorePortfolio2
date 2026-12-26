@@ -68,8 +68,10 @@ public class StockCommitmentService {
     private final StockMapper mapper;
     private final InventoryPolicy props;
     private final Clock clock;
+    private final TransferHolds holds;
 
-    public StockCommitmentService(StockMapper mapper, InventoryPolicy props, Clock clock) {
+    public StockCommitmentService(StockMapper mapper, InventoryPolicy props, Clock clock, TransferHolds holds) {
+        this.holds = holds;
         this.mapper = mapper;
         this.props = props;
         this.clock = clock;
@@ -317,6 +319,7 @@ public class StockCommitmentService {
                 mapper.insertEvent(e);
                 if (mapper.subtractInboundCommitted(c.inboundPlanId, w.qty(), new com.shop.inventory.domain.AdjustStockRow()) == 0)
                     throw new BusinessException(ErrorCode.COMMITMENT_CHANGED, "입고 예정 " + c.inboundPlanId + "의 확보 수량이 맞지 않습니다.");
+                holds.afterCancel(c.inboundPlanId, now);   // 고를 것이 없어진 도착분은 바로 팔 수 있게 (STB-109)
                 continue;
             }
             mapper.insertEvent(e);

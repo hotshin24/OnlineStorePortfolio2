@@ -1,5 +1,7 @@
 "use client";
 
+import { paying } from "@/lib/paying";
+import { PayingNotice } from "@/components/payment/PayingNotice";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
@@ -44,13 +46,8 @@ const MENU = [
 // 주소·전화번호·비밀번호를 적는 쪽(주소록, 내 정보, 탈퇴)은 넣지 않는다
 const KEEP = /^\/account\/orders\/[^/]+\/return$/;
 
-/** 회원이 바뀌면 처음부터 다시 그린다: 앞 사람의 이름과 쓰던 글이 남지 않게 */
+/** 회원이 바뀌면 처음부터 다시 그리는 것은 MemberBoundary가 한다 (STB-118) */
 export function AccountShell({ children }: { children: ReactNode }) {
-  const { owner } = useSession();
-  return <Shell key={owner ?? ""}>{children}</Shell>;
-}
-
-function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const session = useSession();
   const { openAuth } = useShell();
@@ -82,7 +79,8 @@ function Shell({ children }: { children: ReactNode }) {
       <Breadcrumb className={styles.breadcrumb} items={trail(path)} />
       {!signedIn && (
         <div className={styles.signIn}>
-          {session.status === "signedOut" && (
+          {session.status === "signedOut" && paying() && <PayingNotice next={path} />}
+          {session.status === "signedOut" && !paying() && (
             <>
               <p>Please sign in to see your account.</p>
               <button type="button" className={styles.btnDark} onClick={() => openAuth("login", path)}>

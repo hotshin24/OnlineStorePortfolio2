@@ -78,7 +78,7 @@ export function AiUsagePage() {
                 <thead><tr><th>모델</th><UsageHead /></tr></thead>
                 <tbody>
                   {u.models.length === 0 && <tr><td colSpan={7} className={table.empty}>모델 호출이 없습니다.</td></tr>}
-                  {u.models.map((m) => <tr key={m.vendorNm + m.modelNm}><td>{m.vendorNm} {m.modelNm}{m.fake && <span className={table.badge}>테스트 모델 · 청구 없음</span>}</td><UsageCells r={m} /></tr>)}
+                  {u.models.map((m) => <tr key={m.vendorNm + m.modelNm}><td>{m.vendorNm} {m.modelNm}{m.fake && <span className={table.badge}>테스트 모델 · 요금 없음</span>}</td><UsageCells r={m} /></tr>)}
                 </tbody>
               </table>
             </div>

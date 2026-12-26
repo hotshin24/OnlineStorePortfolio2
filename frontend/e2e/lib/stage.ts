@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type Page } from "@playwright/test";
 
-// 발표 시연 측정 (11번, 가짜 모델). 무대 화면 1920×1080에서 무엇이 언제 보이는지, 글자가 얼마나 큰지, 굴려야 하는지를 잰다.
+// 발표 시연 측정 (11번, 테스트 모델). 무대 화면 1920×1080에서 무엇이 언제 보이는지, 글자가 얼마나 큰지, 굴려야 하는지를 잰다.
 // 확대하지 않은 1920×1080 (회의실-1 A)
 export const STAGE = { width: 1920, height: 1080 };
 const SCRIPT = process.env.SHOP_AI_FAKE_SCRIPT ?? "";
@@ -48,11 +48,11 @@ export class Stage {
     }, within);
     this.note(`[크기] ${label}: 글자 ${JSON.stringify(r.by)}, 문서 높이 ${r.height}/${r.view}`);
   }
-  /** 발표용 사진: "가짜 모델" 표지가 화면에 보이고 가릴 글이 없을 때만 남긴다 */
+  /** 발표용 사진: "테스트 모델" 표지가 화면에 보이고 가릴 글이 없을 때만 남긴다 */
   async media(name: string, page = this.page) {
     const ok = await page.evaluate(() => {
       const seen = (re: RegExp) => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let x = w.nextNode(); x; x = w.nextNode()) if (re.test(x.textContent ?? "")) { const r = x.parentElement!.getBoundingClientRect(); if (r.width && r.top >= 0 && r.bottom <= innerHeight) return true; } return false; };
-      return { fake: seen(/가짜 모델|not a real AI/), name: seen(/admin\.root|김하늘|박서준|최고관리자|@[\w-]+\.\w/) };
+      return { fake: seen(/테스트 모델|Test model/), name: seen(/admin\.root|김하늘|박서준|최고관리자|@[\w-]+\.\w/) };
     });
     this.note(`[발표용] ${name}: 가짜 표지 ${ok.fake}, 가릴 글 ${ok.name}`);
     if (ok.fake && !ok.name) await page.screenshot({ path: test.info().outputPath(`MEDIA_${name}.png`) });

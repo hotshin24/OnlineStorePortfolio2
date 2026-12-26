@@ -69,7 +69,7 @@ export const TEXT = {
   authority: "최종 승인 권한은 관리자에게 있습니다.",
   links: { stock: "재고 상세", price: "가격 요청 상세", simulate: "할인 시뮬레이션" },
   others: "다른 교차 분석",
-  ops: "AI 관제에서 실행 내역 보기", opsClose: "실행 내역 접기", opsTitle: "AI 관제 · 이 실행의 내역", fakeOps: "가짜 모델 · 토큰과 비용은 시험용 값", opsOpen: "관제센터에서 열기",
+  ops: "AI 관제에서 실행 내역 보기", opsClose: "실행 내역 접기", opsTitle: "AI 관제 · 이 실행의 내역", fakeOps: "테스트 모델 · 외부 AI를 호출하지 않음 · 토큰과 비용은 시험용 값", opsOpen: "관제센터에서 열기",
   call: { model: (turn: number) => `AI 모델 ${turn}번째 호출`, tool: (cd: string) => `조회: ${TOOL_NAME[cd] ?? cd}` },
   /** 회차 (HACDS). 에이전트는 서로의 답을 보지 않으므로 토론이나 반론이라고 하지 않는다 */
   keyLines: "조회한 결과", otherPeriod: (label: string, from: string, to: string) => `조회 기간이 질문과 다릅니다. 질문한 기간은 ${label} (${from} ~ ${to})입니다. 아래 값은 그 기간의 것이 아닙니다.`, round: (n: number) => `${n}차`, oldMeeting: "앞 회의 ", human: "회의 진행자의 질문", earlier: "이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.", readAt: (t: string) => `${t}에 조회`,
@@ -90,6 +90,7 @@ export const TEXT = {
   changed: (from: string, to: string) => `분석 대상이 바뀌었습니다: ${from} → ${to}`,
   subject: "이 회의의 상품", noSubject: "상품을 정하지 않음", choose: "어느 상품에 대한 질문인지 골라 주세요", detach: "떼기",
   compare: "대안 비교", compareOpen: "대안 비교하기", compareClose: "대안 비교 접기", compareOnly: "요청대로, 한도까지, 할인하지 않음의 세 가지만 비교합니다. 다른 할인율은 지금 비교할 수 없습니다.", compareNote: "서버가 계산한 값이며 실제 매출이 아닙니다. 할인하면 얼마나 더 팔릴지는 자료가 없어 넣지 않았습니다.",
+  carried: (at?: string) => `할인율은 앞 회차${at ? `(${at})` : ""}에 조회한 값`, compareClosed: "결재 대기인 요청만 비교합니다.",
   asRequested: "요청대로", inLimit: "한도까지", noDiscount: "할인하지 않음",
   price: "새 판매가", limit: "할인 한도", sellOut: "예상 판매 금액", sellOutNote: "주문 가능 재고가 모두 팔린다고 가정",
   decide: "가격 결재에서 결정하기", request: "요청의 지금 상태",

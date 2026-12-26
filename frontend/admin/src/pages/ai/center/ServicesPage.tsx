@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { ServiceIcon } from "../../../components/ai/ServiceIcon";
 import { Loading } from "../../../components/ui/Loading";
+import { StaleNote } from "../../../components/ui/Panel";
 import { AI_SERVICES, MEETING_AGENTS, type AiService } from "../../../config/aiCenter";
 import { label } from "../../../config/codes";
 import { AGENT, useAgents } from "../../../lib/ai";
@@ -9,6 +10,7 @@ import { fetchAiUsage, fetchServices, fetchVerifications, STOP_REASON, type Serv
 import { daysAgo, num } from "../../../lib/format";
 import { canOps, clock, fetchOpsAi } from "../../../lib/opsCenter";
 import { useMe } from "../../../lib/session";
+import form from "../../../components/ui/Form.module.css";
 import page from "../../../components/ui/Page.module.css";
 import styles from "./Services.module.css";
 
@@ -24,12 +26,15 @@ export function ServicesPage() {
   const states = useQuery({ queryKey: ["aiServices"], queryFn: fetchServices, refetchInterval: 30_000 });
   const verified = useQuery({ queryKey: ["aiVerifications"], queryFn: fetchVerifications, refetchInterval: 60_000 });
   const usage = useQuery({ queryKey: ["aiUsage", daysAgo(6), daysAgo(0)], queryFn: () => fetchAiUsage(daysAgo(6), daysAgo(0)) });
+  const today = useQuery({ queryKey: ["aiUsage", daysAgo(0), daysAgo(0)], queryFn: () => fetchAiUsage(daysAgo(0), daysAgo(0)), refetchInterval: 30_000 });
+  // 운영 상태(running)는 예산을 빼고 센 값이다. 오늘 예산이 다 되면 새 요청이 거절되므로 따로 적는다
+  const spent = (use: string) => !!today.data?.budgets.some((b) => (b.code === "TOTAL" || b.code === use) && b.remainingUsd <= 0);
   const now = useQuery({ queryKey: ["ops", "ai"], queryFn: fetchOpsAi, enabled: ops, refetchInterval: 5000 });
   const list = states.data?.services, meeting = agents.some((a) => a.agentCd === AGENT.MEETING);
   const card = (s: AiService, group: string) => {
     const st = list?.find((x) => x.agentCd === s.agentCd), v = verified.data?.items.find((x) => x.agentCd === s.agentCd), active = now.data?.runs.value?.active;
     const cnt = usage.data ? (usage.data.agents.find((a) => a.agentCd === s.agentCd)?.runCnt ?? 0) : null;
-    return <Service key={s.agentCd} s={s} st={st} v={v} running={active ? active.filter((r) => r.agentCd === s.agentCd && r.status === "RUNNING").length : null} cnt={cnt} customer={group === "고객 화면"} meeting={meeting} />;
+    return <Service key={s.agentCd} s={s} st={st} v={v} running={active ? active.filter((r) => r.agentCd === s.agentCd && r.status === "RUNNING").length : null} cnt={cnt} customer={group === "고객 화면"} spent={spent(group === "고객 화면" ? "CUSTOMER" : group === "시험" ? "TEST" : "ADMIN")} meeting={meeting} />;
   };
   return (
     <>
@@ -47,8 +52,10 @@ export function ServicesPage() {
             : states.error ? "서비스 운영 상태를 불러오지 못했습니다. 중지를 뜻하지 않습니다." : "이 서버는 서비스 운영 상태를 제공하지 않아 '확인 불가'로 표시합니다."}
         </p>
       )}
+      <StaleNote q={states} /><StaleNote q={verified} />
+      {["MODEL_OFF", "SPEND_LIMIT"].filter((r) => list?.length && list.every((x) => x.reasons.includes(r))).map((r) => <p key={r} className={form.notice} role="note">전체 서비스가 신규 요청을 받지 않습니다: {label(STOP_REASON, r)}</p>)}
       <dl className={styles.how}>
-        <div><dt>운영 상태</dt><dd>신규 요청을 받고 있는지 여부. 서버 설정값 기준</dd></div>
+        <div><dt>운영 상태</dt><dd>신규 요청을 받고 있는지 여부. 서버 설정값 기준이며 개인 권한은 반영하지 않음</dd></div>
         <div><dt>검증 상태</dt><dd>개발에 참여하지 않은 담당자의 독립 검증 결과. 테스트 모델과 실제 AI를 구분</dd></div>
         <div><dt>현재 실행</dt><dd>지금 처리 중인 요청 수</dd></div>
       </dl>
@@ -63,7 +70,7 @@ export function ServicesPage() {
   );
 }
 
-function Service({ s, st, v, running, cnt, customer, meeting }: { s: AiService; st?: ServiceState; v?: Verification; running: number | null; cnt: number | null; customer: boolean; meeting: boolean }) {
+function Service({ s, st, v, running, cnt, customer, spent, meeting }: { s: AiService; st?: ServiceState; v?: Verification; running: number | null; cnt: number | null; customer: boolean; spent: boolean; meeting: boolean }) {
   const inMeeting = MEETING_AGENTS.includes(s.agentCd) && s.agentCd !== AGENT.MEETING, enter = s.agentCd === AGENT.MEETING;
   const [mark, text] = v ? VERIFY[v.state] : ["?", "확인 불가"];
   return (
@@ -73,17 +80,18 @@ function Service({ s, st, v, running, cnt, customer, meeting }: { s: AiService; 
         <h3>{s.name}{s.en && <small lang="en">{s.en}</small>}</h3>
       </div>
       <dl className={styles.states}>
-        <div><dt>운영 상태</dt><dd className={!st ? styles.unknown : st.running ? styles.run : styles.stop}>{!st ? "? 확인 불가" : st.running ? "● 운영 중" : "❚❚ 중지"}</dd></div>
+        <div><dt>운영 상태</dt><dd className={!st ? styles.unknown : st.running ? (spent ? styles.spent : styles.run) : styles.stop}>{!st ? "? 확인 불가" : st.running ? `● 운영 중${spent ? " · 오늘 예산 소진" : ""}` : "❚❚ 중지"}</dd></div>
         <div><dt>검증 상태</dt><dd className={v ? styles[v.state] : styles.unknown}>{mark} {text}</dd></div>
         <div><dt>현재 실행</dt><dd>{running === null ? "? 확인 불가" : running > 0 ? <b>▶ {num(running)}건 처리 중</b> : "대기 중"}</dd></div>
       </dl>
+      {st?.running && spent && <p className={styles.why}>오늘 예산이 소진되어 신규 요청이 거절됩니다. 예산은 다음 날 초기화됩니다.</p>}
       {st && !st.running && <p className={styles.why}>중지 사유: {st.reasons.length ? st.reasons.map((r) => label(STOP_REASON, r)).join(", ") : "확인 불가"}</p>}
       {st && !st.running && OPEN_PARTS[s.agentCd] && <p className={styles.inside}>{OPEN_PARTS[s.agentCd]}</p>}
       {inMeeting && (st && !st.running && st.worksInMeeting ? <p className={styles.inside}><b>HACDS에서 사용 가능</b> 단독 실행은 중지되었으나 운영 회의실에서는 참여 에이전트로 동작합니다.</p>
-        : <p className={styles.inside}>HACDS 운영 회의실의 참여 에이전트입니다.</p>)}
+        : st?.worksInMeeting === false ? <p className={styles.inside}>HACDS 운영 회의실에서도 현재 사용할 수 없습니다.</p> : <p className={styles.inside}>HACDS 운영 회의실의 참여 에이전트입니다.</p>)}
       <p className={styles.place}>연동 기능: {s.place}</p>
       {customer && <p className={styles.place}>쇼핑몰 노출 여부는 쇼핑몰 배포 설정에 따르며 이 화면에서 확인할 수 없습니다.</p>}
-      {v && v.state !== "UNVERIFIED" && <Detail v={v} />}
+      {v && (v.state !== "UNVERIFIED" || v.result || v.unverifiedItems.length > 0 || v.limits.length > 0) && <Detail v={v} />}
       <footer>
         <Link to={`/ai/runs?agentCd=${s.agentCd}`}>실행 이력{cnt === null ? "" : ` ${num(cnt)}건`}</Link>
         {s.to && (!enter || meeting) && <Link to={s.to} aria-label={`${s.name} ${s.go ?? "서비스 바로가기"}`}>{s.go ?? "서비스 바로가기"} ›</Link>}
@@ -93,15 +101,15 @@ function Service({ s, st, v, running, cnt, customer, meeting }: { s: AiService; 
 }
 
 function Detail({ v }: { v: Verification }) {
-  const rows: [string, string | null][] = [["검증 모델", v.fake === null ? null : `${v.fake ? "테스트 모델" : "실제 AI"}${v.modelNm ? ` (${v.modelNm})` : ""}`], ["대상 버전", v.agentVer === null ? null : `${v.agentVer}${v.commit ? ` · 커밋 ${v.commit.slice(0, 9)}` : ""}`],
+  const rows: [string, string | null][] = [["검증 모델", v.fake === null ? null : `${v.fake ? "테스트 모델" : "실제 AI"}${v.modelNm ? ` (${v.modelNm})` : ""}`], ["대상 버전", v.agentVer === null ? null : String(v.agentVer)], ["대상 커밋", v.commit && v.commit.slice(0, 9)],
     ["프롬프트 버전", v.promptVer === null ? null : String(v.promptVer)], ["검증 결과", v.result], ["검증 일시", v.verifiedDt], ["담당자", v.verifiedBy], ["재검증 사유", v.recheckReason]];
   return (
     <details className={styles.detail}>
       <summary>검증 내역</summary>
       <dl>
         {rows.map(([k, x]) => x && <div key={k}><dt>{k}</dt><dd>{x}</dd></div>)}
-        <div><dt>미검증 항목</dt><dd>{v.unverifiedItems.length ? v.unverifiedItems.join(", ") : "없음"}</dd></div>
-        <div><dt>제한 사항</dt><dd>{v.limits.length ? v.limits.join(", ") : "없음"}</dd></div>
+        <div><dt>미검증 항목</dt><dd>{v.unverifiedItems.length ? v.unverifiedItems.join(", ") : "기록 없음"}</dd></div>
+        <div><dt>제한 사항</dt><dd>{v.limits.length ? v.limits.join(", ") : "기록 없음"}</dd></div>
       </dl>
     </details>
   );

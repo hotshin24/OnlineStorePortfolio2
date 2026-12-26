@@ -6,7 +6,7 @@ import { startAgents } from "../../lib/l2agents";
 import { crossScripts, material, stats } from "../../lib/stageData";
 import { restore, scripts } from "../../lib/stage";
 
-// 회의실의 권한 (11번): 실제 서버와 DB, 가짜 모델. 메뉴 권한이 없거나 담당 브랜드·창고가 다른 관리자에게 남의 자료가 나오지 않는다
+// 회의실의 권한 (11번): 실제 서버와 DB, 테스트 모델. 메뉴 권한이 없거나 담당 브랜드·창고가 다른 관리자에게 남의 자료가 나오지 않는다
 type Run = { runNo: string; status: string; answer?: { text?: string; meeting?: { ask?: { requests?: unknown[] }; products?: unknown[]; basis?: { agent: string; what: string; scope: string | null }[] } }; children?: { agentCd: string; status: string; reading?: { state: string } }[] };
 const NOBODY = { cookies: [], origins: [] }, Q = "현재 결재 대기 중인 할인 요청을 검토해 주세요.";
 const post = async (ctx: APIRequestContext, data: object) => {

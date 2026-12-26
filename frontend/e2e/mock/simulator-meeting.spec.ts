@@ -84,10 +84,10 @@ test("회의실: 도우미마다 성공·실패·권한 없음을 구분하고, 
   await expect(page.getByRole("heading", { name: "MW26FWKN103 · 할인 요청이 있는데 재고가 적음" })).toBeVisible();
   await expect(page.getByRole("link", { name: "재고 상세" }).first()).toHaveAttribute("href", "/stocks?styleNo=MW26FWKN103");
   await expect(page.getByRole("link", { name: "할인 시뮬레이션" })).toHaveCount(0);   // 상품 통계 권한이 없음
-  // 가격 결재 부분의 표지 (AI-표지 B)와 가짜 모델 표시
+  // 가격 결재 부분의 표지 (AI-표지 B)와 테스트 모델 표시
   const price = page.getByRole("listitem", { name: "가격 심사 에이전트" });
   await price.getByRole("button", { name: /분석 내용 및 근거$/ }).click();
-  await expect(price.getByRole("article", { name: "AI 답" })).toContainText("시스템 검증 결과 및 AI 분석 참고 정보 · 가짜 모델 답 · 시험용");
+  await expect(price.getByRole("article", { name: "AI 답" })).toContainText("시스템 검증 결과 및 AI 분석 참고 정보 · 테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답");
   // 에이전트가 쓴 글은 접혀 있고, 펼치면 AI가 썼다고 적혀 있다 (STB-154)
   await expect(page.getByText("기한이 지난 주문 상품이 3건입니다.").first()).toBeHidden();
   await page.getByText("에이전트별 답변 2개 · AI 작성").click();
@@ -149,7 +149,7 @@ for (const [name, args, want] of [
     if (name === "재고 3장") await shot(page, "회의실_둘끝남");
     const card = page.getByRole("region", { name: args[0], exact: true });
     await expect(card.getByRole("status")).toHaveText(want);
-    await expect(card).toContainText("가짜 모델 답 · 시험용");
+    await expect(card).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답");
     const kpi = page.getByRole("region", { name: "핵심 지표" });
     if (name === "재고 3장") await expect(kpi).toContainText("7개 판매 · 조회 기간 12월 18일~24일");
     if (name === "지난 기간") await expect(kpi).toContainText("11월 1일~7일 판매 금액 순위");
@@ -338,7 +338,7 @@ test("회의실: 관제 권한이 있으면 쪽을 옮기지 않고 같은 실�
   await page.getByRole("button", { name: "회의 시작" }).click();
   await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
   const ops = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
-  await expect(ops).toContainText("실행 R1 · 가짜 모델 · 토큰과 비용은 시험용 값");
+  await expect(ops).toContainText("실행 R1 · 테스트 모델 · 외부 AI를 호출하지 않음 · 토큰과 비용은 시험용 값");
   await expect(ops).toContainText("총괄 에이전트 · 13.0초", { timeout: 30_000 });
   await expect(ops).toContainText("모델 호출");
   for (const [, nm] of FOUR) await expect(ops).not.toContainText(`자식 1 · ${nm}`);
@@ -439,6 +439,9 @@ test("HACDS: 사람이 이어 묻고, 필요한 에이전트만 다시 조사하
   decide("REJECTED");
   await page.goBack();
   await expect(page.getByText("요청의 지금 상태: 반려")).toBeVisible();
+  await expect(cards, "끝난 요청은 견주지 않는다 (HX-53)").toHaveCount(0);
+  await expect(box).toContainText("결재 대기인 요청만 비교합니다.");
+  await expect(box).not.toContainText(/요청대로|\d원/);
   await expect(r1).toContainText("Black의 주문 가능 재고는 3개입니다.");
   await expect(r2).toContainText(AGAIN);
 });
@@ -466,8 +469,19 @@ test("HACDS: 판단이 갈린 상품이 없는 회차에서도, 앞에서 찾은
   await expect(box).toBeVisible();
   await expect(box.getByRole("listitem")).toHaveCount(3);
   await expect(box.getByRole("listitem").first()).toContainText("요청대로 60%");
+  await expect(box, "앞 회차의 할인율은 그렇게 적는다 (HX-53)").toContainText("할인율은 앞 회차(10:00:00)에 조회한 값");
   await box.getByRole("button", { name: "대안 비교 접기" }).click();
   await expect(box.getByRole("listitem")).toHaveCount(0);
+  // 그 사이 요청이 철회되거나, 승인되거나, 읽지 못하면 앞 회차의 할인율로 견주지 않는다
+  for (const [say, body, status] of [["철회", { approvalStatusCd: "PENDING", revokedAt: "2026-12-26T10:06:00" }, 200], ["승인", { approvalStatusCd: "APPROVED", revokedAt: null }, 200], ["요청한 정보를 찾지 못했습니다", { code: "PRICE_REQUEST_NOT_FOUND" }, 404]] as [string, object, number][]) {
+    await page.unroute(`**${PCR}`);
+    await page.route(`**${PCR}`, (r) => json(r, { requestNo: "PCR-20261225-001", title: "연말", rows: [], endChanges: [], approvalBasis: [], ...body }, status));
+    await page.reload();
+    await expect(box.getByRole("status")).toContainText(`요청의 지금 상태: ${say}`);
+    await expect(box.getByRole("listitem")).toHaveCount(0);
+    await expect(box.getByRole("button")).toHaveCount(0);
+    await expect(box).not.toContainText(/요청대로|\d원/);
+  }
 });
 
 test("HACDS: 이미 할인 중이거나 볼 수 없는 상품은 정가 대비로 견주지 않는다", async ({ page }) => {
@@ -653,7 +667,7 @@ for (const [name, state, more] of [["모두 읽음", "COMPLETE", ""], ["일부�
     await page.getByRole("button", { name: "회의 시작" }).click();
     const box = page.getByRole("region", { name: "조회한 결과" });
     await expect(box.getByRole("listitem")).toHaveText(["매출 분석 에이전트" + keyLines[0].text, "재고·운영 에이전트" + keyLines[1].text]);
-    await expect(box).toContainText("가짜 모델 답 · 시험용");
+    await expect(box).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답");
     if (more) await expect(box).toContainText(more);
     else await expect(box).not.toContainText("정상으로 판정되지");
     await expect(page.getByRole("heading", { name: "종합 분석 미완료" })).toHaveCount(0);
@@ -703,8 +717,8 @@ test("회의실: 담당 브랜드 밖이라 서버가 거절하면 금액 없이
   await page.goto(`${ADMIN}/ai/meeting`);
   await page.getByRole("button", { name: "아침 회의" }).click();
   await page.getByRole("button", { name: "회의 시작" }).click();
-  await page.getByRole("button", { name: "대안 비교하기" }).click();
   const box = page.getByRole("region", { name: /^대안 비교/ });
+  await expect(box.getByRole("button"), "읽지 못한 요청은 견주지 않는다 (HX-53)").toHaveCount(0);
   await expect(box).toContainText("요청한 정보를 찾지 못했습니다 (없거나 담당 범위 밖)");
   await expect(box).not.toContainText(/\d원/);
   await expect(box.getByRole("img")).toHaveCount(0);

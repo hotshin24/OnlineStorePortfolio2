@@ -24,7 +24,8 @@ export function changeNickname(nickname: string): Promise<void> {
   return memberCall("/api/members/me", { method: "PATCH", body: JSON.stringify({ nickname }) });
 }
 
-export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+/** 바꾸면 전에 나간 토큰이 이 기기 것까지 모두 끊기고, 답에 새 토큰이 온다 (비밀번호-토큰 수정 A) */
+export function changePassword(currentPassword: string, newPassword: string): Promise<{ accessToken?: string } | undefined> {
   return memberCall("/api/members/me/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) });
 }
 
