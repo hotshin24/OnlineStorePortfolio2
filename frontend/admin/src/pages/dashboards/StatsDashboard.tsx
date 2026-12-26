@@ -219,7 +219,7 @@ function Categories({ p, now, prev, before, productAmt }: { p: Period; now: Row[
   return (
     <>
       {off !== 0 && <p className={form.notice} role="note">상품 집계가 매출 집계의 상품 판매가보다 {won(Math.abs(off))} {off > 0 ? "큽니다" : "작습니다"}. 저장 집계와 주문 원장의 대조·재집계 확인이 필요합니다.</p>}
-      {items.length > 0 && <Treemap label="관리 분류별 판매, 칸을 누르면 같은 기간의 상품 판매 통계" items={items} format={(v) => `${shortWon(v)}원`} />}
+      {items.length > 0 && <Treemap showTable={false} label="관리 분류별 판매, 칸을 누르면 같은 기간의 상품 판매 통계" items={items} format={(v) => `${shortWon(v)}원`} />}
       <PanelNote>칸의 크기는 금액, 옅은 칸은 {before}보다 줄어든 분류. 줄어든 분류는 기타에 묶인 것까지 {items.filter((i) => i.soft).length}개. 작은 분류는 "기타"로 묶었고 표에는 모두 있습니다.{hidden > 0 && ` 0원이거나 취소·반품이 더 많은 분류 ${hidden}개는 표에만 있습니다.`}</PanelNote>
       <ChartTable label="관리 분류별 판매">
         <thead><tr><th scope="col">대분류</th><th scope="col">분류</th><th scope="col" className={table.num}>판매 금액</th><th scope="col" className={table.num}>{before}</th><th scope="col" className={table.num}>달라진 정도</th></tr></thead>

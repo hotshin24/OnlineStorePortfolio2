@@ -53,12 +53,12 @@ export function ProductStatPage() {
       {q.isError && <p className={form.alert} role="alert">{errorText(q.error)}</p>}
       {q.data && (
         <>
-          <p className={styles.sub}>{query.get("from")} ~ {query.get("to")} · {label(GROUP_BY, g)} 기준 · 판매 금액 순 {num(rows.length)}행</p>
+          <p className={styles.sub}>{query.get("from")} ~ {query.get("to")} · {label(GROUP_BY, g)} 기준 · 주문 금액 내림차순 {num(rows.length)}행 (취소·반품 차감 전, 동액이면 주문 수량 내림차순 → 코드 ID 오름차순)</p>
           <StatCoverage coverage={q.data.coverage} />
           {/* 그래프 (관리자 30 IM-946): 순위는 가로 막대 위 10개, 몫은 원(위 5개 + 기타, 받은 행 안에서) */}
           {/* 몫(원)은 묶음이 적은 관리 분류·브랜드일 때만: 스타일·SKU는 위 5개 몫이 몇 %라 "기타"만 커짐 */}
           <div className={g === "CATEGORY" || g === "BRAND" ? styles.grid2 : undefined}>
-            <HBarChart title="순판매 금액 위 10개" format={won} bars={rows.slice(0, 10).map((r) => ({ label: g === "CATEGORY" || g === "BRAND" ? String(r.keyNm ?? r.keyCd ?? "-") : `${String(r.keyCd ?? "")} ${String(r.keyNm ?? "")}`.trim(), value: n0(r.netAmt) }))} />
+            <HBarChart title="주문 금액 상위 10개 (취소·반품 차감 전)" format={won} bars={rows.slice(0, 10).map((r) => ({ label: g === "CATEGORY" || g === "BRAND" ? String(r.keyNm ?? r.keyCd ?? "-") : `${String(r.keyCd ?? "")} ${String(r.keyNm ?? "")}`.trim(), value: n0(r.orderAmt) }))} />
             {(g === "CATEGORY" || g === "BRAND") && (
               <DonutChart title={`순판매 금액 몫 (받은 ${num(rows.length)}행 안에서)`} format={won} centerFormat={(n) => `${shortWon(n)}원`}
                 parts={rows.map((r) => ({ label: String(r.keyNm ?? r.keyCd ?? "-"), value: n0(r.netAmt) }))} />
@@ -67,7 +67,7 @@ export function ProductStatPage() {
           <StatAiCard title="AI 상품 판매 분석" screenCd="PRODUCT_STAT" from={query.get("from")!} to={query.get("to")!} option={g} optionLabel={`${label(GROUP_BY, g)} 기준`} examples={["앞 기간보다 많이 달라진 상품을 알려 주세요."]} />
           <div className={table.wrap}>
             <table className={table.table}>
-              <thead><tr><th>순위</th><th>코드</th><th>이름</th><th>주문 수량</th><th>주문 금액</th><th>취소 수량</th><th>취소 금액</th><th>반품 수량</th><th>반품 금액</th><th>순수량</th><th>순금액</th></tr></thead>
+              <thead><tr><th>주문 금액 순위</th><th>코드</th><th>이름</th><th>주문 수량</th><th>주문 금액</th><th>취소 수량</th><th>취소 금액</th><th>반품 수량</th><th>반품 금액</th><th>순수량</th><th>순금액</th></tr></thead>
               <tbody>
                 {rows.length === 0 && <tr><td colSpan={11} className={table.empty}>기간 안에 판매가 없습니다.</td></tr>}
                 {rows.map((r) => (

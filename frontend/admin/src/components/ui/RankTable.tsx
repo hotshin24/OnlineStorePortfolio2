@@ -10,7 +10,10 @@ export function RankTable({ rows, valueLabel, format, empty, extraLabel, label, 
   rows: RankRow[]; valueLabel: string; format: (n: number) => string; empty: string; extraLabel?: string; label: string; max?: number; showBars?: boolean;
 }) {
   // 막대 기준: max를 주면 그 값(예: 품절 임박 5개), 아니면 가장 큰 값
-  const max = fixedMax ?? Math.max(1, ...rows.map((r) => r.value));
+  const min = Math.min(0, ...rows.map((r) => r.value));
+  const max = fixedMax ?? Math.max(0, ...rows.map((r) => r.value));
+  const span = max - min || 1;
+  const zero = (-min / span) * 100;
   return (
     <ScrollTable label={label} className={styles.full}>
       <table className={`${table.table} ${styles.rank}`} aria-label={label}>
@@ -39,7 +42,10 @@ export function RankTable({ rows, valueLabel, format, empty, extraLabel, label, 
               {extraLabel && <td className={table.nowrap}>{r.extra ?? "-"}</td>}
               <td className={`${table.num} ${table.nowrap}`}>{format(r.value)}</td>
               {showBars && <td className={styles.barCol} aria-hidden="true">
-                <span className={styles.bar} style={{ width: `${Math.min(100, Math.round((r.value / max) * 100))}%` }} />
+                <span className={styles.track}>
+                  <span className={styles.zero} style={{ left: `${zero}%` }} />
+                  <span className={styles.bar} style={{ left: `${((Math.min(0, r.value) - min) / span) * 100}%`, width: `${Math.min(100, (Math.abs(r.value) / span) * 100)}%` }} />
+                </span>
               </td>}
             </tr>
           ))}
