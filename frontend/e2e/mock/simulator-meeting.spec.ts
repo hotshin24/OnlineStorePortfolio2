@@ -767,8 +767,9 @@ test("HACDS: 다른 상품을 보게 되면 분석 대상이 바뀐 것을 알�
 // 한도나 끊김으로 멈춘 때의 말 (14번이 찾음). 실패를 "종합 완료"라고 하지 않는다
 const KIDS4 = () => FOUR.map(([cd, nm]) => ({ ...part(cd, nm, "SUCCEEDED", done("", "조회했습니다.")), reading: { state: "COMPLETE", writing: "DONE", reasons: [] } }));
 for (const [name, end, wants] of [
-  ["마지막 AI 호출만 실패", { ...ok({ ...REPORT, meeting: { ...EMPTY, compared: true } }, { children: KIDS4(), missingParts: ["급한 차례 정하기 (정해 둔 차례로 보임)"] }), status: "PARTIALLY_SUCCEEDED" }, ["일부를 마치지 못함", "AI가 결과의 순서를 정하지 못해"]],
-  ["다른 부분이 빠짐", { ...ok({ ...REPORT, meeting: { ...EMPTY, compared: true } }, { children: KIDS4(), missingParts: ["종합 보고"] }), status: "PARTIALLY_SUCCEEDED" }, ["일부를 마치지 못함", "확인하지 못한 부분"]],
+  // 글은 서버(AiMeeting.report)가 이 때 쓰는 모양 그대로
+  ["마지막 AI 호출만 실패", { ...ok({ ...REPORT, text: "가격 결재 도우미, 매출 분석, 운영 도우미, 매일 검증 해설의 답을 모았습니다. 같은 품번이 나온 부분에서는 갈린 판단을 찾지 못했습니다.\n확인하지 못한 부분: 급한 차례 정하기 (정해 둔 차례로 보임). 문제가 없다는 뜻이 아닙니다.\n최종 판단과 승인은 사람이 합니다.", meeting: { ...EMPTY, compared: true } }, { children: KIDS4(), missingParts: ["급한 차례 정하기 (정해 둔 차례로 보임)"] }), status: "PARTIALLY_SUCCEEDED" }, ["일부를 마치지 못함", "AI가 결과의 순서를 정하지 못해"]],
+  ["다른 부분도 빠짐", { ...ok({ ...REPORT, text: "네 도우미의 답을 모았습니다.\n확인하지 못한 부분: 매출 분석: 재고 (볼 권한 없음), 급한 차례 정하기 (정해 둔 차례로 보임). 문제가 없다는 뜻이 아닙니다.\n최종 판단과 승인은 사람이 합니다.", meeting: { ...EMPTY, compared: true } }, { children: KIDS4(), missingParts: ["매출 분석: 재고 (볼 권한 없음)", "급한 차례 정하기 (정해 둔 차례로 보임)"] }), status: "PARTIALLY_SUCCEEDED" }, ["일부를 마치지 못함", "확인하지 못한 부분", "재고 (볼 권한 없음)", "AI가 결과의 순서를 정하지 못해"]],
   ["사용 한도", { status: "FAILED", failure: { code: "SPEND_LIMIT", message: "이 시험의 한도에 닿아 멈췄습니다." }, children: [] }, ["이 시험의 한도에 닿아 멈췄습니다. 다시 보내도 같습니다."]],
   ["연결 끊김", { status: "FAILED", failure: { code: "MODEL_ERROR", message: "답을 만들지 못했습니다." }, children: [] }, ["AI와의 연결이 끊기거나 오류가 나서"]],
 ] as [string, Parameters<typeof fakeAi>[2][number], string[]][])
@@ -780,6 +781,7 @@ for (const [name, end, wants] of [
     await page.getByRole("button", { name: "회의 시작" }).click();
     for (const x of wants) await expect(page.getByRole("main")).toContainText(x);
     await expect(page.getByRole("main")).not.toContainText("종합 완료");
+    await expect(page.getByRole("main"), "처음 보는 사람이 모르는 말").not.toContainText("급한 차례");
     if (name === "마지막 AI 호출만 실패") await expect(page.getByRole("main")).not.toContainText("확인하지 못한 부분");
     if (name === "사용 한도") await expect(page.getByRole("button", { name: "다시 시작" })).toHaveCount(0);
   });
