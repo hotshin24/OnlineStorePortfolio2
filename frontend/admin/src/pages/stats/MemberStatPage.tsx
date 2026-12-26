@@ -10,6 +10,7 @@ import { errorText } from "../../lib/errors";
 import { num } from "../../lib/format";
 import { MEMBER_SUM_KEYS, byDate, fetchMembers, n0, sum, thisMonth, type Row, useStatQuery } from "../../lib/stats";
 import { SALES_CHANNEL, label } from "../../config/codes";
+import { StatAiCard } from "./StatAiCard";
 import { StatForm } from "./StatForm";
 import { MemberStatTabs } from "./MemberStatTabs";
 import table from "../../components/ui/Table.module.css";
@@ -67,6 +68,7 @@ export function MemberStatPage() {
                 bars={[...GRADES, ...Object.keys(grade).filter((k) => !GRADES.includes(k))].filter((k) => k in grade).map((k) => ({ label: k, value: grade[k] }))} />
             </div>
           )}
+          <StatAiCard title="AI 회원 통계 분석" screenCd="MEMBER_STAT" from={query.get("from")!} to={query.get("to")!} option={query.get("channel")} optionLabel={oneChannel ? label(SALES_CHANNEL, query.get("channel")) : "가입 채널 전체"} examples={["가장 많이 가입한 날을 알려 주세요."]} />
           <div className={table.wrap}>
             <table className={table.table}>
               <thead><tr><SortHead label="일자" dir={dir} onToggle={() => setDir(dir === "asc" ? "desc" : "asc")} /><th>가입 채널</th><th>가입</th><th>탈퇴 확정</th><th>휴면 전환</th><th>휴면 해제</th></tr></thead>

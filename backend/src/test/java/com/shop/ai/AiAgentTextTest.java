@@ -1,6 +1,7 @@
 package com.shop.ai;
 
 import com.shop.ai.agent.AgentTexts;
+import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.BatchTools;
 import com.shop.ai.agent.CopyCheck;
 import com.shop.ai.agent.DocTools;
@@ -20,16 +21,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 지시문, 말뜻, 설계 문서 찾기, 문구 검사. DB와 모델을 쓰지 않는다 */
 class AiAgentTextTest {
 
-    private static final List<String> AGENTS = List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "PRODUCT_FINDER", "SIZE_HELPER",
-            "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "VIRTUAL_CUSTOMER");
+    private static final List<String> AGENTS = List.of("OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "DESIGN_DOC", "SALES_ANALYST", "BUSINESS_SIMULATOR", "PRODUCT_FINDER", "SIZE_HELPER", "VOICE_SHOPPING", "IMAGE_PRODUCT_FINDER", "STYLIST",
+            "PRODUCT_DRAFT", "PRICE_REVIEW", "AD_LABEL_REVIEW", "OPERATIONS_MEETING", "VIRTUAL_CUSTOMER");
 
     @Test
-    @DisplayName("에이전트 10개의 지시문이 있고, 부를 때마다 같고, 날짜가 들어 있지 않다")
+    @DisplayName("에이전트 15개의 지시문이 있고, 부를 때마다 같고, 날짜가 들어 있지 않다")
     void systemTexts() {
         for (String a : AGENTS) assertThat(AgentTexts.system(a)).hasSizeGreaterThan(300).isEqualTo(AgentTexts.system(a)).doesNotContainPattern("20[0-9]{2}-[0-9]{2}");
-        assertThat(AgentTexts.system("PRICE_REVIEW")).contains("너는 조회만 한다").contains("승인하라거나 반려하라고 권하지 않는다");
+        assertThat(AgentTexts.system("PRICE_REVIEW")).contains("너는 조회만 한다").contains("글은 쓰지 않는다");
         assertThat(AgentTexts.system("SIZE_HELPER")).contains("MONOWAVE").doesNotContain("관리자");
         assertThat(AgentTexts.system("VIRTUAL_CUSTOMER")).startsWith("You are testing");
+    }
+
+    @Test
+    @DisplayName("고객 도우미는 관리자 공통 지시문을 받지 않고, 저마다 답의 모양을 듣는다")
+    void customersNeverGetAdminText() {
+        String admin = AgentTexts.system("PRICE_REVIEW").lines().findFirst().orElseThrow(), customer = AgentTexts.system("PRODUCT_FINDER").lines().findFirst().orElseThrow();
+        assertThat(admin).contains("관리자");
+        new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE").values().forEach(d -> {
+            assertThat(d.instruction().contains(admin)).as(d.code()).isEqualTo(d.forAdmin());
+            if (d.forAdmin()) return;
+            assertThat(d.instruction()).as(d.code()).contains("JSON").contains("choices", "products");
+            if (!d.voice()) assertThat(d.instruction()).as(d.code()).startsWith(customer);
+            for (Object field : ((Map<?, ?>) d.resultSchema().get("properties")).keySet()) assertThat(d.instruction()).as(d.code() + " " + field).contains(field.toString());
+        });
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.shop.admin.api;
 
 import com.shop.admin.web.AdminPermission;
 import com.shop.admin.web.AdminPrincipal;
+import com.shop.ai.run.AiContestService;
 import com.shop.ai.run.AiEngine;
 import com.shop.ai.run.AiRunService;
 import com.shop.ai.run.AiTestRunService;
@@ -46,14 +47,16 @@ public class AdminAiController {
     private final AiUsageService usage;
     private final AiVirtualCustomers customers;
     private final AiTestRunService tests;
+    private final AiContestService contests;
 
-    public AdminAiController(AiRunService runs, AiVersionService versions, AiEngine engine, AiUsageService usage, AiVirtualCustomers customers, AiTestRunService tests) {
+    public AdminAiController(AiRunService runs, AiVersionService versions, AiEngine engine, AiUsageService usage, AiVirtualCustomers customers, AiTestRunService tests, AiContestService contests) {
         this.runs = runs;
         this.versions = versions;
         this.engine = engine;
         this.usage = usage;
         this.customers = customers;
         this.tests = tests;
+        this.contests = contests;
     }
 
     /** 내가 쓸 수 있는 도우미 */
@@ -161,6 +164,16 @@ public class AdminAiController {
     @GetMapping("/test-runs/{runNo}/customers/{customerNo}/steps")
     @AdminPermission(menu = "SYS_AI", action = "READ")
     public List<?> testSteps(@PathVariable String runNo, @PathVariable String customerNo) { return tests.steps(runNo, customerNo); }
+
+    /** AI 쇼핑 대회의 미리 돌린 결과 목록. 파일을 읽기만 한다 */
+    @GetMapping("/contests")
+    @AdminPermission(menu = "SYS_AI", action = "READ")
+    public Map<String, Object> contests() { return contests.list(); }
+
+    /** 대회 한 회: 고객 네 명의 결과와 행동 이력. 순위는 없다 */
+    @GetMapping("/contests/{contestId}")
+    @AdminPermission(menu = "SYS_AI", action = "READ")
+    public Map<String, Object> contest(@PathVariable String contestId) { return contests.get(contestId); }
 
     private static ResponseEntity<Map<String, Object>> respond(AiRunService.Accepted a) { return ResponseEntity.status(a.created() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(a.run()); }
 

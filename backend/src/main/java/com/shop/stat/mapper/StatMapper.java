@@ -38,6 +38,9 @@ public interface StatMapper {
     List<Map<String, Object>> attribution(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("basis") String basis,
                                           @Param("groupBy") String groupBy);
 
+    /** 상품별 판매 금액의 합계가 그날 매출 집계의 상품 금액과 같은 날. 매출 집계는 안 팔린 날에도 줄이 있어 줄이 없으면 집계가 안 된 날이다 */
+    List<LocalDate> confirmedProductDates(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /** 상품 판매 순위: 저장 행 [from, storedTo] + (live면) 임시 테이블. 묶음 기준 SKU·STYLE·CATEGORY·BRAND, 판매 금액(할인 전) 큰 순 */
     List<Map<String, Object>> productRank(@Param("from") LocalDate from, @Param("storedTo") LocalDate storedTo, @Param("live") boolean live,
                                           @Param("groupBy") String groupBy, @Param("limit") int limit);

@@ -5,6 +5,8 @@ import com.shop.ai.agent.AiCatalog;
 import com.shop.ai.agent.AiDefinition;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.answer.AiAnswerReader;
+import com.shop.ai.answer.MeetingWords;
+import com.shop.ai.answer.MeetingWords.Goods;
 import com.shop.ai.engine.AiCallPermits;
 import com.shop.ai.engine.AiRunLoop;
 import com.shop.ai.engine.AiRunLoop.End;
@@ -53,7 +55,10 @@ class AiRunStore {
     private final AiSubjectCheck subjects;
     private final Clock clock;
 
-    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, FieldCipher cipher, Clock clock) {
+    private final boolean finderServerText;
+
+    AiRunStore(AiMapper mapper, AiCallPermits permits, AdminAuthorization authz, AiSubjectCheck subjects, FieldCipher cipher, Clock clock, boolean finderServerText) {
+        this.finderServerText = finderServerText;
         this.subjects = subjects;
         this.mapper = mapper;
         this.permits = permits;
@@ -86,8 +91,10 @@ class AiRunStore {
     }
 
     /** 실행 하나의 호출 기록 */
-    AiRunLoop.Recorder recorder(long runId, AiDefinition def) {
-        Map<String, AiTool> tools = AiToolGate.index(def.tools());
+    AiRunLoop.Recorder recorder(long runId, AiDefinition def) { return recorder(runId, AiToolGate.index(def.tools())); }
+
+    /** @param tools 이 실행이 부를 수 있는 도구. 서버가 직접 부르는 것은 모델 호출 없이 적는다(modelSeq 0) */
+    AiRunLoop.Recorder recorder(long runId, Map<String, AiTool> tools) {
         Map<Integer, Long> modelIds = new HashMap<>();
         Map<Integer, Integer> replySn = new HashMap<>();
         return new AiRunLoop.Recorder() {
@@ -146,7 +153,7 @@ class AiRunStore {
                 c.aiRunId = runId;
                 c.callSn = seq;
                 c.aiModelCallId = modelIds.get(modelSeq);
-                c.replyCallSn = replySn.merge(modelSeq, 1, Integer::sum);
+                c.replyCallSn = modelSeq == 0 ? null : replySn.merge(modelSeq, 1, Integer::sum);
                 c.modelCallRefVal = callId;
                 c.toolCd = tool;
                 c.aiExecutionLevelCd = t == null ? null : "QUERY";
@@ -171,7 +178,7 @@ class AiRunStore {
                 if (o.ok()) {
                     c.toolCallStatusCd = "SUCCEEDED";
                     c.parameterJson = JSON.writeValueAsString(o.args());
-                    c.resultCnt = o.rows().size();
+                    c.resultCnt = com.shop.ai.tool.AiSeen.count(o);
                     c.queryBaseAt = o.asOf();
                     c.freeTextCharacterCnt = o.freeTextChars();
                     Map<String, Object> scope = new java.util.LinkedHashMap<>();   // 끝난 답을 다시 볼 때 AiAnswerAccess가 읽는다
@@ -208,21 +215,68 @@ class AiRunStore {
         c.cacheWriteTokenCnt = u.cacheWrite();
     }
 
+    /** 글을 쓰지 않는 도우미는 고른 항목만 읽고 문장은 서버가 쓴다 (AI-141 B) */
+    private static AiAnswer read(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules) {
+        com.shop.ai.answer.AiPhrases p = AiCatalog.phrases(def.code());
+        AiAnswer a = p == null ? AiAnswerReader.read(result.answer(), given, result.evidence(), rules) : AiAnswerReader.readPicks(result.answer(), result.evidence(), rules, p);
+        return com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, p != null);
+    }
+
+    /** 회의실의 부분에는 모델이 쓴 글이 없다 (회의글-1 A). 여기서 바꿔 저장하므로 카드, 보고서, 음성, 다음 회차, 다시 열기가 모두 서버의 글을 읽는다 */
+    private AiAnswer meetingPart(AiDefinition def, String given, AiRunLoop.Result result, AiAnswerReader.Rules rules, MeetingConflicts.Focus focus) {
+        Map<String, Goods> goods = goods(result.evidence().values().stream().filter(Outcome::ok).flatMap(o -> o.rows().stream()).map(r -> r.get("styleNo")).filter(java.util.Objects::nonNull).map(Object::toString).collect(java.util.stream.Collectors.toSet()));
+        String key = MeetingWords.key(result.evidence().values(), no -> goods.getOrDefault(no, Goods.UNKNOWN));
+        AiAnswer.Meeting own = new AiAnswer.Meeting(List.of(), List.of(), List.of(), List.of(), null, null, null, List.of(), null, null, facts(def, result, goods, focus), null)
+                .withKeyLines(key == null ? List.of() : List.of(new AiAnswer.KeyLine(def.code(), key)));
+        if (AiCatalog.phrases(def.code()) != null) {   // 고르기만 하는 도우미의 글은 이미 서버의 것이다
+            AiAnswer p = read(def, given, result, rules);
+            return p == null ? null : p.withMeeting(own);
+        }
+        AiAnswer a = AiAnswerReader.readRows(result.answer(), result.evidence(), rules, MeetingWords.text(result.evidence().values(), no -> goods.getOrDefault(no, Goods.UNKNOWN)));
+        AiAnswer done = com.shop.ai.answer.Executions.settle(a, result.answer(), result.evidence(), result.missed(), rules, true);
+        return done == null ? null : done.withMeeting(own);
+    }
+
+    /** 이 도우미가 읽은 상품의 값. 종합을 기다리지 않고 도우미가 끝난 때에 화면이 읽는다 */
+    private static List<AiAnswer.ProductFacts> facts(AiDefinition def, AiRunLoop.Result result, Map<String, Goods> goods, MeetingConflicts.Focus focus) {
+        List<MeetingConflicts.Seen> seen = result.evidence().values().stream().filter(Outcome::ok).map(o -> focus.narrow(MeetingConflicts.seen(def.name(), o))).filter(java.util.Objects::nonNull).toList();   // 정한 요청이 있으면 다른 요청의 값은 여기에도 싣지 않는다 (HX-41)
+        List<String> nos = seen.stream().flatMap(s -> s.rows().stream()).map(r -> r.get("styleNo")).filter(java.util.Objects::nonNull).map(Object::toString).filter(focus::has).distinct().toList();
+        return MeetingFacts.of(nos, seen, 0, no -> goods.getOrDefault(no, Goods.UNKNOWN), null, null, List.of(), null, java.util.Set.of());
+    }
+
+    /** 질문에 이름을 그대로 적은 상품의 품번. 더 긴 이름의 일부로만 나온 이름은 뺀다 */
+    List<String> named(String text) {
+        List<AiRows.StyleUnit> l = mapper.findNamedStyles(text);
+        return l.stream().filter(s -> l.stream().noneMatch(o -> o.styleNm.length() > s.styleNm.length() && o.styleNm.toLowerCase(java.util.Locale.ROOT).contains(s.styleNm.toLowerCase(java.util.Locale.ROOT)))).map(s -> s.styleNo).toList();
+    }
+
+    /** 품번 → 상품 이름과 세는 말. 품번은 모두 이 사람이 조회한 결과에서 온 것이다 */
+    Map<String, Goods> goods(Collection<String> styleNos) {
+        if (styleNos.isEmpty()) return Map.of();
+        Map<String, Goods> m = new java.util.HashMap<>();
+        for (AiRows.StyleUnit s : mapper.findStyleUnits(styleNos)) m.put(s.styleNo, new Goods(s.styleNm, MeetingWords.unit(s.largeCategoryCd)));
+        return m;
+    }
+
     private static String cut(String s, int max) { return s == null || s.length() <= max ? s : s.substring(0, max); }
 
     /** 끝 상태로 바꾸고 비용을 확정한다. 이미 닫힌 실행이면 늦게 온 결과를 버린다 */
-    void finish(long runId, AiDefinition def, AiSubject subject, String given, AiRunLoop.Result result, java.util.function.UnaryOperator<AiAnswer> keep) throws Exception {
+    void finish(long runId, AiDefinition def, AiSubject subject, String given, boolean photoSent, AiRunLoop.Result result, java.util.function.UnaryOperator<AiAnswer> keep) throws Exception {
         permits.save(() -> {
             AiRunLoop.End end = result.end();
             Failure failure = result.failure();
             AiAnswer answer = null;
             if (end == End.SUCCEEDED) {
                 Collection<String> menus = subject instanceof AiSubject.Admin a ? authz.permissions(a.adminUserId()) : List.of();
-                answer = AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin()));
+                AiAnswerReader.Rules rules = new AiAnswerReader.Rules(menus, def.labels(), def.drafts(), AiCatalog.TOOL_NAMES, def.forAdmin(), def.noFreeText(), def.voice(), def.image(), photoSent);
+                answer = read(def, given, result, finderServerText && def.code().equals("PRODUCT_FINDER") ? rules.forFinder() : rules);
                 if (answer == null) {
                     end = End.FAILED;
                     failure = Failure.BAD_REPLY;
-                } else answer = keep.apply(answer);
+                } else {
+                    answer = keep.apply(answer);
+                    if (!result.missed().isEmpty()) end = End.PARTIALLY_SUCCEEDED;   // 조회하지 못한 것이 있는데 성공이라고 하지 않는다 (HX-9)
+                }
             }
             if (close(runId, subject, end, failure, answer)) saveEvidence(runId, result);
             return null;
@@ -288,11 +342,26 @@ class AiRunStore {
         return r.aiRunId;
     }
 
+    /** 시작하지 못한 자식 (AI-226 B). openChildren 안에서. 질문은 남기지 않는다 */
+    void insertSkipped(long parentId, int childSn, long versionId, String reason) {
+        Run r = run(0);
+        r.aiRunId = null;
+        r.runNo = java.util.UUID.randomUUID().toString();
+        r.parentAiRunId = parentId;
+        r.childSn = childSn;
+        r.aiAgentVersionId = versionId;
+        r.failureReasonCd = reason;
+        r.endedAt = now();
+        if (mapper.insertSkipped(r) == 0) throw new AiRunLoop.StoppedException();
+    }
+
     /** 자식의 답을 검사해 답과 근거를 저장한다. 쓸 수 없는 답이면 null이고 자식은 실패로 남는다 */
-    AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result) {
+    AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result) { return finishChild(runId, def, me, given, result, MeetingConflicts.Focus.EVERYTHING); }
+
+    AiAnswer finishChild(long runId, AiDefinition def, AiSubject.Admin me, String given, AiRunLoop.Result result, MeetingConflicts.Focus focus) {
         AiAnswer a = result.end() != End.SUCCEEDED ? null
-                : AiAnswerReader.read(result.answer(), given, result.evidence(), new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true));
-        boolean saved = endChild(runId, a != null ? End.SUCCEEDED : result.end() == End.CANCELED ? End.CANCELED : End.FAILED, a != null || result.end() == End.CANCELED ? null : result.end() == End.SUCCEEDED ? Failure.BAD_REPLY : result.failure(), a, () -> { if (a != null) saveEvidence(runId, result); });
+                : com.shop.ai.answer.Executions.part(meetingPart(def, given, result, new AiAnswerReader.Rules(authz.permissions(me.adminUserId()), def.labels(), Map.of(), AiCatalog.TOOL_NAMES, true).forMeeting(), focus), result.evidence());
+        boolean saved = endChild(runId, a != null ? result.missed().isEmpty() && !result.evidence().isEmpty() ? End.SUCCEEDED : End.PARTIALLY_SUCCEEDED : result.end() == End.CANCELED ? End.CANCELED : End.FAILED, a != null || result.end() == End.CANCELED ? null : result.end() == End.SUCCEEDED ? Failure.BAD_REPLY : result.failure(), a, () -> { if (a != null) saveEvidence(runId, result); });
         return saved ? a : null;
     }
 

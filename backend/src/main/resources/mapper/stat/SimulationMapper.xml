@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.stat.mapper.SimulationMapper">
+
+    <select id="skus" resultType="map">
+        SELECT s.STYLE_ID, s.STYLE_NM, s.BRAND_ID, s.LIST_PRICE_AMT, s.DISCOUNT_LIMIT_RT, s.SALE_STATUS_CD AS STYLE_STATUS_CD,
+               c.STYLE_COLOR_ID, c.COLOR_DISPLAY_NM, c.SALE_STATUS_CD AS COLOR_STATUS_CD, COALESCE(c.CURRENT_SALE_PRICE_AMT, s.CURRENT_SALE_PRICE_AMT) AS SALE_PRICE_AMT,
+               k.SKU_ID, k.SKU_NO, k.SIZE_CD, k.SALE_STATUS_CD AS SKU_STATUS_CD, k.EXTRA_PRICE_AMT,
+               COALESCE(d.ORDER_QTY, 0) AS ORDER_QTY, COALESCE(d.ORDER_AMT, 0) AS ORDER_AMT,
+               COALESCE((SELECT SUM(st.GENERAL_ORDERABLE_QTY) FROM INV_STOCK st JOIN SCM_WAREHOUSE w ON w.WAREHOUSE_ID = st.WAREHOUSE_ID AND w.USE_YN = 'Y' WHERE st.SKU_ID = k.SKU_ID), 0) AS ORDERABLE_QTY
+          FROM PRD_STYLE s
+          JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID
+          JOIN PRD_SKU k ON k.STYLE_COLOR_ID = c.STYLE_COLOR_ID
+          LEFT JOIN (SELECT SKU_ID, SUM(ORDER_QTY) AS ORDER_QTY, SUM(ORDER_AMT) AS ORDER_AMT
+                       FROM PRD_SKU_SALES_DAILY_STAT
+                      WHERE STYLE_ID = (SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = #{styleNo}) AND SALES_DT BETWEEN #{from} AND #{to}
+                      GROUP BY SKU_ID) d ON d.SKU_ID = k.SKU_ID
+         WHERE s.STYLE_NO = #{styleNo}
+         ORDER BY c.SORT_SN, c.STYLE_COLOR_ID, k.SORT_SN, k.SKU_ID
+    </select>
+
+    <select id="daily" resultType="map">
+        SELECT SALES_DT, SUM(ORDER_QTY) AS ORDER_QTY, SUM(ORDER_AMT) AS ORDER_AMT
+          FROM PRD_SKU_SALES_DAILY_STAT
+         WHERE STYLE_ID = (SELECT STYLE_ID FROM PRD_STYLE WHERE STYLE_NO = #{styleNo}) AND SALES_DT BETWEEN #{from} AND #{to}
+         GROUP BY SALES_DT
+         ORDER BY SALES_DT
+    </select>
+</mapper>

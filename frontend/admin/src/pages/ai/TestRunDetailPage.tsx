@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router";
+import { StepsTable } from "./StepsTable";
 import { AiRunBadge } from "../../components/ai/AiRunBadge";
 import { Loading } from "../../components/ui/Loading";
 import { DEFECTS, fetchTestRun, fetchTestSteps, LIMIT_CAUSE, TEST_REJECT, TEST_VERDICT, usd, type TestCustomer } from "../../lib/aiAdmin";
@@ -26,7 +27,7 @@ export function TestRunDetailPage() {
     <>
       {back}
       <div className={styles.head}>
-        <h1 className={styles.title}>시험 {r.runNo} <span className={r.fake ? table.badge : table.badgeStrong}>{r.fake ? "가짜 모델 · 실제 AI 결과가 아님" : "실제 모델"}</span></h1>
+        <h1 className={styles.title}>시험 {r.runNo} <span className={r.fake ? table.badge : table.badgeStrong}>{r.fake ? "테스트 모델 · 실제 AI 결과가 아님" : "실제 모델"}</span></h1>
         <p className={styles.sub}>{shortDateTime(r.openedAt)} ~ {shortDateTime(r.closedAt)} · {r.modelNm ?? "모델 미정"} · 이 시험의 비용 {usd(r.costUsd)} · DB {r.environmentNm ?? "이름 없음"}</p>
       </div>
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
@@ -79,20 +80,7 @@ function Steps({ runNo, c }: { runNo: string; c: TestCustomer }) {
     <section className={styles.block} aria-labelledby="vc-steps">
       <h2 id="vc-steps">{c.personaCd} {c.personaNm} · {c.scenarioCd} 행동 이력</h2>
       {error && <p className={form.alert} role="alert">{errorText(error)}</p>}
-      {!data ? !error && <Loading /> : (
-        <div className={table.wrap}>
-          <table className={table.table}>
-            <thead><tr><th className={table.num}>단계</th><th>시각</th><th>본 화면</th><th>한 행동</th><th>까닭 (AI가 말한 것)</th><th>결과</th><th className={table.num}>걸린 시간</th></tr></thead>
-            <tbody>
-              {data.length === 0 && <tr><td colSpan={7} className={table.empty}>아직 기록된 행동이 없습니다.</td></tr>}
-              {data.map((s) => (
-                <tr key={s.stepNo}><td className={table.num}>{s.stepNo}</td><td className={table.nowrap}>{shortDateTime(s.at)}</td><td>{s.path}</td><td>{s.action}</td><td>{s.reason ?? "-"}</td>
-                  <td>{s.error ? <span className={table.badgeStrong}>오류: {s.error}</span> : s.result ?? "-"}</td><td className={table.num}>{s.elapsedMs === null ? "-" : `${(s.elapsedMs / 1000).toFixed(1)}초`}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {!data ? !error && <Loading /> : <StepsTable steps={data} />}
     </section>
   );
 }

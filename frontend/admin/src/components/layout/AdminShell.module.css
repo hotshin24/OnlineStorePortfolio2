@@ -178,3 +178,18 @@
   min-width: 0;
   padding: var(--sp30) var(--sp40);
 }
+
+/* 운영 회의실의 "넓게 보기": 왼쪽 메뉴를 접는다. 쪽이 data-wide를 둘 때만 */
+@media (min-width: 1024px) {
+  .shell:has([data-wide]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .withAi:has([data-wide]) {
+    grid-template-columns: minmax(0, 1fr) 400px;
+  }
+
+  .shell:has([data-wide]) .side {
+    display: none;
+  }
+}

@@ -55,7 +55,8 @@ public class BatchTools {
             "FIELD_DISCOVERY", "OVERDUE_INBOUND_PLAN");
 
     /** 규칙이나 유형의 뜻과 확인할 화면. 문구는 7번 세션이 채운다. 없으면 이름만 보인다 */
-    public record Guide(String meaning, String screen) {}
+    /** todo는 사람이 미리 적어 둔 할 일이다. 모델이 할 일을 지어내지 않게 그대로 준다 (AI-213) */
+    public record Guide(String meaning, String screen, String todo) {}
 
     private final BatchAdminService batches;
     private final StockExceptionService exceptions;
@@ -98,7 +99,7 @@ public class BatchTools {
 
     private Map<String, Object> found(String cd, long cnt) {
         Guide g = guides.get(cd);
-        return row("ruleCd", cd, "count", cnt, "meaning", g == null ? NO_MEANING : g.meaning(), "screen", g == null ? null : g.screen());
+        return row("ruleCd", cd, "count", cnt, "meaning", g == null ? NO_MEANING : g.meaning(), "screen", g == null ? null : g.screen(), "todo", g == null ? null : g.todo());
     }
 
     /** 작업마다 돌아야 하는 규칙. 결과에 없으면 돌지 않은 것이다 */
@@ -117,7 +118,15 @@ public class BatchTools {
      * @param found       위반이 있는 규칙, 차이가 있는 재고 대사, 새 감시 신호와 건수
      * @param notVerified 돌아야 하는데 끝까지 확인하지 못한 규칙의 수
      */
-    private record Checked(boolean checkJob, Map<String, Long> found, int expected, int verified, long notVerified, boolean hasRecons, int compared, long differences, long news, int reconFailed, int reconSkipped, long reconNotRun) {}
+    private record Checked(boolean checkJob, Map<String, Long> found, int expected, int verified, long notVerified, boolean hasRecons, int compared, long differences, long news, int reconFailed, int reconSkipped, long reconNotRun) {
+        long unverified() { return notVerified + reconFailed + reconNotRun; }
+
+        /** 셋의 구분은 서버가 정한다. 위반이 없어도 확인하지 못한 것이 있으면 정상이 아니다 */
+        String verdict() {
+            if (!checkJob) return null;
+            return found.isEmpty() ? unverified() > 0 ? "위반은 찾지 못했으나 미검증 있음" : "정상" : unverified() > 0 ? "위반 확인, 미검증도 있음" : "위반 확인";
+        }
+    }
 
     private static Checked checked(RunView r) {
         JsonNode result = r.resultSummaryJson == null ? JSON.createObjectNode() : JSON.readTree(r.resultSummaryJson);
@@ -143,15 +152,15 @@ public class BatchTools {
             }
         }
         for (JsonNode n : result.path("signals")) if (n.path("new").asLong() > 0) found.merge(n.path("type").asString(), n.path("new").asLong(), Long::sum);
-        Set<String> expected = CHECK_JOBS.contains(r.jobCd) ? RULES.get(r.jobCd) : Set.of();
+        Set<String> expected = CHECK_JOBS.contains(r.jobCd) ? RULES.get(r.jobCd) : rules.keySet();   // 검사 목록에 없는 작업이 남긴 미검증도 센다
         long reconNotRun = InventoryReconService.JOB.equals(r.jobCd) ? RECON_TYPES.stream().filter(x -> !reconTypes.contains(x)).count() : 0;
         return new Checked(!rules.isEmpty() || !expected.isEmpty() || !result.path("recons").isEmpty(), found, expected.size(), (int) rules.values().stream().filter(v -> v).count(),
                 expected.stream().filter(x -> !rules.getOrDefault(x, false)).count(), result.has("recons"), compared, differences, news, failed, skipped, reconNotRun);
     }
 
     private AiTool run() {
-        return new AiTool("batch_run", "배치 실행 하나. summary가 실행 결과이고, rows는 매일 검증에서 위반이 나온 규칙이나 재고 대사가 찾은 차이와 건수, 규칙의 뜻(meaning), 확인할 화면(screen)", List.of(Param.number("runId", "실행 번호", true, 1, Integer.MAX_VALUE)),
-                "SYS_BATCH", Scope.NONE, true, Set.of("runId", "jobCd", "jobNm", "status", "startedAt", "endedAt", "targetCnt", "failedCnt", "errorSummary", "checkedRuleCnt", "ruleCd", "count", "meaning", "screen"), 100, c -> {
+        return new AiTool("batch_run", "배치 실행 하나. summary가 실행 결과이고, rows는 매일 검증에서 위반이 나온 규칙이나 재고 대사가 찾은 차이와 건수, 규칙의 뜻(meaning), 확인할 화면(screen), 사람이 적어 둔 할 일(todo). verdict가 위반 확인, 미검증, 정상의 구분이다", List.of(Param.number("runId", "실행 번호", true, 1, Integer.MAX_VALUE)),
+                "SYS_BATCH", Scope.NONE, true, Set.of("runId", "jobCd", "jobNm", "status", "startedAt", "endedAt", "targetCnt", "failedCnt", "errorSummary", "checkedRuleCnt", "verdict", "ruleCd", "count", "meaning", "screen", "todo"), 100, c -> {
             RunView r;
             try {
                 r = batches.run(c.number("runId", 0));
@@ -170,6 +179,7 @@ public class BatchTools {
             if (k.reconNotRun() > 0) notes.add("재고 대사 " + k.reconNotRun() + "종은 이 실행에서 돌지 않았다. 차이가 없는 것이 아니다.");
             if (k.reconSkipped() > 0) notes.add("재고 대사 " + k.reconSkipped() + "종은 같은 기준일에 이미 돌아 이 실행에서는 건너뛰었다.");
             m.put("checkedRuleCnt", k.verified());
+            m.put("verdict", List.of("RUNNING", "SKIPPED").contains(r.batchRunStatusCd) ? null : k.verdict());
             List<Map<String, Object>> rules = k.found().entrySet().stream().map(e -> found(e.getKey(), e.getValue())).toList();
             return new Rows(rules, rules.size(), m, row("runId", r.batchRunId, "note", String.join(" ", notes)));
         });
@@ -183,7 +193,8 @@ public class BatchTools {
         if (!CHECK_JOBS.contains(r.jobCd) || "SKIPPED".equals(r.batchRunStatusCd) || "RUNNING".equals(r.batchRunStatusCd)) return m;
         Checked k = checked(r);
         m.put("violatedCnt", k.found().size());
-        m.put("unverifiedCnt", k.notVerified() + k.reconFailed() + k.reconNotRun());
+        m.put("unverifiedCnt", k.unverified());
+        m.put("verdict", k.verdict());
         return m;
     }
 
@@ -232,7 +243,7 @@ public class BatchTools {
         return new AiTool("batch_runs", "배치 실행 이력. 최근 것부터. 기본 7일. status의 성공은 끝까지 돌았다는 뜻이고 검사 통과가 아니다. 매일 검증과 재고 대사의 결과는 violatedCnt와 unverifiedCnt로 본다", List.of(Param.no("jobCd", "작업 코드", false, "[A-Z_]{3,50}"), Param.code("status", "실행 상태: RUNNING 실행 중, SUCCEEDED 성공, PARTIALLY_FAILED 일부 실패, FAILED 실패, ABORTED 중단, SKIPPED 건너뜀, PROBLEM 일부 실패·실패·중단을 한꺼번에", false, RUN_STATUS),
                 ToolKit.yes("checksOnly", "매일 검증과 재고 대사의 실행만 보려면 Y. 분마다 도는 작업에 밀리지 않는다"),
                 Param.number("days", "오늘까지 며칠", false, 1, 31), limit()),
-                "SYS_BATCH", Scope.NONE, true, Set.of("runId", "jobCd", "jobNm", "status", "startedAt", "endedAt", "targetCnt", "failedCnt", "errorSummary", "violatedCnt", "unverifiedCnt"), MAX_ROWS, c -> {
+                "SYS_BATCH", Scope.NONE, true, Set.of("runId", "jobCd", "jobNm", "status", "startedAt", "endedAt", "targetCnt", "failedCnt", "errorSummary", "violatedCnt", "unverifiedCnt", "verdict"), MAX_ROWS, c -> {
             LocalDate today = LocalDate.now(clock);
             String status = c.code("status");
             var p = batches.runsWithResult(c.code("jobCd"), status == null ? null : status.equals(PROBLEM) ? PROBLEM_STATUS : Set.of(status), today.minusDays(c.number("days", 7) - 1), today, 1, c.number("limit", MAX_ROWS), CHECK_JOBS, "Y".equals(c.code("checksOnly")));

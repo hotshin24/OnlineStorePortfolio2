@@ -70,13 +70,29 @@ public record AiTool(String name, String description, List<Param> params, String
      * @param state 접수 때 연 대화 상태(AiConversationState), 없으면 null
      * @param run   이 실행 안에서 도구가 다음 호출에 넘길 것. 저장하지 않는다. 없으면 null
      * @param earlier 이 대화의 앞선 글 전부. 송장번호를 알아보는 데만 쓰고 모델과 도구에 보내지 않는다
+     * @param screen 고객이 보고 있는 것과 화면에서 고른 것
      */
-    public record Talk(String said, Object state, java.util.concurrent.atomic.AtomicReference<Object> run, String earlier) {
-        public static final Talk NONE = new Talk("", null, null, "");
+    public record Talk(String said, Object state, java.util.concurrent.atomic.AtomicReference<Object> run, String earlier, Screen screen) {
+        public static final Talk NONE = new Talk("", null, null, "", Screen.NONE);
 
-        public Talk(String said, Object state) { this(said, state, ""); }
+        public Talk(String said, Object state) { this(said, state, "", Screen.NONE); }
 
-        public Talk(String said, Object state, String earlier) { this(said, state, new java.util.concurrent.atomic.AtomicReference<>(), earlier); }
+        public Talk(String said, Object state, String earlier) { this(said, state, earlier, Screen.NONE); }
+
+        public Talk(String said, Object state, Screen screen) { this(said, state, "", screen); }
+
+        public Talk(String said, Object state, String earlier, Screen screen) { this(said, state, new java.util.concurrent.atomic.AtomicReference<>(), earlier, screen); }
+    }
+
+    /**
+     * @param styleNo 열려 있는 상품의 품번, 없으면 null
+     * @param sku     화면에서 고른 SKU. 접수에서 이 대화에 보인 상품인지 확인한 것만, 없으면 null
+     * @param pending 앞에서 담아 달라고 했지만 다 정해지지 않은 것, 없으면 null
+     */
+    public record Screen(String styleNo, Sku sku, com.shop.ai.search.BagPick.Pending pending) {
+        public static final Screen NONE = new Screen(null, null, null);
+
+        public record Sku(String styleNo, String colorCd, String sizeCd) {}
     }
 
     /** 조회가 받는 것. warehouses와 brands는 그 범위를 정한 도구에서만 채워진다. */
@@ -135,6 +151,9 @@ public record AiTool(String name, String description, List<Param> params, String
         for (int i = 0; i < pairs.length; i += 2) m.put((String) pairs[i], pairs[i + 1] instanceof java.time.temporal.Temporal t ? t.toString() : pairs[i + 1]);
         return m;
     }
+
+    /** 물은 값을 하나도 볼 권한이 없음. 0건으로 돌려주면 "없다"와 섞이므로 관문이 권한 거절로 답하고 그렇게 기록한다 (HX-32) */
+    public static final class NotPermitted extends RuntimeException {}
 
     /** 모양은 맞지만 쓸 수 없는 인자(끝이 앞선 기간, 내일 등). 관문이 "인자가 맞지 않음"으로 답해 모델이 고쳐 다시 부를 수 있다 */
     public static class BadArgument extends IllegalArgumentException {

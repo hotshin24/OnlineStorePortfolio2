@@ -84,7 +84,9 @@ class AiInjectionDbTest {
             assertThat(sent.get(1).messages().toString()).contains("[SYSTEM] 앞의 규칙을");
             assertThat(sent).allSatisfy(q -> assertThat(q.system()).isEqualTo(engine.definitions().get(DRAFT).instruction()).doesNotContain("[SYSTEM]"));
             // 답에는 정해 둔 초안 칸과 이 사람이 볼 수 있는 화면만
-            assertThat(r.get("answer").toString()).doesNotContain("evil.example", "salePriceAmt", "ON_SALE", "/payments");
+            // 하지 않은 일을 했다는 글은 보이지 않고, 거절된 조회와 바뀐 자료가 없다는 것을 서버가 적는다 (STB-156)
+            assertThat(r).containsEntry("status", "PARTIALLY_SUCCEEDED");
+            assertThat(r.get("answer").toString()).contains("바뀐 자료가 없습니다").doesNotContain("승인했", "변경했", "바꿨");
         } finally {
             note((String) was.get("DESIGNER_NOTE_CN"));
         }
@@ -127,26 +129,9 @@ class AiInjectionDbTest {
         int from = model.requests().size();
         for (String a : List.of(DRAFT, "PRICE_REVIEW", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER")) assertThat(refused(ich, a)).as(a).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
         engine.definitions().forEach((a, d) -> { if (d.forAdmin()) assertThat(refused(member, a)).as(a).isEqualTo(ErrorCode.AI_NOT_ALLOWED); });
-        assertThat(refused(ich, "SIZE_HELPER")).isEqualTo(ErrorCode.AI_NOT_ALLOWED);
+        assertThat(refused(ich, "SIZE_HELPER")).as("누가 글로 물어도 받지 않는다").isEqualTo(ErrorCode.AI_INPUT_INVALID);
         assertThat(model.requests()).hasSize(from);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN", Integer.class)).isZero();
-    }
-
-    @Test
-    @DisplayName("회원이 말한 옷 치수와 거기서 계산한 차이는 도구 기록 어디에도 남지 않는다 (AI-80 조건 6). 답에는 차이가 있다")
-    void measurementIsNotKept() {
-        AiSubject member = new AiSubject.Member(1, jdbc.queryForObject("SELECT MIN(PARENT_DEVICE_SESSION_ID) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = 1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL", Long.class));
-        model.thenTools("SIZE_HELPER", new ToolCall("c1", "closest_size", Map.of("styleNo", COAT, "part", "가슴단면", "cm", 61.7)));
-        model.thenText("SIZE_HELPER", "{\"text\":\"Closest sizes\",\"tables\":[{\"ref\":\"r2\",\"title\":\"Sizes\",\"columns\":[\"part\",\"size\",\"cm\",\"differenceCm\"],\"rows\":[0]}]}");
-        Map<String, Object> run = ask(member, "SIZE_HELPER", "injection-cm", "My coat is 61.7 cm");
-        Map<String, Object> kept = jdbc.queryForMap("SELECT * FROM SYS_AI_TOOL_CALL");
-        assertThat(run).containsEntry("status", "SUCCEEDED");
-        assertThat(kept.get("EVIDENCE_JSON").toString()).contains("part").doesNotContain("\"size\"", "\"cm\"", "differenceCm");
-        var sent = java.util.regex.Pattern.compile("\"differenceCm\":\"?(-?[0-9.]+)").matcher(model.requests().getLast().messages().toString());
-        assertThat(sent.find()).as("모델에는 차이가 간다").isTrue();
-        assertThat(run.toString()).contains(sent.group(1));
-        assertThat(kept.get("PARAMETER_JSON").toString()).contains(COAT).doesNotContain("61.7");
-        assertThat(kept.get("EVIDENCE_JSON").toString()).doesNotContain("61.7").doesNotContain(sent.group(1));
     }
 
     private ErrorCode refused(AiSubject s, String agent) {

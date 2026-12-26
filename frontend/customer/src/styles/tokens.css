@@ -60,6 +60,28 @@
   --c-series-3: #00b894;
   --c-series-4: #f2a600;
   --c-series-5: #ee7fac;
+  /* 짙은 남색 카드와 그 위의 글 (경영 대시보드, 운영 회의실) */
+  --c-hero-from: #0f1c3f;
+  --c-hero-to: #1b2f63;
+  --c-on-hero: #fff;
+  --c-on-hero-sub: #c3cce0;
+  --c-hero-1: #7fb4ff;
+  --c-hero-2: #ffa06b;
+  --c-hero-3: #45dcb9;
+  --c-hero-4: #ffd166;
+  /* 계열 색의 글자용 (흰 바탕 대비 5 이상) */
+  --c-ink-1: #1d62b3;
+  --c-ink-2: #b34a12;
+  --c-ink-3: #007a62;
+  --c-ink-4: #8a5e00;
+  /* 둥근 카드와 옅은 그림자 (운영 회의실의 관제실 화면) */
+  --radius-card: 14px;
+  --radius-small: 8px;
+  --shadow-card: 0 10px 30px rgb(15 28 63 / 9%);
+  --c-listen: #f2a600; /* 듣는 중 */
+  --c-listen-bg: #fff6df;
+  --c-talk: #257de0; /* 음성 응답 중 */
+  --c-talk-bg: #e6f0fd;
   --c-series-other: #a7adb5; /* 원 그래프 "기타" (계열 아님) */
 
   /* 간격: 시안 css/module.css의 --sp 단계 (5px 단위) + 시안 쪽 CSS에 숫자로 있던 80·95·100·145px.
@@ -122,6 +144,8 @@
   --fs31: 31px; /* 팝업·쪽 제목 (시안 #popupSignIn h2) */
   --fs32: 32px;
   --fs40: 40px;
+  --fs-num: clamp(56px, 5.8vw, 112px); /* 에이전트 카드의 핵심 수 */
+  --fs-num-xl: clamp(72px, 9.2vw, 176px); /* 종합 카드의 핵심 수 */
 }
 
 /* 관리자 앱 색 (관리자 30 IM-943 B, IM-944 A): 관리자 index.html이 <html data-app="admin">. 밝은 회색 바탕 + 흰 박스 + 흰 왼쪽 메뉴.

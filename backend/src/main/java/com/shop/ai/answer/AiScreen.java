@@ -24,4 +24,19 @@ public enum AiScreen {
         this.path = path;
         this.menu = menu;
     }
+
+    /** 표의 한 줄이 가리키는 상세 화면 (AI-123): 칸, 주소 앞부분, 메뉴, 그 칸을 이렇게 읽는 도구의 앞글자(비면 모두). 앞에 있는 것이 먼저다 */
+    private record Detail(String column, String prefix, String menu, String tool) {}
+
+    private static final java.util.List<Detail> DETAILS = java.util.List.of(new Detail("exceptionId", "/stock-exceptions/", "INV_STOCK", ""), new Detail("requestNo", "/products/price-changes/", "PRD_PRICE_CHANGE", ""),
+            new Detail("paymentNo", "/payments/", "PAY_PAYMENT", ""), new Detail("orderNo", "/orders/", "ORD_ORDER", ""), new Detail("runId", "/batches/runs/", "SYS_BATCH", "batch_"));   // 재고 대사의 runId는 다른 번호다
+
+    /** 그 메뉴를 볼 수 없거나 번호의 모양이 다르면 null */
+    static String rowPath(String tool, java.util.Map<String, Object> row, java.util.Collection<String> menus) {
+        for (Detail d : DETAILS) {
+            Object v = row.get(d.column);
+            if (v != null && tool.startsWith(d.tool) && menus.contains(d.menu + ":READ") && v.toString().matches("[A-Za-z0-9-]{1,40}")) return d.prefix + v;
+        }
+        return null;
+    }
 }

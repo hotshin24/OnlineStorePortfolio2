@@ -3,9 +3,9 @@ package com.shop.ai.run;
 import com.shop.ai.agent.AdReviewChecks;
 import com.shop.ai.agent.AdReviewChecks.Check;
 import com.shop.ai.agent.AiDefinition;
+import com.shop.ai.agent.ReviewLooks;
 import com.shop.ai.answer.AiAnswer;
 import com.shop.ai.answer.AiAnswer.Table;
-import com.shop.ai.answer.AiAnswerReader;
 import com.shop.ai.engine.AiRejectedException;
 import com.shop.ai.engine.AiRunAllowance;
 import com.shop.ai.engine.AiRunExecutor;
@@ -13,7 +13,6 @@ import com.shop.ai.engine.AiRunLoop;
 import com.shop.ai.engine.AiRunLoop.End;
 import com.shop.ai.engine.AiRunLoop.Failure;
 import com.shop.ai.tool.AiSubject;
-import com.shop.ai.tool.AiToolGate.Outcome;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -25,7 +24,7 @@ import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
 /**
- * 표시·광고 점검(#16): 부모 하나와 자식 셋 (구현 명세 #16). 찾는 것은 코드이고 모델은 자식마다 앞의 것을 설명만 한다.
+ * 표시·광고 점검(#16): 부모 하나와 자식 셋 (구현 명세 #16). 찾는 것은 코드이고 모델은 자식마다 앞의 것에서 무엇을 확인할지의 종류만 고른다. 문장은 서버가 쓴다 (AI-141 B, {@link ReviewLooks}).
  * 찾은 목록은 모델을 부르기 전에 자식 행에 모두 저장하므로, 설명이 실패하거나 서버가 꺼져도 남는다. 부모는 모델을 부르지 않고 코드로 합친다.
  * 시간, 호출 수, 토큰, 비용은 부모와 자식이 한 몫을 함께 쓰고 비용은 부모 행이 맡는다.
  */
@@ -34,10 +33,9 @@ class AiReview {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AiReview.class);
 
     private static final int EXPLAIN = 8;
+    static final String NOT_JUDGED = "법을 어겼는지는 판단하지 않습니다. " + com.shop.ai.answer.AiPhrases.HUMAN;
     private static final Map<String, String> LABELS = Map.of("field", "칸", "sentence", "문장", "word", "낱말", "group", "종류", "item", "빠진 항목", "color", "컬러",
             "shownPrice", "보이는 가격 (원)", "basePrice", "비교 기준가 (원)", "lowestIn20Days", "앞 20일 최저가 (원)", "ok", "기준과 비교");
-    private static final AiAnswerReader.Rules RULES = new AiAnswerReader.Rules(List.of(), Map.of(), Map.of(), Map.of(), true);
-
     private final AiRunStore store;
     private final AiRunLoop loop;
     private final AiRunExecutor executor;
@@ -131,14 +129,15 @@ class AiReview {
         given.put("check", p.check().name());
         given.put("styleNo", styleNo);
         given.put("totalCnt", p.check().findings().size());
-        given.put("rows", toExplain);
+        given.put("rows", ReviewLooks.lines(toExplain));
         String prompt = AiRunStore.JSON.writeValueAsString(given);
         AiRunLoop.Agent agent = new AiRunLoop.Agent(def.code(), def.model(), def.instruction(), List.of(), def.timing(), def.options(), def.resultSchema(), def.units());
         AiRunLoop.Result r = loop.run(agent, allowance, me, prompt, canceled, store.recorder(p.runId(), def));
-        AiAnswer said = r.end() != End.SUCCEEDED ? null : AiAnswerReader.read(r.answer(), prompt, Map.<String, Outcome>of(), RULES);
-        boolean good = said != null && !said.checkPoints().isEmpty();
+        List<String> looks = r.end() != End.SUCCEEDED ? null : ReviewLooks.read(r.answer(), toExplain);
+        List<String> points = looks == null ? List.of() : looks;
+        boolean good = !points.isEmpty();
         Failure failure = r.end() != End.SUCCEEDED ? r.failure() : good ? null : Failure.BAD_REPLY;
-        AiAnswer a = good ? answer(p.check(), said.checkPoints()) : p.answer();
+        AiAnswer a = good ? answer(p.check(), points) : p.answer();
         store.endChild(p.runId(), good ? End.SUCCEEDED : r.end() == End.CANCELED ? End.CANCELED : End.FAILED, failure, good ? a : null);
         return new Part(p.check(), p.runId(), a, good, failure);
     }
@@ -153,7 +152,7 @@ class AiReview {
         List<Table> tables = new ArrayList<>();
         if (!f.isEmpty()) {
             List<String> cols = List.copyOf(f.getFirst().keySet());
-            tables.add(new Table(c.name() + " (전체 " + f.size() + "건" + (points.isEmpty() ? "" : ", 설명 " + points.size() + "건") + ")", cols.stream().map(k -> LABELS.getOrDefault(k, k)).toList(),
+            tables.add(new Table(c.name() + " (전체 " + f.size() + "건, 코드 규칙이 찾음" + (points.isEmpty() ? "" : ", 고른 확인할 점 " + points.size() + "건") + ")", cols.stream().map(k -> LABELS.getOrDefault(k, k)).toList(),
                     f.stream().map(m -> cols.stream().map(k -> Objects.toString(m.get(k), "-")).toList()).toList()));
         }
         return new AiAnswer(c.name() + ": " + count + " " + c.note(), tables, List.of(), points, List.of(), List.of(), List.of(), List.of());
@@ -161,7 +160,7 @@ class AiReview {
 
     /** 문구 → 고시 → 가격 순으로 이어 붙인다 */
     static AiAnswer merge(List<AiAnswer> parts, List<String> missing) {
-        return new AiAnswer(parts.stream().map(AiAnswer::text).collect(Collectors.joining("\n")), parts.stream().flatMap(a -> a.tables().stream()).toList(), List.of(),
+        return new AiAnswer(parts.stream().map(AiAnswer::text).collect(Collectors.joining("\n")) + "\n" + NOT_JUDGED, parts.stream().flatMap(a -> a.tables().stream()).toList(), List.of(),
                 parts.stream().flatMap(a -> a.checkPoints().stream()).toList(), List.of(), List.of(), List.of(), List.copyOf(missing));
     }
 }

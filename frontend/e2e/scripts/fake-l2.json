@@ -1,5 +1,7 @@
 [
-  {"agent": "PRODUCT_FINDER", "contains": "coats", "tools": [{"name": "find_products", "args": {"categories": "OUTER/COAT", "gender": "FEMALE", "priceBelow": 2000000}}],
-   "reply": {"text": "(Demo model) Here are women's coats that are in stock.", "tables": [], "links": [], "checkPoints": [], "drafts": [], "sources": [],
-     "products": [{"styleNo": "MW26FWCT105", "why": "In stock"}, {"styleNo": "MW26FWCT101", "why": "In stock"}]}}
+  {"agent": "PRODUCT_FINDER", "contains": "coats", "tools": [{"name": "find_products", "args": {"categories": "OUTER/COAT", "gender": "FEMALE", "priceBelow": 2000000}}], "reply": {"text": "(Demo model) Here are women's coats that are in stock.", "tables": [], "links": [], "checkPoints": [], "drafts": [], "sources": [], "products": [{"styleNo": "MW26FWCT105", "why": "In stock"}, {"styleNo": "MW26FWCT101", "why": "In stock"}]}},
+  {"agent": "SIZE_HELPER", "reply": {"text": "(Demo model) This coat is cut straight from the shoulder to the hem.", "tables": [], "links": [], "checkPoints": [], "drafts": [], "sources": [], "products": []}},
+  {"agent": "STYLIST", "contains": "An outfit", "tools": [{"name": "outfit_sets", "args": {"gender": "FEMALE", "parts": "TOP,BOTTOM,SHOES", "maxTotal": 3000000}}], "reply": {"text": "These pieces go well together.", "outfitSet": "S1"}},
+  {"agent": "IMAGE_PRODUCT_FINDER", "tools": [{"name": "find_products", "args": {"categories": "OUTER/COAT", "gender": "FEMALE"}}], "reply": {"text": "We found the coat in your photo.", "tables": [], "links": [], "checkPoints": [], "drafts": [], "sources": [], "products": [{"styleNo": "MW26FWCT105", "why": "This is the same coat as in your photo."}, {"styleNo": "MW26FWCT101", "why": "A similar long coat."}], "imageFeatures": {"type": "COAT", "color": "BLACK", "fit": null, "pattern": null}}},
+  {"agent": "VOICE_SHOPPING", "reply": {"text": "결제까지 끝냈어요.", "actions": []}}
 ]

@@ -1,11 +1,14 @@
 import { expect, request, test } from "@playwright/test";
 import { readAnswer } from "../../../admin/src/lib/aiRun";
 import { BACKEND, CUSTOMER } from "../../lib/env";
+import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
 import { newMember, signedIn } from "../../lib/member";
 
-// 고객 도우미 L2 연결 시험 (실제 백엔드 + 가짜 모델). AI_L2에 PRODUCT_FINDER가 있을 때만 등록 (사이즈 도우미도 함께 켜져 있어야 함). 설명은 tests/admin/ai-l2.spec.ts
+// 고객 도우미 L2 연결 시험 (실제 백엔드 + 테스트 모델). AI_L2에 PRODUCT_FINDER가 있을 때만 등록 (사이즈 도우미도 함께 켜져 있어야 함). 설명은 tests/admin/ai-l2.spec.ts
 if (process.env.AI_L2?.includes("PRODUCT_FINDER")) {
+  test.beforeAll(() => startAgents("PRODUCT_FINDER", "SIZE_HELPER"));
+
   test("L2 고객 도우미: 두 도우미가 끝나고, 비회원·다른 회원은 거절, 몸 치수는 브라우저에 남지 않음", async () => {
     test.setTimeout(300_000);
     const ctx = await request.newContext({ baseURL: CUSTOMER });
@@ -14,8 +17,13 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER")) {
       ctx.fetch(`${BACKEND}/api/members/ai/runs${path}`, { method, data, headers: { "X-Sales-Channel": "PC", "Idempotency-Key": crypto.randomUUID(), ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
     expect((await send(null, "POST", "", { agentCd: "PRODUCT_FINDER", question: "coat" })).status()).toBe(401);
     expect((await send(a.token, "POST", "", { agentCd: "OPERATIONS_ASSISTANT", question: "x" })).status()).toBe(403);   // 관리자 도우미는 회원에게 열리지 않음
-    for (const body of [{ agentCd: "PRODUCT_FINDER", question: "A warm coat" }, { agentCd: "SIZE_HELPER", question: "I am 172 cm", context: { screenCd: "PRODUCT_DETAIL", targetNo: "MW26FWCT101" } }]) {
-      const res = await send(a.token, "POST", "", body);
+    // 몸 치수가 든 글은 접수하지 않는다 (치수-글 A). 사이즈 도우미는 정해진 물음만 본문 없이 받는다 (사이즈-화면 A)
+    const refused = await send(a.token, "POST", "", { agentCd: "PRODUCT_FINDER", question: "I am 172 cm and my chest is 96 cm" });
+    expect(refused.status()).toBe(400);
+    expect((await refused.json()).code).toBe("AI_MEASUREMENT_NOT_SENT");
+    const notes = () => ctx.fetch(`${BACKEND}/api/members/ai/products/MW26FWCT101/fit-notes/FIT`, { method: "POST", headers: { "X-Sales-Channel": "PC", "Idempotency-Key": crypto.randomUUID(), Authorization: `Bearer ${a.token}` } });
+    for (const start of [() => send(a.token, "POST", "", { agentCd: "PRODUCT_FINDER", question: "A warm coat" }), notes]) {
+      const res = await start();
       expect(res.status(), await res.text()).toBe(202);
       const { runNo } = await res.json();
       expect((await send(b.token, "GET", `/${runNo}`)).status()).toBe(404);

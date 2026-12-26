@@ -19,9 +19,14 @@ public interface OpsMapper {
 
     List<Map<String, Object>> countRunsByStatus(@Param("since") LocalDateTime since);
 
+    List<Map<String, Object>> countNotJoined(@Param("since") LocalDateTime since);
+
     List<Map<String, Object>> sumSpent(@Param("since") LocalDateTime since);
 
     Map<String, Object> sumCalls(@Param("since") LocalDateTime since);
+
+    /** 이 실행과 같은 대화의 실행을 물은 차례로 */
+    List<Map<String, Object>> findTurns(@Param("runNo") String runNo, @Param("max") int max);
 
     /** 실행 하나와 그 자식 */
     List<Map<String, Object>> findRunTree(@Param("runNo") String runNo);

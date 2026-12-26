@@ -20,6 +20,8 @@ import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
 import { ListboxSelect } from "@/components/ui/ListboxSelect";
 import form from "@/components/ui/Form.module.css";
+import { cameByVoice, markVoiceCheckout } from "@/lib/voiceStore";
+import { OrderReview } from "./OrderReview";
 import { PaymentDialog, type PendingPayment } from "@/components/payment/PaymentDialog";
 import { AddressFields, EMPTY_ADDRESS, addressOk as draftOk, draftFrom, needsCode as draftNeedsCode, type AddressDraft } from "@/components/address/AddressFields";
 import { getAddress, listAddresses, type AddressItem } from "@/lib/addresses";
@@ -75,6 +77,7 @@ export function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [payment, setPayment] = useState<PendingPayment | null>(null);
+  const [review, setReview] = useState(false);   // 음성으로 온 주문만: 주문을 만들기 전에 한 번 더 보여 주고 손으로 누르게 한다 (AI-97 A 모양)
   // 주소록 (구현 IM-956 A): 고른 배송지 ID, 새 주소를 주소록에 저장, 기본으로
   const [book, setBook] = useState<{ max: number; items: AddressItem[] } | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -173,6 +176,7 @@ export function CheckoutPage() {
   const bookFull = !!book && book.items.length >= book.max;
 
   function finish(orderNo: string, paymentNo?: string) {
+    markVoiceCheckout(false);
     rememberPlaced(
       orderNo,
       lines.map((l) => l.skuId),
@@ -264,6 +268,7 @@ export function CheckoutPage() {
       setError(errorText(e));
     } finally {
       setBusy(false);
+      setReview(false);
     }
   }
 
@@ -387,7 +392,7 @@ export function CheckoutPage() {
                     {error}
                   </p>
                 )}
-                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={payNow} disabled={busy || !q}>
+                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={busy || !q}>
                   {busy ? "Placing order…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
                 </button>
               </>
@@ -446,6 +451,18 @@ export function CheckoutPage() {
         </aside>
       </div>
 
+      {q && (
+        <OrderReview
+          open={review}
+          quote={q}
+          items={lines.map((l) => ({ ...l, sku: skus?.[l.skuId] }))}
+          to={{ name: d.recipientNm, phone: d.recipientPhone, address: `(${d.postalCode}) ${d.roadAddr} ${d.detailAddress}`, note: d.deliveryRequest }}
+          onClose={() => setReview(false)}
+          // 결제 창이 뜰 때까지 닫지 않는다: 두 번 누르면 두 번째가 뒤의 링크에 떨어져 결제 창 없이 쪽을 떠났다
+          busy={busy}
+          onConfirm={() => void payNow()}
+        />
+      )}
       <PaymentDialog
         payment={payment}
         onClose={() => setPayment(null)}

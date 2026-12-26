@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AuthPopup } from "@/components/auth/AuthPopup";
 import { AttributionCapture } from "@/components/layout/AttributionCapture";
 import { AiDrawer } from "@/components/ai/AiDrawer";
+import { VoiceDock } from "@/components/ai/VoiceDock";
 import { BagDrawer } from "@/components/layout/BagDrawer";
 import { MemberBoundary } from "@/components/layout/MemberBoundary";
 import { ShellProvider } from "@/components/layout/ShellProvider";
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Suspense>
             <MemberBoundary>
               <AiDrawer />
+              <VoiceDock />
             </MemberBoundary>
           </Suspense>
           <Suspense fallback={null}>

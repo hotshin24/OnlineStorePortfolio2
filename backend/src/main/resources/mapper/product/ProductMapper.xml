@@ -107,6 +107,8 @@
          WHERE STYLE_ID IN <foreach collection="styleIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 
+    <select id="findSetStyleNos" resultType="string">SELECT STYLE_NO FROM PRD_STYLE WHERE STYLE_COMPOSITION_TYPE_CD = 'SET'</select>
+
     <select id="findColorFamilies" resultType="com.shop.product.mapper.ProductMapper$ColorFamily">SELECT COLOR_CD, COLOR_FAMILY_CD FROM PRD_COLOR</select>
 
     <!-- 컬러 사진 서브쿼리는 STYLE_ID와 STYLE_COLOR_ID를 함께 조건으로 쓴다 (성능 P0-1 A안, 2026-12-21).

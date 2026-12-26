@@ -26,7 +26,14 @@
          금액에 owner 조건이 없어도 합이 같다: 부모가 비용을 맡는 자식은 예상·실제가 모두 0으로 저장된다 (AiMapper의 cost) -->
     <select id="countRunsByStatus" resultType="java.util.LinkedHashMap" timeout="2">
         SELECT r.AI_BUDGET_TYPE_CD = 'TEST' AS test, r.AI_RUN_STATUS_CD AS status, r.FAILURE_REASON_CD AS failureCd, COUNT(*) AS cnt
-          FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} AND <include refid="owner"/> GROUP BY test, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD
+          FROM SYS_AI_RUN r WHERE r.ACCEPTED_AT &gt;= #{since} AND <include refid="owner"/>
+           AND COALESCE(r.FAILURE_REASON_CD, '') NOT IN ('NOT_PERMITTED', 'NOT_AVAILABLE') GROUP BY test, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD
+    </select>
+
+    <!-- 회의에서 부르지 못한 도우미 (AI-226 B): 권한이 없거나 쓸 수 있는 설정이 없어 시작하지 않은 자식. 모델을 부르지 않았으므로 성공에도 실패에도 넣지 않는다 -->
+    <select id="countNotJoined" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT r.FAILURE_REASON_CD AS failureCd, COUNT(*) AS cnt FROM SYS_AI_RUN r
+         WHERE r.ACCEPTED_AT &gt;= #{since} AND r.CHILD_SN &gt; 0 AND r.FAILURE_REASON_CD IN ('NOT_PERMITTED', 'NOT_AVAILABLE') GROUP BY r.FAILURE_REASON_CD ORDER BY cnt DESC
     </select>
 
     <!-- 접수가 하루 한도를 볼 때와 같은 셈: 끝난 것은 실제, 도는 것은 예약 (AiMapper.sumSpentSince) -->
@@ -53,6 +60,13 @@
          ORDER BY r.RUN_NO &lt;&gt; #{runNo}, r.CHILD_SN
     </select>
 
+    <!-- 같은 대화의 회차. 자식은 대화 번호가 없어 부모만 나온다. 질문의 글은 읽지 않는다 -->
+    <select id="findTurns" resultType="java.util.LinkedHashMap" timeout="2">
+        SELECT r.RUN_NO AS runNo, r.AI_RUN_STATUS_CD AS status, r.ACCEPTED_AT AS acceptedAt, r.STARTED_AT AS startedAt, r.ENDED_AT AS endedAt, (SELECT COUNT(*) FROM SYS_AI_RUN c WHERE c.PARENT_AI_RUN_ID = r.AI_RUN_ID) AS childCnt, v.MODEL_VENDOR_CD = 'FAKE' AS fake
+          FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID WHERE r.AI_CONVERSATION_ID = (SELECT a.AI_CONVERSATION_ID FROM SYS_AI_RUN a WHERE a.RUN_NO = #{runNo})
+         ORDER BY r.AI_RUN_ID LIMIT #{max}
+    </select>
+
     <select id="findModelCalls" resultType="java.util.LinkedHashMap" timeout="2">
         SELECT m.AI_RUN_ID AS runId, 'MODEL' AS kind, m.CALL_SN AS sn, m.MODEL_TURN_SN AS turn, m.ATTEMPT_SN AS attempt, m.MODEL_CALL_STATUS_CD AS status, m.STOP_REASON_CD AS stopCd, m.FAILURE_REASON_CD AS failureCd,
                m.VENDOR_RESULT_CODE_RAW_VAL AS vendorResult, m.PERMIT_WAIT_MILLISECOND_CNT AS waitMs, m.REQUESTED_AT AS startedAt, m.RESPONDED_AT AS endedAt,
@@ -62,7 +76,7 @@
 
     <select id="findToolCalls" resultType="java.util.LinkedHashMap" timeout="2">
         SELECT t.AI_RUN_ID AS runId, 'TOOL' AS kind, t.CALL_SN AS sn, m.CALL_SN AS askedBySn, t.TOOL_CD AS toolCd, t.MENU_CD AS menuCd, t.TOOL_CALL_STATUS_CD AS status, t.REJECTION_REASON_CD AS rejectionCd, t.FAILURE_REASON_CD AS failureCd,
-               t.STARTED_AT AS startedAt, t.ENDED_AT AS endedAt, t.RESULT_CNT AS resultCnt, t.SENT_CHARACTER_CNT AS sentChars, t.RESULT_TRUNCATED_YN = 'Y' AS truncated
+               t.STARTED_AT AS startedAt, t.ENDED_AT AS endedAt, t.RESULT_CNT AS resultCnt, CAST(t.APPLIED_SCOPE_JSON AS CHAR) AS scopeJson, t.SENT_CHARACTER_CNT AS sentChars, t.RESULT_TRUNCATED_YN = 'Y' AS truncated
           FROM SYS_AI_TOOL_CALL t LEFT JOIN SYS_AI_MODEL_CALL m ON m.AI_MODEL_CALL_ID = t.AI_MODEL_CALL_ID
          WHERE t.AI_RUN_ID IN <foreach collection="runIds" item="i" open="(" separator="," close=")">#{i}</foreach> ORDER BY t.AI_RUN_ID, t.CALL_SN
     </select>

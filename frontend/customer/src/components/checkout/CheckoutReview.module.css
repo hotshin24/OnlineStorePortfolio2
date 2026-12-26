@@ -1,0 +1,17 @@
+/* 음성으로 온 주문의 마지막 확인 (#9). 배치만 둔다 */
+.scroll {
+  overflow-x: auto;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--sp05) var(--sp20);
+  margin: var(--sp15) 0;
+}
+
+.list dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}

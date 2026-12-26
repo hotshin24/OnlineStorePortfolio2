@@ -7,7 +7,9 @@ import { errorText } from "../../lib/errors";
 import { num, won, shortWon } from "../../lib/format";
 import { fetchProducts, n0, useStatQuery } from "../../lib/stats";
 import { label, type CodeList } from "../../config/codes";
+import { StatAiCard } from "./StatAiCard";
 import { StatForm } from "./StatForm";
+import { StatTabs } from "./StatTabs";
 import table from "../../components/ui/Table.module.css";
 import styles from "../../components/ui/Page.module.css";
 import form from "../../components/ui/Form.module.css";
@@ -37,6 +39,7 @@ export function ProductStatPage() {
   return (
     <>
       <div className={styles.pageHead}><h1 className={styles.title}>상품 판매 통계</h1></div>
+      <StatTabs />
       <p className={form.small}>결제 완료 일자 기준, 판매 금액은 할인 전 판매가 × 수량. 관리 분류·브랜드는 지금 기준으로 묶습니다. 재고는 재고 화면에서 봅니다.</p>
       <StatForm keys={KEYS} defaults={defaults} hint="최대 92일, 기본 최근 30일" busy={q.isFetching}
         extra={(v, set) => (
@@ -59,6 +62,7 @@ export function ProductStatPage() {
                 parts={rows.map((r) => ({ label: String(r.keyNm ?? r.keyCd ?? "-"), value: n0(r.netAmt) }))} />
             )}
           </div>
+          <StatAiCard title="AI 상품 판매 분석" screenCd="PRODUCT_STAT" from={query.get("from")!} to={query.get("to")!} option={g} optionLabel={`${label(GROUP_BY, g)} 기준`} examples={["앞 기간보다 많이 달라진 상품을 알려 주세요."]} />
           <div className={table.wrap}>
             <table className={table.table}>
               <thead><tr><th>순위</th><th>코드</th><th>이름</th><th>주문 수량</th><th>주문 금액</th><th>취소 수량</th><th>취소 금액</th><th>반품 수량</th><th>반품 금액</th><th>순수량</th><th>순금액</th></tr></thead>

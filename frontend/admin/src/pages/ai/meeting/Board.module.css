@@ -1,0 +1,540 @@
+/* A안 "AI 협업 관제실" (HACDS): 왼쪽 사람과 총괄, 가운데 에이전트의 줄, 오른쪽 종합. 1200px 아래에서는 위아래로 */
+.board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp20);
+  word-break: keep-all;
+}
+
+.board p,
+.board h2,
+.board h3,
+.board ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.lines path {
+  fill: none;
+  stroke-width: 3;
+  opacity: 0.18;
+  transition: opacity 0.4s;
+}
+
+.lines path[data-on] {
+  opacity: 0.9;
+}
+
+.lines path[data-go] {
+  stroke-dasharray: 8 8;
+  animation: go 0.6s linear infinite;
+}
+
+@keyframes go {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.host {
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp15);
+}
+
+.person {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp15);
+  align-items: center;
+  padding: var(--sp15);
+  background: var(--c-surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 0.3s;
+}
+
+.person p {
+  font-size: var(--fs16);
+  color: var(--c-text-sub);
+}
+
+.person p b {
+  display: block;
+  font-size: var(--fs20);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  color: var(--c-text);
+  background: var(--c-surface-alt);
+  border-radius: 50%;
+}
+
+.face svg {
+  width: 32px;
+  height: 32px;
+  color: inherit;
+}
+
+.chief .face {
+  color: var(--c-on-hero);
+  background: linear-gradient(135deg, var(--c-talk), var(--c-hero-to));
+}
+
+.person[data-act] {
+  box-shadow: 0 0 0 3px var(--c-listen), var(--shadow-card);
+}
+
+.chief[data-act] {
+  box-shadow: 0 0 0 3px var(--c-talk), var(--shadow-card);
+}
+
+.sent {
+  flex-basis: 100%;
+}
+
+.person .sent b {
+  display: inline;
+  font-size: var(--fs24);
+}
+
+.lanes {
+  z-index: 1;
+  min-width: 0;
+}
+
+.lanes h2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp10);
+  align-items: baseline;
+  margin-bottom: var(--sp10);
+  font-size: var(--fs18);
+}
+
+.lanes h2 span {
+  font-size: var(--fs16);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.lanes ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp10);
+}
+
+.lane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp05) var(--sp15);
+  align-items: center;
+  padding: var(--sp10) var(--sp15);
+  background: var(--c-surface);
+  border-radius: var(--radius-card);
+  box-shadow: inset 6px 0 0 var(--c), var(--shadow-card);
+}
+
+.id {
+  display: flex;
+  gap: var(--sp10);
+  align-items: center;
+  padding-left: var(--sp10);
+}
+
+.id svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: var(--c);
+}
+
+.id h3 {
+  font-size: var(--fs18);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.id p {
+  font-size: var(--fs15);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.track {
+  position: relative;
+  height: 36px;
+  background: linear-gradient(90deg, var(--c-line) 1px, transparent 1px) 0 0 / 33.333% 100%;
+  border-right: 1px solid var(--c-line);
+}
+
+.track i {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  min-width: 4px;
+  background: var(--c);
+  border-radius: 6px;
+}
+
+.live::after {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(60px, 100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 65%));
+  content: "";
+  animation: glow 1.1s ease-in-out infinite;
+}
+
+@keyframes glow {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.track .failed {
+  background: repeating-linear-gradient(135deg, var(--c-error) 0 6px, transparent 6px 12px);
+  border: 2px solid var(--c-error);
+}
+
+.found {
+  min-width: 0;
+  min-height: 54px;
+  display: grid;
+  align-content: center;
+}
+
+.found p {
+  font-size: var(--fs15);
+  line-height: 1.35;
+  color: var(--c-text-sub);
+}
+
+.found b {
+  display: block;
+  font-size: var(--fs28);
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.found .plain {
+  font-size: var(--fs17);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.bad .found .plain,
+.bad .id p {
+  color: var(--c-error);
+}
+
+.found .task {
+  padding: var(--sp05) var(--sp15);
+  font-size: var(--fs17);
+  font-weight: 700;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--c) 11%, var(--c-surface));
+  border-radius: var(--radius-small);
+}
+
+.task small {
+  display: block;
+  font-size: var(--fs13);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+/* 결과가 도착한 순간: 줄 전체에 에이전트의 색이 한 번 번진다 */
+.found[data-arrive] {
+  animation: arrive 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.lane:has([data-arrive]) {
+  animation: spread 0.9s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(-24px) scale(0.94);
+  }
+}
+
+@keyframes spread {
+  from {
+    box-shadow: inset 6px 0 0 var(--c), 0 0 0 8px color-mix(in srgb, var(--c) 45%, transparent);
+  }
+}
+
+.more {
+  padding-left: var(--sp10);
+  font-size: var(--fs14);
+  color: var(--c-text-sub);
+}
+
+.more[hidden] {
+  display: none;
+}
+
+.more b {
+  font-weight: 700;
+}
+
+.why {
+  justify-self: start;
+  padding: 4px var(--sp05);
+  font: inherit;
+  font-size: var(--fs14);
+  color: var(--c-text-sub);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.out {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+
+.out .id svg {
+  opacity: 0.45;
+}
+
+.out h3,
+.outText {
+  font-size: var(--fs16);
+  font-weight: 400;
+  color: var(--c-text-sub);
+}
+
+.out[data-wait] h3 {
+  font-weight: 500;
+  color: var(--c-text);
+}
+
+/* 시작 화면: 줄을 크게 펴서 누가 무엇을 맡는지 먼저 보인다 */
+.board[data-idle] .axis {
+  visibility: hidden;
+}
+
+@container room (min-width: 1140px) {
+  .board[data-idle] {
+    align-content: center;
+  }
+
+  .board[data-idle] .lane {
+    min-height: 108px;
+    background: var(--c-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .board[data-idle] .id svg {
+    opacity: 1;
+  }
+
+  .board[data-idle] .person {
+    padding-block: var(--sp35);
+  }
+}
+
+.axis {
+  display: none;
+}
+
+.result {
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .lane {
+    grid-template-columns: 225px minmax(0, 1fr) 215px 44px;
+  }
+
+  .more {
+    grid-column: 1 / -1;
+  }
+
+  .outText {
+    grid-column: 2 / -1;
+  }
+
+  .axis {
+    display: grid;
+    grid-template-columns: 225px minmax(0, 1fr) 215px 44px;
+    gap: var(--sp15);
+    padding: var(--sp10) var(--sp15) 0;
+  }
+
+  .axisName {
+    padding-left: var(--sp10);
+    font-size: var(--fs14);
+    color: var(--c-text-sub);
+  }
+
+  .ticks {
+    position: relative;
+    height: 30px;
+    font-size: var(--fs13);
+    color: var(--c-text-sub);
+  }
+
+  .ticks span {
+    position: absolute;
+    top: 12px;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  .ticks span:nth-last-child(4) {
+    transform: none;
+  }
+
+  .ticks span:last-child {
+    transform: translateX(-100%);
+  }
+
+  .ticks i {
+    position: absolute;
+    top: 0;
+    height: 10px;
+    min-width: 4px;
+    background: var(--c-talk);
+    border-radius: 5px;
+  }
+}
+
+@container room (min-width: 1140px) {
+  .board {
+    grid-template-columns: 200px minmax(0, 1fr) minmax(280px, 28%);
+    gap: 0 55px;
+  }
+
+  .host {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 34px 0 var(--sp10);
+  }
+
+  .person {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .sent {
+    flex-basis: auto;
+  }
+
+  .result {
+    padding: 34px 0 var(--sp10);
+  }
+}
+
+@container room (min-width: 1660px) {
+  .board {
+    grid-template-columns: 230px minmax(0, 1fr) minmax(400px, 25%);
+    gap: 0 90px;
+  }
+
+  .face {
+    width: 72px;
+    height: 72px;
+  }
+
+  .face svg {
+    width: 42px;
+    height: 42px;
+  }
+
+  .lane,
+  .axis {
+    grid-template-columns: 250px minmax(0, 1fr) 250px 48px;
+  }
+
+  .id h3 {
+    font-size: var(--fs20);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lines path,
+  .live::after,
+  .lane,
+  .found {
+    animation: none !important;
+  }
+}
+
+/* 넓은 화면: 흐름을 낮게 두어 아래의 그래프까지 한눈에 들어오게 */
+@container room (min-width: 1140px) {
+  .board:not([data-idle]) .lane {
+    padding-block: 5px;
+  }
+
+  .board:not([data-idle]) .lanes ul {
+    gap: 7px;
+  }
+
+  .board:not([data-idle]) .found {
+    min-height: 48px;
+  }
+
+  .board:not([data-idle]) .found .task {
+    padding-block: 2px;
+  }
+
+  .board:not([data-idle]) .found b {
+    font-size: var(--fs24);
+  }
+
+  .board:not([data-idle]) .person {
+    gap: var(--sp05);
+    padding: var(--sp10);
+  }
+
+  .board:not([data-idle]) .face {
+    width: 48px;
+    height: 48px;
+  }
+
+  .board:not([data-idle]) .face svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .board .person .sent b {
+    font-size: var(--fs20);
+  }
+}
+
+@container room (min-width: 1140px) and (max-width: 1559px) {
+  .ticks span:nth-of-type(2),
+  .ticks span:nth-of-type(3) {
+    display: none;
+  }
+}

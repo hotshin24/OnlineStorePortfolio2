@@ -29,7 +29,7 @@ test("진행 단계는 서버 값 그대로, 답은 표·안전한 링크·출�
   await ask(page);
   await expect(page.getByRole("status").filter({ hasText: "재고를 읽는 중… (자료 2번 조회)" })).toBeVisible();
   const answer = page.getByRole("article", { name: "AI 답" });
-  await expect(answer).toContainText("가짜 모델 답 · 시험용");
+  await expect(answer).toContainText("테스트 모델 답 · 외부 AI를 호출하지 않는 시험용 응답");
   await expect(answer).toContainText("<img src=x");   // 글자로만
   await expect(answer.locator("img")).toHaveCount(0);
   await expect(answer.getByRole("link", { name: "출고 목록" })).toHaveAttribute("href", "/shipments?holdOnly=true");
@@ -220,13 +220,14 @@ test("상품 초안: 칸에 넣어도 저장을 누르기 전에는 아무것도
   await page.route("**/api/admin/styles/options", (r) => json(r, { brands: [], seasons: [], categories: [], colors: [], mds: [], codes: {}, columns: {} }));
   await page.route("**/api/admin/styles/1/prices", (r) => json(r, []));
   await page.route("**/api/admin/styles/1", (r) => json(r, { style: { STYLE_ID: 1, STYLE_NO: "MOCK001", STYLE_NM: "코트", ROW_VER: 1, REGISTRATION_STATUS_CD: "DRAFT", STYLE_STAGE_CD: "SALES_REGISTRATION" }, names: {}, saleDetail: {}, content: { ROW_VER: 3, SUMMARY_DESC: "예전 설명" }, colors: [], media: [], history: [], missing: [], priceReady: true, generations: [], pendingRevision: null, inspectionRequestedBy: null }));
-  await fakeAi(page, "admin", [ok({ drafts: [{ field: "SUMMARY_DESC", label: "요약 설명", value: "가벼운 울 코트" }] })]);
+  await fakeAi(page, "admin", [ok({ drafts: [{ field: "summaryDesc", label: "요약 설명", value: "가벼운 울 코트", toCheck: ["cashmere", "waterproof"] }] })]);
   const writes: string[] = [];
   let saved: Record<string, unknown> | undefined;
   await page.route("**/api/admin/styles/1/content", (r) => ((saved = r.request().postDataJSON()), json(r, { id: 1, rowVer: 4 })));
   page.on("request", (r) => { if (r.method() !== "GET" && !r.url().includes("/ai/")) writes.push(r.url()); });
   await page.goto(`${ADMIN}/products/styles/1`);
   await page.getByRole("button", { name: "요약 설명과 검색엔진 문구 초안을 만들어 주세요." }).click();
+  await expect(page.getByRole("article", { name: "AI 답" })).toContainText("확인 필요: cashmere, waterproof");
   await page.getByRole("button", { name: "이 칸에 넣기" }).click();
   await expect(page.getByText("이미 적어 둔 글이 있습니다.")).toBeVisible();
   await page.getByRole("button", { name: "바꿔 넣기" }).click();
@@ -295,7 +296,7 @@ for (const [name, path, perms, agent, routes, button, target] of [
     const log = await fakeAi(page, "admin", [ok({ text: "답" })]);
     await page.goto(ADMIN + path);
     await page.getByRole("button", { name: button }).click();
-    await expect(page.getByRole("article", { name: "AI 답" })).toBeVisible();
+    await expect(page.getByRole("article", { name: "AI 답" })).toContainText(agent === "PRICE_REVIEW" ? "시스템 검증 결과 및 AI 분석 참고 정보" : "AI 제안 · 확정 전");
     expect(log.starts[0].body).toMatchObject({ agentCd: agent, context: { targetNo: target } });
   });
 
@@ -343,6 +344,8 @@ test("표시·광고 점검: 조회 권한만으로 상품 하나를 점검하�
   const card = page.getByRole("region", { name: "표시·광고 점검 대화" });
   await card.getByRole("button", { name: "표시·광고 문구에서 고칠 곳을 찾아 주세요." }).click();
   const a = card.getByRole("article", { name: "AI 답" });
+  await expect(a).toContainText("AI가 선택한 확인 항목");
+  await expect(a).not.toContainText("AI 제안");
   await expect(a.getByRole("table")).toContainText("100% 방수");
   await expect(a.getByRole("button")).toHaveCount(0);
   expect(log.starts[0].body).toMatchObject({ agentCd: "AD_LABEL_REVIEW", context: { screenCd: "STYLE_DETAIL", targetNo: "MOCK001" } });

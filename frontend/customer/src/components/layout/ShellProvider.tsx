@@ -16,8 +16,8 @@ type Shell = {
   openAuth: (mode: "login" | "join", next?: string | null, social?: boolean) => void;
   closeAuth: () => void;
   /** AI 도우미 서랍 (IM-1001 A). styleNo: 상품 상세에서 연 사이즈 도우미의 상품 */
-  ai: { tab: AiTab; styleNo?: string } | null;
-  openAi: (tab: AiTab, styleNo?: string) => void;
+  ai: { tab: AiTab; styleNo?: string; styleNm?: string; /** 사진 고르기부터 연다 */ photo?: boolean } | null;
+  openAi: (tab: AiTab, styleNo?: string, styleNm?: string, photo?: boolean) => void;
   closeAi: () => void;
 };
 
@@ -35,7 +35,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     setAi(null);
     setAuth({ mode, next, social });
   }, []);
-  const openAi = useCallback((tab: AiTab, styleNo?: string) => setAi({ tab, styleNo }), []);
+  const openAi = useCallback((tab: AiTab, styleNo?: string, styleNm?: string, photo?: boolean) => setAi({ tab, styleNo, styleNm, photo }), []);
   const closeAi = useCallback(() => setAi(null), []);
   const closeAuth = useCallback(() => setAuth(null), []);
   return (

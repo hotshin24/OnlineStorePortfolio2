@@ -89,6 +89,15 @@ public class StatService {
     }
 
     /**
+     * 상품 판매 집계가 다 됐는지 확인하지 못한 날 수. 상품 집계는 팔린 상품만 줄이 있어 빠진 날과 안 팔린 날이 같아 보이므로,
+     * 따로 도는 매출 집계의 상품 금액과 날마다 견준다. 둘 다 같은 주문(결제 완료, 테스트 계정 제외)의 할인 전 금액이다
+     */
+    @Transactional(readOnly = true)
+    public int unconfirmedProductDays(LocalDate from, LocalDate to) {
+        return (int) (java.time.temporal.ChronoUnit.DAYS.between(from, to) + 1) - mapper.confirmedProductDates(from, to).size();
+    }
+
+    /**
      * 가입 유입 경로 (ST-23 A, 구현 IM-761 A·IM-762 A). 통계 테이블 없이 가입 유입 경로 행을 바로 묶는다. 기간은 정책값
      * STAT_UTM_QUERY_MAX_PERIOD(개월) 이하, 줄마다 가입 수와 전체 대비 비율(소수 첫째 자리, 반올림)
      */

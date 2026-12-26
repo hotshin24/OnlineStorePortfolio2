@@ -7,13 +7,18 @@ import { useShell } from "@/components/layout/ShellProvider";
 import drawer from "@/components/layout/BagDrawer.module.css";
 import form from "@/components/ui/Form.module.css";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
-import { AGENT, AI_ENABLED, type AiTab } from "@/lib/ai";
-import { AiConversation } from "./AiConversation";
+import { AGENT, AI_ENABLED, SIZE_ENABLED, useAgents, VOICE_ENABLED, type AiTab } from "@/lib/ai";
+import { FindPanel } from "./FindPanel";
+import { SizePanel } from "./SizePanel";
+import { StylistPanel } from "./StylistPanel";
+import { VoiceStart } from "./VoiceStart";
 import styles from "./Ai.module.css";
 
 const TABS = [
   { id: "find", label: "Find products" },
-  { id: "size", label: "Find my size" },
+  ...(SIZE_ENABLED ? [{ id: "size", label: "Find my size" }] : []),
+  { id: "style", label: "Style me" },
+  ...(VOICE_ENABLED ? [{ id: "voice", label: "Shop by voice" }] : []),
 ];
 
 // 고객 도우미 서랍 (IM-1001 A): 장바구니 서랍과 같은 틀·키보드 동작(dialog: 초점 가둠, Esc 닫기, 닫으면 연 단추로 초점)
@@ -24,6 +29,7 @@ export function AiDrawer() {
   const path = usePathname();
   const shownAt = useRef(path);
   const open = !!ai;
+  const agents = useAgents();
 
   useEffect(() => {
     const d = ref.current;
@@ -49,7 +55,9 @@ export function AiDrawer() {
       </div>
       <div className={styles.body}>
         <p className={form.notice}>AI can make mistakes. Check the product page before you buy. Your questions, our answers and the details behind them are deleted after 30 days.</p>
-        {ai && status === "signedOut" && (
+        {/* 치수 비교는 로그인하지 않아도 된다 (사이즈-화면 A) */}
+        {ai && status === "signedOut" && ai.tab === "size" && ai.styleNo && <SizePanel styleNo={ai.styleNo} styleNm={ai.styleNm} />}
+        {ai && status === "signedOut" && !(ai.tab === "size" && ai.styleNo) && (
           <p>
             Please sign in to use the assistant.{" "}
             <button type="button" className={styles.link} onClick={() => openAuth("login")}>
@@ -59,25 +67,16 @@ export function AiDrawer() {
         )}
         {ai && status === "signedIn" && (
           <>
-            <Tabs label="Assistant" idPrefix="ai" tabs={TABS} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo)} />
+            <Tabs label="Assistant" idPrefix="ai" tabs={TABS.filter((t) => t.id !== "style" || agents.includes(AGENT.style))} value={ai.tab} onChange={(id) => openAi(id as AiTab, ai.styleNo, ai.styleNm)} />
             <TabPanel idPrefix="ai" id={ai.tab} active>
-              {ai.tab === "find" ? (
-                <AiConversation
-                  key="find"
-                  agentCd={AGENT.find}
-                  label="Find products"
-                  placeholder="A warm wool coat under ₩2,000,000"
-                  examples={["A warm wool coat under ₩2,000,000", "A bag that goes with a black dress"]}
-                />
+              {ai.tab === "voice" ? (
+                <VoiceStart />
+              ) : ai.tab === "find" ? (
+                <FindPanel key={ai.photo ? "photo" : "words"} photoFirst={ai.photo} />
+              ) : ai.tab === "style" ? (
+                <StylistPanel key={`style.${ai.styleNo ?? ""}`} styleNo={ai.styleNo} styleNm={ai.styleNm} onRemove={() => openAi("style")} />
               ) : (
-                <AiConversation
-                  key={`size.${ai.styleNo ?? ""}`}
-                  agentCd={AGENT.size}
-                  label="Find my size"
-                  placeholder="I'm 172 cm and usually wear a medium. Which size should I choose?"
-                  examples={ai.styleNo ? ["How does this item fit?", "Which size fits a 96 cm chest?"] : ["How do I measure my chest?"]}
-                  context={ai.styleNo ? { screenCd: "PRODUCT_DETAIL", targetNo: ai.styleNo } : undefined}
-                />
+                <SizePanel styleNo={ai.styleNo} styleNm={ai.styleNm} />
               )}
             </TabPanel>
           </>

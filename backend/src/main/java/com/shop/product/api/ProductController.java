@@ -16,9 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductController {
 
     private final ProductQueryService service;
+    private final com.shop.product.service.SizeCheckService sizes;
 
-    public ProductController(ProductQueryService service) {
+    public ProductController(ProductQueryService service, com.shop.product.service.SizeCheckService sizes) {
         this.service = service;
+        this.sizes = sizes;
     }
 
     /** 목록: category = 관리 분류 경로 키(`TOP`, `TOP/KNIT`), gender = MALE·FEMALE(그 성별만, 공용 제외, IM-363 B), sort = NEW(신상품순)·PRICE_ASC(낮은 가격순), cursor = 이전 응답의 nextCursor */
@@ -48,5 +50,12 @@ public class ProductController {
     @GetMapping("/{styleNo}")
     public ProductDetail detail(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo) {
         return service.detail(channel, styleNo);
+    }
+
+    /** 고객의 치수와 견준다. 주소는 접속 기록에 남을 수 있어 치수는 본문으로만 받는다. AI를 부르지 않고 저장하지 않는다 (치수-한계 B) */
+    @org.springframework.web.bind.annotation.PostMapping("/{styleNo}/size-check")
+    public org.springframework.http.ResponseEntity<com.shop.product.service.SizeCheckService.Result> sizeCheck(@RequestHeader(SalesChannel.HEADER) SalesChannel channel, @PathVariable String styleNo,
+            @org.springframework.web.bind.annotation.RequestBody com.shop.product.service.SizeCheckService.Request body, jakarta.servlet.http.HttpServletRequest http) {
+        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(sizes.check(channel, styleNo, body, http.getRemoteAddr()));
     }
 }

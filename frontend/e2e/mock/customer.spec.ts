@@ -23,16 +23,13 @@ test("쇼핑 도우미: 상품 카드로 답하고, 상품을 누르면 닫히�
   await expect(d).toBeHidden();
 });
 
-test("사이즈 도우미: 상품 번호를 함께 보내고 Esc로 닫으면 단추로 초점", async ({ page }) => {
+test("Find my size: 글을 묻는 칸이 없고, Esc로 닫으면 단추로 초점", async ({ page }) => {
   await memberSession(page);
-  const log = await fakeAi(page, "members", [ok({ text: "Choose M." })]);
   await page.goto(`${CUSTOMER}/products/MOCK001`);
   await page.getByRole("button", { name: "Find my size" }).click();
   const d = page.getByRole("dialog", { name: "Shopping assistant" });
-  await d.getByRole("textbox", { name: "Your question" }).fill("I wear a medium.");
-  await d.getByRole("textbox", { name: "Your question" }).press("Enter");
-  await expect(d.getByText("Choose M.")).toBeVisible();
-  expect(log.starts[0].body).toMatchObject({ agentCd: "SIZE_HELPER", context: { screenCd: "PRODUCT_DETAIL", targetNo: "MOCK001" } });
+  await expect(d.getByRole("heading", { name: "Compare measurements" })).toBeVisible();
+  await expect(d.getByRole("textbox", { name: "Your question" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(d).toBeHidden();
   await expect(page.getByRole("button", { name: "Find my size" })).toBeFocused();

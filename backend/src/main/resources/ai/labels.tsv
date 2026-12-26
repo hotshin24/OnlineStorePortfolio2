@@ -49,6 +49,8 @@ violatedCnt	위반이 나온 검사	개
 unverifiedCnt	확인하지 못한 검사	개
 ruleCd	규칙	
 meaning	뜻	
+todo	할 일	
+verdict	판정	
 screen	확인할 화면	
 exceptionId	예외 번호	번호
 type	유형	
@@ -130,11 +132,21 @@ orderCntDiff	주문 차이	건
 orderCntDiffRt	주문 변화율	%
 previousCanceled	앞 기간 취소·환불	원
 canceledDiff	취소·환불 차이	원
+paidAmt	결제 금액	원
+previousPaidAmt	앞 기간 결제 금액	원
+orderPart	주문 수가 달라진 몫	원
+perOrderPart	주문당 금액이 달라진 몫	원
+cancelPart	취소·환불이 달라진 몫	원
+dailyNetSales	하루 평균 순매출	원
+previousDailyNetSales	앞 기간 하루 평균 순매출	원
 canceledQty	취소 수량	개
+returnedQty	반품 수량	개
+netQty	순판매 수량	개
 canceledAmt	취소 금액	원
 previousSalesAmt	앞 기간 판매 금액	원
 salesAmtDiff	판매 금액 차이	원
 salesAmtDiffRt	판매 금액 변화율	%
+movers	크게 달라진 것	
 decidedAt	결재 시각	
 withdrawn	철회함	
 state	적용 상태	
@@ -142,6 +154,10 @@ beforeEndAt	바꾸기 전 끝
 styleMaxDiscountRt	상품의 최대 할인율	%
 styleLimitRt	상품의 할인 한도	%
 otherPlannedCnt	다른 요청의 예약	건
+checks	확인할 점	
+order	순서	번째
+urgency	급한 까닭	
+unconfirmedDays	집계를 확인하지 못한 날	일
 plannedCnt	예약된 가격	건
 care	세탁 방법	
 notice	상품 고시	
@@ -166,3 +182,21 @@ totalCount	맞는 상품	개
 remainingCount	남은 상품	개
 candidateCount	후보	개
 soldOutCount	품절	개
+qtyChangeRt	주문량 변화 (가정)	%
+projectedQty	예상 수량 (가정)	개
+projectedSalesAmt	예상 상품 판매가 합계 (가정)	원
+salesDiffRt	기준값과의 차이 비율	%
+salesDiffAmt	기준값과의 차이	원
+discountGivenAmt	할인으로 덜 받는 금액	원
+stockLimitedAmt	예상 주문 가운데 지금 재고로 팔 수 있는 금액	원
+sellOutAmt	주문 가능 재고가 모두 팔린다고 가정한 금액	원
+sellOutQty	모두 팔린다고 가정한 재고	장
+breakEvenRt	매출이 그대로이려면 필요한 주문 증가	%
+afterCostAmt	원가를 뺀 금액 (가정)	원
+newPrices	컬러별 새 판매가	
+firstSoldOut	가장 먼저 떨어지는 사이즈	
+firstSoldOutDt	떨어지는 날	
+baseAmt	지금 판매가로 다시 곱한 기준값	원
+priceChangeAmt	그동안의 가격 변화	원
+listPrice	정가	원
+baseAfterCostAmt	기준값에서 원가를 뺀 금액 (가정)	원

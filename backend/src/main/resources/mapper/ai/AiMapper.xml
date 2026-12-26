@@ -124,6 +124,16 @@
                #{aiBudgetTypeCd}, #{expectedCostAmt}, #{questionEnc}, 'AI_CONTENT', #{piiRetentionBaseDt}, #{piiRetentionEndDt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
+    <!-- 회의에서 시작하지 못한 자식 (AI-226 B). 모델을 부르지 않으므로 시작 일시가 없고, 만들 때 이미 끝난 행이다 -->
+    <insert id="insertSkipped">
+        INSERT INTO SYS_AI_RUN
+              (RUN_NO, PARENT_AI_RUN_ID, CHILD_SN, AI_AGENT_VERSION_ID, AI_USER_TYPE_CD, MEMBER_ID, ADMIN_USER_ID, AI_RUN_STATUS_CD, FAILURE_REASON_CD, ACCEPTED_AT, ENDED_AT, EXPIRES_AT, AI_BUDGET_TYPE_CD,
+               EXPECTED_COST_AMT, PII_RETENTION_REASON_CD, PII_RETENTION_BASE_DT, PII_RETENTION_END_DT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT #{runNo}, p.AI_RUN_ID, #{childSn}, #{aiAgentVersionId}, p.AI_USER_TYPE_CD, p.MEMBER_ID, p.ADMIN_USER_ID, 'FAILED', #{failureReasonCd}, #{endedAt}, #{endedAt}, p.EXPIRES_AT, p.AI_BUDGET_TYPE_CD,
+               0, p.PII_RETENTION_REASON_CD, p.PII_RETENTION_BASE_DT, p.PII_RETENTION_END_DT, #{createdByTypeCd}, #{createdBy}, #{createdAt}
+          FROM SYS_AI_RUN p WHERE p.AI_RUN_ID = #{parentAiRunId} AND p.AI_RUN_STATUS_CD = 'RUNNING' AND p.CANCEL_REQUESTED_AT IS NULL
+    </insert>
+
     <!-- 부모가 도는 동안 바로 시작하는 자식. 버전, 이용자, 보관 기한은 부모와 같고 비용은 부모가 맡는다 -->
     <insert id="insertChild" useGeneratedKeys="true" keyProperty="aiRunId">
         INSERT INTO SYS_AI_RUN
@@ -166,12 +176,26 @@
     </select>
 
     <select id="findChildViews" resultType="com.shop.ai.run.AiRows$Run">
-        SELECT r.AI_RUN_ID, r.CHILD_SN, v.AI_AGENT_CD, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD, r.QUESTION_ENC, r.ANSWER_ENC, r.STARTED_AT, r.ENDED_AT,
+        SELECT r.AI_RUN_ID, r.CHILD_SN, v.AI_AGENT_CD, v.MODEL_VENDOR_CD, r.AI_RUN_STATUS_CD, r.FAILURE_REASON_CD, r.QUESTION_ENC, r.ANSWER_ENC, r.STARTED_AT, r.ENDED_AT,
                COALESCE(SUM(m.INPUT_TOKEN_CNT + m.CACHE_READ_TOKEN_CNT + m.CACHE_WRITE_TOKEN_CNT), 0) AS inputTokens, COALESCE(SUM(m.OUTPUT_TOKEN_CNT), 0) AS outputTokens, COALESCE(SUM(m.COST_AMT), 0) AS ACTUAL_COST_AMT
           FROM SYS_AI_RUN r JOIN SYS_AI_AGENT_VERSION v ON v.AI_AGENT_VERSION_ID = r.AI_AGENT_VERSION_ID LEFT JOIN SYS_AI_MODEL_CALL m ON m.AI_RUN_ID = r.AI_RUN_ID
          WHERE r.PARENT_AI_RUN_ID = #{parentId}
          GROUP BY r.AI_RUN_ID
          ORDER BY r.CHILD_SN
+    </select>
+
+    <select id="findStyleUnits" resultType="com.shop.ai.run.AiRows$StyleUnit">
+        SELECT s.STYLE_NO, s.STYLE_NM, c.LARGE_CATEGORY_CD FROM PRD_STYLE s JOIN PRD_CATEGORY c ON c.CATEGORY_ID = s.CATEGORY_ID
+         WHERE s.STYLE_NO IN <foreach collection="styleNos" item="n" open="(" separator="," close=")">#{n}</foreach>
+    </select>
+
+    <select id="findNamedStyles" resultType="com.shop.ai.run.AiRows$StyleUnit">
+        SELECT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s WHERE CHAR_LENGTH(s.STYLE_NM) >= 4 AND LOCATE(s.STYLE_NM, #{text}) > 0 ORDER BY CHAR_LENGTH(s.STYLE_NM) DESC, s.STYLE_NO LIMIT 20
+    </select>
+
+    <select id="findChildCalls" resultType="com.shop.ai.run.AiRows$ToolCall">
+        SELECT t.AI_RUN_ID, t.CALL_SN, t.TOOL_CD, t.TOOL_CALL_STATUS_CD, t.REJECTION_REASON_CD, t.FAILURE_REASON_CD, t.RESULT_CNT, CAST(t.APPLIED_SCOPE_JSON AS CHAR) AS APPLIED_SCOPE_JSON
+          FROM SYS_AI_TOOL_CALL t JOIN SYS_AI_RUN r ON r.AI_RUN_ID = t.AI_RUN_ID WHERE r.PARENT_AI_RUN_ID = #{parentId} ORDER BY t.AI_RUN_ID, t.CALL_SN
     </select>
 
     <update id="startRun">

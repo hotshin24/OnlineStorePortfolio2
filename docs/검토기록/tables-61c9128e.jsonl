@@ -1,0 +1,259 @@
+{"table":"CLM_ANSWER_TEMPLATE","label":"답변 템플릿","domain":"CLM","domainNm":"고객 지원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"CLM_CLAIM","label":"클레임","domain":"CLM","domainNm":"고객 지원","phase":1,"columnCnt":60,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":5,"lockCandidates":1}
+{"table":"CLM_CLAIM_ITEM","label":"클레임 상품","domain":"CLM","domainNm":"고객 지원","phase":1,"columnCnt":57,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":4,"lockCandidates":1}
+{"table":"CLM_CLAIM_SETTLEMENT","label":"클레임 정산 상세 (클레임과 1:1)","domain":"CLM","domainNm":"고객 지원","phase":1,"columnCnt":43,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"CLM_CLAIM_STATUS_HIST","label":"클레임 상태 이력","domain":"CLM","domainNm":"고객 지원","phase":1,"columnCnt":21,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":5,"lockCandidates":0}
+{"table":"CLM_FAQ","label":"자주 묻는 질문","domain":"CLM","domainNm":"고객 지원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"CLM_INQUIRY","label":"1:1 문의","domain":"CLM","domainNm":"고객 지원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"CLM_INQUIRY_ATTACHMENT","label":"문의 첨부 파일","domain":"CLM","domainNm":"고객 지원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"CLM_INQUIRY_MESSAGE","label":"문의 메시지","domain":"CLM","domainNm":"고객 지원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"CLM_POLICY_DOCUMENT","label":"법정 문서 (약관·처리방침·안내문)","domain":"CLM","domainNm":"고객 지원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"CLM_PRODUCT_QNA","label":"상품 Q&A","domain":"CLM","domainNm":"고객 지원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_COURIER_INTERFACE_LOG","label":"택배사 연동 요약 로그","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_COURIER_RATE","label":"택배사 운임표 (택배사에 내는 계약 단가)","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_PICKUP","label":"회수 접수 (택배사에 접수한 회수 단위)","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_PICKUP_REQUEST","label":"회수 요청 (고객에게서 창고로 가져올 것)","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_PICKUP_REQUEST_ITEM","label":"회수 요청 상품 (요청 안의 회수 대상과 수량)","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_PICKUP_STATUS_HIST","label":"회수 요청·회수 접수 상태 이력","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_PICKUP_TRACKING_EVENT","label":"회수 추적 이벤트 (회수 운송장 상태 이력)","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_PICKUP_WAYBILL","label":"회수 운송장 (회수 박스 1개에 붙인 송장 1장)","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_PICKUP_WAYBILL_ACCIDENT","label":"회수 배송 사고 (회수 운송장의 택배사 배상 청구)","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_PICKUP_WAYBILL_ITEM","label":"회수 운송장 상품 (어느 회수 박스에 무엇을 몇 개)","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_REMOTE_AREA_POSTCODE","label":"도서산간 우편번호 기준표","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_SHIPMENT","label":"출고 (실제로 나간 단위, 공급 기록)","domain":"DLV","domainNm":"배송","phase":1,"columnCnt":45,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":31,"lockCandidates":9}
+{"table":"DLV_SHIPMENT_REQUEST","label":"출고 요청 (창고에서 보낼 것)","domain":"DLV","domainNm":"배송","phase":1,"columnCnt":49,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":30,"lockCandidates":1}
+{"table":"DLV_SHIPMENT_REQUEST_ITEM","label":"출고 요청 상품 (요청 안의 대상과 수량)","domain":"DLV","domainNm":"배송","phase":1,"columnCnt":36,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":17,"lockCandidates":5}
+{"table":"DLV_SHIPMENT_STATUS_HIST","label":"출고 요청·출고 상태 이력","domain":"DLV","domainNm":"배송","phase":1,"columnCnt":39,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":27,"lockCandidates":0}
+{"table":"DLV_SHIPMENT_WAYBILL","label":"출고 운송장 (택배 박스 1개에 붙인 송장 1장)","domain":"DLV","domainNm":"배송","phase":1,"columnCnt":44,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":11,"lockCandidates":3}
+{"table":"DLV_SHIPMENT_WAYBILL_ITEM","label":"출고 운송장 상품 (어느 박스에 무엇을 몇 개)","domain":"DLV","domainNm":"배송","phase":1,"columnCnt":35,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":7,"lockCandidates":3}
+{"table":"DLV_TRACKING_EVENT","label":"배송 추적 이벤트 (출고 운송장 상태 이력)","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"DLV_WAYBILL_ACCIDENT","label":"배송 사고 (출고 운송장의 택배사 배상 청구)","domain":"DLV","domainNm":"배송","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"INV_FREEBIE_LEDGER","label":"사은품 원장 (사은품 수량 변화 1건)","domain":"INV","domainNm":"재고","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"INV_FREEBIE_MONTHLY_SNAPSHOT","label":"사은품 월말 스냅샷 (월말 수량과 월 수불)","domain":"INV","domainNm":"재고","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"INV_FREEBIE_STOCK","label":"사은품 현재고 (창고별 사은품 수량)","domain":"INV","domainNm":"재고","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"INV_INBOUND_PLAN","label":"입고 예정 (품목별 입고 차수)","domain":"INV","domainNm":"재고","phase":1,"columnCnt":48,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":18,"lockCandidates":4}
+{"table":"INV_MONTHLY_CLOSING","label":"재고 월 마감","domain":"INV","domainNm":"재고","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"INV_RECONCILIATION_RUN","label":"재고 대사 실행 (대사 1회의 결과)","domain":"INV","domainNm":"재고","phase":1,"columnCnt":37,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":2,"lockCandidates":0}
+{"table":"INV_SAFETY_STOCK_HIST","label":"안전 재고 변경 이력","domain":"INV","domainNm":"재고","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"INV_STOCK","label":"현재고 (창고별 판매 상품 수량)","domain":"INV","domainNm":"재고","phase":1,"columnCnt":37,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":41,"lockCandidates":7}
+{"table":"INV_STOCK_COMMITMENT","label":"출고용 재고 확보 (주문 상품·출고 요청 상품별 판매 상품 확보 건과 상태)","domain":"INV","domainNm":"재고","phase":1,"columnCnt":31,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":20,"lockCandidates":6}
+{"table":"INV_STOCK_COMMITMENT_EVENT","label":"출고용 재고 확보 해제·전환 이력 (일반 흐름이 아닌 해제와 전환)","domain":"INV","domainNm":"재고","phase":1,"columnCnt":33,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":16,"lockCandidates":0}
+{"table":"INV_STOCK_EXCEPTION","label":"재고 예외 (대사 차이·감시 신호)","domain":"INV","domainNm":"재고","phase":1,"columnCnt":34,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":17,"lockCandidates":1}
+{"table":"INV_STOCK_GRADE_STANDARD","label":"재고 등급 기준 (등급별 판정 비율과 안전 재고·리오더 기준 기본값)","domain":"INV","domainNm":"재고","phase":1,"columnCnt":49,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":6,"lockCandidates":0}
+{"table":"INV_STOCK_HOLD","label":"보류 건 (판매 상품을 잠시 팔지 않는 건)","domain":"INV","domainNm":"재고","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"INV_STOCK_LEDGER","label":"수불 원장 (실물 수량 변화 1건)","domain":"INV","domainNm":"재고","phase":1,"columnCnt":39,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":27,"lockCandidates":0}
+{"table":"INV_STOCK_SNAPSHOT","label":"재고 스냅샷 (판매 상품 일별·월말 수량)","domain":"INV","domainNm":"재고","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"INV_SUPPLY_LEDGER","label":"운영자재 원장 (운영자재 수량 변화 1건)","domain":"INV","domainNm":"재고","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"INV_SUPPLY_MONTHLY_SNAPSHOT","label":"운영자재 월말 스냅샷 (월말 수량과 월 수불)","domain":"INV","domainNm":"재고","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"INV_SUPPLY_STOCK","label":"운영자재 현재고 (창고별 포장재·수선 부자재 수량)","domain":"INV","domainNm":"재고","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_ACCOUNT_MERGE_HIST","label":"회원 계정 병합 이력","domain":"MBR","domainNm":"회원","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_ADVERTISING_PLATFORM_SHARE_HIST","label":"외부 광고 플랫폼 회원 정보 제공 이력","domain":"MBR","domainNm":"회원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_CONSENT","label":"회원 약관·개인정보·광고 동의 및 변경 기록","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":21,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":6,"lockCandidates":0}
+{"table":"MBR_DELIVERY_ADDRESS","label":"회원 배송지 주소록","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":28,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":5,"lockCandidates":0}
+{"table":"MBR_DEVICE_SESSION","label":"회원 로그인 기기 및 세션 토큰","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":33,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":11,"lockCandidates":0}
+{"table":"MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT","label":"임직원 연도별 할인 한도 및 사용액","domain":"MBR","domainNm":"회원","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_EXTERNAL_IDENTITY_LOG","label":"회원 외부 신원 확인·연동 로그 (본인인증·소셜)","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":27,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":11,"lockCandidates":2}
+{"table":"MBR_GRADE","label":"회원 등급 기준 및 등급 혜택 (적용 기간별 버전)","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":29,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_JOIN_ATTRIBUTION","label":"회원 가입 유입 경로","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":19,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":4,"lockCandidates":0}
+{"table":"MBR_LAUNCH_NOTIFICATION_REQUEST","label":"회원 발매 알림 신청 (스타일 컬러 단위)","domain":"MBR","domainNm":"회원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_LEGAL_GUARDIAN_CONSENT","label":"미성년 회원 법정대리인 구매 동의","domain":"MBR","domainNm":"회원","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_LOGIN_ACCOUNT","label":"회원 로그인 수단 계정 (이메일·소셜)","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":25,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":18,"lockCandidates":0}
+{"table":"MBR_MEMBER","label":"회원 기본 정보 및 계정 상태","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":51,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":49,"lockCandidates":3}
+{"table":"MBR_MEMBER_DETAIL","label":"회원 연락처·로그인 상세 (회원과 1:1)","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":30,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":13,"lockCandidates":1}
+{"table":"MBR_MEMBER_ELIGIBILITY","label":"회원 자격·이용 제한·구매 실적 (회원과 1:1)","domain":"MBR","domainNm":"회원","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_MEMBER_GRADE_CHANGE_HIST","label":"회원 등급 변경 이력 (산정 근거 포함)","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":17,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":7,"lockCandidates":0}
+{"table":"MBR_MEMBER_SETTING","label":"회원 개인 설정 (회원과 1:1)","domain":"MBR","domainNm":"회원","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_MEMBER_TAG","label":"회원과 마케팅 태그 연결","domain":"MBR","domainNm":"회원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_PREFERENCE","label":"회원 취향 선호 점수 (차원 × 대상 × 출처)","domain":"MBR","domainNm":"회원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_PROFILE_IMAGE","label":"회원 프로필 이미지 (검수 포함)","domain":"MBR","domainNm":"회원","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_RECENTLY_VIEWED_ITEM","label":"회원 최근 본 상품 (스타일 × 컬러)","domain":"MBR","domainNm":"회원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_RESTOCK_NOTIFICATION_REQUEST","label":"회원 재입고 알림 신청 (SKU 단위)","domain":"MBR","domainNm":"회원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_SANCTION","label":"회원 기능별 제재","domain":"MBR","domainNm":"회원","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_SAVED_PAYMENT_METHOD","label":"회원 저장 결제수단 (PG 빌링키)","domain":"MBR","domainNm":"회원","phase":1,"columnCnt":21,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_TAG","label":"회원 마케팅 분류 태그 마스터","domain":"MBR","domainNm":"회원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"MBR_WISHLIST_ITEM","label":"회원 위시리스트 상품 (스타일 × 컬러, 구매 예측 입력·결과 포함)","domain":"MBR","domainNm":"회원","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"ORD_CART","label":"장바구니 상품 (SKU 단위)","domain":"ORD","domainNm":"주문","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"ORD_GUEST_LOOKUP_ATTEMPT_LOG","label":"비회원 주문 조회 시도 로그","domain":"ORD","domainNm":"주문","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"ORD_GUEST_ORDER_DETAIL","label":"비회원 주문 상세 (주문자 연락처, 본인인증, 조회 비밀번호, 주문과 1:1)","domain":"ORD","domainNm":"주문","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"ORD_MEMBER_ORDER_DETAIL","label":"회원 주문 상세 (주문 당시 회원 스냅샷, 주문과 1:1)","domain":"ORD","domainNm":"주문","phase":1,"columnCnt":42,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":1,"lockCandidates":0}
+{"table":"ORD_ORDER","label":"주문","domain":"ORD","domainNm":"주문","phase":1,"columnCnt":56,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":45,"lockCandidates":0}
+{"table":"ORD_ORDER_DETAIL","label":"주문 상세 (주문과 1:1)","domain":"ORD","domainNm":"주문","phase":1,"columnCnt":41,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":25,"lockCandidates":1}
+{"table":"ORD_ORDER_ITEM","label":"주문 상품 (SKU 단위)","domain":"ORD","domainNm":"주문","phase":1,"columnCnt":44,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":1,"lockCandidates":0}
+{"table":"ORD_ORDER_ITEM_DETAIL","label":"주문 상품 상세 (할인·적립·상태·클레임 수량·공급·배송·구매 확정, 주문 상품과 1:1)","domain":"ORD","domainNm":"주문","phase":1,"columnCnt":44,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":29,"lockCandidates":9}
+{"table":"ORD_ORDER_ITEM_STATUS_HIST","label":"주문 상품 상태 이력","domain":"ORD","domainNm":"주문","phase":1,"columnCnt":46,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":22,"lockCandidates":0}
+{"table":"ORD_ORDER_RECORD","label":"주문 처리 기록 (변경 이력·관리자 메모)","domain":"ORD","domainNm":"주문","phase":1,"columnCnt":46,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":26,"lockCandidates":1}
+{"table":"ORD_ORDER_SUPPLEMENT","label":"주문 부가 정보 (선물·미성년 주문, 사은품, 주문과 1:1)","domain":"ORD","domainNm":"주문","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_CASH_RECEIPT","label":"현금영수증 (발급·취소 1회당 1행)","domain":"PAY","domainNm":"결제","phase":1,"columnCnt":38,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_CHARGEBACK","label":"차지백 사건","domain":"PAY","domainNm":"결제","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_DEPOSIT_LEDGER","label":"예치금 원장 (입금 행 = 입금 건)","domain":"PAY","domainNm":"결제","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_DEPOSIT_WITHDRAWAL_REQUEST","label":"예치금 출금 요청","domain":"PAY","domainNm":"결제","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_PAYMENT","label":"결제 (PG 결제 시도 단위)","domain":"PAY","domainNm":"결제","phase":1,"columnCnt":56,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":31,"lockCandidates":1}
+{"table":"PAY_PAYMENT_METHOD_DETAIL","label":"결제 수단 상세 (결제와 1:1)","domain":"PAY","domainNm":"결제","phase":1,"columnCnt":35,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":10,"lockCandidates":0}
+{"table":"PAY_PAYMENT_PROCESSING","label":"결제 처리 정보 (결제와 1:1)","domain":"PAY","domainNm":"결제","phase":1,"columnCnt":33,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":11,"lockCandidates":0}
+{"table":"PAY_PAYMENT_REFUND","label":"결제 환불 (PG 취소·계좌 송금·예치금 적립·차지백)","domain":"PAY","domainNm":"결제","phase":1,"columnCnt":38,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":7,"lockCandidates":0}
+{"table":"PAY_PAYMENT_REFUND_DETAIL","label":"결제 환불 상세 (결제 환불과 1:1)","domain":"PAY","domainNm":"결제","phase":1,"columnCnt":38,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":9,"lockCandidates":0}
+{"table":"PAY_PAYMENT_SUPPLEMENT","label":"결제 부가 정보 (결제와 1:1)","domain":"PAY","domainNm":"결제","phase":1,"columnCnt":40,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_PG_API_LOG","label":"PG 호출 요약 로그","domain":"PAY","domainNm":"결제","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_PG_INCIDENT","label":"PG 장애 기록","domain":"PAY","domainNm":"결제","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_PG_METRIC_5MIN","label":"PG 성능 5분 집계","domain":"PAY","domainNm":"결제","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_PG_SETTING","label":"PG 설정 (라우팅·카드사 계약·코드 대응)","domain":"PAY","domainNm":"결제","phase":1,"columnCnt":33,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":2,"lockCandidates":0}
+{"table":"PAY_PG_WEBHOOK_INBOX","label":"PG 웹훅 수신함","domain":"PAY","domainNm":"결제","phase":1,"columnCnt":46,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":1,"lockCandidates":0}
+{"table":"PAY_POINT_LEDGER","label":"적립금 원장 (적립 행 = 적립 건)","domain":"PAY","domainNm":"결제","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_RECONCILIATION_MISMATCH","label":"대사 불일치","domain":"PAY","domainNm":"결제","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_RECONCILIATION_RUN","label":"대사 실행","domain":"PAY","domainNm":"결제","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PAY_REFUND_REQUEST","label":"환불 요청 (결제·적립금·예치금 환불 지시)","domain":"PAY","domainNm":"결제","phase":1,"columnCnt":35,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":19,"lockCandidates":0}
+{"table":"PAY_TAX_INVOICE","label":"세금계산서 발급","domain":"PAY","domainNm":"결제","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRD_BRAND","label":"상품 브랜드 및 라인","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":46,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":3,"lockCandidates":0}
+{"table":"PRD_CATEGORY","label":"상품 관리 분류 (대·중·소)","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":39,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":1,"lockCandidates":0}
+{"table":"PRD_COLOR","label":"상품 표준 컬러","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":48,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":1,"lockCandidates":0}
+{"table":"PRD_FABRIC","label":"원단 마스터","domain":"PRD","domainNm":"상품","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRD_PRICE_APPLY_END_CHANGE","label":"상품 가격 적용 종료 변경 (컬러 특가 연장·조기 종료·종료 지정)","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":38,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":8,"lockCandidates":1}
+{"table":"PRD_PRICE_CHANGE_REQUEST","label":"상품 가격 변경 요청 (요청·결재·철회 단위)","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":33,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":8,"lockCandidates":1}
+{"table":"PRD_PRICE_HIST","label":"상품 가격 이력 (정가·판매가·SKU 추가 금액, 예약 포함)","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":36,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":11,"lockCandidates":1}
+{"table":"PRD_SEARCH_INDEX_OUTBOX","label":"상품 검색 색인 아웃박스","domain":"PRD","domainNm":"상품","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRD_SEASON","label":"상품 시즌","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":39,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":3,"lockCandidates":0}
+{"table":"PRD_SET_COMPONENT","label":"세트 구성 (세트 SKU → 낱개 구성 SKU)","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":32,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":6,"lockCandidates":0}
+{"table":"PRD_SKU","label":"상품 SKU (컬러 × 사이즈, 재고 단위)","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":44,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":36,"lockCandidates":0}
+{"table":"PRD_SKU_SALES_DAILY_STAT","label":"SKU 일별 판매 집계","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":19,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"PRD_STYLE","label":"상품 스타일 (디자인 단위)","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":51,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":49,"lockCandidates":0}
+{"table":"PRD_STYLE_COLOR","label":"상품 스타일 컬러","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":53,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":36,"lockCandidates":1}
+{"table":"PRD_STYLE_CONTENT","label":"상품 스타일 상세 콘텐츠 (스타일과 1:1)","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":37,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":5,"lockCandidates":2}
+{"table":"PRD_STYLE_DISPLAY_CONTENT_HIST","label":"상품 표시 내용 버전 이력 (표시·광고 기록)","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":39,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":15,"lockCandidates":1}
+{"table":"PRD_STYLE_FABRIC","label":"스타일 사용 원단","domain":"PRD","domainNm":"상품","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRD_STYLE_FUNCTIONAL_CLAIM","label":"스타일 기능성 표시와 실증자료","domain":"PRD","domainNm":"상품","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRD_STYLE_MEDIA","label":"상품 스타일 이미지·영상","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":50,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":17,"lockCandidates":3}
+{"table":"PRD_STYLE_MEDIA_USAGE","label":"스타일 미디어 외부 게시 건 (광고·SNS·알림·외부 매체)","domain":"PRD","domainNm":"상품","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRD_STYLE_RELATION","label":"스타일 연관 상품","domain":"PRD","domainNm":"상품","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRD_STYLE_SALE_DETAIL","label":"상품 스타일 판매 상세 (스타일과 1:1)","domain":"PRD","domainNm":"상품","phase":1,"columnCnt":34,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":5,"lockCandidates":2}
+{"table":"PRM_CAMPAIGN","label":"프로모션 캠페인","domain":"PRM","domainNm":"마케팅·전시","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_COUPON_PACK","label":"쿠폰팩","domain":"PRM","domainNm":"마케팅·전시","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_COUPON_PACK_ITEM","label":"쿠폰팩 월별 구성","domain":"PRM","domainNm":"마케팅·전시","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISCOUNT_POLICY","label":"할인 정책","domain":"PRM","domainNm":"마케팅·전시","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISCOUNT_POLICY_TARGET","label":"할인 정책 대상","domain":"PRM","domainNm":"마케팅·전시","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_CATEGORY","label":"전시 카테고리","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_CONTENT","label":"전시 콘텐츠","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_CONTENT_PRODUCT","label":"전시 콘텐츠 상품 태그","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_EXCEPTION","label":"전시 편입 예외","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_MAPPING","label":"전시 편입 결과","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_MAPPING_OUTBOX","label":"전시 편입 아웃박스","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_PAGE","label":"전시 편성 페이지","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_PUBLISH_HIST","label":"전시 게시 버전 이력","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_RULE","label":"전시 편입 규칙","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_SECTION","label":"전시 편성 섹션","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_SECTION_ITEM","label":"전시 편성 섹션 아이템","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_DISPLAY_TARGET","label":"전시 노출 대상","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_EXHIBITION","label":"기획전","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_EXHIBITION_SECTION","label":"기획전 섹션","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_MEMBER_COUPON","label":"회원 쿠폰","domain":"PRM","domainNm":"마케팅·전시","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_MEMBER_COUPON_HIST","label":"회원 쿠폰 이력","domain":"PRM","domainNm":"마케팅·전시","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_NOTICE","label":"공지","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_REVIEW","label":"상품 리뷰","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_REVIEW_HELPFUL","label":"리뷰 도움돼요","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_REVIEW_MEDIA","label":"리뷰 미디어","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_REVIEW_REPORT","label":"리뷰 신고","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"PRM_SEARCH_DICTIONARY","label":"검색 사전","domain":"PRM","domainNm":"마케팅·전시","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_COLOR_LOT_INSPECTION","label":"컬러 로트 판정","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_COLOR_SWATCH","label":"기준 견본","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_DELIVERY_CONFIRMATION","label":"납기 확인 기록","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_DELIVERY_RECEIPT","label":"납품 수령 기록","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_DISPOSAL_WORK","label":"처분 작업 (폐기·업체 반품·매각·수선 복귀)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_DISPOSAL_WORK_LINE","label":"처분 작업 줄","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_EXCHANGE_RATE","label":"환율","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_FACTORY_INSPECTION","label":"공장 출고 전 검품","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_FREEBIE_ITEM","label":"사은품 품목 마스터","domain":"SCM","domainNm":"공급·정산","phase":2,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_LANDED_COST_CHARGE","label":"부대비 청구","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_LOCATION_STOCK","label":"선반 재고 (선반에 놓인 로트별 수량)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_MATERIAL","label":"부자재 마스터","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_MATERIAL_LEDGER","label":"자재 원장","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_MATERIAL_PRICE","label":"자재 공급 단가","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_MATERIAL_STOCK","label":"자재 현재고","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_PACK_VERIFICATION","label":"포장 확인 기록 (박스 확인 1번)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_PICKING","label":"피킹 작업","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_PICKING_LINE","label":"피킹 줄 (꺼낼 선반과 수량)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_PRODUCTION_PLAN","label":"생산 계획 (생산 차수)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_PRODUCTION_SCHEDULE","label":"공정 일정","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_PURCHASE_LEDGER","label":"매입 확정 원장","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_PURCHASE_ORDER","label":"발주","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_PURCHASE_ORDER_CHANGE","label":"발주 변경","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_PURCHASE_ORDER_DOCUMENT","label":"발주서 발급","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_PURCHASE_ORDER_LINE","label":"발주 라인","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_RECEIPT","label":"입고 작업 (도착 1번)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_RECEIPT_COST","label":"입고 원가 (확정 매입 단가)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_RECEIPT_INSPECTION","label":"입고 검수 작업","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_RECEIPT_INSPECTION_LINE","label":"입고 검수 줄 (품목·로트별 결과)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_RECEIPT_LINE","label":"입고 줄 (품목별 도착 수량)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_RELOCATION","label":"선반 이동 작업 (적치·보충·정리·되돌리기)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_RELOCATION_LINE","label":"선반 이동 작업 줄","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SEASON_PLAN","label":"시즌 생산 계획","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_ADJUSTMENT_LEDGER","label":"손실·조정 원장","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_AFFILIATE","label":"제휴처 (크리에이터·제휴 사이트)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_AFFILIATE_PAYOUT","label":"제휴 지급 대장","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_BANK_TRANSACTION","label":"회사 계좌 거래 내역","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_EXTERNAL_FILE","label":"외부 정산 자료 파일","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_EXTERNAL_FILE_LINE","label":"외부 정산 자료 행","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_JOURNAL_SUMMARY","label":"회계 전기 자료","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_MONTHLY_BALANCE","label":"월 잔액","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_MONTHLY_CLOSING","label":"월 정산 마감","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_MONTHLY_REVENUE","label":"월 매출 집계","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_MONTHLY_VAT","label":"월 부가세 신고 집계","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_PG_FEE_CONTRACT","label":"PG 수수료 계약","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_PG_PAYOUT","label":"PG 지급 합계","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_PG_TRANSACTION","label":"PG 정산 건별 내역","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_RECONCILIATION_DIFFERENCE","label":"정산 대사 차이 건","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_RECONCILIATION_RUN","label":"정산 대사 실행","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_REVENUE_LEDGER","label":"매출 인식 원장","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_SHIPPING_COST_ALLOCATION","label":"운임 배분 (출고·회수)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SETTLEMENT_SKU_MONTHLY_COST","label":"품목 월 원가 (상품·사은품·운영자재)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SET_COST_ALLOCATION","label":"세트 원가 배분","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SET_WORK","label":"세트 작업 (풀기·되묶기)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SET_WORK_STANDARD","label":"세트 가공 기준 (라벨·포장·검수 사양)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SHIPMENT","label":"선적 (통관 포함)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SHIPMENT_ITEM","label":"선적 상품","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_STOCKTAKE","label":"실사 작업","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_STOCKTAKE_LINE","label":"실사 줄 (선반·로트별 센 수량)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_STOCK_LOT","label":"로트 (입고 차수와 제조연월이 같은 물건 묶음)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_STOCK_MOVEMENT","label":"선반 이동 기록 (선반 수량이 바뀐 기록)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_STYLE_BOM","label":"스타일 자재 명세 (BOM)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_STYLE_TARGET_COST","label":"스타일 목표 원가","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SUPPLIER","label":"생산 협력사 상세 (외부 업체와 1:1)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SUPPLIER_PAYMENT","label":"협력사 지급 건","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_SUPPLY_ITEM","label":"운영자재 품목 마스터 (포장재·수선 부자재)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_VENDOR_RETURN","label":"업체 반품·차감","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SCM_WAREHOUSE","label":"창고","domain":"SCM","domainNm":"공급·정산","phase":1,"columnCnt":28,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":3,"lockCandidates":0}
+{"table":"SCM_WAREHOUSE_LOCATION","label":"창고 로케이션 (창고 안 보관·작업 위치)","domain":"SCM","domainNm":"공급·정산","phase":1,"columnCnt":26,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":1,"lockCandidates":0}
+{"table":"SCM_ZONE","label":"구역 (창고 안 구역)","domain":"SCM","domainNm":"공급·정산","phase":4,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_ADMIN_ACCESS_RIGHT_CHANGE_HIST","label":"관리자 접근 권한 변경 이력","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":25,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":18,"lockCandidates":0}
+{"table":"SYS_ADMIN_ACTION_LOG","label":"관리자 작업 로그","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":20,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":3,"lockCandidates":0}
+{"table":"SYS_ADMIN_PERMISSION","label":"관리자 권한 (메뉴 × 동작)","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":16,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_ADMIN_ROLE","label":"관리자 역할","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":17,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":6,"lockCandidates":0}
+{"table":"SYS_ADMIN_ROLE_PERMISSION","label":"관리자 역할별 권한","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":10,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":1,"lockCandidates":0}
+{"table":"SYS_ADMIN_SESSION","label":"관리자 로그인 세션","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":20,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":9,"lockCandidates":0}
+{"table":"SYS_ADMIN_USER","label":"관리자 계정","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":31,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":19,"lockCandidates":0}
+{"table":"SYS_ADMIN_USER_ROLE","label":"관리자별 역할 부여","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":19,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":6,"lockCandidates":0}
+{"table":"SYS_ADMIN_USER_SCOPE","label":"관리자별 담당 범위","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":22,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":5,"lockCandidates":0}
+{"table":"SYS_AI_AGENT_VERSION","label":"AI 에이전트 설정 버전","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":41,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":1,"lockCandidates":0}
+{"table":"SYS_AI_CONVERSATION","label":"AI 대화","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":27,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":2,"lockCandidates":0}
+{"table":"SYS_AI_MODEL_CALL","label":"AI 모델 호출","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":30,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":2,"lockCandidates":0}
+{"table":"SYS_AI_RUN","label":"AI 실행","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":42,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":2,"lockCandidates":0}
+{"table":"SYS_AI_TOOL_CALL","label":"AI 도구 호출","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":32,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":2,"lockCandidates":0}
+{"table":"SYS_APP_VERSION","label":"앱 버전 기준","domain":"SYS","domainNm":"운영 기반","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_BATCH_JOB","label":"배치 작업","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":36,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":15,"lockCandidates":0}
+{"table":"SYS_BATCH_RUN","label":"배치 실행 이력","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":32,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":15,"lockCandidates":0}
+{"table":"SYS_BUSINESS_CALENDAR","label":"업무일 달력","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":13,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_CODE","label":"공통코드 값","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":25,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":3,"lockCandidates":0}
+{"table":"SYS_CODE_GROUP","label":"공통코드 그룹","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":31,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":4,"lockCandidates":0}
+{"table":"SYS_CODE_GROUP_COLUMN","label":"공통코드 그룹 사용 컬럼","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":14,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_DATA_CHANGE_LOG","label":"데이터 변경 로그","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":18,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":41,"lockCandidates":0}
+{"table":"SYS_EXTERNAL_VENDOR","label":"외부 업체","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":24,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":3,"lockCandidates":0}
+{"table":"SYS_IP_ACCESS_EXCEPTION","label":"접근 차단 IP 예외","domain":"SYS","domainNm":"운영 기반","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_NOTIFICATION_SEND","label":"알림 발송","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":50,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":43,"lockCandidates":0}
+{"table":"SYS_NOTIFICATION_TEMPLATE","label":"알림 템플릿","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":28,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_PII_ACCESS_LOG","label":"개인정보 접속 기록","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":27,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":3,"lockCandidates":0}
+{"table":"SYS_PII_ACCESS_LOG_SUBJECT","label":"개인정보 다운로드 대상 상세","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":12,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_PII_ARCHIVE","label":"개인정보 분리 보관","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":21,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":23,"lockCandidates":1}
+{"table":"SYS_RETIRED_KEY","label":"재사용 금지 값","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":15,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":3,"lockCandidates":0}
+{"table":"SYS_SEARCH_KEYWORD_LOG","label":"검색어 원본 로그","domain":"SYS","domainNm":"운영 기반","phase":3,"columnCnt":null,"hasDdl":false,"designStatus":"UNKNOWN","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_STATUS_HIST","label":"범용 상태 이력","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":18,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":25,"lockCandidates":0}
+{"table":"SYS_STAT_DAILY_MEMBER","label":"일 회원 통계","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":20,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_STAT_DAILY_SALES","label":"일 매출 통계","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":29,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":0,"lockCandidates":0}
+{"table":"SYS_VERIFICATION_CODE","label":"인증번호","domain":"SYS","domainNm":"운영 기반","phase":1,"columnCnt":24,"hasDdl":true,"designStatus":"CONFIRMED","lockTransactions":5,"lockCandidates":0}

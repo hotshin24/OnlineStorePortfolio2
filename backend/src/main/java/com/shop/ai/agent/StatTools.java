@@ -9,6 +9,7 @@ import com.shop.ai.tool.AiTool.Scope;
 import com.shop.common.code.CodeCache;
 import com.shop.common.web.BusinessException;
 import com.shop.stat.StatProperties;
+import com.shop.stat.service.SalesCompare;
 import com.shop.stat.service.StatService;
 
 import java.time.Clock;
@@ -34,6 +35,7 @@ import static com.shop.ai.tool.AiTool.row;
 public class StatTools {
 
     static final int MAX_DAYS = 92;
+    private static final Set<String> NAMED = Set.of("LAST_7_DAYS", "LAST_WEEK", "THIS_WEEK", "LAST_MONTH", "THIS_MONTH");
     private static final Set<String> CHANNEL = Set.of("PC", "MOBILE_WEB", "APP");
     private static final List<String> DISCOUNTS = List.of("gradeDiscountAmt", "couponDiscountAmt", "promotionDiscountAmt", "employeeDiscountAmt", "paymentMethodDiscountAmt");
 
@@ -52,7 +54,8 @@ public class StatTools {
     public List<AiTool> all() { return List.of(sales(), products(), members(), attribution()); }
 
     private static List<Param> period(Param... more) {
-        List<Param> l = new ArrayList<>(List.of(Param.date("from", "시작일. 없으면 끝나는 날까지 7일", false), Param.date("to", "끝나는 날. 오늘까지. 없으면 어제", false)));
+        List<Param> l = new ArrayList<>(List.of(Param.code("period", "말로 부르는 기간. 지난주 LAST_WEEK(월~일), 이번 주 THIS_WEEK, 지난달 LAST_MONTH, 이번 달 THIS_MONTH, 최근 7일 LAST_7_DAYS. from, to와 함께 쓰지 않는다", false, NAMED),
+                Param.date("from", "시작일. 없으면 끝나는 날까지 7일", false), Param.date("to", "끝나는 날. 오늘까지. 없으면 어제", false)));
         l.addAll(List.of(more));
         return l;
     }
@@ -66,33 +69,58 @@ public class StatTools {
     /** 조회할 기간. 끝나는 날을 말하지 않으면 어제까지다: 끝나지 않은 오늘이 저절로 끼지 않게. 시작일이 오늘이면 오늘 하루 */
     private Period asked(AiTool.Call c, int maxDays) {
         LocalDate today = LocalDate.now(clock);
+        if (c.code("period") != null) {
+            if (c.date("from") != null || c.date("to") != null) throw new BadArgument("기간");
+            return named(c.code("period"), today);
+        }
         boolean open = c.date("to") == null && c.date("from") != null && c.date("from").isBefore(today);
         Period p = ToolKit.period(c, today, open ? maxDays + 1 : maxDays);
         return open ? new Period(p.from(), today.minusDays(1)) : p;
     }
 
-    /** 앞 기간과의 비교 (IM-1090). 끝난 날끼리, 두 기간의 집계가 모두 있을 때만 한다. why가 있으면 비교하지 못한 까닭 */
-    private record Compare(Period now, Period before, List<Map<String, Object>> nowRows, List<Map<String, Object>> beforeRows, String why) {}
+    /** 날짜를 모델이 세지 않게 서버가 정한다. 이번 주와 이번 달은 어제까지이고, 첫날이면 끝난 날이 없어 오늘 하루다 */
+    static Period named(String name, LocalDate today) {
+        LocalDate yesterday = today.minusDays(1), monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)), first = today.withDayOfMonth(1);
+        return switch (name) {
+            case "LAST_WEEK" -> new Period(monday.minusDays(7), monday.minusDays(1));
+            case "THIS_WEEK" -> new Period(monday, monday.equals(today) ? today : yesterday);
+            case "LAST_MONTH" -> new Period(first.minusMonths(1), first.minusDays(1));
+            case "THIS_MONTH" -> new Period(first, first.equals(today) ? today : yesterday);
+            default -> new Period(today.minusDays(7), yesterday);
+        };
+    }
 
-    private Compare compare(Period p, String channel, Map<String, Object> cond) {
+    private static boolean month(AiTool.Call c) { return c.code("period") != null && c.code("period").endsWith("MONTH"); }
+
+    /** 앞 기간과의 비교 (IM-1090, 켜기-매출 A). 비교할 기간은 {@link SalesCompare}가 정한다. 끝난 날끼리, 두 기간의 집계가 모두 확인됐을 때만 한다. ok가 아니면 까닭을 previousNote에 적었다 */
+    private record Compare(Period now, Period before, boolean ok) {}
+
+    /** @param missing 그 기간에서 집계가 없거나 확인하지 못한 날 수 */
+    private Compare compare(Period p, boolean month, Map<String, Object> cond, String what, java.util.function.ToLongFunction<Period> missing) {
         LocalDate today = LocalDate.now(clock);
         boolean cut = p.to().equals(today);
         if (cut && p.from().equals(today)) {
             cond.put("previousNote", "오늘은 아직 끝나지 않은 하루라 앞 기간과 비교하지 않는다.");
-            return new Compare(p, null, List.of(), List.of(), "오늘");
+            return new Compare(p, null, false);
         }
-        Period now = cut ? new Period(p.from(), today.minusDays(1)) : p, before = now.previous();
-        List<Map<String, Object>> a = asked(() -> stats.sales(now.from(), now.to(), channel)), b = asked(() -> stats.sales(before.from(), before.to(), channel));
+        Period now = cut ? new Period(p.from(), today.minusDays(1)) : p;
+        SalesCompare.Range r = SalesCompare.before(new SalesCompare.Range(now.from(), now.to()), month);
+        Period before = new Period(r.from(), r.to());
         cond.put("previousFrom", before.from().toString());
         cond.put("previousTo", before.to().toString());
-        // 집계 작업은 팔린 것이 없는 날에도 줄을 넣는다. 줄이 없는 날은 집계가 안 된 날이다
-        long haveNow = days(a), haveBefore = days(b);
-        String why = haveNow == now.days() && haveBefore == before.days() ? null
-                : "매출 집계가 빠진 날이 있어 비교할 수 없다. 이번 기간은 " + now.days() + "일 가운데 " + haveNow + "일, 앞 기간은 " + before.days() + "일 가운데 " + haveBefore + "일만 집계되어 있다.";
-        if (why != null) cond.put("previousNote", why);
-        else if (cut) cond.put("compareNote", "차이와 비율은 오늘을 뺀 " + now.from() + "~" + now.to() + "의 값으로 구했다. 합계에는 오늘이 들어 있다.");
-        return new Compare(now, before, a, b, why);
+        long a = missing.applyAsLong(now), b = missing.applyAsLong(before);
+        if (a + b > 0) {
+            cond.put("previousNote", what + " 집계가 빠진 날이 있어 비교할 수 없다. 이번 기간은 " + now.days() + "일 가운데 " + (now.days() - a) + "일, 앞 기간은 " + before.days() + "일 가운데 " + (before.days() - b) + "일만 확인됐다.");
+            return new Compare(now, before, false);
+        }
+        List<String> notes = new ArrayList<>();
+        if (cut) notes.add("차이와 비율은 오늘을 뺀 " + now.from() + "~" + now.to() + "의 값으로 구했다. 합계에는 오늘이 들어 있다.");
+        if (now.days() != before.days()) notes.add("두 기간의 날 수가 다르다. 이번은 " + now.days() + "일, 앞은 " + before.days() + "일이다.");
+        if (!notes.isEmpty()) cond.put("compareNote", String.join(" ", notes));
+        return new Compare(now, before, true);
     }
+
+    private static void note(Map<String, Object> cond, String more) { cond.merge("compareNote", more, (x, y) -> x + " " + y); }
 
     private static long days(List<Map<String, Object>> rows) { return rows.stream().map(r -> r.get("salesDt")).distinct().count(); }
 
@@ -108,6 +136,9 @@ public class StatTools {
     }
 
     private record Sum(long netSales, long orderCnt, long discount, long canceled) {
+        /** 순매출 = 결제 금액 - 취소·환불이라 결제 금액은 둘을 더한 값이다 */
+        SalesCompare.Totals totals() { return new SalesCompare.Totals(orderCnt, netSales + canceled, canceled); }
+
         static Sum of(List<Map<String, Object>> rows) {
             return new Sum(add(rows, "netSalesAmt"), add(rows, "paidOrderCnt"), DISCOUNTS.stream().mapToLong(k -> add(rows, k)).sum(), add(rows, "refundTotalAmt"));
         }
@@ -116,10 +147,11 @@ public class StatTools {
     private static long add(List<Map<String, Object>> rows, String key) { return rows.stream().mapToLong(r -> num(r.get(key))).sum(); }
 
     private AiTool sales() {
-        return ToolKit.tool("sales_stat", "날짜별 매출. 순매출 = 결제 금액 - 취소·환불. compare=Y면 바로 앞 같은 길이의 기간과 비교한 값을 함께 준다",
+        return ToolKit.tool("sales_stat", "날짜별 매출. 순매출 = 결제 금액 - 취소·환불. compare=Y면 앞 기간과 비교한 값과 차이를 나눈 몫을 함께 준다. 비교할 기간은 서버가 정한다",
                 period(Param.code("channel", "판매 채널. 없으면 전체", false, CHANNEL), ToolKit.yes("compare", "앞 기간과 비교하려면 Y")),
                 "SYS_STAT_SALES", Scope.NONE, false, Set.of("date", "netSales", "orderCnt", "discount", "canceled", "bestDate", "bestNetSales", "channels", "previousNetSales", "netSalesDiff", "netSalesDiffRt",
-                        "previousOrderCnt", "orderCntDiff", "orderCntDiffRt", "previousCanceled", "canceledDiff"), MAX_DAYS, c -> {
+                        "previousOrderCnt", "orderCntDiff", "orderCntDiffRt", "previousCanceled", "canceledDiff",
+                        "paidAmt", "previousPaidAmt", "orderPart", "perOrderPart", "cancelPart", "dailyNetSales", "previousDailyNetSales"), MAX_DAYS, c -> {
             Period p = asked(c, MAX_DAYS);
             String ch = c.code("channel");
             List<Map<String, Object>> raw = asked(() -> stats.sales(p.from(), p.to(), ch));
@@ -130,56 +162,91 @@ public class StatTools {
                 rows.add(row("date", d, "netSales", s.netSales(), "orderCnt", s.orderCnt(), "discount", s.discount(), "canceled", s.canceled()));
             });
             Sum t = Sum.of(raw);
-            Map<String, Object> sum = row("netSales", t.netSales(), "orderCnt", t.orderCnt(), "discount", t.discount(), "canceled", t.canceled());
+            Map<String, Object> sum = row("netSales", t.netSales(), "paidAmt", t.totals().paidAmt(), "orderCnt", t.orderCnt(), "discount", t.discount(), "canceled", t.canceled());
             // 같은 값이면 앞선 날. 팔린 것이 없으면 가장 높은 날도 없다
             rows.stream().max(Comparator.comparingLong((Map<String, Object> r) -> num(r.get("netSales"))).thenComparing(r -> (String) r.get("date"), Comparator.reverseOrder()))
                     .filter(b -> num(b.get("netSales")) > 0).ifPresent(b -> {
                 sum.put("bestDate", b.get("date"));
                 sum.put("bestNetSales", b.get("netSales"));
             });
-            if (ch == null) sum.put("channels", raw.stream().collect(Collectors.groupingBy(r -> (String) r.get("salesChannelCd"), LinkedHashMap::new, Collectors.toList())).entrySet().stream()
-                    .map(e -> row("channel", ToolKit.name(codes, "SALES_CHANNEL", e.getKey()), "netSales", Sum.of(e.getValue()).netSales(), "orderCnt", Sum.of(e.getValue()).orderCnt())).toList());
             Map<String, Object> cond = conditions(p, "channel", ch == null ? "전체" : ToolKit.name(codes, "SALES_CHANNEL", ch),
                     "note", today(p, "테스트 계정 주문은 빠져 있다." + (days.size() < p.days() ? " 집계된 자료가 없는 날이 있다." : "")));
+            Map<String, Sum> now = byChannel(raw), before = null;
             if ("Y".equals(c.code("compare"))) {
-                Compare q = compare(p, ch, cond);
-                if (q.why() == null) {   // 일부만 집계된 앞 기간의 합계도 주지 않는다: 두 값이 나란히 있으면 비교하게 된다
-                    Sum a = Sum.of(q.nowRows()), b = Sum.of(q.beforeRows());
-                    sum.putAll(row("previousNetSales", b.netSales(), "previousOrderCnt", b.orderCnt(), "previousCanceled", b.canceled(), "netSalesDiff", a.netSales() - b.netSales(), "netSalesDiffRt", rate(a.netSales() - b.netSales(), b.netSales()),
-                            "orderCntDiff", a.orderCnt() - b.orderCnt(), "orderCntDiffRt", rate(a.orderCnt() - b.orderCnt(), b.orderCnt()), "canceledDiff", a.canceled() - b.canceled()));
+                Map<Period, List<Map<String, Object>>> read = new java.util.HashMap<>(Map.of(p, raw));
+                java.util.function.Function<Period, List<Map<String, Object>>> of = q -> read.computeIfAbsent(q, x -> asked(() -> stats.sales(x.from(), x.to(), ch)));
+                // 집계 작업은 팔린 것이 없는 날에도 줄을 넣는다. 줄이 없는 날은 집계가 안 된 날이다
+                Compare q = compare(p, month(c), cond, "매출", x -> x.days() - days(of.apply(x)));
+                if (q.ok()) {   // 일부만 집계된 앞 기간의 합계는 주지 않는다: 두 값이 나란히 있으면 비교하게 된다
+                    Sum a = Sum.of(of.apply(q.now())), b = Sum.of(of.apply(q.before()));
+                    sum.putAll(row("previousNetSales", b.netSales(), "previousPaidAmt", b.totals().paidAmt(), "previousOrderCnt", b.orderCnt(), "previousCanceled", b.canceled(), "netSalesDiff", a.netSales() - b.netSales(),
+                            "netSalesDiffRt", rate(a.netSales() - b.netSales(), b.netSales()), "orderCntDiff", a.orderCnt() - b.orderCnt(), "orderCntDiffRt", rate(a.orderCnt() - b.orderCnt(), b.orderCnt()), "canceledDiff", a.canceled() - b.canceled()));
+                    SalesCompare.Parts parts = SalesCompare.parts(b.totals(), a.totals());
+                    if (parts != null) sum.putAll(row("orderPart", parts.order(), "perOrderPart", parts.perOrder(), "cancelPart", parts.cancel()));
+                    if (q.now().days() != q.before().days()) sum.putAll(row("dailyNetSales", daily(a, q.now()), "previousDailyNetSales", daily(b, q.before())));
+                    if (SalesCompare.few(b.totals(), a.totals())) note(cond, "주문이 " + SalesCompare.FEW_ORDERS + "건보다 적은 기간이 있어 비율은 참고만 한다.");
+                    now = byChannel(of.apply(q.now()));
+                    before = byChannel(of.apply(q.before()));
                 }
+            }
+            if (ch == null) {
+                Map<String, Sum> whole = byChannel(raw), x = now, y = before;
+                java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>(whole.keySet());
+                if (y != null) names.addAll(y.keySet());
+                sum.put("channels", names.stream().map(k -> {
+                    Sum none = new Sum(0, 0, 0, 0), w = whole.getOrDefault(k, none);
+                    Map<String, Object> m = row("channel", ToolKit.name(codes, "SALES_CHANNEL", k), "netSales", w.netSales(), "orderCnt", w.orderCnt());
+                    if (y != null) m.putAll(row("previousNetSales", y.getOrDefault(k, none).netSales(), "netSalesDiff", x.getOrDefault(k, none).netSales() - y.getOrDefault(k, none).netSales()));
+                    return m;
+                }).toList());
             }
             return new Found(rows, rows.size(), sum, cond);
         });
     }
 
+    private static Map<String, Sum> byChannel(List<Map<String, Object>> rows) {
+        Map<String, Sum> m = new LinkedHashMap<>();
+        rows.stream().collect(Collectors.groupingBy(r -> (String) r.get("salesChannelCd"), LinkedHashMap::new, Collectors.toList())).forEach((k, l) -> m.put(k, Sum.of(l)));
+        return m;
+    }
+
+    /** 하루 평균, 원 단위 반올림 */
+    private static long daily(Sum s, Period p) { return java.math.BigDecimal.valueOf(s.netSales()).divide(java.math.BigDecimal.valueOf(p.days()), 0, java.math.RoundingMode.HALF_UP).longValue(); }
+
     private AiTool products() {
-        return ToolKit.tool("product_stat", "상품 판매 순위. 판매 금액(할인 전)이 큰 순. compare=Y면 줄마다 앞 기간 금액과 차이를 준다",
+        return ToolKit.tool("product_stat", "상품 판매 순위. 판매 금액(할인 전)이 큰 순. compare=Y면 줄마다 앞 기간 금액과 차이를, movers에 크게 달라진 것 셋을 준다",
                 period(Param.code("groupBy", "무엇으로 묶을지. 없으면 상품", false, Set.of("STYLE", "CATEGORY", "BRAND")), ToolKit.yes("compare", "앞 기간과 비교하려면 Y"), ToolKit.limit()),
-                "SYS_STAT_PRODUCT", Scope.NONE, false, Set.of("rank", "name", "styleNo", "soldQty", "salesAmt", "canceledQty", "canceledAmt", "previousSalesAmt", "salesAmtDiff", "salesAmtDiffRt"), ToolKit.MAX_ROWS, c -> {
+                "SYS_STAT_PRODUCT", Scope.NONE, false, Set.of("rank", "name", "styleNo", "soldQty", "returnedQty", "netQty", "salesAmt", "canceledQty", "canceledAmt", "previousSalesAmt", "salesAmtDiff", "salesAmtDiffRt", "movers"), ToolKit.MAX_ROWS, c -> {
             Period p = asked(c, Math.min(MAX_DAYS, props.maxProductDays()));
             String g = Objects.requireNonNullElse(c.code("groupBy"), "STYLE");
             int all = props.productLimitMax();
             List<Map<String, Object>> raw = asked(() -> stats.products(p.from(), p.to(), g, all));
             boolean whole = raw.size() < all;   // 다 읽었을 때만 합계를 말할 수 있다
             Map<String, Object> cond = conditions(p, "groupBy", Map.of("STYLE", "상품", "CATEGORY", "소분류", "BRAND", "브랜드").get(g),
-                    "note", today(p, "수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다." + (whole ? "" : " 상품이 많아 전체 합계는 구하지 않았다.")));
+                    "note", today(p, "판매 수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다. netQty만 취소와 반품을 뺀 수량이다. 취소와 반품은 처리된 날에 들어간다." + (whole ? "" : " 상품이 많아 전체 합계는 구하지 않았다.")));
             Map<Object, Long> before = null, now = null;
+            List<Map<String, Object>> movers = null;
             if ("Y".equals(c.code("compare"))) {
-                Compare q = compare(p, null, cond);   // 상품 집계는 팔린 상품만 줄이 있어 빠진 날을 알 수 없다. 같은 때 도는 매출 집계의 날 수로 판단한다
-                if (q.why() == null) {
-                    List<Map<String, Object>> b = asked(() -> stats.products(q.before().from(), q.before().to(), g, all));
+                Compare q = compare(p, month(c), cond, "상품 판매", x -> asked(() -> stats.unconfirmedProductDays(x.from(), x.to())));
+                if (q.ok()) {
+                    List<Map<String, Object>> b = asked(() -> stats.products(q.before().from(), q.before().to(), g, all)), a = q.now().equals(p) ? raw : asked(() -> stats.products(q.now().from(), q.now().to(), g, all));
                     before = amounts(b);
                     if (b.size() >= all) before.put(null, -1L);   // 앞 기간을 다 읽지 못함: 없는 상품을 0원으로 말하지 않는다
-                    now = q.now().equals(p) ? amounts(raw) : amounts(asked(() -> stats.products(q.now().from(), q.now().to(), g, all)));
-                    if (raw.size() >= all) now.putIfAbsent(null, -1L);
-                    cond.merge("compareNote", "이번 기간에 팔린 상품만 비교한다. 앞 기간에만 팔린 상품은 들어 있지 않다.", (x, y) -> x + " " + y);
+                    now = amounts(a);
+                    if (a.size() >= all) now.put(null, -1L);
+                    movers = SalesCompare.movers(items(b), items(a), a.size() < all && b.size() < all).stream().map(m -> {
+                        Map<String, Object> x = row("name", m.name(), "salesAmt", m.now(), "previousSalesAmt", m.before(), "salesAmtDiff", m.diff(), "salesAmtDiffRt", rate(m.diff(), m.before()));
+                        if (g.equals("STYLE")) x.put("styleNo", m.code());
+                        return x;
+                    }).toList();
+                    note(cond, "줄은 이번 기간에 팔린 것만이다. movers는 앞 기간에만 팔린 것까지 보고 금액이 크게 달라진 순으로 셋이다." + (a.size() < all && b.size() < all ? "" : " 상품이 많아 두 기간에 모두 나온 것에서만 골랐다."));
                 }
             }
             Map<Object, Long> prev = before, cur = now;
             List<Map<String, Object>> rows = raw.stream().limit(c.number("limit", 10)).map(r -> {
                 long amt = num(r.get("orderAmt"));
-                Map<String, Object> m = row("rank", r.get("rank"), "name", r.get("keyNm"), "soldQty", r.get("orderQty"), "salesAmt", amt, "canceledQty", r.get("canceledQty"), "canceledAmt", r.get("canceledAmt"));
+                Map<String, Object> m = row("rank", r.get("rank"), "name", r.get("keyNm"), "soldQty", r.get("orderQty"), "salesAmt", amt, "canceledQty", r.get("canceledQty"), "canceledAmt", r.get("canceledAmt"),
+                        "returnedQty", num(r.get("returnedQty")), "netQty", num(r.get("orderQty")) - num(r.get("canceledQty")) - num(r.get("returnedQty")));
                 if (g.equals("STYLE")) m.put("styleNo", r.get("keyCd"));
                 if (prev != null) {
                     Long b = amount(prev, r.get("keyId")), a = amount(cur, r.get("keyId"));
@@ -188,8 +255,15 @@ public class StatTools {
                 }
                 return m;
             }).toList();
-            return new Found(rows, raw.size(), whole ? row("soldQty", add(raw, "orderQty"), "salesAmt", add(raw, "orderAmt"), "canceledQty", add(raw, "canceledQty"), "canceledAmt", add(raw, "canceledAmt")) : Map.of(), cond);
+            Map<String, Object> sum = whole ? row("soldQty", add(raw, "orderQty"), "salesAmt", add(raw, "orderAmt"), "canceledQty", add(raw, "canceledQty"), "canceledAmt", add(raw, "canceledAmt"),
+                    "returnedQty", add(raw, "returnedQty"), "netQty", add(raw, "orderQty") - add(raw, "canceledQty") - add(raw, "returnedQty")) : row();
+            if (movers != null) sum.put("movers", movers);
+            return new Found(rows, raw.size(), sum, cond);
         });
+    }
+
+    private static List<SalesCompare.Item> items(List<Map<String, Object>> rows) {
+        return rows.stream().map(r -> new SalesCompare.Item(r.get("keyId"), (String) r.get("keyCd"), Objects.toString(r.get("keyNm"), ""), num(r.get("orderAmt")))).toList();
     }
 
     private static Map<Object, Long> amounts(List<Map<String, Object>> rows) {

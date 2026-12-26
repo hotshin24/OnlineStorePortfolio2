@@ -8,12 +8,18 @@ import { measurementOf } from "@/lib/measurement";
 // 상품 찾기 (#1, AI-103~AI-112)의 조건 줄, 더 보기, 정렬, 비교. 모델을 부르지 않고 서버가 준 값만 보인다.
 // 조건을 빼거나 바꾸는 것은 고객이 누를 때만 보낸다. 화면이 스스로 조건을 풀지 않는다.
 
-export type Condition = { kind: string; value: string; must: boolean; label: string };
+/** 조건의 출처 (사진조건-1 A). 서버가 준 것만 보이고, 없거나 모르는 값이면 짐작해 적지 않는다 */
+export const SOURCES = { MESSAGE: "from your message", CHOICE: "your choice", PHOTO: "from your photo", SUGGESTED: "suggested" } as const;
+export type Source = keyof typeof SOURCES;
+export type Condition = { kind: string; value: string; must: boolean; label: string; source?: Source };
+const KIND_NAMES: Record<string, string> = { CATEGORY: "Type", GENDER: "For", MIN_PRICE: "Price", MAX_PRICE: "Price", PRICE_BELOW: "Price", COLOR: "Color", SIZE: "Size", MATERIAL: "Material" };
+/** "Type: Coat (from your photo)" */
+export const sourced = (c: Condition) => `${KIND_NAMES[c.kind] ? `${KIND_NAMES[c.kind]}: ` : ""}${c.label}${c.source ? ` (${SOURCES[c.source]})` : ""}`;
 export type SearchSort = "MATCH" | "NEW" | "PRICE_ASC";
 export type SearchView = {
-  conditions: Condition[]; relaxed: Condition[]; sort: SearchSort;
+  conditions: Condition[]; relaxed: Condition[]; /** 고객이 이번 말에서 빼 달라고 해서 서버가 뺀 조건 (조건철회-1 A) */ removed: Condition[]; /** 고객이 말했지만 거르지 못한 것의 이름 (STB-159) */ notApplied: string[]; sort: SearchSort;
   /** 새로 찾지 않은 답이면 null */
-  totalCount: number | null; remainingCount: number | null; exact: boolean; stateToken: string;
+  totalCount: number | null; /** 가격 조건만 뺐을 때의 개수. 서버가 줄 때만 있고 화면에서 세지 않는다 */ withoutPriceCount: number | null; remainingCount: number | null; exact: boolean; stateToken: string;
 };
 export type ChoiceOption = { optionNo: number; op: string; kind: string; value: string | null; label: string; count: number | null };
 export type ChoiceSet = { question: string; options: ChoiceOption[] };
@@ -32,33 +38,60 @@ export const SEARCH_SORTS: { value: SearchSort; label: string }[] = [
 export const isBudget = (kind: string) => kind === "MAX_PRICE" || kind === "PRICE_BELOW";
 export const MAX_COMPARE = 4;
 
+/** 사진에서 읽은 종류나 색 가운데 찾은 조건에 없는 것. 고객이 글로 다르게 말한 것은 글이 먼저라 뺀다 (사진조건-1 A) */
+export function notFiltered(seen: { type: string | null; color: string | null }, conditions: Condition[]): string[] {
+  const has = (kind: string, code: string) => conditions.some((c) => c.kind === kind && (c.source === "MESSAGE" || c.source === "CHOICE" || c.value.split(/[/,]/).includes(code)));
+  return [seen.type && !has("CATEGORY", seen.type) ? seen.type : null, seen.color && !has("COLOR", seen.color) ? seen.color : null].filter((x): x is string => !!x);
+}
+
+export type Check = { label: string; met: boolean };
+/**
+ * 상품 하나가 조건을 채우는지. 가격은 카드에 보이는 DB의 판매가와 여기서 견주고, 나머지는 서버가 DB에서 그 조건으로 거른 결과다. AI의 말은 쓰지 않는다.
+ * relaxed: 맞는 상품이 없어 서버가 뺀 희망 조건. 채웠다고 보이지 않는다. sameColor: 서버가 고른 색을 보고 있는지 (색 조건은 그 색에만 맞다)
+ */
+export function checksOf(s: SearchView, price: number | undefined, sameColor: boolean): Check[] {
+  const met = (c: Condition) => {
+    if (c.kind === "COLOR") return sameColor;
+    if (c.kind !== "MAX_PRICE" && c.kind !== "PRICE_BELOW" && c.kind !== "MIN_PRICE") return true;
+    const v = Number(c.value);
+    if (price == null || !Number.isFinite(v)) return false;
+    return c.kind === "MAX_PRICE" ? price <= v : c.kind === "PRICE_BELOW" ? price < v : price >= v;
+  };
+  return [...s.conditions.map((c) => ({ label: c.label, met: met(c) })), ...s.relaxed.map((c) => ({ label: c.label, met: false }))];
+}
+
 type Row = Record<string, unknown>;
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter((x): x is Row => typeof x === "object" && x !== null) : []);
 const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
 const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
-const conditions = (v: unknown): Condition[] => rows(v).flatMap((c) => (text(c.kind) && text(c.value) && text(c.label) ? [{ kind: text(c.kind)!, value: text(c.value)!, label: text(c.label)!, must: c.must !== false }] : []));
+const conditions = (v: unknown): Condition[] => rows(v).flatMap((c) => (text(c.kind) && text(c.value) && text(c.label) ? [{ kind: text(c.kind)!, value: text(c.value)!, label: text(c.label)!, must: c.must !== false, source: typeof c.source === "string" && Object.hasOwn(SOURCES, c.source) ? (c.source as Source) : undefined }] : []));
+
+/** 답의 선택 단추. 상품 찾기와 스타일리스트가 같은 모양을 쓴다 */
+export function readChoices(raw: unknown): ChoiceSet | null {
+  const c = (typeof raw === "object" && raw !== null ? (raw as Row).choices : null) as Row | null | undefined;
+  const options = rows(c?.options).flatMap((o) =>
+    count(o.optionNo) && text(o.label) && text(o.kind) ? [{ optionNo: count(o.optionNo)!, op: text(o.op) ?? "SET", kind: text(o.kind)!, value: text(o.value) ?? null, label: text(o.label)!, count: count(o.count) }] : [],
+  );
+  return options.length ? { question: text(c?.question) ?? "Would you like to change one of these?", options } : null;
+}
 
 /** 답이나 조회 응답에서 찾기 부분만 읽는다. 이어 갈 토큰이 없으면 null이고, 그때 화면은 보통 답으로 보인다 */
 export function readFound(raw: unknown): Found | null {
   if (typeof raw !== "object" || raw === null) return null;
   const a = raw as Row, s = a.search as Row | null | undefined;
   if (typeof s !== "object" || s === null || !text(s.stateToken)) return null;
-  const c = a.choices as Row | null | undefined;
-  const options = rows(c?.options).flatMap((o) =>
-    count(o.optionNo) && text(o.label) && text(o.kind) ? [{ optionNo: count(o.optionNo)!, op: text(o.op) ?? "SET", kind: text(o.kind)!, value: text(o.value) ?? null, label: text(o.label)!, count: count(o.count) }] : [],
-  );
   return {
     products: rows(a.products).filter((p) => text(p.styleNo)) as FoundProduct[],
     search: {
-      conditions: conditions(s.conditions), relaxed: conditions(s.relaxed), sort: SEARCH_SORTS.find((x) => x.value === s.sort)?.value ?? "MATCH",
-      totalCount: count(s.totalCount), remainingCount: count(s.remainingCount), exact: s.exact !== false, stateToken: text(s.stateToken)!,
+      conditions: conditions(s.conditions), relaxed: conditions(s.relaxed), removed: conditions(s.removed), notApplied: Array.isArray(s.notApplied) ? s.notApplied.filter((x): x is string => !!text(x)) : [], sort: SEARCH_SORTS.find((x) => x.value === s.sort)?.value ?? "MATCH",
+      totalCount: count(s.totalCount), withoutPriceCount: count(s.withoutPriceCount), remainingCount: count(s.remainingCount), exact: s.exact !== false, stateToken: text(s.stateToken)!,
     },
-    choices: options.length ? { question: text(c?.question) ?? "Would you like to change one of these?", options } : null,
+    choices: readChoices(raw),
   };
 }
 
-export async function searchProducts(stateToken: string, act: SearchAction): Promise<Found> {
-  const found = readFound(await memberCall("/api/members/ai/product-search", { method: "POST", body: JSON.stringify({ stateToken, ...act }) }));
+export async function searchProducts(stateToken: string, act: SearchAction, agentCd?: string): Promise<Found> {
+  const found = readFound(await memberCall("/api/members/ai/product-search", { method: "POST", body: JSON.stringify({ stateToken, ...act, agentCd }) }));
   if (!found) throw { status: 502 };
   return found;
 }

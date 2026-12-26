@@ -1,0 +1,59 @@
+/* 운영 회의실 (회의실-화면 A): 배치만 */
+.starts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp25);
+}
+
+.lead {
+  margin: 0;
+  font-size: var(--fs17);
+  white-space: pre-line;
+}
+
+.conflicts,
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp15);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conflicts > li,
+.parts > li {
+  padding: var(--sp15);
+  border: 1px solid var(--c-line);
+}
+
+/* 에이전트 이름과 표지가 좁은 화면에서 줄을 바꾸게 */
+.parts > li > span:first-child {
+  white-space: normal;
+}
+
+.report h3 {
+  margin: 0 0 var(--sp10);
+  font-size: var(--fs15);
+  font-weight: 500;
+}
+
+.report h4 {
+  margin: 0 0 var(--sp05);
+  font-size: var(--fs15);
+  font-weight: 500;
+}
+
+.report ul,
+.report ol {
+  margin-top: 0;
+}

@@ -7,7 +7,7 @@ import { RankTable } from "../../components/ui/RankTable";
 import { label } from "../../config/codes";
 import { AI_AGENT, AI_FAILURE, usd } from "../../lib/aiAdmin";
 import { num, shortDateTime } from "../../lib/format";
-import { clock, fetchOpsAi, gap, ms, type OpsRun, type OpsToday } from "../../lib/opsCenter";
+import { clock, fetchOpsAi, gap, ms, notJoined, type OpsRun, type OpsToday } from "../../lib/opsCenter";
 import form from "../../components/ui/Form.module.css";
 import page from "../../components/ui/Page.module.css";
 import table from "../../components/ui/Table.module.css";
@@ -92,12 +92,13 @@ function Today({ t }: { t: OpsToday }) {
     <>
       <KpiGrid label="오늘의 실행과 호출" items={[
         { key: "ok", label: "성공", value: cnt("SUCCEEDED") }, { key: "part", label: "일부 성공", value: cnt("PARTIALLY_SUCCEEDED") }, { key: "fail", label: "실패", value: cnt("FAILED") }, { key: "cancel", label: "취소", value: cnt("CANCELED") },
+        { key: "out-of", label: "회의에 참여하지 못한 도우미", value: t.notJoined.reduce((a, x) => a + x.cnt, 0), sub: t.notJoined.map((x) => `${notJoined(x.failureCd)} ${num(x.cnt)}`).join(", ") || undefined },
         { key: "in", label: "입력 토큰", value: t.calls.inputTokens }, { key: "out", label: "출력 토큰", value: t.calls.outputTokens },
         { key: "call", label: "모델 호출", value: t.calls.modelCallCnt, sub: `그중 다시 부름 ${num(t.calls.retryCnt)}, 실패 ${num(t.calls.failedCallCnt)}` },
         { key: "wait", label: "가장 오래 기다린 허가", value: t.calls.maxPermitWaitMs, format: ms, empty: "호출 없음" },
       ]} />
       {tested > 0 && <p className={form.small}>위 건수에 넣지 않은 가상 고객 시험 {num(tested)}명: 성공 {cnt("SUCCEEDED", true)}, 일부 성공 {cnt("PARTIALLY_SUCCEEDED", true)}, 실패 {cnt("FAILED", true)}, 취소 {cnt("CANCELED", true)}. 토큰과 비용에는 들어 있습니다.</p>}
-      <p className={form.small}>성공은 실행이 끝까지 돌았다는 뜻이고, 답이 맞거나 일을 해냈다는 뜻은 아닙니다. 실행 수는 질문 하나를 1건으로 셉니다. 함께 돈 자식 실행의 호출, 토큰, 비용은 한 번씩만 합계에 들어 있습니다.</p>
+      <p className={form.small}>성공은 실행이 끝까지 돌았다는 뜻이고, 답이 맞거나 일을 해냈다는 뜻은 아닙니다. 회의에 참여하지 못한 도우미는 AI를 부르지 않아 성공에도 실패에도 넣지 않습니다. 실행 수는 질문 하나를 1건으로 셉니다. 함께 돈 자식 실행의 호출, 토큰, 비용은 한 번씩만 합계에 들어 있습니다.</p>
       <div className={page.gapTop}>
         <KpiGrid label="오늘의 비용" items={[
           { key: "used", label: "쓴 비용", value: t.settledUsd, format: usd }, { key: "hold", label: "예약", value: t.reservedUsd, format: usd },

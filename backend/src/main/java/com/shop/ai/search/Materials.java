@@ -27,9 +27,9 @@ public final class Materials {
 
     private static final Pattern PART = Pattern.compile("^\\s*([A-Za-z][A-Za-z ]*?)\\s*[0-9]?\\s*:\\s*(.+)$", Pattern.DOTALL);
 
-    private static final Map<String, String> KOREAN = Map.ofEntries(Map.entry("울", "WOOL"), Map.entry("양모", "WOOL"), Map.entry("면", "COTTON"), Map.entry("코튼", "COTTON"), Map.entry("실크", "SILK"), Map.entry("캐시미어", "CASHMERE"),
+    static final Map<String, String> KOREAN = Map.ofEntries(Map.entry("울", "WOOL"), Map.entry("양모", "WOOL"), Map.entry("면", "COTTON"), Map.entry("코튼", "COTTON"), Map.entry("실크", "SILK"), Map.entry("캐시미어", "CASHMERE"),
             Map.entry("린넨", "LINEN"), Map.entry("리넨", "LINEN"), Map.entry("모헤어", "MOHAIR"), Map.entry("알파카", "ALPACA"), Map.entry("가죽", "LEATHER"), Map.entry("스웨이드", "SUEDE"), Map.entry("나일론", "NYLON"), Map.entry("폴리에스터", "POLYESTER"));
-    private static final Pattern KOREAN_WORD = Pattern.compile("(?<![가-힣])(울|양모|면|코튼|실크|캐시미어|린넨|리넨|모헤어|알파카|가죽|스웨이드|나일론|폴리에스터)(?=$|[^가-힣]|(?:이|가|은|는|을|를|로|으로|의|과|와|도|소재|100)(?![가-힣]*면))");
+    static final Pattern KOREAN_WORD = Pattern.compile("(?<![가-힣])(울|양모|면|코튼|실크|캐시미어|린넨|리넨|모헤어|알파카|가죽|스웨이드|나일론|폴리에스터)(?=$|[^가-힣]|(?:이|가|은|는|을|를|로|으로|의|과|와|도|만|소재|100|예요|에요|여서|입니다|이다|라서|라고|라|처럼|인(?=[^가-힣]|데|지|가)|일(?=[^가-힣]|까)|임(?=[^가-힣])|같)(?![가-힣]*면))");
 
     private Materials() {}
 
@@ -47,10 +47,21 @@ public final class Materials {
         return out;
     }
 
+    /** 낱말 하나가 통째로 소재의 이름인가. "down"과 "vegan"은 다른 뜻이 많아 아니라고 본다 */
+    public static boolean isName(String word) {
+        return !word.equalsIgnoreCase("down") && !word.equalsIgnoreCase("vegan") && (KOREAN.containsKey(word) || CLOTH.matcher(word).matches() || WORDS.values().stream().anyMatch(p -> p.matcher(word).matches()));
+    }
+
     /** 소재 낱말을 지운 글 */
     static String strip(String text) {
         for (Pattern p : WORDS.values()) text = p.matcher(text).replaceAll(" ");
         return KOREAN_WORD.matcher(text).replaceAll(" ").replaceAll("다운|구스", " ");
+    }
+
+    /** 글이 말했지만 이 자료에 없는 소재 */
+    public static java.util.List<String> unsupported(String text, String source) {
+        java.util.Set<String> known = claims(source);
+        return claims(text).stream().filter(c -> !known.contains(c)).map(c -> c.toLowerCase(java.util.Locale.ROOT)).sorted().toList();
     }
 
     /** 글이 말한 소재가 모두 이 자료에 있는가 */

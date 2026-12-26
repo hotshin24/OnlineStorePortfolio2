@@ -52,11 +52,11 @@ export const fetchTestRun = (runNo: string) => adminCall<TestRun>(`/api/admin/ai
 export const fetchTestSteps = (runNo: string, customerNo: string) =>
   adminCall<TestStep[]>(`/api/admin/ai/test-runs/${encodeURIComponent(runNo)}/customers/${encodeURIComponent(customerNo)}/steps`);
 
-/** 기록이 가짜 모델의 것인지: 실제 모델 성적·비용으로 읽히지 않게 쪽마다 맨 위에 적는다 */
+/** 기록이 테스트 모델의 것인지: 실제 모델 성적·비용으로 읽히지 않게 쪽마다 맨 위에 적는다 */
 export function modelNotice(fakes: boolean[]): string | null {
   if (fakes.length === 0) return null;
-  if (fakes.every(Boolean)) return "모두 가짜 모델의 기록입니다. 요금이 나가지 않았고 실제 AI의 성적이 아닙니다.";
-  return fakes.some(Boolean) ? "실제 모델과 가짜 모델의 기록이 섞여 있습니다. \"가짜 모델\" 표지가 있는 줄은 실제 AI의 성적이 아닙니다." : "실제 모델의 기록입니다.";
+  if (fakes.every(Boolean)) return "모두 테스트 모델의 기록입니다. 외부 AI를 호출하지 않는 시험용 응답이라 요금이 나가지 않았고 실제 AI의 성적이 아닙니다.";
+  return fakes.some(Boolean) ? "실제 모델과 테스트 모델의 기록이 섞여 있습니다. \"테스트 모델\" 표지가 있는 줄은 외부 AI를 호출하지 않는 시험용 응답이고 실제 AI의 성적이 아닙니다." : "실제 모델의 기록입니다.";
 }
 
 /** 달러 소수 4자리. 0보다 크지만 더 작으면 "<$0.0001" */
@@ -68,7 +68,7 @@ export function usd(n: unknown): string {
 
 export const AI_AGENT: CodeList = [
   ["OPERATIONS_ASSISTANT", "운영 도우미"], ["DAILY_CHECK_EXPLAINER", "매일 검증 해설"], ["DESIGN_DOC", "설계 문서"], ["SALES_ANALYST", "매출 분석"], ["PRODUCT_FINDER", "상품 찾기 (고객)"],
-  ["SIZE_HELPER", "사이즈 (고객)"], ["PRODUCT_DRAFT", "상품 등록"], ["PRICE_REVIEW", "가격 결재"], ["AD_LABEL_REVIEW", "표시·광고 점검"], ["VIRTUAL_CUSTOMER", "가상 고객 시험"],
+  ["SIZE_HELPER", "사이즈 (고객)"], ["PRODUCT_DRAFT", "상품 등록"], ["PRICE_REVIEW", "가격 결재"], ["BUSINESS_SIMULATOR", "할인 시뮬레이터"], ["OPERATIONS_MEETING", "운영 회의실"], ["AD_LABEL_REVIEW", "표시·광고 점검"], ["VIRTUAL_CUSTOMER", "가상 고객 시험"],
 ];
 export const AI_BUDGET: CodeList = [["TOTAL", "전체"], ["CUSTOMER", "고객"], ["ADMIN", "관리자"], ["TEST", "시험"]];
 export const AI_RUN_STATUS: CodeList = [

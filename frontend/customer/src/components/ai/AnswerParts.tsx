@@ -40,7 +40,7 @@ export function AnswerTables({ answer: a }: { answer: AiAnswer }) {
   );
 }
 
-export function AnswerNotes({ answer: a, partial }: { answer: AiAnswer; partial: boolean }) {
+export function AnswerNotes({ answer: a, partial, ko = false }: { answer: AiAnswer; partial: boolean; ko?: boolean }) {
   return (
     <>
       {a.checkPoints.length > 0 && (
@@ -50,7 +50,8 @@ export function AnswerNotes({ answer: a, partial }: { answer: AiAnswer; partial:
           ))}
         </ul>
       )}
-      {partial && <p>Some information couldn&apos;t be checked, so this answer may be incomplete.</p>}
+      {!partial && a.execution && <p role="note">{a.execution.text}</p>}
+      {partial && <p>{ko ? "확인하지 못한 것이 있어 답이 모자랄 수 있어요." : "Some information couldn't be checked, so this answer may be incomplete."}</p>}
       {a.links.length > 0 && (
         <ul>
           {a.links.map((l) => (

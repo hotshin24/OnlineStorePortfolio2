@@ -145,7 +145,8 @@ export function PaymentDialog({ payment, onClose, onApproved, onUnresolved, onFa
         </p>
       )}
       <div className={styles.buttons}>
-        <button type="button" className={styles.primary} onClick={pay} disabled={busy}>
+        {/* 앞 창의 단추를 두 번 누른 것의 두 번째 누름은 결제로 치지 않는다 */}
+        <button type="button" className={styles.primary} onClick={(e) => e.detail > 1 || void pay()} disabled={busy}>
           {step === "checking" ? "Checking…" : step === "paying" ? "Paying…" : `Pay ${formatPrice(payment.amount)}`}
         </button>
         <button type="button" className={styles.secondary} onClick={cancel} disabled={busy}>

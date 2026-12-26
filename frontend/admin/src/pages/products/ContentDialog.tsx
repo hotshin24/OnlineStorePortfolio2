@@ -3,7 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
 import { DialogActions, MemoField, SelectField } from "../../components/ui/DialogParts";
 import { errorText } from "../../lib/errors";
-import {
+import { AI_DRAFT_COLUMN,
   columnCodes, groupCodes, parseJson, requestRevision, REVISION_SENT, revisionMode, styleEditable, toRevisionColumns, updateContent, type StyleOptions,
 } from "../../lib/products";
 import { RevisionNotice } from "./StyleDialogs";
@@ -30,7 +30,7 @@ const NOTICE_TEMPLATE: Record<string, string[]> = {
 };
 
 /** AI 초안을 넣을 수 있는 칸: 문구만. 고시·인증·실측 같은 사실 값은 사람이 직접 적는다 */
-const AI_FIELDS = ["SUMMARY_DESC", "DESIGNER_NOTE_CN", "STYLING_TIP_CN", "META_TITLE_NM", "META_DESC"];
+const AI_FIELDS = Object.values(AI_DRAFT_COLUMN);
 
 type Kv = { key: string; value: string };
 

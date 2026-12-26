@@ -1,0 +1,145 @@
+/* 스타일리스트: 배치만. 단추, 입력 칸, 체크 상자는 공용 */
+.brief {
+  display: grid;
+  gap: var(--sp15);
+}
+
+.fieldset {
+  composes: fieldset from "../ui/Form.module.css";
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp10) var(--sp20);
+}
+
+.fieldset legend {
+  margin-bottom: var(--sp10);
+  padding: 0;
+  font-size: var(--fs14);
+  font-weight: 500;
+}
+
+.check {
+  composes: check from "../ui/Form.module.css";
+}
+
+.link {
+  composes: textLink from "../ui/Form.module.css";
+}
+
+.main {
+  composes: btn dark full from "../ui/Button.module.css";
+}
+
+.wait {
+  composes: btn muted full from "../ui/Button.module.css";
+}
+
+.title {
+  margin: 0 0 var(--sp15);
+  font-family: var(--font-sans);
+  font-size: var(--fs16);
+  font-weight: 700;
+}
+
+.pieces.pieces,
+.swaps ul {
+  display: grid;
+  gap: var(--sp20);
+  margin: 0 0 var(--sp20);
+  padding: 0;
+  list-style: none;
+}
+
+.piece {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: var(--sp15);
+}
+
+.media,
+.thumb {
+  position: relative;
+  display: block;
+  height: 110px;
+  background: var(--c-surface);
+}
+
+.media img,
+.thumb img {
+  object-fit: cover;
+}
+
+.text {
+  position: relative;   /* 숨김 글자가 서랍 밖을 기준으로 놓이지 않게 */
+  display: grid;
+  gap: var(--sp10);
+}
+
+.text p.small,
+.text p,
+.text .check {
+  margin: 0;
+}
+
+.small {
+  color: var(--c-text-sub);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp15);
+}
+
+.swaps {
+  grid-column: 1 / -1;
+}
+
+.swaps.swaps ul {
+  gap: var(--sp10);
+  margin-bottom: var(--sp10);
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: var(--sp10);
+  width: 100%;
+  padding: var(--sp10);
+  font: inherit;
+  text-align: left;
+  color: var(--c-text);
+  background: none;
+  border: 1px solid var(--c-text);
+  cursor: pointer;
+}
+
+.option:disabled {
+  cursor: not-allowed;
+}
+
+.thumb {
+  height: 60px;
+}
+
+.option small {
+  font-size: var(--fs13);
+}
+
+.total {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--sp05) var(--sp20);
+  margin: 0 0 var(--sp15);
+  padding-top: var(--sp15);
+  border-top: 1px solid var(--c-text);
+}
+
+.total dd {
+  margin: 0;
+  text-align: right;
+}
+
+.results {
+  margin-top: var(--sp15);
+}

@@ -119,12 +119,12 @@ class AiBusinessToolDbTest {
     }
 
     @Test
-    @DisplayName("최고 관리자는 14개 모두 연결 하나로 부를 수 있고, 부른 뒤 업무 자료와 기록이 그대로다")
+    @DisplayName("최고 관리자는 도구 모두 연결 하나로 부를 수 있고, 부른 뒤 업무 자료와 기록이 그대로다")
     void allRunAndChangeNothing() {
         String before = footprint();
         Map<String, Object[]> args = Map.of("price_request", new Object[]{"requestNo", "PCR-20261105-002"}, "style_prices", new Object[]{"styleNo", KNIT}, "style_info", new Object[]{"styleNo", COAT},
                 "scan_copy", new Object[]{"styleNo", COAT}, "check_notice", new Object[]{"styleNo", COAT}, "check_price_display", new Object[]{"styleNo", KNIT}, "product_info", new Object[]{"styleNo", COAT},
-                "closest_size", new Object[]{"styleNo", COAT, "part", "가슴단면", "cm", 60}, "compare_products", new Object[]{"styleNos", COAT + "," + KNIT});
+                "compare_products", new Object[]{"styleNos", COAT + "," + KNIT});
         for (String t : tools.keySet()) {
             Outcome o = call(root, t, args.getOrDefault(t, new Object[0]));
             assertThat(o.denial()).as(t).isNull();
@@ -184,7 +184,7 @@ class AiBusinessToolDbTest {
         for (String no : List.of(COAT, "MW26FWZZ999")) {
             if (no.equals(COAT)) jdbc.update("UPDATE PRD_STYLE SET SALE_STATUS_CD = 'SUSPENDED' WHERE STYLE_NO = ?", COAT);
             try {
-                for (Outcome o : List.of(call(root, "product_info", "styleNo", no), call(root, "closest_size", "styleNo", no, "part", "가슴단면", "cm", 60), call(root, "check_price_display", "styleNo", no))) {
+                for (Outcome o : List.of(call(root, "product_info", "styleNo", no), call(root, "check_price_display", "styleNo", no))) {
                     assertThat(o.denial()).as(no + " " + o.tool()).isNull();
                     assertThat(o.rows()).as(no + " " + o.tool()).isEmpty();
                 }
@@ -221,7 +221,6 @@ class AiBusinessToolDbTest {
         for (Object[] a : new Object[][]{{"from", "2026-09-05", "to", "2026-12-06"}, {"to", "2026-12-07"}, {"from", "2026-12-05", "to", "2026-12-01"}})
             for (String t : List.of("sales_stat", "product_stat", "member_stat", "attribution_stat")) assertThat(call(root, t, a).denial()).as(t + List.of(a)).isEqualTo(Denial.ARGUMENT);
         for (String t : List.of("product_stat", "attribution_stat", "price_requests", "styles")) assertThat(call(root, t, "limit", 21).denial()).as(t).isEqualTo(Denial.ARGUMENT);
-        assertThat(call(root, "closest_size", "styleNo", COAT, "part", "가슴단면", "cm", 301).denial()).isEqualTo(Denial.ARGUMENT);
         Outcome one = call(root, "styles", "limit", 1);
         assertThat(one.rows()).hasSize(1);
         assertThat(one.truncated()).isTrue();
@@ -240,11 +239,8 @@ class AiBusinessToolDbTest {
         assertThat(k.rows()).isNotEmpty();
         assertThat(k.args().toString() + k.conditions()).doesNotContain("코트");
         assertThat(k.freeTextChars()).isEqualTo(2);
-        // 번호나 코드 자리에 쓴 사람 정보: 품번에는 휴대폰 번호가 들어갈 수 없고, 부위 자리의 글은 기록할 인자에도 조건에도 남지 않는다
+        // 번호 자리에 쓴 사람 정보: 품번에는 휴대폰 번호가 들어갈 수 없다
         assertThat(call(root, "style_info", "styleNo", "01012345678").denial()).isEqualTo(Denial.ARGUMENT);
-        Outcome part = call(root, "closest_size", "styleNo", COAT, "part", "김하늘", "cm", 60);
-        assertThat(part.ok()).isTrue();
-        assertThat(part.args().toString() + part.conditions()).doesNotContain("김하늘");
     }
 
     @Test
@@ -313,10 +309,6 @@ class AiBusinessToolDbTest {
         assertThat(i.rows().getFirst().get("rowVer")).isEqualTo(jdbc.queryForObject("SELECT ROW_VER FROM PRD_STYLE_CONTENT WHERE STYLE_ID = ?", Long.class, id));
         assertThat(checks.run(7, KNIT)).hasSize(3);
         assertThat(checks.run(12, KNIT)).isNull();
-        // 코트 실측: M 58, L 61
-        Outcome z = call(root, "closest_size", "styleNo", COAT, "part", "가슴단면", "cm", 60);
-        assertThat(z.rows()).extracting(r -> r.get("size")).containsExactly("L", "M");
-        assertThat(z.rows().getFirst().get("differenceCm")).isEqualTo(new BigDecimal("1.0"));
         assertThat(products.detail(SalesChannel.PC, COAT).styleNo).isEqualTo(COAT);
         assertThat(call(root, "product_info", "styleNo", "MW26FWZZ999").rows()).isEmpty();
     }

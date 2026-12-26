@@ -186,7 +186,7 @@ def main():
     # 손으로 쓴 V48은 공통코드의 화면 수정 여부를 바꾼다: 빼면 시드 대조가 다르게 나온다 (STB-127)
     # 손으로 쓴 V46은 할인 한도 표와 칸, CHECK를 더한다 (STB-123)
     # 손으로 쓴 V44는 CHECK를 바꾼다: 빼면 거절 사례가 옛 규칙을 시험한다 (STB-109)
-    for hn in ('V32__code_remote_area.sql', 'V44__inv_transfer_arrival_hold.sql', 'V47__ord_auto_purchase_confirm_due.sql', 'V48__stock_policy_edit_lock.sql', 'V46__prd_discount_limit.sql'): files.append((hn, open(os.path.join(ROOT, 'db', 'migration', hn), encoding='utf-8').read()))
+    for hn in ('V32__code_remote_area.sql', 'V44__inv_transfer_arrival_hold.sql', 'V45__sys_ai_run_not_started.sql', 'V47__ord_auto_purchase_confirm_due.sql', 'V48__stock_policy_edit_lock.sql', 'V46__prd_discount_limit.sql'): files.append((hn, open(os.path.join(ROOT, 'db', 'migration', hn), encoding='utf-8').read()))
     files.sort(key=lambda f: int(re.match(r'V(\d+)', f[0]).group(1)))
     differ = 0
     for name, sql in files:  # 저장소 파일이 생성기 출력과 같은지

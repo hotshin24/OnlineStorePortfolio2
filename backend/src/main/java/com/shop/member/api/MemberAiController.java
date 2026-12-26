@@ -1,6 +1,7 @@
 package com.shop.member.api;
 
 import com.shop.ai.run.AiRunService;
+import com.shop.ai.outfit.OutfitDesk;
 import com.shop.ai.search.ProductSearchDesk;
 import com.shop.ai.tool.AiSubject;
 import com.shop.common.security.JwtService;
@@ -31,15 +32,24 @@ public class MemberAiController {
 
     private final ProductSearchDesk desk;
 
-    public MemberAiController(AiRunService runs, ProductSearchDesk desk) {
+    private final OutfitDesk outfits;
+
+    public MemberAiController(AiRunService runs, ProductSearchDesk desk, OutfitDesk outfits) {
         this.runs = runs;
         this.desk = desk;
+        this.outfits = outfits;
     }
 
     /** 상품 찾기의 더 보기, 정렬, 조건 바꾸기. 모델을 부르지 않고 저장하지 않는다 (AI-108 B) */
     @PostMapping("/product-search")
     public ProductSearchDesk.Response search(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestBody ProductSearchDesk.Request body) {
         return desk.search(subject(jwt), channel, body);
+    }
+
+    /** 코디의 한 부위 바꾸기, 사이즈 고르기, 합계. 모델을 부르지 않고 저장하지 않는다 */
+    @PostMapping("/outfit")
+    public OutfitDesk.Response outfit(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestBody OutfitDesk.Request body) {
+        return outfits.change(subject(jwt), channel, body);
     }
 
     /** 지금 쓸 수 있는 도우미 */
@@ -51,6 +61,18 @@ public class MemberAiController {
     public ResponseEntity<Map<String, Object>> start(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel,
                                                      @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestBody AiRunService.Start body) {
         return respond(runs.accept(subject(jwt), channel, key, body));
+    }
+
+    /**
+     * 정해 둔 물음으로 이 상품의 핏을 묻는다. 본문을 받지 않는다: 고객이 쓴 글이 들어올 자리가 없다 (치수-한계 B)
+     */
+    @PostMapping("/products/{styleNo}/fit-notes/{topic}")
+    public ResponseEntity<Map<String, Object>> fitNote(@AuthenticationPrincipal Jwt jwt, @RequestHeader(SalesChannel.HEADER) SalesChannel channel, @RequestHeader(value = "Idempotency-Key", required = false) String key,
+                                                       @PathVariable String styleNo, @PathVariable String topic, jakarta.servlet.http.HttpServletRequest http) {
+        if (http.getContentLengthLong() > 0 || http.getHeader("Transfer-Encoding") != null || http.getQueryString() != null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "Please choose one of the questions.");
+        // 요청 키는 그대로 저장되므로 화면이 만드는 UUID만 받는다
+        if (key == null || !key.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")) throw new BusinessException(ErrorCode.INVALID_REQUEST, "Please try again.");
+        return respond(runs.ask(subject(jwt), channel, key, "SIZE_HELPER", styleNo, topic));
     }
 
     /** 상태와 답 (본인 것만) */

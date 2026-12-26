@@ -3,7 +3,7 @@ import styles from "./Page.module.css";
 import split from "./Split.module.css";
 
 /** 구역 카드: 제목 줄 오른쪽에 [편집] 등 단추 (공용, 관리자 10에서 옮김) */
-export function SectionCard({ title, tools, children }: { title: string; tools?: ReactNode; children: ReactNode }) {
+export function SectionCard({ title, tools, children }: { title: ReactNode; tools?: ReactNode; children: ReactNode }) {
   return (
     <section className={styles.card}>
       <div className={split.cardHead}>

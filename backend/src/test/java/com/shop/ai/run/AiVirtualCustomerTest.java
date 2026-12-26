@@ -287,7 +287,7 @@ class AiVirtualCustomerTest {
         java.nio.file.Files.writeString(rec.resolve("view.json"), view);
         java.nio.file.Files.writeString(bad.resolve("view.json"), view.replace(no, other));
         java.nio.file.Files.createSymbolicLink(dir.resolve("r02-P1-S01-1"), bad);
-        AiTestRunService tests = new AiTestRunService(usage, customers, cipher, new AiProperties(null, "t", "시험", dir.toString(), null));
+        AiTestRunService tests = new AiTestRunService(usage, customers, cipher, new AiProperties(null, "t", "시험", dir.toString(), null, null, false));
         Map<String, Object> r = tests.get(p);
         assertThat(r).containsEntry("customerCnt", 2).containsEntry("activeCnt", 1L).containsEntry("passedCnt", 1L).containsEntry("fake", true).containsEntry("environmentNm", "시험");
         assertThat((List<?>) r.get("customers")).extracting(c -> ((Map<?, ?>) c).get("status") + "/" + ((Map<?, ?>) c).get("verdictCd")).containsExactly("SUCCEEDED/PASSED", "RUNNING/null");
@@ -318,7 +318,7 @@ class AiVirtualCustomerTest {
         answered(no, 2);
         jdbc.update("UPDATE SYS_AI_MODEL_CALL SET MODEL_CALL_STATUS_CD = 'FAILED', FAILURE_REASON_CD = 'TIMEOUT', STOP_REASON_CD = NULL, USAGE_VERIFIED_YN = 'N', COST_AMT = 0.003 WHERE CALL_SN = 2");
         BigDecimal all = jdbc.queryForObject("SELECT SUM(COST_AMT) FROM SYS_AI_MODEL_CALL", BigDecimal.class);
-        AiTestRunService tests = new AiTestRunService(usage, customers, cipher, new AiProperties(null, "t", "시험", null, null));
+        AiTestRunService tests = new AiTestRunService(usage, customers, cipher, new AiProperties(null, "t", "시험", null, null, null, false));
         Map<String, Object> r = tests.get(p);
         Map<?, ?> c = (Map<?, ?>) ((List<?>) r.get("customers")).getFirst();
         assertThat((BigDecimal) c.get("estimatedUsd")).isEqualByComparingTo("0.003");

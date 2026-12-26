@@ -230,6 +230,31 @@ class OpsHttpTest {
     }
 
     @Test
+    @DisplayName("회의에서 참여하지 못한 도우미(권한 없음, 쓸 수 없음)는 성공에도 실패에도 세지 않고 따로 센다. 걸린 시간은 0이 아니라 null이고, 돌다가 실패한 자식은 여기에 세지 않는다 (AI-226 B)")
+    void notJoined() throws Exception {
+        String root = login(1);
+        long version = jdbc.queryForObject("SELECT MIN(AI_AGENT_VERSION_ID) FROM SYS_AI_AGENT_VERSION", Long.class);
+        long parent = insertRun("ops-parent", null, 0, version, "0.05", "0.003");
+        String[] why = {"NOT_PERMITTED", "NOT_PERMITTED", "NOT_AVAILABLE", "TIMEOUT"};
+        for (int i = 0; i < why.length; i++) {
+            long child = insertRun("ops-child-" + i, parent, i + 1, version, "0", "0");
+            jdbc.update("UPDATE SYS_AI_RUN SET AI_RUN_STATUS_CD = 'FAILED', FAILURE_REASON_CD = ?, STARTED_AT = IF(? = 'TIMEOUT', STARTED_AT, NULL) WHERE AI_RUN_ID = ?", why[i], why[i], child);
+        }
+        JsonNode today = get(root, "/api/admin/ops/ai").at("/today/value");
+        assertThat(today.path("statuses")).hasSize(1);
+        assertThat(today.at("/statuses/0/status").asString()).as("실패로 세지 않음").isEqualTo("SUCCEEDED");
+        assertThat(today.path("notJoined")).hasSize(2);
+        assertThat(today.at("/notJoined/0/failureCd").asString()).isEqualTo("NOT_PERMITTED");
+        assertThat(today.at("/notJoined/0/cnt").asInt()).isEqualTo(2);
+        assertThat(today.at("/notJoined/1/cnt").asInt()).isEqualTo(1);
+        JsonNode v = get(root, "/api/admin/ops/ai/runs/ops-parent").path("value");
+        assertThat(v.path("children")).hasSize(4);
+        assertThat(v.at("/children/0/durationMs").isNull()).isTrue();
+        assertThat(v.at("/children/3/durationMs").isNull()).isFalse();
+        assertThat(v.at("/total/modelCallCnt").asInt()).isZero();
+    }
+
+    @Test
     @DisplayName("가상 고객 시험: 부모는 성공이어도 세지 않고 고객만 시험으로 따로 센다. 비용은 한 번만")
     void virtualCustomers() throws Exception {
         String root = login(1);
@@ -243,6 +268,35 @@ class OpsHttpTest {
         assertThat(today.at("/statuses/0/test").asBoolean()).isTrue();
         assertThat(today.at("/statuses/0/cnt").asInt()).isEqualTo(1);
         assertThat(today.path("settledUsd").decimalValue()).isEqualByComparingTo("0.002");
+    }
+
+    @Test
+    @DisplayName("이어 물은 회차: 같은 대화의 실행이 물은 차례로 나오고, 다른 대화와 대화가 없는 실행은 섞이지 않는다. 질문의 글은 없다")
+    void turns() throws Exception {
+        String root = login(1);
+        long version = jdbc.queryForObject("SELECT MIN(AI_AGENT_VERSION_ID) FROM SYS_AI_AGENT_VERSION", Long.class);
+        for (JsonNode v : get(root, "/api/admin/ai/agent-versions")) send(root, "POST", "/api/admin/ai/agent-versions/" + v.path("aiAgentVersionId").asLong() + "/start", null);
+        List<String> mine = new ArrayList<>();
+        String conversation = null;
+        for (String key : List.of("ops-turn-1", "ops-turn-2", "ops-other-1")) {
+            Map<String, Object> body = new java.util.HashMap<>(Map.of("agentCd", "OPERATIONS_ASSISTANT", "question", QUESTION, "context", Map.of("screenCd", "HOME")));
+            if (key.equals("ops-turn-2")) body.put("conversationNo", conversation);
+            JsonNode a = JSON.readTree(send(root, "POST", "/api/admin/ai/runs", body, "Idempotency-Key", key).body());
+            assertThat(a.path("runNo").asString()).as(a.toString()).isNotBlank();
+            mine.add(a.path("runNo").asString());
+            if (conversation == null) conversation = a.path("conversationNo").asString();
+            for (int i = 0; i < 200 && jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN WHERE RUN_NO = ? AND ENDED_AT IS NULL", Integer.class, mine.getLast()) > 0; i++) Thread.sleep(50);
+        }
+        for (String no : mine.subList(0, 2)) {
+            JsonNode d = get(root, "/api/admin/ops/ai/runs/" + no), t = d.at("/value/turns");
+            assertThat(t.valueStream().map(x -> x.path("runNo").asString()).toList()).as(no).isEqualTo(mine.subList(0, 2));
+            assertThat(t.get(0).path("fake").asBoolean()).isTrue();
+            assertThat(t.get(0).path("childCnt").asInt()).isZero();
+            assertThat(d.toString()).doesNotContain(QUESTION);
+        }
+        assertThat(get(root, "/api/admin/ops/ai/runs/" + mine.get(2)).at("/value/turns")).hasSize(1);
+        insertRun("ops-alone", null, 0, version, "0", "0");
+        assertThat(get(root, "/api/admin/ops/ai/runs/ops-alone").at("/value/turns")).isEmpty();
     }
 
     private long insertRun(String runNo, Long parent, int childSn, long version, String expected, String actual) {

@@ -16,8 +16,12 @@ export type OpsRun = {
   runNo: string; parentRunNo: string | null; childSn: number; agentCd: string; agentVer: string; modelNm: string | null; fake: boolean; budgetCd: string; status: string; failureCd: string | null; stepCd: string | null;
   acceptedAt: string; startedAt: string | null; endedAt: string | null; cancelRequestedAt: string | null; expiresAt: string | null; expectedUsd: number; actualUsd: number | null; overdue?: boolean;
 };
+/** 회의에서 부르지 못한 도우미의 까닭 (AI-226 B). 저장은 FAILED지만 모델을 부르지 않았으므로 실패로 보이지 않는다 */
+export const NOT_JOINED: CodeList = [["NOT_PERMITTED", "권한 없음"], ["NOT_AVAILABLE", "쓸 수 있는 설정 없음"]];
+export const notJoined = (failureCd: string | null) => NOT_JOINED.find(([c]) => c === failureCd)?.[1];
 export type OpsToday = {
   statuses: { test: boolean; status: string; failureCd: string | null; cnt: number }[];
+  notJoined: { failureCd: string; cnt: number }[];
   calls: { modelCallCnt: number; retryCnt: number; failedCallCnt: number; inputTokens: number; outputTokens: number; maxPermitWaitMs: number | null };
   limitUsd: number; settledUsd: number; reservedUsd: number; remainingUsd: number;
 };
@@ -31,7 +35,9 @@ export type ToolCall = { kind: "TOOL"; sn: number; askedBySn: number | null; too
 export type Call = { status: string; failureCd: string | null; startedAt: string; endedAt: string | null; durationMs: number | null } & (ModelCall | ToolCall);
 export type Used = { modelCallCnt: number; toolCallCnt: number; inputTokens: number; outputTokens: number; costUsd: number };
 export type RunNode = OpsRun & { queueMs: number | null; durationMs: number | null; calls: Call[]; times: { permitWaitMs: number; modelMs: number; toolMs: number; openCallCnt: number }; usage: Used };
-export type RunTree = { run: RunNode; children: RunNode[]; total: Used };
+/** 같은 대화에서 물은 차례. 예전 서버의 답에는 없다 */
+export type RunTurn = { runNo: string; status: string; acceptedAt: string; durationMs: number | null; childCnt: number; fake: boolean };
+export type RunTree = { run: RunNode; children: RunNode[]; total: Used; turns?: RunTurn[] };
 
 export type Area = "CUSTOMER" | "ADMIN" | "WEBHOOK" | "AI" | "OPS";
 export type ApiPoint = { requests: number; clientErrors: number; serverErrors: number; p50: number | null; p95: number | null; p99: number | null };

@@ -28,7 +28,7 @@ import static com.shop.ai.tool.AiTool.row;
 
 /**
  * 가격 변경 결재 검토(#13)의 도구 (구현 명세 3-1). 요청·결재 화면과 같은 서비스를 읽고 승인·반려는 없다.
- * 한도 초과는 요청이 저장한 결재 근거를 옮기고 다시 판정하지 않는다. 관리자 이름, 결재 의견, 철회 사유 글은 보내지 않는다.
+ * 한도 초과는 요청이 저장한 결재 근거를 옮기고 다시 판정하지 않는다. 관리자 이름과 사람이 적은 글(요청 제목, 결재 의견, 철회 사유)은 보내지 않는다 (AI-141 B).
  */
 public class PriceTools {
 
@@ -54,20 +54,20 @@ public class PriceTools {
         return ToolKit.tool("price_requests", "가격 변경 요청 목록. 최근 것부터. 철회한 요청은 빼고 준다", List.of(
                         Param.code("approval", "결재 상태", false, Set.of("NOT_REQUIRED", "PENDING", "APPROVED", "REJECTED", "EXPIRED")),
                         ToolKit.yes("waitingForMe", "내가 결재할 수 있는 것만 보려면 Y"), ToolKit.styleNo(false), ToolKit.limit()),
-                MENU, Scope.BRAND, true, Set.of("requestNo", "title", "approvalStatus", "styleCnt", "maxDiscountRt", "overLimitStyleCnt", "requestedAt"), ToolKit.MAX_ROWS, c -> {
+                MENU, Scope.BRAND, true, Set.of("requestNo", "approvalStatus", "styleNo", "styleCnt", "maxDiscountRt", "overLimitStyleCnt", "requestedAt"), ToolKit.MAX_ROWS, c -> {
             var p = prices.list(ToolKit.admin(c), "ACTIVE", c.code("approval"), "Y".equals(c.code("waitingForMe")), null, null, c.code("styleNo"), 1, c.number("limit", ToolKit.MAX_ROWS));
-            return new Found(p.items().stream().map(m -> row("requestNo", m.get("requestNo"), "title", m.get("title"), "approvalStatus", name(codes, "PRICE_CHANGE_APPROVAL_STATUS", m.get("approvalStatusCd")),
-                    "styleCnt", m.get("targetStyleCnt"), "maxDiscountRt", m.get("maxRequestedDiscountRt"), "overLimitStyleCnt", m.get("overLimitStyleCnt"), "requestedAt", at(m.get("requestedAt")))).toList(),
+            return new Found(p.items().stream().map(m -> row("requestNo", m.get("requestNo"), "approvalStatus", name(codes, "PRICE_CHANGE_APPROVAL_STATUS", m.get("approvalStatusCd")),
+                    "styleNo", m.get("firstStyleNo"), "styleCnt", m.get("targetStyleCnt"), "maxDiscountRt", m.get("maxRequestedDiscountRt"), "overLimitStyleCnt", m.get("overLimitStyleCnt"), "requestedAt", at(m.get("requestedAt")))).toList(),
                     p.totalCnt(), Map.of(), row("approval", c.code("approval") == null ? "전체" : name(codes, "PRICE_CHANGE_APPROVAL_STATUS", c.code("approval")),
-                    "waitingForMe", "Y".equals(c.code("waitingForMe")) ? "내가 결재할 것만" : "전체", "styleNo", c.code("styleNo"), "note", "철회한 요청은 빠져 있다."));
+                    "waitingForMe", "Y".equals(c.code("waitingForMe")) ? "내가 결재할 것만" : "전체", "styleNo", c.code("styleNo"), "note", "철회한 요청은 빠져 있다. styleNo는 요청의 첫 상품이고 상품 수는 styleCnt다."));
         });
     }
 
     private AiTool request() {
-        return ToolKit.tool("price_request", "가격 변경 요청 하나. 줄마다 지금 가격, 바뀔 가격, 적용 기간, 할인율, 돌아올 가격. otherPlannedCnt는 같은 대상에 다른 요청이 예약한 줄 수",
+        return ToolKit.tool("price_request", "가격 변경 요청 하나. 줄마다 지금 가격, 바뀔 가격, 적용 기간, 할인율, 돌아올 가격. summary의 checks는 서버의 규칙이 고른 확인할 점. otherPlannedCnt는 같은 대상에 다른 요청이 예약한 줄 수",
                 List.of(Param.no("requestNo", "요청 번호", true, "PCR-[0-9]{8}-[0-9]{3}")), MENU, Scope.BRAND, true,
-                Set.of("requestNo", "title", "approvalStatus", "approvalRequired", "requestedAt", "decidedAt", "withdrawn", "styleCnt", "maxDiscountRt", "limitRt", "overLimitStyleCnt",
-                        "styleNo", "type", "target", "reason", "state", "currentPrice", "newPrice", "startAt", "endAt", "beforeEndAt", "discountRt", "styleMaxDiscountRt", "styleLimitRt", "overLimit", "returnPrice", "returnAt", "otherPlannedCnt"),
+                Set.of("requestNo", "approvalStatus", "approvalRequired", "requestedAt", "decidedAt", "withdrawn", "styleCnt", "maxDiscountRt", "limitRt", "overLimitStyleCnt",
+                        "styleNo", "type", "target", "reason", "state", "currentPrice", "newPrice", "startAt", "endAt", "beforeEndAt", "discountRt", "styleMaxDiscountRt", "styleLimitRt", "overLimit", "returnPrice", "returnAt", "otherPlannedCnt", "checks"),
                 REQUEST_ROWS, c -> {
             String no = c.code("requestNo");
             Map<String, Object> cond = row("requestNo", no, "note", STATE_NOTE + " 한도 초과는 요청할 때 저장한 근거다.");
@@ -103,12 +103,29 @@ public class PriceTools {
                 limits(m, basis.get(id(e, "styleId")));
                 rows.add(m);
             }
-            Map<String, Object> sum = row("requestNo", no, "title", d.get("title"), "approvalStatus", name(codes, "PRICE_CHANGE_APPROVAL_STATUS", d.get("approvalStatusCd")),
+            Map<String, Object> sum = row("requestNo", no, "approvalStatus", name(codes, "PRICE_CHANGE_APPROVAL_STATUS", d.get("approvalStatusCd")),
                     "approvalRequired", yes(d.get("approvalRequired")), "requestedAt", at(d.get("requestedAt")), "decidedAt", at(d.get("approvalDecidedAt")), "withdrawn", d.get("revokedAt") == null ? "아니오" : "예",
                     "styleCnt", d.get("targetStyleCnt"), "maxDiscountRt", d.get("maxRequestedDiscountRt"), "limitRt", d.get("requestDefaultDiscountLimitRt"), "overLimitStyleCnt", d.get("overLimitStyleCnt"));
+            sum.put("checks", checks(rows, d, now));
             return new Found(rows, shown.size() + ends.size(), sum, cond);
         });
     }
+
+    /** 확인할 점 (가격-2). 결재에 알아야 할 사실만 고르고 승인이나 반려는 말하지 않는다. 돌려주는 줄까지만 본다 */
+    static List<String> checks(List<Map<String, Object>> rows, Map<String, Object> request, LocalDateTime now) {
+        List<String> l = new ArrayList<>();
+        if (ToolKit.num(request.get("overLimitStyleCnt")) > 0) l.add("할인 한도를 넘는 상품 " + request.get("overLimitStyleCnt") + "개");
+        List<Map<String, Object>> live = rows.stream().filter(r -> "예약".equals(r.get("state")) && r.get("startAt") != null).toList();
+        List<LocalDateTime> starts = live.stream().map(r -> LocalDateTime.parse(r.get("startAt").toString())).sorted().toList();
+        if (!starts.isEmpty() && !starts.getFirst().isAfter(now)) l.add("적용 시작이 지난 가격 있음. 가장 이른 시작 " + at(starts.getFirst()));
+        else if (!starts.isEmpty() && !starts.getFirst().isAfter(now.plusHours(SOON_HOURS))) l.add("적용 시작까지 " + SOON_HOURS + "시간이 남지 않음. 가장 이른 시작 " + at(starts.getFirst()));
+        long lost = live.stream().filter(r -> r.get("endAt") != null && r.get("returnPrice") == null).count(), other = rows.stream().filter(r -> ToolKit.num(r.get("otherPlannedCnt")) > 0).count();
+        if (lost > 0) l.add("끝나는 때가 있는데 돌아올 가격을 찾지 못한 줄 " + lost + "개");
+        if (other > 0) l.add("같은 대상에 다른 요청의 예약이 있는 줄 " + other + "개");
+        return l;
+    }
+
+    private static final int SOON_HOURS = 24;
 
     private AiTool stylePrices() {
         return ToolKit.tool("style_prices", "상품 하나의 가격 이력과 예약. 적용 시작이 늦은 것부터. 철회한 줄은 빼고 준다", List.of(ToolKit.styleNo(true)),

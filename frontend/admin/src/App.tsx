@@ -34,7 +34,16 @@ import { DashboardPage } from "./pages/dashboards/DashboardPage";
 import { AiUsagePage } from "./pages/ai/AiUsagePage";
 import { TestRunListPage } from "./pages/ai/TestRunListPage";
 import { TestRunDetailPage } from "./pages/ai/TestRunDetailPage";
+import { ContestListPage } from "./pages/ai/ContestListPage";
+import { ContestPage } from "./pages/ai/ContestPage";
 import { AI_MENU } from "./lib/aiAdmin";
+import { ReviewComparePage } from "./pages/design-review/ReviewComparePage";
+import { ReviewDomainPage } from "./pages/design-review/ReviewDomainPage";
+import { ReviewFindingsPage } from "./pages/design-review/ReviewFindingsPage";
+import { ReviewHistoryPage } from "./pages/design-review/ReviewHistoryPage";
+import { ReviewImpactPage } from "./pages/design-review/ReviewImpactPage";
+import { ReviewPage } from "./pages/design-review/ReviewPage";
+import { ReviewTablePage } from "./pages/design-review/ReviewTablePage";
 import { AiOpsPage } from "./pages/ops-center/AiOpsPage";
 import { AiRunOpsPage } from "./pages/ops-center/AiRunOpsPage";
 import { IntegrityOpsPage } from "./pages/ops-center/IntegrityOpsPage";
@@ -43,6 +52,8 @@ import { StorageOpsPage } from "./pages/ops-center/StorageOpsPage";
 import { SystemOpsPage } from "./pages/ops-center/SystemOpsPage";
 import { TestOpsPage } from "./pages/ops-center/TestOpsPage";
 import { DesignDocPage } from "./pages/ai/DesignDocPage";
+import { MeetingPage } from "./pages/ai/meeting/MeetingPage";
+import { SimulatorPage } from "./pages/ai/simulator/SimulatorPage";
 import { RequireMenu } from "./components/layout/RequireMenu";
 import { OrderListPage } from "./pages/orders/OrderListPage";
 import { OrderDetailPage } from "./pages/orders/OrderDetailPage";
@@ -230,6 +241,8 @@ const router = createBrowserRouter([
           { path: "ai/usage", element: <RequireMenu menu={AI_MENU}><AiUsagePage /></RequireMenu> },
           { path: "ai/test-runs", element: <RequireMenu menu={AI_MENU}><TestRunListPage /></RequireMenu> },
           { path: "ai/test-runs/:runNo", element: <RequireMenu menu={AI_MENU}><TestRunDetailPage /></RequireMenu> },
+          { path: "ai/contests", element: <RequireMenu menu={AI_MENU}><ContestListPage /></RequireMenu> },
+          { path: "ai/contests/:contestId", element: <RequireMenu menu={AI_MENU}><ContestPage /></RequireMenu> },
           // 관제센터 (13번): 최고 관리자 역할만. 메뉴 권한으로는 열리지 않고 서버도 역할을 확인한다
           { path: "ops-center", element: <Navigate to="/ops-center/ai" replace /> },
           { path: "ops-center/ai", element: <OpsOnly><AiOpsPage /></OpsOnly> },
@@ -238,6 +251,17 @@ const router = createBrowserRouter([
           { path: "ops-center/integrity", element: <OpsOnly><IntegrityOpsPage /></OpsOnly> },
           { path: "ops-center/storage", element: <OpsOnly><StorageOpsPage /></OpsOnly> },
           { path: "ops-center/tests", element: <OpsOnly><TestOpsPage /></OpsOnly> },
+          // 할인 시뮬레이터: 매출이나 상품 통계 가운데 하나만 볼 수 있어도 연다. MD는 상품 통계만 있다 (시뮬레이터-화면 A)
+          { path: "stats/simulator", element: <RequireMenu menu={["SYS_STAT_SALES", "SYS_STAT_PRODUCT"]}><SimulatorPage /></RequireMenu> },
+          { path: "ai/meeting", element: <MeetingPage /> },   // 도우미 목록에 회의실이 있을 때만 (회의실-화면 A)
+          // 설계·아키텍처 검토 (13번, 설계검토-화면 A): 최고 관리자, 개발 환경, 읽기만. 켜진 화면과 권한은 서버가 정하고 ReviewFrame이 읽는다
+          { path: "design-review", element: <ReviewPage /> },
+          { path: "design-review/domains/:domain", element: <ReviewDomainPage /> },
+          { path: "design-review/tables/:name", element: <ReviewTablePage /> },
+          { path: "design-review/findings", element: <ReviewFindingsPage /> },
+          { path: "design-review/compare", element: <ReviewComparePage /> },
+          { path: "design-review/history", element: <ReviewHistoryPage /> },
+          { path: "design-review/impact", element: <ReviewImpactPage /> },
           { path: "ai/docs", element: <DesignDocPage /> },   // 메뉴 권한이 아니라 서버의 도우미 목록으로 판단 (IM-1004 A)
           { path: "*", element: <NotFound /> },
         ],

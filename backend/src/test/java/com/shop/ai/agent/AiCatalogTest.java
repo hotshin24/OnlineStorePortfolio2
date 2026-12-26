@@ -36,6 +36,7 @@ class AiCatalogTest {
         List<String> screens = Arrays.stream(AiScreen.values()).map(Enum::name).toList();
         assertThat(guides.values()).allSatisfy(g -> {
             assertThat(g.meaning()).isNotBlank();
+            assertThat(g.todo()).isNotBlank();
             if (g.screen() != null) assertThat(screens).contains(g.screen());
         });
     }
@@ -43,7 +44,7 @@ class AiCatalogTest {
     @Test
     @DisplayName("등록 목록: 모든 도구에 이름이 있고, 상품 등록 도우미는 수정 권한으로만 시작하며, 고객 도우미에는 관리자 메뉴를 쓰는 도구가 없다")
     void definitions() {
-        Map<String, AiDefinition> all = new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE");
+        Map<String, AiDefinition> all = new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE");
         assertThat(all.values()).allSatisfy(d -> {
             assertThat(AiCatalog.TOOL_NAMES.keySet()).containsAll(d.tools().stream().map(t -> t.name()).toList());
             if (d.forAdmin()) assertThat(d.startPermissions()).isNotEmpty();
@@ -52,9 +53,17 @@ class AiCatalogTest {
                 assertThat(d.caps().outputTokens()).as("끊긴 호출의 몫이 묶여도 한 번 더 부를 답 몫 (AI-85 B)").isEqualTo(2L * d.caps().requestOutputTokens());
             }
         });
+        com.shop.ai.tool.AiSeen.OWN.forEach((tool, menus) -> assertThat(all.values().stream().flatMap(d -> d.tools().stream()).filter(x -> x.name().equals(tool)).findFirst().orElseThrow().ownMenus()).as("볼 수 있는 것만 주는 도구의 메뉴: " + tool).isEqualTo(menus));
         assertThat(all.get("PRODUCT_FINDER").caps().fullCost()).as("한 건 상한 (대기-52 A)").isEqualByComparingTo("0.0064");
         assertThat(all.get("SIZE_HELPER").caps().fullCost()).isEqualByComparingTo("0.0045");
         assertThat(all.values()).allSatisfy(d -> assertThat(d.timing().maxRetries()).isEqualTo(1));
+        // 어느 도우미에도 치수처럼 소수를 받는 도구가 없다 (치수-한계 B)
+        assertThat(all.values()).allSatisfy(d -> assertThat(d.tools()).allSatisfy(t -> {
+            assertThat(t.name()).isNotEqualTo("closest_size");
+            assertThat(t.params()).noneMatch(x -> x.type() == com.shop.ai.tool.AiTool.Type.DECIMAL);
+        }));
+        assertThat(all.values().stream().filter(AiDefinition::noFreeText)).extracting(AiDefinition::code).containsExactly("SIZE_HELPER");
+        assertThat(all.get("SIZE_HELPER").topics()).containsOnlyKeys("FIT", "FABRIC", "HOW_TO_MEASURE", "MODEL").allSatisfy((k, v) -> assertThat(v).doesNotContainPattern("(?i)\\b(?:my|me|i|your?)\\b"));
         assertThat(all.get("PRODUCT_DRAFT").startPermissions()).containsExactly("PRD_STYLE:WRITE");
         assertThat(all.get("OPERATIONS_ASSISTANT").tools()).extracting(t -> t.name()).contains("sales_stat").hasSize(7);
         assertThat(AiCatalog.step("product_info", false) + AiCatalog.step("?", false)).doesNotContainPattern("[가-힣]");

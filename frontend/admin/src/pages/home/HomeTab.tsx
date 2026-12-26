@@ -18,11 +18,26 @@ import page from "../../components/ui/Page.module.css";
 import tabs from "../../components/ui/LinkTabs.module.css";
 import h from "./Home.module.css";
 import { TodoGrid } from "../../components/ui/TodoGrid";
+import { AiConversation } from "../../components/ai/AiConversation";
+import { AGENT, useAgents } from "../../lib/ai";
 
 // 관리자 29 홈 탭 (IM-938 A 두 칸, IM-939 A 할 일, IM-940 B 현황 탭 3개, IM-941 A 오른쪽 칸).
 // 숫자를 누르면 그 조건의 목록으로 간다. 권한 없는 칸·탭·카드는 그리지 않는다.
 
 const WAREHOUSE: Record<number, string> = { 1: "이천 출고 센터", 2: "부산 보관 센터" };
+
+/** [오늘 급한 일 정리] (켜기-운영 A, AI-122): 누를 때만 묻는다. 저절로 돌지 않는다 */
+function UrgentAi() {
+  const agent = useAgents().find((a) => a.agentCd === AGENT.OPERATIONS);
+  const [open, setOpen] = useState(false);
+  if (!agent) return null;
+  return (
+    <div>
+      <button type="button" className={page.toolSmall} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "AI 정리 닫기" : "오늘 급한 일 정리 (AI)"}</button>
+      {open && <AiConversation agent={agent} context={{ screenCd: "HOME" }} examples={[]} ask="오늘 급한 일부터 알려 주세요." />}
+    </div>
+  );
+}
 
 /** 오늘의 할 일: 묶음마다 한 줄, 권한 있는 칸만 (서버가 그 칸만 돌려줌) */
 function TodoPanel() {
@@ -36,6 +51,7 @@ function TodoPanel() {
         <h2 id="home-todo">오늘의 할 일</h2>
         <small>{today} ({weekday})</small>
       </div>
+      {data && groups.length > 0 && <UrgentAi />}
       {isLoading && <Loading />}
       {data && groups.length === 0 && <p className={page.muted}>볼 수 있는 할 일이 없습니다.</p>}
       {groups.map((g) => (

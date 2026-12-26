@@ -10,8 +10,9 @@ import { Loading } from "../ui/Loading";
 import { StatePage } from "../ui/StatePage";
 import state from "../ui/StatePage.module.css";
 import { AiPanel } from "../ai/AiPanel";
-import { AGENT, useAgents } from "../../lib/ai";
+import { AGENT, hasChat, useAgents } from "../../lib/ai";
 import { AI_MENU } from "../../lib/aiAdmin";
+import { useReviewScreens } from "../../lib/designReview";
 import { canOps } from "../../lib/opsCenter";
 import { clearAiStorage } from "../../lib/aiRun";
 
@@ -23,7 +24,8 @@ export function AdminShell() {
   const qc = useQueryClient();
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [menuOpen, setMenuOpen] = useState(false);
-  const agents = useAgents();
+  const agents = useAgents(), helpers = hasChat(agents) ? agents.filter((a) => a.agentCd !== AGENT.MEETING) : [];   // 1:1로 물을 도우미가 없으면 단추도 두지 않는다
+  const review = useReviewScreens(me);   // 켜지 않은 서버에서는 메뉴가 없다
   const [aiOpen, setAiOpen] = useState(false);
   const aiButton = useRef<HTMLButtonElement>(null);
   const closeAi = useCallback(() => setAiOpen(false), []);
@@ -69,9 +71,11 @@ export function AdminShell() {
 
   // AI 쪽: 메뉴 하나(SYS_AI)에 화면이 셋이고, 설계 문서는 도우미 목록에 있을 때만 보여 MENUS에 넣지 않는다
   const aiPages: { path: string; label: string; also?: string }[] = [
+    ...(agents.some((a) => a.agentCd === AGENT.MEETING) ? [{ path: "/ai/meeting", label: "운영 회의실" }] : []),
     ...(agents.some((a) => a.agentCd === AGENT.DESIGN_DOC) ? [{ path: "/ai/docs", label: "설계 문서 도우미" }] : []),
     ...(can(me, AI_MENU) ? [{ path: "/ai/usage", label: "AI 사용량·시험", also: "/ai/test-runs" }] : []),
     ...(canOps(me) ? [{ path: "/ops-center/ai", label: "관제센터", also: "/ops-center" }] : []),
+    ...(review.data?.screens.SUMMARY && review.data.screens.SUMMARY !== "OFF" ? [{ path: "/design-review", label: "설계·아키텍처 검토", also: "/design-review" }] : []),
   ];
 
   // 그룹 맨 위 대시보드 (관리자 33): 그 대시보드 메뉴 READ 중 하나라도 있으면
@@ -82,7 +86,7 @@ export function AdminShell() {
   })).filter((g) => (g.name === "운영" && aiPages.length > 0) || g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns));
 
   return (
-    <div className={`${styles.shell} ${aiOpen ? styles.withAi : ""}`}>
+    <div className={`${styles.shell} ${aiOpen && helpers.length > 0 ? styles.withAi : ""}`}>
       <header className={styles.top}>
         <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(!menuOpen)}>
           메뉴
@@ -93,7 +97,7 @@ export function AdminShell() {
         <span className={styles.who}>
           {me.adminNm} <span>({me.loginId})</span>
         </span>
-        {agents.length > 0 && (
+        {helpers.length > 0 && (
           <button ref={aiButton} type="button" className={styles.aiButton} aria-label="AI 도우미" aria-expanded={aiOpen} aria-controls="ai-panel" onClick={() => setAiOpen(!aiOpen)}>
             AI<span className={styles.wideOnly}> 도우미</span>
           </button>
@@ -156,7 +160,7 @@ export function AdminShell() {
       <main className={styles.content}>
         <Outlet />
       </main>
-      {aiOpen && agents.length > 0 && <AiPanel agents={agents} opener={aiButton} onClose={closeAi} />}
+      {aiOpen && helpers.length > 0 && <AiPanel agents={helpers} opener={aiButton} onClose={closeAi} />}
     </div>
   );
 }

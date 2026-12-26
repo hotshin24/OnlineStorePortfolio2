@@ -37,7 +37,7 @@ export function TestRunListPage() {
                 {data.items.map((r) => (
                   <tr key={r.runNo}>
                     <td className={table.nowrap}><Link to={`/ai/test-runs/${r.runNo}`}>{r.runNo}</Link>{r.activeCnt > 0 && <span className={table.badge}> {num(r.activeCnt)}명 진행 중</span>}</td>
-                    <td className={table.nowrap}>{shortDateTime(r.openedAt)} ~ {shortDateTime(r.closedAt)}</td><td>{r.fake ? <span className={table.badge}>가짜 모델</span> : r.modelNm ?? "-"}</td>
+                    <td className={table.nowrap}>{shortDateTime(r.openedAt)} ~ {shortDateTime(r.closedAt)}</td><td>{r.fake ? <span className={table.badge}>테스트 모델</span> : r.modelNm ?? "-"}</td>
                     <td className={table.num}>{num(r.customerCnt)}</td><td className={table.num}>{num(r.passedCnt)}</td><td className={table.num}>{num(r.defectCnt)}</td><td className={table.num}>{num(r.limitedCnt)}</td><td className={table.num}>{num(r.notStartedCnt)}</td><td className={table.num}>{usd(r.costUsd)}</td>
                   </tr>
                 ))}
