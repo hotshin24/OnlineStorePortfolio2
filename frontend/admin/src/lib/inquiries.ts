@@ -81,16 +81,16 @@ export const saveFaq = (id: number | null, b: FaqInput): Promise<{ faqId: number
 export const deleteFaq = (id: number, rowVersion: number): Promise<void> => adminCall(`/api/admin/faqs/${id}?rowVersion=${rowVersion}`, { method: "DELETE" });
 
 /**
- * 상세를 돌려주는 처리: 받은 상세를 그대로 화면에 넣는다. 다시 읽으면 접속 기록이 한 줄 더 남기 때문이다. 실패했을 때만 다시 읽는다.
+ * 처리 응답은 상세와 모양이 다를 수 있다. 저장 뒤 등록된 상세 조회를 완료한 후에만 완료를 알린다.
+ * 문의·법정 요구·상품 Q&A 모두 같은 규칙을 따른다. 조회 실패 시 이전 상세를 유지한다.
  * key는 지금 보고 있는 상세의 조회 키
  */
 export function useDetailAction<R>(key: unknown[], lists: string[], fn: () => Promise<R>, onDone: (r: R) => void) {
   const qc = useQueryClient();
   return useSafeAction<undefined, R>(lists, async () => {
     try {
-      const r = await fn();
-      qc.setQueryData(key, r);
-      return r;
+      await fn();
+      return await qc.fetchQuery<R>({ queryKey: key, staleTime: 0 });
     } catch (e) {
       void qc.invalidateQueries({ queryKey: key });
       throw e;

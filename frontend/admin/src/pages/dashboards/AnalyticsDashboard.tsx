@@ -60,7 +60,7 @@ export function AnalyticsDashboard() {
                 ]} />
                 <div className={d.two}>
                   <CompareChart title="일별 순매출" name="순매출" points={trend.map((r) => ({ label: String(r.dt).slice(5), value: typeof r.netSalesAmt === "number" ? r.netSalesAmt : null }))} format={won} tick={shortWon} />
-                  <BarChart title="일별 결제 완료 주문" format={(v) => `${num(v)}건`}
+                  <BarChart showValues title="일별 결제 완료 주문" format={(v) => `${num(v)}건`}
                     bars={trend.map((r) => ({ label: String(r.dt).slice(5), value: n(r.paidOrderCnt) }))} />
                 </div>
                 <details><summary>표로 보기</summary><div className={table.wrap}>

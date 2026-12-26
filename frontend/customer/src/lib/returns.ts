@@ -22,6 +22,7 @@ export type ReturnItem = {
   sizeNm: string;
   requestedQty: number;
   approvedQty: number;
+  itemResultCd?: string;
   reasonCd: string;
 };
 export type ReturnClaim = {
@@ -33,6 +34,7 @@ export type ReturnClaim = {
   completedAt: string | null;
   withdrawnAt: string | null;
   withdrawable: boolean;
+  rejectionReasonCd?: string | null;
   items: ReturnItem[];
   /** 택배 회수가 있는 반품만 (2차). 고객이 직접 보내는 반품은 없다 */
   pickup?: Pickup | null;
@@ -55,7 +57,7 @@ export const RETURN_REASONS = [
   { value: "OTHER", label: "Other", seller: false },
 ];
 export const RETURN_REASON: Record<string, string> = Object.fromEntries(RETURN_REASONS.map((r) => [r.value, r.label]));
-export const RETURN_STATUS: Record<string, string> = { APPROVED: "In progress", COMPLETED: "Completed", WITHDRAWN: "Cancelled", REJECTED: "Closed – item not received" };
+export const RETURN_STATUS: Record<string, string> = { APPROVED: "In progress", COMPLETED: "Completed", WITHDRAWN: "Cancelled", REJECTED: "Return rejected – item not received" };
 
 const base = (orderNo: string) => `/api/members/orders/${encodeURIComponent(orderNo)}/returns`;
 
@@ -84,3 +86,13 @@ export function returnErrorText(code?: string): string {
 
 /** 반송 주소: 출고 센터 시드 행(ICH01)의 데모 주소를 영문으로 (CL-108 A, 고객 직접 반송) */
 export const RETURN_ADDRESS = "MONOWAVE Returns, Building B 1F, 12 Yesimullyu-ro, Icheon-si, Gyeonggi-do 17300";
+
+/** 일부 입고 후 미도착 종료도 상품별 거절을 표시한다. */
+export function hasRejectedReturnItems(c: ReturnClaim): boolean {
+  return c.claimStatusCd === "REJECTED" || c.items.some((i) => i.itemResultCd === "REJECTED" || i.itemResultCd === "PARTIALLY_APPROVED");
+}
+export function returnStatusText(c: ReturnClaim): string {
+  return hasRejectedReturnItems(c) && c.claimStatusCd !== "REJECTED"
+    ? "Partially accepted – remaining return rejected"
+    : RETURN_STATUS[c.claimStatusCd] ?? c.claimStatusCd;
+}

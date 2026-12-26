@@ -50,14 +50,14 @@ export function NotificationsDashboard() {
               ]} />
             </Section>
             {consent && (
-              <Section id="ntf-consent" title="수신 가능 고객 현황" note="광고 수신 동의 현재 행 · 테스트 계정 제외 · 전일 대비 = 오늘 동의 − 오늘 철회">
+              <Section id="ntf-consent" title="수신 가능 고객 현황" note="광고 수신 동의 현재 행 · 테스트 계정 제외 · 오늘 순변동 = 오늘 동의 − 오늘 철회">
                 <KpiGrid colored label="수신 가능 고객 현황" items={[
                   { key: "total", label: "전체 회원", value: n(consent.total), unit: "명" },
                   ...["ADVERTISING_SMS", "ADVERTISING_EMAIL", "NIGHT_ADVERTISING"].map((k) => {
                     const r = (consent[k] ?? {}) as Row;
                     const total = n(consent.total);
                     return { key: k, label: `${label(CONSENT_ITEM, k)} 동의`, value: n(r.agreed), unit: "명",
-                      delta: n(r.todayAgreed) - n(r.todayRevoked), deltaLabel: "전일 대비",
+                      delta: n(r.todayAgreed) - n(r.todayRevoked), deltaLabel: "오늘 순변동",
                       sub: `동의율 ${total === 0 ? "-" : `${((n(r.agreed) * 100) / total).toFixed(1)}%`} · 오늘 동의 ${num(n(r.todayAgreed))} · 철회 ${num(n(r.todayRevoked))}` };
                   }),
                 ]} />

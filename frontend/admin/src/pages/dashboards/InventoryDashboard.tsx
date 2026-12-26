@@ -1,3 +1,4 @@
+import { ScrollTable } from "../../components/ui/ScrollTable";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -90,7 +91,8 @@ function Body({ data }: { data: Dashboard }) {
       </Panel>
       {stocks && (
         <Panel title="재고 현황" sub="창고마다의 모든 수량" to="/stocks" link="재고 목록">
-          <div className={`${table.wrap} ${s.links}`} tabIndex={0} role="group" aria-label="창고마다의 모든 수량">
+          {stocks.length === 0 ? <PanelEmpty>담당 창고가 없습니다.</PanelEmpty> : (
+          <ScrollTable label="창고마다의 모든 수량" className={s.links}>
             <table className={table.table}>
               <thead>
                 <tr><th>창고</th><th className={table.num}>정상</th><th className={table.num}>판매 가능</th><th className={table.num}>예약</th>
@@ -98,7 +100,6 @@ function Body({ data }: { data: Dashboard }) {
                   <th className={table.num}>품절</th><th className={table.num}>판매 가능 0</th><th className={table.num}>품절 임박 (1~5)</th></tr>
               </thead>
               <tbody>
-                {stocks.length === 0 && <tr><td colSpan={10} className={table.empty}>담당 창고가 없습니다.</td></tr>}
                 {stocks.map((r) => {
                   const w = `/stocks?warehouseId=${r.warehouseId}`;
                   return (
@@ -126,16 +127,17 @@ function Body({ data }: { data: Dashboard }) {
                 </tfoot>
               )}
             </table>
-          </div>
+          </ScrollTable>
+          )}
         </Panel>
       )}
       {recon && (
         <Panel title="최근 대사 실행" sub="최근 30일, 5건까지" to="/stock-recon-runs" link="대사 실행">
-          <div className={`${table.wrap} ${s.links}`} tabIndex={0} role="group" aria-label="최근 대사 실행 표">
+          {recon.length === 0 ? <PanelEmpty>최근 대사 실행이 없습니다.</PanelEmpty> : (
+          <ScrollTable label="최근 대사 실행 표" className={s.links}>
             <table className={table.table}>
               <thead><tr><th>실행 일시</th><th>대사 유형</th><th>기준일</th><th>결과</th><th className={table.num}>차이</th><th className={table.num}>새 예외</th></tr></thead>
               <tbody>
-                {recon.length === 0 && <tr><td colSpan={6} className={table.empty}>최근 대사 실행이 없습니다.</td></tr>}
                 {recon.map((r) => (
                   <tr key={String(r.reconciliationRunId)}>
                     <td className={table.nowrap}>{shortDateTime(r.startedAt)}</td>
@@ -150,7 +152,8 @@ function Body({ data }: { data: Dashboard }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollTable>
+          )}
         </Panel>
       )}
     </>

@@ -165,3 +165,37 @@
 .scrollHint { margin: 0 0 var(--sp10); font-size: var(--fs12); color: var(--c-text-sub); }
 .wrap { min-width: 0; max-width: 100%; overscroll-behavior-x: contain; }
 .wrap:focus-visible { outline: 2px solid var(--c-ink-1); outline-offset: -2px; }
+/* flex/grid 안에서도 표의 너비가 페이지를 밀어내지 않게 한다. */
+.scrollTable {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.scrollTable .wrap {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.scrollTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp05) var(--sp10);
+  margin-bottom: var(--sp10);
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.scrollTools span {
+  flex: 1 1 100%;
+}
+
+.scrollTools button {
+  padding: var(--sp05) var(--sp10);
+  font: inherit;
+  color: var(--c-ink-1);
+  background: var(--c-surface-alt);
+  border: 1px solid var(--c-line);
+  border-radius: var(--sp05);
+  cursor: pointer;
+}

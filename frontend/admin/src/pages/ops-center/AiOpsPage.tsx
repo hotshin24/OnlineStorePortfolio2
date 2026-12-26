@@ -78,7 +78,7 @@ function Active({ runs, now }: { runs: OpsRun[]; now: string }) {
   const rows = runs.filter((r) => !r.parentRunNo || !nos.has(r.parentRunNo)).flatMap((t) => [t, ...runs.filter((r) => r.parentRunNo === t.runNo)]);
   if (rows.length === 0) return <PanelEmpty>현재 진행 중인 실행이 없습니다.</PanelEmpty>;
   return (
-    <div className={table.wrap} role="group" aria-label="현재 진행 중인 실행" tabIndex={0}>
+    <ScrollTable label="현재 진행 중인 실행">
       <table className={table.table}>
         <thead><tr><th scope="col">실행 번호</th><th scope="col">서비스</th><th scope="col">상태</th><th scope="col">접수</th><th scope="col" className={table.num}>경과 시간</th><th scope="col" className={table.num}>예약 비용</th></tr></thead>
         <tbody>
@@ -94,7 +94,7 @@ function Active({ runs, now }: { runs: OpsRun[]; now: string }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollTable>
   );
 }
 
