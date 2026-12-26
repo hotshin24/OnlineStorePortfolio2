@@ -270,7 +270,7 @@ public class AiRunService {
     private void requireRoom(AiSubject subject, Long memberId, Long adminId, LocalDateTime today) {
         if (mapper.countActive(memberId, adminId) > 0) throw limited("앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요.");
         if (mapper.countAcceptedSince(memberId, adminId, today) >= limit(subject instanceof AiSubject.Member ? PolicyKey.AI_MEMBER_DAILY_RUN_LIMIT : PolicyKey.AI_ADMIN_DAILY_RUN_LIMIT).intValue())
-            throw limited("오늘 쓸 수 있는 횟수를 모두 썼습니다.");
+            throw limited(noticed(subject) ? props.limitNotice() : "오늘 쓸 수 있는 횟수를 모두 썼습니다.");
     }
 
     private Accepted insert(AiSubject subject, SalesChannel channel, String key, Start req, String question, Context c, AiDefinition def, AiImage photo) {
@@ -291,7 +291,7 @@ public class AiRunService {
         if (versionId == null) throw unavailable();
         if (mapper.countSpendLimitAfter(props.spendLimitClearedAt(), spendCheckedAt == null ? null : spendCheckedAt.minusDays(1)) > 0) {
             log.error("업체 지출 한도로 AI 접수를 받지 않음. 풀려면 shop.ai.spend-limit-cleared-at을 지금으로");
-            throw unavailable();
+            throw noticed(subject) ? limited(props.limitNotice()) : unavailable();
         }
         spendCheckedAt = now;
         requireRoom(subject, memberId, adminId, today);
@@ -438,13 +438,14 @@ public class AiRunService {
             total = total.add(s.amount);
             if (s.aiBudgetTypeCd.equals(budgetType)) own = own.add(s.amount);
         }
-        check(budgetType, own, cost, limit(switch (budgetType) {
+        String notice = budgetType.equals("ADMIN") && !text(props.limitNotice()).isBlank() ? props.limitNotice() : "지금은 AI 도우미를 쓸 수 없습니다. 화면의 기존 기능은 그대로 쓸 수 있습니다.";   // 보통은 비용 때문이라고 말하지 않는다
+        check(notice, budgetType, own, cost, limit(switch (budgetType) {
             case "CUSTOMER" -> PolicyKey.AI_CUSTOMER_DAILY_COST_LIMIT;
             case "ADMIN" -> PolicyKey.AI_ADMIN_DAILY_COST_LIMIT;
             case "TEST" -> PolicyKey.AI_TEST_DAILY_COST_LIMIT;
             default -> throw new IllegalArgumentException(budgetType);
         }));
-        check("전체", total, cost, limit(PolicyKey.AI_DAILY_COST_LIMIT));
+        check(notice, "전체", total, cost, limit(PolicyKey.AI_DAILY_COST_LIMIT));
     }
 
     /** 한도는 캐시(최대 1분 늦음)가 아니라 DB의 지금 값이다: 0으로 낮추면 다음 접수부터 막힌다. 읽을 수 없는 값이면 받지 않는다 */
@@ -457,11 +458,11 @@ public class AiRunService {
         return new BigDecimal(v);
     }
 
-    private static void check(String name, BigDecimal spent, BigDecimal cost, BigDecimal limit) {
+    private static void check(String notice, String name, BigDecimal spent, BigDecimal cost, BigDecimal limit) {
         BigDecimal after = spent.add(cost), alert = limit.multiply(new BigDecimal("0.8"));
         if (after.compareTo(limit) > 0) {
             log.warn("AI 하루 금액 한도로 거절: {} 쓴 돈 {} / {}", name, spent, limit);
-            throw limited("지금은 AI 도우미를 쓸 수 없습니다. 화면의 기존 기능은 그대로 쓸 수 있습니다.");   // 비용 때문이라고 말하지 않는다
+            throw limited(notice);
         }
         if (spent.compareTo(alert) < 0 && after.compareTo(alert) >= 0) log.warn("AI 하루 금액이 80%에 닿음: {} {} / {}", name, after, limit);
     }
@@ -587,7 +588,7 @@ public class AiRunService {
             }
         }
         if (r.failureReasonCd != null) {
-            m.put("failure", failure(r.failureReasonCd, r.startedAt != null, def.forAdmin()));
+            m.put("failure", r.failureReasonCd.equals("SPEND_LIMIT") && noticed(subject) ? Map.of("code", "SPEND_LIMIT", "message", props.limitNotice()) : failure(r.failureReasonCd, r.startedAt != null, def.forAdmin()));
             if (def.meeting() && "INTERNAL".equals(r.failureReasonCd) && mapper.findChildViews(r.aiRunId).stream().allMatch(c -> AiMeeting.Skip.is(c.failureReasonCd)))
                 m.put("failure", Map.of("code", "INTERNAL", "message", "시작한 부분이 없습니다. 볼 수 있는 메뉴와 도우미 설정을 확인하거나 다시 질문해 주세요."));
         }
@@ -694,6 +695,8 @@ public class AiRunService {
     static BusinessException invalid(String m) { return new BusinessException(ErrorCode.AI_INPUT_INVALID, m); }
 
     static BusinessException limited(String m) { return new BusinessException(ErrorCode.AI_LIMITED, m); }
+
+    private boolean noticed(AiSubject s) { return s instanceof AiSubject.Admin && !text(props.limitNotice()).isBlank(); }
 
     private static BusinessException unavailable() { return new BusinessException(ErrorCode.AI_UNAVAILABLE, "지금은 AI 도우미를 쓸 수 없습니다."); }
 }
