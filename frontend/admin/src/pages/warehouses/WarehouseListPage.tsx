@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errors";
 import { useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchWarehouses, num, txt, useWarehouseOptions } from "../../lib/stockSetup";
@@ -18,6 +19,7 @@ export function WarehouseListPage() {
         <h1 className={styles.title}>창고·로케이션</h1>
       </div>
       <p className={form.small}>창고 행 추가·코드·역할은 Flyway 시드로만 바꿉니다 (IM-619 A). 담당 창고만 보입니다.</p>
+      {list.error && <p className={form.alert} role="alert">{errorText(list.error)} <button type="button" disabled={list.isFetching} onClick={() => void list.refetch()}>다시 불러오기</button></p>}
       <div className={table.wrap}>
         <table className={table.table}>
           <thead>

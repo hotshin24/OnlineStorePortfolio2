@@ -57,7 +57,7 @@ export function CountForm({ r, onDone }: { r: ReceiptDetail; onDone: (text: stri
       <div className={styles.filterRow}>
         <label className={form.field}>
           <span>바코드, SKU 코드 또는 품번</span>
-          <input className={form.control} maxLength={30} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={onScan} />
+          <input className={form.control} maxLength={30} autoComplete="off" disabled={find.isPending} value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={onScan} />
         </label>
         <button type="button" className={styles.tool} disabled={!code.trim() || find.isPending} onClick={scan}>{find.isPending ? "찾는 중…" : "상품 찾기"}</button>
       </div>

@@ -43,8 +43,8 @@ export function DonutChart({ title, parts, format, centerFormat, totalLabel = "í
                 <title>{`${p.label} ${format(p.value)} (${pct(p.value)})`}</title>
               </path>
             ))}
-            <text x={C} y={C - 2} className={styles.center}>{(centerFormat ?? format)(hover === null ? total : shown[hover].value)}</text>
-            <text x={C} y={C + 16} className={styles.centerSub}>{hover === null ? totalLabel : shown[hover].label}</text>
+            <text x={C} y={C - 2} className={styles.center}>{(centerFormat ?? format)(hover === null || !shown[hover] ? total : shown[hover].value)}</text>
+            <text x={C} y={C + 16} className={styles.centerSub}>{hover === null || !shown[hover] ? totalLabel : shown[hover].label}</text>
           </svg>
           <table className={styles.parts}>
             <tbody>

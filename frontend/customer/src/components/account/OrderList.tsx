@@ -30,7 +30,8 @@ export function OrderList() {
   const [pay, setPay] = useState<PayTarget | null>(null);
 
   // 결제 기한 비교 기준 시각 (쪽을 연 시각)
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
+  useEffect(() => { setNow(Date.now()); }, []);
 
   useEffect(() => {
     const to = new Date();

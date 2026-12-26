@@ -224,3 +224,12 @@
 }
 
 @container (max-width: 420px) { .donut { grid-template-columns: minmax(0, 1fr); } .donut > svg { width: 180px; max-width: 100%; margin-inline: auto; } }
+
+/* 좁은 카드에서도 긴 범례와 값이 페이지 폭을 늘리지 않는다. */
+.chart { min-width: 0; overflow-wrap: anywhere; }
+.donut > *, .hbars > li > * { min-width: 0; }
+@container (max-width: 320px) {
+  .hbars { grid-template-columns: minmax(0, 1fr) auto; }
+  .hTrack { grid-column: 1 / -1; grid-row: 2; }
+  .hValue { white-space: normal; overflow-wrap: anywhere; }
+}

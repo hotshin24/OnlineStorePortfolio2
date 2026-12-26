@@ -1,3 +1,4 @@
+import { errorText } from "../../lib/errors";
 import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -112,6 +113,7 @@ export function CategoryPage() {
         notice={notice}
         list={
           <>
+            {list.error && <p className={form.alert} role="alert">{errorText(list.error)} <button type="button" disabled={list.isFetching} onClick={() => void list.refetch()}>다시 불러오기</button></p>}
             <div className={styles.filters}>
               <div className={styles.filterRow}>
                 <label className={form.field}>
@@ -126,13 +128,13 @@ export function CategoryPage() {
                 </div>
               </div>
             </div>
-            {list.isPending ? <Loading /> : shown.length === 0 ? <p className={styles.muted}>맞는 분류가 없습니다.</p> : (
+            {list.isPending ? <Loading /> : list.error ? null : shown.length === 0 ? <p className={styles.muted}>맞는 분류가 없습니다.</p> : (
               <ul className={m.tree} role="tree" aria-label="관리 분류">{renderNodes(shown)}</ul>
             )}
           </>
         }
         detail={
-          !id ? <EmptyDetail text="트리에서 분류를 고르세요." /> : !c ? (one.isError ? <EmptyDetail text="불러오지 못했습니다." /> : <Loading />) : (
+          !id ? <EmptyDetail text="트리에서 분류를 고르세요." /> : !c ? (one.isError ? <p className={form.alert} role="alert">{errorText(one.error)} <button type="button" disabled={one.isFetching} onClick={() => void one.refetch()}>다시 불러오기</button></p> : <Loading />) : (
             <>
               <div className={styles.head}>
                 <h2 className={styles.title}>

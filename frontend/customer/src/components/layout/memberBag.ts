@@ -162,14 +162,15 @@ export const usesMemberBag = (): boolean => MEMBER_CART && state !== null;
 
 async function change(skuIds: number[], path: string, method: string, body?: object): Promise<string> {
   const owner = state?.owner;
-  if (!owner || skuIds.some((s) => state!.busy.includes(s))) return ""; // 그 줄의 앞의 답을 기다리는 중
+  if (!owner || skuIds.some((s) => state!.busy.includes(s))) return FAILED; // 그 줄의 앞의 답을 기다리는 중
   patch({ busy: [...state!.busy, ...skuIds], notice: "", error: "" });
   let problem = "";
   try {
     await inTurn(async () => {
-      if (!mine(owner)) return;
+      if (!mine(owner)) throw new Error(FAILED);
       const v = await memberCall<View>(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
-      if (mine(owner)) patch({ status: "ready", lines: toLines(v) });
+      if (!mine(owner)) throw new Error(FAILED);
+      patch({ status: "ready", lines: toLines(v) });
     });
   } catch (e) {
     problem = bagErrorText(e as ApiError);
@@ -180,12 +181,18 @@ async function change(skuIds: number[], path: string, method: string, body?: obj
 }
 
 /** 줄의 단추는 까닭을 장바구니 위에 알린다 */
-async function changeLine(skuIds: number[], path: (cartIds: number[]) => string, method: string, body?: object): Promise<void> {
+async function changeLine(skuIds: number[], path: (cartIds: number[]) => string, method: string, body?: object): Promise<string> {
   const owner = state?.owner;
   const ids = (state?.lines ?? []).filter((l) => skuIds.includes(l.skuId)).map((l) => l.cartId!);
-  if (ids.length === 0) return;
+  if (ids.length === 0) return "";
   const error = await change(skuIds, path(ids), method, body);
   if (error && state?.owner === owner) patch({ error });
+  return error;
+}
+
+export function readMemberBag(): BagLine[] {
+  if (!state || state.status !== "ready" || !mine(state.owner)) throw new Error(FAILED);
+  return state.lines;
 }
 
 const ITEMS = "/api/members/me/cart/items";

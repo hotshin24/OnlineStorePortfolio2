@@ -55,8 +55,8 @@ export function AnalyticsDashboard() {
                     deltaLabel: totalPct == null ? "앞 기간 대비" : `앞 기간 대비 ${totalPct}%` },
                   { key: "per", label: "구매당 매출", value: n(s.perOrderAmt), format: won, delta: n(s.perOrderAmt) - n(s.prevPerOrderAmt), deltaFormat: won,
                     deltaLabel: "앞 기간 대비", sub: `결제 완료 주문 ${num(n(s.paidOrderCnt))}건` },
-                  { key: "visit", label: "방문당 매출", value: null, empty: "외부 분석 도구", help: "방문 기록은 외부 분석 도구에 둡니다 (선행결정 12)" },
-                  { key: "conv", label: "구매 전환율", value: null, empty: "외부 분석 도구", help: "방문 기록은 외부 분석 도구에 둡니다 (선행결정 12)" },
+                  { key: "visit", label: "방문당 매출", value: null, empty: "외부 분석 도구", help: "방문 기록은 외부 분석 도구에서 확인하세요. 이 화면에서는 수집하지 않습니다." },
+                  { key: "conv", label: "구매 전환율", value: null, empty: "외부 분석 도구", help: "방문 기록은 외부 분석 도구에서 확인하세요. 이 화면에서는 수집하지 않습니다." },
                 ]} />
                 <div className={d.two}>
                   <CompareChart title="일별 순매출" name="순매출" points={trend.map((r) => ({ label: String(r.dt).slice(5), value: typeof r.netSalesAmt === "number" ? r.netSalesAmt : null }))} format={won} tick={shortWon} />
@@ -80,7 +80,7 @@ export function AnalyticsDashboard() {
               </div>
             </Section>
             {utm && (
-              <Section id="an-utm" title="유입 요약 (가입 기준)" note="이 기간 가입 회원 · 가입 직전 출처 · 주문 기준 유입은 2차(주문 UTM)"
+              <Section id="an-utm" title="유입 요약 (가입 기준)" note="이 기간 가입 회원의 가입 직전 출처입니다. 주문 기준 유입은 집계하지 않습니다."
                 link={<Link to="/stats/members/attribution">유입 경로 통계 ›</Link>}>
                 <div className={sources.length === 0 ? d.stack : d.two}>
                   {sources.length === 0 ? <p className={d.cellSub}>이 기간 가입이 없습니다.</p> : (

@@ -81,15 +81,16 @@
 }
 
 .big {
+  container-type: inline-size;
   display: grid;
   gap: 2px;
   margin: 0 0 var(--sp15);
 }
 
 .big b {
-  font-size: var(--fs32);
+  font-size: clamp(1rem, 8cqi, 2rem);
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .big small {

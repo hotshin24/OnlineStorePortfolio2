@@ -21,6 +21,8 @@ export function FindPanel({ photoFirst = false }: { photoFirst?: boolean }) {
   const [file, setFile] = useState<File | null>(null);
   const [problem, setProblem] = useState<PhotoProblem | null>(null);
   // 보낸 사진의 주소. 이 화면의 메모리에만 있고 서랍을 닫거나 새로고침하면 사라진다
+  const [hasSavedPhoto, setHasSavedPhoto] = useState(false);
+  useEffect(() => { setHasSavedPhoto(hasPhotoSearch()); }, []);
   const [sent, setSent] = useState<string | null>(null);
   useEffect(() => () => void (sent && URL.revokeObjectURL(sent)), [sent]);
 
@@ -56,7 +58,7 @@ export function FindPanel({ photoFirst = false }: { photoFirst?: boolean }) {
             <button ref={opener} type="button" className={`${button.btn} ${button.line}`} onClick={choose}>
               Search with a photo
             </button>
-            {hasPhotoSearch() && (
+            {hasSavedPhoto && (
               <button type="button" className={ai.link} onClick={() => setView("photo")}>
                 See your last photo search
               </button>
@@ -79,9 +81,9 @@ export function FindPanel({ photoFirst = false }: { photoFirst?: boolean }) {
       {!file && (
         <div className={styles.entry}>
           <button type="button" className={`${button.btn} ${button.line}`} onClick={choose}>
-            {photoFirst && !sent && !hasPhotoSearch() ? "Choose a photo" : "Choose another photo"}
+            {photoFirst && !sent && !hasSavedPhoto ? "Choose a photo" : "Choose another photo"}
           </button>
-          <button type="button" className={ai.link} onClick={() => setView("words")}>
+          <button type="button" className={ai.link} onClick={() => { setHasSavedPhoto(hasPhotoSearch()); setView("words"); }}>
             Search with words
           </button>
         </div>

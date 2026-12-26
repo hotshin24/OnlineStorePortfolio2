@@ -1,3 +1,4 @@
+import { EmptyChart } from "./EmptyChart";
 import { useId, useState, type KeyboardEvent } from "react";
 import { niceStep } from "./chartScale";
 import { useChartWidth } from "./useChartWidth";
@@ -18,7 +19,7 @@ export function CompareChart({ title, points, name, prevName, open, atLeast, for
   const [hover, setHover] = useState<number | null>(null);
   const { ref, width: W } = useChartWidth();
   const grad = useId();
-  if (points.length === 0) return null;
+  if (points.length === 0 || (!points.some((p) => p.value !== null || (prevName && p.prev != null)) && !open)) return <EmptyChart title={title} message={empty} />;
   const last = points.length - 1 + (open ? 1 : 0), at = hover === null ? null : Math.min(hover, last);
   const cur = points.map((p) => p.value), prev = points.map((p) => p.prev ?? null);
   const all = [...cur, ...(prevName ? prev : []), open?.value ?? null, atLeast ?? null].filter((v) => v !== null);
