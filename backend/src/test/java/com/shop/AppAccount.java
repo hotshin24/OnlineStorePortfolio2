@@ -70,7 +70,7 @@ public @interface AppAccount {
 
         private static void used(MySQLContainer mysql) {
             org.flywaydb.core.Flyway.configure().dataSource(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword()).target(USED_VERSION)
-                    .locations("classpath:db/migration", "classpath:db/callback_before", "classpath:db/testdata").placeholders(java.util.Map.of("appUser", USER)).load().migrate();
+                    .locations("classpath:db/migration", "classpath:db/callback_before", "classpath:db/testdata_v41").placeholders(java.util.Map.of("appUser", USER)).load().migrate();
             try (var c = java.sql.DriverManager.getConnection(mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword())) {
                 rowsBefore = rows(c);
             } catch (SQLException e) {
