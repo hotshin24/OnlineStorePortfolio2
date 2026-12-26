@@ -530,8 +530,9 @@ class ReviewRewardIndependentTest {
         submits.edit(i.memberId, id, ver(id), input(5, GOOD), keep, List.of(add));
     }
 
+    // 근거: ord_content.py OC-396 A·OC-398 A, V47 — 배송 완료 준비 자료에도 예정일과 근거를 함께 둔다(고정 자료 정책 7일).
     private void waitForConfirm(Item i) {
-        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET ORDER_ITEM_STATUS_CD = 'DELIVERED', PURCHASE_CONFIRMED_AT = NULL, PURCHASE_CONFIRMATION_METHOD_CD = NULL, FINAL_STATUS_REACHED_AT = NULL WHERE ORDER_ITEM_ID = ?", i.orderItemId);
+        jdbc.update("UPDATE ORD_ORDER_ITEM_DETAIL SET AUTO_PURCHASE_CONFIRM_DUE_DT = DATE(DELIVERED_AT) + INTERVAL 8 DAY, AUTO_PURCHASE_CONFIRM_BASIS_CD = 'POLICY_AT_DELIVERY', ORDER_ITEM_STATUS_CD = 'DELIVERED', PURCHASE_CONFIRMED_AT = NULL, PURCHASE_CONFIRMATION_METHOD_CD = NULL, FINAL_STATUS_REACHED_AT = NULL WHERE ORDER_ITEM_ID = ?", i.orderItemId);
     }
 
 
@@ -622,6 +623,7 @@ class ReviewRewardIndependentTest {
     record Item(long memberId, long orderItemId, String orderNo, String orderItemNo) {}
 
     /** n번째 회원이 산 배송 완료 상품 */
+    // 근거: ord_content.py OC-396 A·OC-398 A, V47 — 배송 완료 준비 자료에도 예정일과 근거를 함께 둔다(고정 자료 정책 7일).
     private Item buy(int n) {
         long id = BASE + n, member = BASE + n;
         String no = "20261128-RV" + String.format("%04d", 2222 + n).replace('0', 'A').replace('1', 'B');
@@ -629,7 +631,7 @@ class ReviewRewardIndependentTest {
         clone("ORD_ORDER_DETAIL", "ORDER_ID = 1", Map.of("ORDER_ID", "" + id));   // 구매 확정이 주문을 잠글 때 함께 읽는다
         clone("ORD_ORDER_ITEM", "ORDER_ITEM_ID = 1", Map.of("ORDER_ITEM_ID", "" + id, "ORDER_ID", "" + id, "ORDER_ITEM_NO", "'" + no + "-01'"));
         String at = "'" + DELIVERED.toString().replace('T', ' ') + ":00'";
-        clone("ORD_ORDER_ITEM_DETAIL", "ORDER_ITEM_ID = 1", Map.of("ORDER_ITEM_ID", "" + id, "DELIVERED_AT", at, "PURCHASE_CONFIRMED_AT", at, "FINAL_STATUS_REACHED_AT", at));
+        clone("ORD_ORDER_ITEM_DETAIL", "ORDER_ITEM_ID = 1", Map.of("ORDER_ITEM_ID", "" + id, "DELIVERED_AT", at, "AUTO_PURCHASE_CONFIRM_DUE_DT", "DATE(" + at + ") + INTERVAL 8 DAY", "AUTO_PURCHASE_CONFIRM_BASIS_CD", "'POLICY_AT_DELIVERY'", "PURCHASE_CONFIRMED_AT", at, "FINAL_STATUS_REACHED_AT", at));
         clone("DLV_SHIPMENT_REQUEST_ITEM", "SHIPMENT_REQUEST_ITEM_ID = 1", Map.of("SHIPMENT_REQUEST_ITEM_ID", "" + id, "ORDER_ITEM_ID", "" + id));
         box(id);
         return new Item(member, id, no, no + "-01");

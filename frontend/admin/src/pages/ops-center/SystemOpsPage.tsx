@@ -51,14 +51,14 @@ export function SystemOpsPage() {
                   {n.heapUsedMb !== null && d.heapMaxMb !== null && <RatioGauge used={n.heapUsedMb} limit={d.heapMaxMb} label="Heap 사용률" description={`${num(n.heapUsedMb)} / ${num(d.heapMaxMb)} MB`} />}
                   {n.dbActive !== null && d.db.max !== null && <RatioGauge used={n.dbActive} limit={d.db.max} label="DB 연결 사용률" description={`${num(n.dbActive)} / ${num(d.db.max)}개`} />}
                 </div>
-                <KpiGrid colored label="서버 상태" items={[
+                <div className={styles.systemKpis}><KpiGrid colored label="서버 상태" items={[
                   { key: "sys", label: `컴퓨터 전체 CPU (${d.cpuCount}개)`, value: n.systemCpuPct, unit: "%", format: one, empty: CANT },
                   { key: "heap", label: "Heap", value: n.heapUsedMb, unit: "MB", empty: CANT, sub: d.heapMaxMb === null ? "상한은 잴 수 없음" : `상한 ${num(d.heapMaxMb)}MB` },
                   { key: "gc", label: `GC (최근 ${Math.round(n.seconds)}초)`, value: n.gcCount, unit: "번", empty: CANT, sub: n.gcMs === null ? undefined : `멈춘 시간 ${one(n.gcMs)}ms` },
                   { key: "th", label: "스레드", value: n.threads, unit: "개", empty: CANT },
                   { key: "db", label: "쓰는 DB 연결", value: n.dbActive, unit: "개", empty: CANT, sub: d.db.max === null ? undefined : `최대 ${num(d.db.max)}개${n.ai ? `, AI가 ${num(n.ai.dbAccesses)}개` : ""}` },
                   { key: "wait", label: "연결을 기다리는 요청", value: n.dbWaiting, unit: "개", empty: CANT }, { key: "to", label: "연결을 못 얻은 횟수", value: d.db.timeouts, unit: "번", empty: CANT, sub: "서버를 켠 뒤" },
-                ]} />
+                ]} /></div>
               </section>
               <section className={page.block} aria-labelledby="sys-area">
                 <h2 id="sys-area">업무와 AI 나눠 보기</h2>
@@ -85,6 +85,7 @@ export function SystemOpsPage() {
                 <LineChart hint={HINT} title="Heap (MB)" labels={at} series={[{ name: "쓰는 양", values: g.map((x) => biggest(x, (p) => p.heapUsedMb)) }]} format={(v) => num(Math.round(v))} empty={CANT} />
               </div>
             )}
+            {g.length < 2 && <p className={form.small}>서버를 켠 뒤 기록이 아직 두 구간 미만이라 추세를 판단할 수 없습니다. 수집이 쌓이면 선으로 이어집니다.</p>}
             <p className={form.small}>점 하나가 약 30초입니다. 요청 수는 평균, 나머지는 그 30초의 가장 큰 값입니다. 잰 값이 없는 때는 선이 끊깁니다.</p>
           </section>
           <section className={page.block} aria-labelledby="sys-slow">

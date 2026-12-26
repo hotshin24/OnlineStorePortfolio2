@@ -1,6 +1,6 @@
 import { test, expect } from "../../lib/fixtures";
 import { Admin } from "../../lib/admin";
-import { buyableSku, newMember, placeOrder } from "../../lib/member";
+import { H, buyableSku, newMember, placeOrder } from "../../lib/member";
 import { accountMenu } from "../../lib/ui";
 
 // 고객 08 내 계정 · 11 수신 동의 (IM-842 C: 쪽과 처리 모두)
@@ -82,6 +82,16 @@ test("주문 상세: 배송 완료된 상품 구매 확정과 운송장", async 
   }).toPass();
   await dlg.getByRole("button", { name: "Confirm purchase" }).click();
   await expect(page.getByText("Purchase confirmed").first()).toBeVisible();
+  // 근거: ord_content.py 7-5 A — 고객 구매 확정은 다시 읽은 상품 상태와 확정 방식에도 남는다.
+  await page.reload();
+  await expect(page.getByText("Purchase confirmed").first()).toBeVisible();
+  const detail = await page.request.get(`/api/members/orders/${no}`, { headers: { ...H, Authorization: `Bearer ${m.token}` } });
+  expect(detail.ok()).toBe(true);
+  const order = await detail.json();
+  expect(order.items).toHaveLength(1);
+  expect(order.items[0].orderItemStatusCd).toBe("PURCHASE_CONFIRMED");
+  expect(order.items[0].purchaseConfirmedAt).not.toBeNull();
+  expect(order.items[0].purchaseConfirmationMethodCd).toBe("CUSTOMER");
 });
 
 test("탈퇴: 비밀번호를 넣어 탈퇴 신청 → 내 정보에서 탈퇴 취소", async ({ page }) => {
@@ -94,5 +104,11 @@ test("탈퇴: 비밀번호를 넣어 탈퇴 신청 → 내 정보에서 탈퇴 �
   await page.goto("/account");
   await page.getByRole("button", { name: "Cancel deletion" }).click();
   await expect(page.getByText(/Account deletion scheduled/)).toHaveCount(0);
+  // 근거: content.py 39-3·39-4 — 탈퇴 철회 뒤 정상 회원 상태가 복원된다.
+  await page.reload();
+  await expect(page.getByText(/Account deletion scheduled/)).toHaveCount(0);
+  const me = await page.request.get("/api/members/me", { headers: { ...H, Authorization: `Bearer ${m.token}` } });
+  expect(me.ok()).toBe(true);
+  expect(await me.json()).toMatchObject({ memberNo: m.memberNo, memberStatusCd: "ACTIVE" });
   await accountMenu(page);
 });

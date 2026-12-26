@@ -237,3 +237,10 @@
 .layout section { min-width: 0; padding: 24px; border-radius: 16px; background: var(--c-paper); box-shadow: 0 10px 28px rgb(20 35 65 / 7%); margin-bottom: 20px; }
 .layout summary { cursor: pointer; padding: 12px 0; }
 @media (max-width: 600px) { .gauges { grid-template-columns: minmax(0, 1fr); } .layout section { padding: 16px; } }
+
+.systemKpis > ul > li:last-child { grid-column: 1 / -1; }
+@media (min-width: 1024px) {
+  .systemKpis > ul { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .systemKpis > ul > li { grid-column: span 3; }
+  .systemKpis > ul > li:nth-child(n + 5) { grid-column: span 4; }
+}

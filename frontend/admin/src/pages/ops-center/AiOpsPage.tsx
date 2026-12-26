@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { AiRunBadge } from "../../components/ai/AiRunBadge";
 import { BriefLanes } from "../../components/ai/BriefLanes";
 import { ServiceIcon } from "../../components/ai/ServiceIcon";
+import { KpiGrid } from "../../components/ui/KpiGrid";
 import { ColorKpi } from "../../components/ui/ColorKpi";
 import { Panel, PanelEmpty, PanelNote } from "../../components/ui/Panel";
 import { RankTable } from "../../components/ui/RankTable";
@@ -129,8 +130,12 @@ function Cost({ t }: { t: OpsToday }) {
 }
 
 function Used({ t }: { t: OpsToday }) {
-  const rows: [string, string, string?][] = [["모델 호출", `${num(t.calls.modelCallCnt)}회`, `재시도 ${num(t.calls.retryCnt)}, 실패 ${num(t.calls.failedCallCnt)}`], ["입력 토큰", num(t.calls.inputTokens)], ["출력 토큰", num(t.calls.outputTokens)], ["최대 호출 대기 시간", t.calls.maxPermitWaitMs == null ? "호출 없음" : ms(t.calls.maxPermitWaitMs)]];
-  return <dl className={center.quality} aria-label="오늘의 사용량">{rows.map(([k, v, s]) => <div key={k}><dt>{k}</dt><dd>{v}{s && <small className={center.guess}>{s}</small>}</dd></div>)}</dl>;
+  return <KpiGrid colored label="오늘의 사용량" items={[
+    { key: "calls", label: "모델 호출", value: t.calls.modelCallCnt, unit: "회", sub: `재시도 ${num(t.calls.retryCnt)} · 실패 ${num(t.calls.failedCallCnt)}` },
+    { key: "in", label: "입력 토큰", value: t.calls.inputTokens },
+    { key: "out", label: "출력 토큰", value: t.calls.outputTokens },
+    { key: "wait", label: "최대 호출 대기 시간", value: t.calls.maxPermitWaitMs, format: ms, empty: "호출 없음" },
+  ]} />;
 }
 
 function Why({ t }: { t: OpsToday }) {

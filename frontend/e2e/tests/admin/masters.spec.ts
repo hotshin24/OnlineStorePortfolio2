@@ -27,6 +27,9 @@ test("브랜드: 고르기 → A/S·품질보증 안내 편집", async ({ page, 
   await d.getByLabel(/^운영시간/).fill(hours);
   await ok(page, /A\/S·품질보증 안내 편집$/, "저장");
   await expect(c).toContainText(hours);
+  // 근거: prd_content.py 브랜드 안내, C34-003 1항 — 저장한 A/S 안내를 다시 읽는다.
+  await page.reload();
+  await expect(c).toContainText(hours);
 });
 
 test("시즌: 운영 중·기획 중 시즌 고르기 → 시즌 목표 편집", async ({ page, browserName }) => {
@@ -40,6 +43,9 @@ test("시즌: 운영 중·기획 중 시즌 고르기 → 시즌 목표 편집",
   const amt = String(1_000_000_000 + (Date.now() % 1000) * 1000);
   await d.getByLabel(/^목표 순매출/).fill(amt);
   await ok(page, /시즌 목표 편집$/, "저장");
+  await expect(c).toContainText(Number(amt).toLocaleString("ko-KR"));
+  // 근거: prd_content.py 시즌 목표, C34-003 1항 — 저장한 목표 금액을 다시 읽는다.
+  await page.reload();
   await expect(c).toContainText(Number(amt).toLocaleString("ko-KR"));
 });
 

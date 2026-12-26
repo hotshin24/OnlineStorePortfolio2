@@ -1,3 +1,4 @@
+import { DonutChart } from "../../components/ui/DonutChart";
 import { RatioGauge } from "../../components/ui/RatioGauge";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -197,6 +198,8 @@ function Sizes({ d }: { d: OpsStorage }) {
         <h2 id="st-domain">도메인별 크기</h2>
         <KpiGrid colored label="DB 전체 크기" items={[["total", "전체", total.totalBytes], ["data", "데이터", total.dataBytes], ["index", "인덱스", total.indexBytes], ["free", "파일 안의 빈 곳", total.freeBytes]].map(([key, name, v]) => ({ key: key as string, label: name as string, value: v as number, format: bytes }))
           .concat([{ key: "cnt", label: "표", value: total.tableCnt ?? 0, format: (n) => `${num(n)}개` }])} />
+        <DonutChart title="DB 데이터·인덱스 구성비" totalLabel="논리 크기" format={bytes} parts={[{ label: "데이터", value: total.dataBytes }, { label: "인덱스", value: total.indexBytes }]} />
+        <p className={form.small}>파일 안의 빈 곳은 별도 수치이며 데이터·인덱스 합에 더하지 않습니다.</p>
         <HBarChart title="도메인마다 전체 크기" bars={domains.map((x) => ({ label: label(STORAGE_DOMAIN, x.domain), value: x.totalBytes }))} format={bytes} />
         <details><summary>표로 보기</summary><div className={table.wrap} role="group" aria-label="도메인별 크기" tabIndex={0}>
           <table className={table.table}>

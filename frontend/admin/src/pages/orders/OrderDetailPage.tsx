@@ -1,3 +1,5 @@
+
+import { OrderFreebies } from "../../components/OrderFreebies";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -178,6 +180,7 @@ export function OrderDetailPage() {
       </div>
 
       {/* ⑤⑥ 주문 상품 */}
+      <OrderFreebies item={data.freebie} />
       <section className={styles.block} aria-labelledby="sec-items">
         <h2 id="sec-items">주문 상품</h2>
         <div className={table.wrap}>

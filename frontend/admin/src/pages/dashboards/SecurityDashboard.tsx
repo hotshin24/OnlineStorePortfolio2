@@ -61,9 +61,9 @@ export function SecurityDashboard() {
                 ]} />
               </Section>
             )}
-            <div className={d.two}>
+            <div className={d.stack}>
               <Section id="sec-due" title="점검 기한" note="권한 있는 점검만">
-                <TodoGrid label="점검 기한" cells={[...dueCells].sort((a, b) => Number(!!b.late) - Number(!!a.late))} />
+                {dueCells.length > 0 ? <TodoGrid label="점검 기한" cells={[...dueCells].sort((a, b) => Number(!!b.late) - Number(!!a.late))} /> : <p className={d.cellSub}>조회 권한이 있는 점검 기한 자료가 없습니다.</p>}
               </Section>
               {trend && (
                 <Section id="sec-trend" title="최근 14일 로그인 실패·개인정보 조회">

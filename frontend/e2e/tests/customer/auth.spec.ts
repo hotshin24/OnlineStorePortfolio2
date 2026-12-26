@@ -1,9 +1,10 @@
 import { test, expect } from "../../lib/fixtures";
-import { newMember } from "../../lib/member";
+import { H, login, newMember } from "../../lib/member";
 import { accountMenu, ready, submitLogin, verifyIdentity } from "../../lib/ui";
 
 // 고객 06 로그인·가입, 09 계정 찾기 (IM-842 C: 쪽과 처리 모두)
 
+// 근거: 회원 정책 content.py(1-B, 2-A) — 이메일 로그인 수단은 가입한 한 회원을 가리킨다.
 test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·필수 동의 → 가입되고 로그인 상태", async ({ page }) => {
   await page.goto("/join");
   await ready(page);
@@ -16,10 +17,32 @@ test("가입 쪽: 데모 본인인증(새 사람) → 이메일·비밀번호·�
   await expect(page.getByText(/abroad/)).toHaveCount(0); // 쓰지 않는 해외 분석 동의는 묻지도 보내지도 않는다 (대기-48 B)
   await page.getByText("Agree to all").click();
   const sent = page.waitForRequest((r) => r.method() === "POST" && r.url().endsWith("/api/members/signup"));
+  const joined = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/signup"));
   await page.getByRole("button", { name: "Create account" }).click();
   expect((await sent).postData()).not.toContain("ANALYTICS_OVERSEAS_TRANSFER");
   await expect(page.getByRole("link", { name: "Account" }).first()).toBeAttached();
   await expect(page.getByRole("button", { name: "Sign out" }).first()).toBeAttached();
+  const signup = await joined;
+  expect(signup.ok()).toBe(true);
+  const { memberNo } = await signup.json();
+  expect(memberNo).toEqual(expect.any(String));
+  const readMember = async (token: string) => {
+    const r = await page.request.get("/api/members/me", { headers: { ...H, Authorization: `Bearer ${token}` } });
+    expect(r.ok()).toBe(true);
+    expect((await r.json()).memberNo).toBe(memberNo);
+  };
+  const refreshed = await page.request.post("/api/members/token/refresh", { headers: H });
+  expect(refreshed.ok()).toBe(true);
+  await readMember((await refreshed.json()).accessToken);
+  await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeAttached();
+  await page.goto("/login");
+  await ready(page);
+  const loggedIn = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/login"));
+  await submitLogin(page, email, "Join1234!");
+  const response = await loggedIn;
+  expect(response.ok()).toBe(true);
+  await readMember((await response.json()).accessToken);
 });
 
 test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로그아웃", async ({ page, browser }) => {
@@ -33,6 +56,11 @@ test("로그인 쪽: 틀린 비밀번호는 오류, 맞으면 로그인 → 로�
   await submitLogin(page, m.email, m.password);
   const signOut = page.getByRole("button", { name: "Sign out" }).first();
   await expect(signOut).toBeAttached();
+  // 근거: 회원 정책 content.py(1-B, 2-A) — 이메일 로그인은 준비한 회원을 가리킨다.
+  const token = await login(page.request, m.email, m.password);
+  const me = await page.request.get("/api/members/me", { headers: { ...H, Authorization: `Bearer ${token}` } });
+  expect(me.ok()).toBe(true);
+  expect((await me.json()).memberNo).toBe(m.memberNo);
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));   // 로그인 쪽은 끝나면 돌아갈 주소로 바로 보낸다
   // 돌아가는 이동이 늦게 끝나면 goto가 끊길 수 있어(WebKit) 내 계정 쪽이 보일 때까지 다시
   await expect(async () => {

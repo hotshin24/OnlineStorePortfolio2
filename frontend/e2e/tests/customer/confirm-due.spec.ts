@@ -5,6 +5,7 @@ import { H, newMember, placeOrder } from "../../lib/member";
 // 자동 구매 확정 날짜 (OC-396 A, STB-126): 실제 서버가 저장한 날짜와 화면의 문장이 같은지. V47과 그 서버가 있어야 통과한다
 const TEXT = "This purchase will be confirmed automatically on";
 
+// 근거: ord_content.py 7-5 A·OC-195 B·DC-277 B — 저장된 정책 일수(7~30)로 배송일 다음 날부터 계산한다.
 test("배송 완료 뒤 주문 상세에 서버가 저장한 자동 구매 확정 날짜가 나온다. 배송 전에는 없다", async ({ page }) => {
   test.setTimeout(300_000);
   const admin = await Admin.open();
@@ -32,13 +33,19 @@ test("배송 완료 뒤 주문 상세에 서버가 저장한 자동 구매 확�
   await show();
   await expect(page.getByText(TEXT)).toHaveCount(0);
 
+  const policy = await admin.call<{ values: { codeCd: string; attr1Val: string }[] }>("GET", "/api/admin/codes/groups/ORDER_POLICY");
+  const days = Number(policy.values.find(v => v.codeCd === "AUTO_PURCHASE_CONFIRM_DAYS")?.attr1Val);
+  expect(Number.isInteger(days)).toBe(true);
+  expect(days).toBeGreaterThanOrEqual(7);
+  expect(days).toBeLessThanOrEqual(30);
   await admin.deliver(no);
   const i = await item();
   const due = new Date(`${i.deliveredAt!.slice(0, 10)}T00:00:00Z`);
-  due.setUTCDate(due.getUTCDate() + 8);   // 기본 7일: 배송 완료 날짜 + 7일 + 1일
+  due.setUTCDate(due.getUTCDate() + days + 1);   // 정책 일수 + 배송일 다음 날부터 계산
   expect(i.autoPurchaseConfirmDueDt).toBe(due.toISOString().slice(0, 10));
   await show();
   await expect(page.getByText(`${TEXT} ${i.autoPurchaseConfirmDueDt!.replaceAll("-", "/")}.`)).toHaveCount(1);
+  await admin.close();
 });
 
 test("보류하는 동안 날짜를 지우고, 풀면 다시 보인다 (OC-399 A)", async ({ page }) => {
