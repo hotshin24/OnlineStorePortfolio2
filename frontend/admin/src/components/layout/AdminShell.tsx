@@ -1,3 +1,5 @@
+import { canOps } from "../../lib/opsCenter";
+import { AI_MENU } from "../../lib/aiAdmin";
 import { Fragment, useCallback, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
