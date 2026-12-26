@@ -311,3 +311,6 @@
 .hourMap > div { display:grid; gap:8px; padding:12px 4px; text-align:center; border:1px solid var(--c-line); color:var(--c-text); }
 .hourMap > div:focus-visible { outline:2px solid var(--c-series-1); }
 @media(max-width:600px) { .hourMap { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+
+/* 상품 개수는 짧은 정수이므로 설명보다 크게 고정한다. */
+.productStatus > ul b { font-size: clamp(1.5rem, 16cqi, 2rem); }

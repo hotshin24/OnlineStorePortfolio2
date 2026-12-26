@@ -61,3 +61,8 @@
   font-size: var(--fs12);
   color: var(--c-text-sub);
 }
+
+/* 주문 대표 단계는 목록 순서와 막대 색을 유지하며 간격만 줄인다. */
+.compact { gap: 2px; }
+.compact li > * { gap: 4px; padding: 4px 8px; }
+.compact .track { height: 8px; }
