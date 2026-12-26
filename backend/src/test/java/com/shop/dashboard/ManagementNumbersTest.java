@@ -110,7 +110,16 @@ class ManagementNumbersTest {
         long pg() { return product - coupon - promotion - grade - employee - point - deposit + delivery + remote - deliveryDiscount; }
     }
 
+    /** 상품 한 줄이 든 주문. 실제 주문에는 상품이 꼭 있고 집계도 상품이 있는 주문만 센다 */
     private long order(String status, LocalDateTime orderedAt, LocalDateTime paidAt, String channel, Money m, boolean testAccount) {
+        long id = emptyOrder(status, orderedAt, paidAt, channel, m, testAccount);
+        // 1개짜리 한 줄. 단가 = 주문의 상품 금액, 결제 분담액 = 상품 금액 − 할인 넷 − 적립금 − 예치금
+        line(id, 1, 1, 1, m.product, m.product - m.coupon - m.promotion - m.grade - m.employee - m.point - m.deposit, status);
+        return id;
+    }
+
+    /** 상품 줄이 아직 없는 주문. 줄을 직접 넣는 시험만 쓴다 */
+    private long emptyOrder(String status, LocalDateTime orderedAt, LocalDateTime paidAt, String channel, Money m, boolean testAccount) {
         int i = ++seq;
         String no = "20261028-MGT" + (char) ('A' + i / 8) + "A" + (char) ('2' + i % 8);
         jdbc.update("INSERT INTO ORD_ORDER (ORDER_NO, ORDER_REQUEST_KEY_VAL, ORDER_REQUEST_CONTENT_HASH, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT, PAYMENT_COMPLETED_AT, PAYMENT_EXPIRED_AT, MEMBER_ID,"
@@ -135,12 +144,18 @@ class ManagementNumbersTest {
 
     /** 주문 상품 한 줄. 상품과 값은 시험 자료의 주문 상품에서 가져온다 */
     private void item(long orderId, int sn, long sourceItemId, int qty) {
+        long unit = jdbc.queryForObject("SELECT UNIT_PRICE_AMT FROM ORD_ORDER_ITEM WHERE ORDER_ITEM_ID = ?", Long.class, sourceItemId);
+        line(orderId, sn, sourceItemId, qty, unit, unit * qty, "PAID");
+    }
+
+    /** 상품의 이름과 번호는 시험 자료의 주문 상품에서, 금액은 받은 값으로 */
+    private void line(long orderId, int sn, long sourceItemId, int qty, long unit, long paymentShare, String status) {
         jdbc.update("INSERT INTO ORD_ORDER_ITEM (ORDER_ID, ORDER_ITEM_SN, ORDER_ITEM_NO, SKU_ID, STYLE_ID, ORDER_QTY, PRODUCT_AMT, ITEM_PAYMENT_AMT, LIST_PRICE_AMT, SALE_PRICE_AMT, SKU_EXTRA_PRICE_AMT, PRICE_HIST_ID, UNIT_PRICE_AMT,"
                 + " STYLE_NO, STYLE_NM, BRAND_NM, COLOR_CD, COLOR_DISPLAY_NM, SIZE_CD, SIZE_NM, SKU_NO, TAXATION_TYPE_CD, STYLE_DISPLAY_CONTENT_HIST_ID, CREATED_BY_TYPE_CD, CREATED_BY)"
-                + " SELECT o.ORDER_ID, ?, CONCAT(o.ORDER_NO, '-0', ?), i.SKU_ID, i.STYLE_ID, ?, i.UNIT_PRICE_AMT * ?, i.UNIT_PRICE_AMT * ?, i.LIST_PRICE_AMT, i.SALE_PRICE_AMT, i.SKU_EXTRA_PRICE_AMT, i.PRICE_HIST_ID, i.UNIT_PRICE_AMT,"
+                + " SELECT o.ORDER_ID, ?, CONCAT(o.ORDER_NO, '-0', ?), i.SKU_ID, i.STYLE_ID, ?, ?, ?, ?, ?, 0, i.PRICE_HIST_ID, ?,"
                 + " i.STYLE_NO, i.STYLE_NM, i.BRAND_NM, i.COLOR_CD, i.COLOR_DISPLAY_NM, i.SIZE_CD, i.SIZE_NM, i.SKU_NO, i.TAXATION_TYPE_CD, i.STYLE_DISPLAY_CONTENT_HIST_ID, 'SYSTEM', ?"
-                + " FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = ? WHERE o.ORDER_ID = ?", sn, sn, qty, qty, qty, BY, sourceItemId, orderId);
-        jdbc.update("INSERT INTO ORD_ORDER_ITEM_DETAIL (ORDER_ITEM_ID, ORDER_ITEM_STATUS_CD, ORDER_QTY, CREATED_BY_TYPE_CD, CREATED_BY) SELECT ORDER_ITEM_ID, 'PAID', ORDER_QTY, 'SYSTEM', ? FROM ORD_ORDER_ITEM WHERE ORDER_ID = ? AND ORDER_ITEM_SN = ?", BY, orderId, sn);
+                + " FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = ? WHERE o.ORDER_ID = ?", sn, sn, qty, unit * qty, paymentShare, unit, unit, unit, BY, sourceItemId, orderId);
+        jdbc.update("INSERT INTO ORD_ORDER_ITEM_DETAIL (ORDER_ITEM_ID, ORDER_ITEM_STATUS_CD, ORDER_QTY, CREATED_BY_TYPE_CD, CREATED_BY) SELECT ORDER_ITEM_ID, ?, ORDER_QTY, 'SYSTEM', ? FROM ORD_ORDER_ITEM WHERE ORDER_ID = ? AND ORDER_ITEM_SN = ?", status, BY, orderId, sn);
     }
 
     /** 매일 밤의 집계를 그날 밤처럼 돌린다. 한 번에 기준 일자와 앞 7일을 다시 센다 (ST-8 A) */
@@ -213,7 +228,7 @@ class ManagementNumbersTest {
     void noFanOut() {
         LocalDate d = DAY.minusDays(1);
         // 시험 자료의 값: 359,000 × 1 + 109,000 × 2 = 577,000
-        long id = paid(d.atTime(10, 0), 577_000);
+        long id = emptyOrder("PAID", d.atTime(9, 55), d.atTime(10, 0), "PC", Money.of(577_000), false);
         item(id, 1, 1, 1);
         item(id, 2, 2, 2);
         refund(id, d.atTime(14, 0), 109_000);
