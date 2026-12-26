@@ -1,16 +1,14 @@
-/*
- * 고객 07 체크아웃·주문 완료 (시안 checkout.html·checkoutCompleted.html): 배치만 둔다.
- * 버튼·입력 칸·체크 상자·오류 상자는 공용(ui/), 글자 크기·간격은 토큰 (프론트엔드 공통 규칙).
- * 시안 값: 제목 29px 500, 칸 바탕 --be02 안쪽 20px, 칸 제목 16px 500 + 오른쪽 "Step 1/2", PC 폼 : 요약 = 665 : 468.
+/* Checkout layout uses shared UI controls and design tokens.
+ * Completion-page styles below remain shared by existing consumers.
  */
 .page {
-  padding-block: var(--sp40) var(--sp90);
+  padding-block: var(--sp50) var(--sp90);
 }
 
 .title {
-  margin: 0 0 var(--sp30);
+  margin: var(--sp20) 0 var(--sp40);
   font-family: var(--font-sans);
-  font-size: var(--fs29);
+  font-size: var(--fs40);
   font-weight: 500;
 }
 
@@ -18,12 +16,12 @@
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp35);
+  gap: var(--sp60);
 }
 
 @media (min-width: 1024px) {
   .layout {
-    grid-template-columns: minmax(0, 665fr) minmax(0, 468fr);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     align-items: start;
   }
 }
@@ -31,15 +29,24 @@
 .main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp20);
+  gap: var(--sp40);
 }
 
-.panel,
-.summary {
-  padding: var(--sp20);
-  background: var(--c-surface);
-  /* 칸 안 입력 칸·드롭다운 바탕도 칸 색 */
-  --c-bg: var(--c-surface);
+.panel { min-width: 0; padding-top: var(--sp25); border-top: 1px solid var(--c-line); }
+.summary { min-width: 0; padding: var(--sp30); background: var(--c-surface); }
+.pageHead { border-bottom: 1px solid var(--c-line); margin-bottom: var(--sp40); }
+.orderer { margin: 0; font-size: var(--fs15); }
+.quoteStatus { margin: 0 0 var(--sp15); font-size: var(--fs14); }
+.quoteStatus:empty { display: none; }
+.payDock { margin-top: var(--sp25); }
+@media (min-width: 1024px) { .summary { position: sticky; top: var(--sp30); } }
+@media (max-width: 1023px) {
+  .page { padding-bottom: calc(var(--sp150) + env(safe-area-inset-bottom, 0px)); }
+  .title { font-size: var(--fs29); }
+  .payDock { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; padding: var(--sp15) var(--container-pad) calc(var(--sp15) + env(safe-area-inset-bottom, 0px)); background: var(--c-bg); border-top: 1px solid var(--c-line); }
+  .payDock .small { margin: 0 0 var(--sp10); }
+  /* Editing with a soft keyboard: return the action to document flow. */
+  .page:has(input:not([type="checkbox"]):not([type="radio"]):focus, textarea:focus, [role="combobox"]:focus) .payDock { position: static; padding: var(--sp15) 0; border: 0; }
 }
 
 .closed {
@@ -50,18 +57,20 @@
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: var(--sp15);
   margin-bottom: var(--sp20);
 }
 
 .panelHead h2 {
   margin: 0;
   font-family: var(--font-sans);
-  font-size: var(--fs16);
+  font-size: var(--fs18);
   font-weight: 500;
 }
 
 .panelHead span {
-  font-size: var(--fs14);
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
 }
 
 .grid2 {
@@ -92,8 +101,6 @@
 
 .btnLine {
   composes: btn line from "../ui/Button.module.css";
-  height: 47px;
-  line-height: 45px;
 }
 
 .full {
@@ -109,7 +116,7 @@
   justify-content: space-between;
   gap: var(--sp20);
   font-size: var(--fs14);
-  line-height: 22px;
+  line-height: 1.6;
 }
 
 .summaryAddress p {
@@ -137,7 +144,7 @@
 .small {
   margin: var(--sp10) 0 0;
   font-size: var(--fs13);
-  line-height: 18px;
+  line-height: 1.5;
   color: var(--c-text-sub);
 }
 
@@ -279,7 +286,7 @@
 .facts {
   margin: 0 0 var(--sp20);
   font-size: var(--fs14);
-  line-height: 22px;
+  line-height: 1.6;
 }
 
 .facts h3 {

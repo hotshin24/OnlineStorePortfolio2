@@ -7,13 +7,13 @@ import { OrderFreebies } from "./OrderFreebies";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { mediaSrc } from "@/config/site";
 import { formatPrice } from "@/lib/format";
 import type { ApiError } from "@/lib/auth";
 import { paying } from "@/lib/paying";
 import { PayingNotice } from "@/components/payment/PayingNotice";
-import { createOrder, getMe, NO_COUPONS, pickedIds, quote as fetchQuote, rememberPlaced, startPayment, type Address, type CouponPicks, type OrderLine, type PaymentView, type Quote } from "@/lib/order";
+import { createOrder, getMe, NO_COUPONS, pickedIds, quote as fetchQuote, rememberPlaced, startPayment, type Address, type CouponPicks, type OrderLine, type PaymentView, type Quote, type MyInfo } from "@/lib/order";
 import type { OrderCoupon } from "@/lib/coupons";
 import { COUPONS_ENABLED } from "@/config/coupons";
 import { PAYMENT_DISCOUNT } from "@/config/paymentDiscount";
@@ -34,6 +34,8 @@ import { PaymentDialog, type PendingPayment } from "@/components/payment/Payment
 import { AddressFields, EMPTY_ADDRESS, addressOk as draftOk, draftFrom, needsCode as draftNeedsCode, type AddressDraft } from "@/components/address/AddressFields";
 import { getAddress, listAddresses, type AddressItem } from "@/lib/addresses";
 import { CouponPicker, totalStatus } from "./CouponPicker";
+import { PaymentMethodSection, type CheckoutPaymentMode, type CheckoutPaymentTarget, type TossWidgetSlotProps } from "./PaymentMethodSection";
+import choices from "@/components/ui/ChoiceCards.module.css";
 import { PaymentMethods } from "@/components/checkout/PaymentMethods";
 import { CardMismatch } from "@/components/payment/CardMismatch";
 import { OrderDiscountRows } from "@/components/checkout/OrderDiscountRows";
@@ -41,9 +43,7 @@ import styles from "./Checkout.module.css";
 import { Loading } from "@/components/ui/Loading";
 
 
-// 고객 07 체크아웃 (시안 checkout.html, 설계 주문서 화면, 구현 IM-490~IM-494).
-// 시안처럼 1/2 배송지 → Continue → 2/2 결제 수단·동의 → Pay now, 오른쪽에 My bag 요약.
-// 금액은 서버 미리 보기(IM-490 A)로 보이고 같은 금액으로 주문을 만든다(IM-50 A). 쿠폰(2차, IM-1363 A)은 NEXT_PUBLIC_COUPONS=on일 때만 고를 수 있다. 적립금은 NEXT_PUBLIC_POINTS=on일 때 서버 한도로 사용한다. 선물하기는 없다.
+// 화면 배치만 변경. 주문·금액·할인·주소록 계약은 기존 서버 API를 유지한다.
 
 type Draft = AddressDraft;
 const EMPTY: Draft = EMPTY_ADDRESS;
@@ -70,13 +70,22 @@ const errorText = (e: unknown) => (((e as ApiError).code?.startsWith("POINT_") |
 /** 주문 요청 키: 같은 내용으로 다시 누르면 같은 키 → 같은 주문 (IM-51 A) */
 const newKey = () => crypto.randomUUID();
 
-export function CheckoutPage() {
+type CheckoutProps = {
+  paymentMode?: CheckoutPaymentMode;
+  tossWidget?: (props: TossWidgetSlotProps) => ReactNode;
+  onTossPay?: (target: CheckoutPaymentTarget) => Promise<void>;
+};
+
+export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: CheckoutProps = {}) {
   const router = useRouter();
   const session = useSession();
   const { openAuth } = useShell();
   const { lines: bag, status: bagStatus } = useBagState();
   const read = useBagSkus(bag);
   const skus = read.loaded || bag.length === 0 ? read.skus : null; // 빈 장바구니는 읽을 것이 없다
+  const [tossReadyAmount, setTossReadyAmount] = useState<number | null>(null);
+  const [orderer, setOrderer] = useState<MyInfo | null>(null);
+  const [ordererError, setOrdererError] = useState(false);
   const [q, setQ] = useState<Quote | null>(null);
   // 쿠폰: 고른 것, 고를 수 있는 것, 결제를 끝내지 않은 주문이 잡고 있는 것
   const [pointUseAmt, setPointUseAmt] = useState(0);
@@ -98,7 +107,7 @@ export function CheckoutPage() {
   const [changed, setChanged] = useState<{ from: number; to: number } | null>(null);
   const [mismatch, setMismatch] = useState<{ paymentNo: string; view: PaymentView | null; condition: PayCondition } | null>(null);
   const shownAmt = useRef<number | null>(null);
-  const choice = PAYMENT_DISCOUNT ? choiceOf(method, card) : undefined;
+  const choice = paymentMode === "FAKE" && PAYMENT_DISCOUNT ? choiceOf(method, card) : undefined;
   const [agreeOrder, setAgreeOrder] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -124,6 +133,13 @@ export function CheckoutPage() {
     }
   }, [session.status, openAuth]);
 
+  useEffect(() => {
+    if (session.status !== "signedIn") return;
+    let alive = true;
+    void getMe().then((me) => { if (alive) setOrderer(me); }).catch(() => { if (alive) setOrdererError(true); });
+    return () => { alive = false; };
+  }, [session.status]);
+
   // 구매할 수 있는 줄만 주문한다 (OC-369 A)
   const lines: OrderLine[] = useMemo(
     () => (skus ? bag.filter((l) => skus[l.skuId]?.purchasable).map((l) => ({ skuId: l.skuId, qty: l.qty })) : []),
@@ -140,7 +156,7 @@ export function CheckoutPage() {
     setQKey(key);
     // 금액이 달라지면 앞의 동의는 무효다. 새 금액을 알리고 다시 받는다 (IM-1367 A)
     const to = r.paymentAmt!;
-    if (step === 2 && shownAmt.current !== null && shownAmt.current !== to) {
+    if (shownAmt.current !== null && shownAmt.current !== to) {
       setChanged({ from: shownAmt.current, to });
       setAgreeOrder(false);
     }
@@ -274,7 +290,7 @@ export function CheckoutPage() {
   }
 
   async function payNow() {
-    if (!q || !ready || pointsInvalid || busy) return;
+    if (!q || !ready || pointsInvalid || busy || checking || step !== 2 || quoteError || (paymentMode === "TOSS_TEST" && (tossReadyAmount !== q?.paymentAmt || !tossWidget || !onTossPay))) return;
     setError(null);
     if (!agreeOrder || !agreeTerms) {
       setError("Please agree to the required items.");
@@ -302,6 +318,10 @@ export function CheckoutPage() {
         pending.current.orderNo = o.orderNo!;
         setHeld({ orderNo: o.orderNo!, ids: pickedIds(picks) });
       }
+      if (paymentMode === "TOSS_TEST") {
+        await onTossPay!({ orderNo: pending.current.orderNo, amount: q.paymentAmt!, orderName: skus?.[lines[0]?.skuId]?.styleNm ?? "Order" });
+        return;
+      }
       startKey.current = startKeyFor(startKey.current, pending.current.orderNo, pay.code);
       const p = await startPayment(startKey.current.key, pending.current.orderNo, pay.paymentMethodCd, pay.easyPayProviderCd, PAYMENT_DISCOUNT ? q.paymentAmt : undefined);
       startKey.current = null;
@@ -328,13 +348,20 @@ export function CheckoutPage() {
 
   return (
     <div className={`container ${styles.page}`}>
-      <h1 className={styles.title}>Checkout</h1>
+      <header className={styles.pageHead}>
+        <Link href="/bag" className={styles.textLink}>Back to bag</Link>
+        <h1 className={styles.title}>Checkout</h1>
+      </header>
       <div className={styles.layout}>
         <div className={styles.main}>
+          <section className={styles.panel} aria-labelledby="co-orderer">
+            <div className={styles.panelHead}><h2 id="co-orderer">Orderer</h2><span>01</span></div>
+            <p className={styles.orderer} role="status">{orderer ? [orderer.name, orderer.maskedEmail, orderer.maskedMobilePhone].filter(Boolean).join(" · ") || "Account details unavailable." : ordererError ? "Your account details could not be loaded." : "Loading account details…"}</p>
+          </section>
           <section className={styles.panel} aria-labelledby="co-address">
             <div className={styles.panelHead}>
               <h2 id="co-address">Delivery address</h2>
-              <span>Step 1/2</span>
+              <span>{step === 1 ? "02 · Address details" : "02 · Address checked"}</span>
             </div>
             {step === 1 ? (
               <form
@@ -398,20 +425,43 @@ export function CheckoutPage() {
                   {PLACE.find((p) => p.value === d.deliveryPlaceCd)?.label}
                   {d.deliveryRequest ? ` · ${d.deliveryRequest}` : ""}
                 </p>
-                <button type="button" className={styles.textLink} onClick={() => setStep(1)}>
+                <button type="button" className={styles.textLink} onClick={() => { setStep(1); setAgreeOrder(false); }}>
                   Edit
                 </button>
               </div>
             )}
           </section>
 
-          <section className={`${styles.panel} ${step === 1 ? styles.closed : ""}`} aria-labelledby="co-payment">
-            <div className={styles.panelHead}>
-              <h2 id="co-payment">Payment method</h2>
-              <span>Step 2/2</span>
-            </div>
-            {step === 2 && (
-              <>
+          <section className={styles.panel} aria-labelledby="co-items">
+            <div className={styles.panelHead}><h2 id="co-items">Order items</h2><Link href="/bag" className={styles.textLink}>Modify bag</Link></div>
+          <ul className={styles.items}>
+            {lines.map((l) => {
+              const k = skus?.[l.skuId];
+              const ql = q?.lines?.find((x) => x.skuId === l.skuId);
+              return (
+                <li key={l.skuId}>
+                  <span className={styles.thumb}>{k?.thumbnailUrl && <Image src={mediaSrc(k.thumbnailUrl)!} alt="" fill sizes="80px" />}</span>
+                  <span className={styles.itemInfo}>
+                    <strong>{k?.styleNm}</strong>
+                    <span>
+                      {k?.colorDisplayNm} · Size {k?.sizeCd}
+                    </span>
+                    <span>Quantity: {l.qty}</span>
+                    {ql?.promotionDiscountAmt ? <span>{ql.promotionNm ?? "Sale"} −{formatPrice(ql.promotionDiscountAmt)}</span> : null}
+                  </span>
+                  <span className={styles.itemPrice}>{ql ? formatPrice(ql.productAmt!) : k?.salePriceAmt != null ? formatPrice(k.salePriceAmt * l.qty) : ""}</span>
+                </li>
+              );
+            })}
+          </ul>
+          </section>
+          {(q?.freebie || freebieNotice) && <section className={styles.panel} aria-labelledby="co-gifts">
+            <div className={styles.panelHead}><h2 id="co-gifts">Gifts</h2><span>04</span></div>
+          {freebieNotice && <p className={form.notice} role="status">{freebieNotice}</p>}
+          {q && <OrderFreebies item={ready && !quoteError ? q.freebie : undefined} preview />}
+          </section>}
+          {(COUPONS_ENABLED || POINTS === "on") && <section className={styles.panel} aria-labelledby="co-discounts">
+            <div className={styles.panelHead}><h2 id="co-discounts">Coupons &amp; points</h2><span>05</span></div>
                 {COUPONS_ENABLED && (
                   <CouponPicker
                     coupons={coupons}
@@ -427,6 +477,14 @@ export function CheckoutPage() {
                     status={quoteError || picks === NO_COUPONS ? "" : totalStatus(ready, q?.paymentAmt)}
                   />
                 )}
+          {POINTS === "on" && <PointsPicker value={pointUseAmt} max={pointMax} busy={!ready} onChange={(n) => { setPointUseAmt(n); setAgreeOrder(false); setError(null); }} status={quoteError ?? totalStatus(ready, q?.paymentAmt)} />}
+          </section>}
+          <section className={styles.panel} aria-labelledby="co-payment">
+            <div className={styles.panelHead}>
+              <h2 id="co-payment">Payment method</h2>
+              <span>06</span>
+            </div>
+            <PaymentMethodSection mode={paymentMode} tossWidget={paymentMode === "TOSS_TEST" ? tossWidget?.({ amount: ready ? q.paymentAmt! : null, onReady: setTossReadyAmount }) : undefined}>
                 {PAYMENT_DISCOUNT ? (
                   <PaymentMethods
                     method={method}
@@ -443,16 +501,23 @@ export function CheckoutPage() {
                     locked={!!mismatch}
                   />
                 ) : (
-                <fieldset className={styles.methods}>
+                <fieldset className={choices.group} disabled={!!mismatch}>
                   <legend className={styles.srOnly}>Payment method</legend>
-                  {PAY_METHODS.map((m) => (
-                    <label key={m.code} className={form.check}>
-                      <input type="radio" name="pay" value={m.code} checked={method === m.code} onChange={() => setMethod(m.code)} />
-                      {m.label}
-                    </label>
-                  ))}
+                  {(["CARD", "EASY_PAY"] as const).map((kind) => <div key={kind}>
+                    <h3 className={choices.heading}>{kind === "CARD" ? "General payment" : "Easy payment"}</h3>
+                    <div className={choices.cards}>{PAY_METHODS.filter((m) => m.paymentMethodCd === kind).map((m) => (
+                      <label key={m.code} className={choices.choice} data-selected={method === m.code}>
+                        <input type="radio" name="pay" value={m.code} checked={method === m.code} onChange={() => setMethod(m.code)} />
+                        <span>{m.label}</span>
+                      </label>
+                    ))}</div>
+                  </div>)}
                 </fieldset>
                 )}
+            </PaymentMethodSection>
+          </section>
+          <section className={styles.panel} aria-labelledby="co-agreements">
+            <div className={styles.panelHead}><h2 id="co-agreements">Agreements</h2><span>07</span></div>
                 <fieldset className={styles.agree}>
                   <legend className={styles.srOnly}>Agreements</legend>
                   <label className={form.check}>
@@ -479,59 +544,23 @@ export function CheckoutPage() {
                   </p>
                 )}
                 {mismatch && <CardMismatch key={mismatch.paymentNo} paymentNo={mismatch.paymentNo} first={mismatch.view} condition={mismatch.condition} onPayAgain={payNow} busy={busy} />}
-                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={busy || !ready || pointsInvalid || !!mismatch}>
-                  {busy ? "Placing order…" : q && !ready && !quoteError ? "Updating total…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
-                </button>
-              </>
-            )}
           </section>
         </div>
 
-        <aside className={styles.summary} aria-labelledby="co-bag">
-          <div className={styles.panelHead}>
-            <h2 id="co-bag">My bag</h2>
-            <Link href="/bag" className={styles.textLink}>
-              Modify bag
-            </Link>
-          </div>
-          <ul className={styles.items}>
-            {lines.map((l) => {
-              const k = skus?.[l.skuId];
-              const ql = q?.lines?.find((x) => x.skuId === l.skuId);
-              return (
-                <li key={l.skuId}>
-                  <span className={styles.thumb}>{k?.thumbnailUrl && <Image src={mediaSrc(k.thumbnailUrl)!} alt="" fill sizes="80px" />}</span>
-                  <span className={styles.itemInfo}>
-                    <strong>{k?.styleNm}</strong>
-                    <span>
-                      {k?.colorDisplayNm} · Size {k?.sizeCd}
-                    </span>
-                    <span>Quantity: {l.qty}</span>
-                    {ql?.promotionDiscountAmt ? <span>{ql.promotionNm ?? "Sale"} −{formatPrice(ql.promotionDiscountAmt)}</span> : null}
-                  </span>
-                  <span className={styles.itemPrice}>{ql ? formatPrice(ql.productAmt!) : k?.salePriceAmt != null ? formatPrice(k.salePriceAmt * l.qty) : ""}</span>
-                </li>
-              );
-            })}
-          </ul>
-          {freebieNotice && <p className={form.notice} role="status">{freebieNotice}</p>}
-          {q && <OrderFreebies item={ready && !quoteError ? q.freebie : undefined} preview />}
-          {POINTS === "on" && <PointsPicker value={pointUseAmt} max={pointMax} busy={!ready} onChange={(n) => { setPointUseAmt(n); setAgreeOrder(false); setError(null); }} status={quoteError ?? totalStatus(ready, q?.paymentAmt)} />}
+        <aside className={styles.summary} aria-labelledby="co-bag" aria-busy={!ready && !quoteError}>
+          <div className={styles.panelHead}><h2 id="co-bag">My bag</h2></div>
+          <p className={styles.quoteStatus} role="status" aria-live="polite">{!ready && !quoteError ? "Updating total…" : ""}</p>
           {quoteError && (
             <p className={form.alert} role="alert">
               {quoteError}{" "}
-              {pickedIds(picks).length > 0 && (
-                <button type="button" className={styles.textLink} onClick={() => setAgain((n) => n + 1)}>
-                  Try again
-                </button>
-              )}
+              <button type="button" className={styles.textLink} onClick={() => setAgain((n) => n + 1)}>Try again</button>
             </p>
           )}
           {q && (
             <dl className={styles.totals}>
               <dt>Subtotal</dt>
               <dd>{formatPrice(q.productTotalAmt!)}</dd>
-            <OrderDiscountRows amounts={q} paymentDiscount={q.paymentMethodDiscountAmt} />
+            <OrderDiscountRows amounts={{ ...q, depositUsedAmt: undefined }} paymentDiscount={q.paymentMethodDiscountAmt} />
               <dt>Shipping</dt>
               <dd>{q.deliveryFeeAmt === 0 ? (q.deliveryFeeDiscountReasonCd === "COUPON" ? "Free (coupon)" : "Free") : formatPrice(q.deliveryFeeAmt!)}</dd>
               <dt className={styles.total}>Total</dt>
@@ -539,6 +568,12 @@ export function CheckoutPage() {
             </dl>
           )}
           {q && q.expectedPointAmt! > 0 && <p className={styles.small}>You will earn {formatPrice(q.expectedPointAmt!)} in points after purchase confirmation.</p>}
+          <div className={styles.payDock}>
+            {step === 1 && <p className={styles.small}>Check your delivery address with Continue before paying.</p>}
+                <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={busy || checking || step !== 2 || !ready || !!quoteError || pointsInvalid || !!mismatch || (paymentMode === "TOSS_TEST" && (tossReadyAmount !== q?.paymentAmt || !tossWidget || !onTossPay))}>
+                  {busy ? "Placing order…" : q && !ready && !quoteError ? "Updating total…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
+                </button>
+          </div>
         </aside>
       </div>
 
@@ -554,7 +589,7 @@ export function CheckoutPage() {
           onConfirm={() => void payNow()}
         />
       )}
-      <PaymentDialog
+      {paymentMode === "FAKE" && <PaymentDialog
         payment={payment}
         onClose={() => setPayment(null)}
         onApproved={(orderNo) => finish(orderNo)}
@@ -567,7 +602,7 @@ export function CheckoutPage() {
           setPayment(null);
           setMismatch({ paymentNo: p.paymentNo, view, condition: choice ?? choiceOf(method, "") });
         }}
-      />
+      />}
     </div>
   );
 }
