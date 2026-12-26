@@ -247,3 +247,12 @@
   gap: var(--sp20);
   margin-top: var(--sp20);
 }
+
+/* 내용이 한 줄뿐인 카드 */
+.line {
+  padding-block: var(--sp15);
+}
+
+.line > header {
+  margin-bottom: 0;
+}

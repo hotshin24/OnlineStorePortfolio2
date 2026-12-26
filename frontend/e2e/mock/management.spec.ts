@@ -17,19 +17,19 @@ const wave = (d: string) => { const n = Math.round(Date.parse(d) / 864e5); retur
 const normal = (from: string, to: string) => range(from, to).flatMap((d) => [line(d, "PC", Math.round(wave(d) * 0.6), Math.round(wave(d) * 0.041)), line(d, "MOBILE_WEB", Math.round(wave(d) * 1.4), Math.round(wave(d) * 0.1)), line(d, "APP", wave(d), Math.round(wave(d) * 0.062))]);
 const CATS: [string, string, number, number][] = [["OUTER/COAT/WOOL_COAT", "울 코트", 78, 68], ["OUTER/JACKET/BLAZER", "블레이저", 41, 40], ["OUTER/JUMPER/PADDING", "패딩", 31, 22], ["TOP/KNIT/SWEATER", "스웨터", 47, 43], ["TOP/SHIRT/BASIC", "기본 셔츠", 15, 17], ["TOP/TSHIRT/SHORT", "반소매", 5, 6], ["BOTTOM/PANTS/WIDE", "와이드 팬츠", 25, 24], ["BOTTOM/DENIM/SLIM", "슬림 데님", 14, 15], ["BOTTOM/SKIRT/PLEATS", "플리츠 스커트", 7, 8], ["DRESS/ONEPIECE/MIDI", "미디", 11, 0], ["SHOES/SNEAKERS/LOW", "로우 스니커즈", 11, 10], ["SHOES/FORMAL/PUMPS", "펌프스", 8, 9], ["BAG/SHOULDER/MINI", "미니 숄더백", 11, 10], ["BAG/TOTE/BIG", "빅 토트", 6, 5], ["ACC/SCARF/MUFFLER", "머플러", -1, 3]];
 const cat = (now: boolean) => CATS.map(([keyCd, keyNm, a, b], i) => ({ rank: i + 1, keyId: i + 1, keyCd, keyNm, orderQty: 10, orderAmt: Math.max(0, now ? a : b) * 1e8, canceledAmt: 0, returnedAmt: (now ? a : b) < 0 ? 1e8 : 0, netAmt: (now ? a : b) * 1e8 }));
-const sku = (styleNm: string, i: number) => ({ styleId: i, styleNm, colorNm: "Black", sizeNm: "M", qty: 31 - i * 4, amt: (31 - i * 4) * 289000, orderQty: 12, cancelReturnQty: 6 - i, cancelReturnRt: (6 - i) * 8.3 });
+const sku = (styleNm: string, i: number) => ({ styleId: i, styleNm, colorNm: "Black", sizeNm: "M", qty: 31 - i * 4, amt: (31 - i * 4) * 289000, orderQty: 12, cancelReturnQty: 6 - i, cancelReturnRt: Math.round(((6 - i) / 12) * 1000) / 10 });
 const NAMES = ["Belted Wool Coat", "Cable Knit Sweater", "Quilted Down Jacket", "Wide Leg Trousers", "Mono Shoulder Bag"];
 const today = (o: Row = {}) => ({ netSalesAmt: 712480000, yesterdaySameTimeAmt: 684930000, deltaAmt: 27550000, paidAmt: 748120000, refundAmt: 35640000, paidCnt: 1068, cancelReturnQty: 97, shippedCnt: 912, deliveredCnt: 1204, ...o });
 const SEASONS = { readAt: "2026-12-26T16:20:01", recordedFromDt: "2026-01-01", recordedToDt: "2026-12-26", actualBasis: "BEFORE_DISCOUNT_LESS_CANCEL_RETURN", targetBasis: "UNDECIDED", targetVisible: true, seasons: [
   { seasonId: 4, seasonCd: "27SS", seasonNm: "2027 봄여름", seasonStatusCd: "PLANNING", targetAmt: null, orderAmt: null, canceledAmt: null, returnedAmt: null, actualAmt: null, returnsMissingToDt: null },
   { seasonId: 3, seasonCd: "26FW", seasonNm: "2026 가을겨울", seasonStatusCd: "OPERATING", targetAmt: 230000000000, orderAmt: 176000000000, canceledAmt: 1800000000, returnedAmt: 0, actualAmt: 174200000000, returnsMissingToDt: "2026-12-01" }] };
 
-type Opt = { baseAt?: string; rows?: (from: string, to: string) => Row[]; today?: Row; perms?: string[]; seasons?: unknown; seasonStatus?: number; catsFail?: boolean; catsOff?: number };
+type Opt = { methods?: Row[]; baseAt?: string; rows?: (from: string, to: string) => Row[]; today?: Row; perms?: string[]; seasons?: unknown; seasonStatus?: number; catsFail?: boolean; catsOff?: number };
 async function open(page: Page, o: Opt = {}, query = "") {
   const asked: string[] = [], baseAt = o.baseAt ?? "2026-12-26T16:20:31", day = baseAt.slice(0, 10), perms = o.perms ?? PERMS;
   await adminSession(page, perms, []);
   await page.route("**/api/admin/dashboards/stats", (r) => json(r, { name: "stats", baseAt, sections: { today: today(o.today),
-    trend: { daily: [], weekly: range(add(day, -11), day).map((_, i) => ({ label: add("2026-10-05", i * 7), netSalesAmt: 6.1e9 + i * 1.3e8 })), monthly: Array.from({ length: 12 }, (_, i) => ({ label: `2026-${String(i + 1).padStart(2, "0")}`, netSalesAmt: 2.1e10 + i * 9e8 })), byMethod: [{ methodCd: "CARD", amt: 9e9, cnt: 1 }] },
+    trend: { daily: [], weekly: range(add(day, -11), day).map((_, i) => ({ label: add("2026-10-05", i * 7), netSalesAmt: 6.1e9 + i * 1.3e8 })), monthly: Array.from({ length: 12 }, (_, i) => ({ label: `2026-${String(i + 1).padStart(2, "0")}`, netSalesAmt: 2.1e10 + i * 9e8 })), byMethod: o.methods ?? [{ methodCd: "CARD", amt: 9e9, cnt: 31204 }, { methodCd: "EASY_PAY", amt: 7e9, cnt: 26110 }] },
     ...(perms.includes("SYS_STAT_PRODUCT:READ") ? { ranks: { weekFrom: add(day, -7), weekTo: add(day, -1), todayTop: NAMES.map(sku), weekCancelQty: NAMES.map(sku), weekCancelRate: NAMES.map(sku) } } : {}) } }));
   await page.route("**/api/admin/stats/sales?*", (r) => { const q = new URL(r.request().url()).searchParams, f = q.get("from")!, t = q.get("to")!; asked.push(`${f}~${t}`); return json(r, (o.rows ?? normal)(f, t)); });
   await page.route("**/api/admin/stats/products?*", (r) => (o.catsFail ? json(r, { code: "X", detail: "시험" }, 500) : (() => {
@@ -108,6 +108,7 @@ test("자료가 하나도 없으면 빈 문구만. 만든 숫자가 없다", asy
   await expect(region(page, "순매출이 되기까지")).toContainText("이 기간에 결제와 환불이 없습니다.");
   await expect(region(page, "판매 채널")).toContainText("이 기간의 순매출이 없습니다.");
   await expect(region(page, "시즌 목표와 판매")).toContainText("등록된 시즌이 없습니다.");
+  expect((await region(page, "시즌 목표와 판매").boundingBox())!.height).toBeLessThan(120);
   await expect(region(page, "오늘의 순매출 현황")).toContainText("비교할 매출 없음");
   await shot(page, "빈자료", info.project.name);
 });
@@ -138,7 +139,7 @@ test("오늘은 따로: 어제 같은 시각과 견주고, 그래프에서 끝�
   await expect(region(page, "순매출 추이")).toContainText(/12월 25일 [\d,]+원\s*11월 27일 [\d,]+원/);
 });
 
-test("시즌: 금액만 따로, 목표 없음과 반품 미반영을 적는다. 조회가 없는 서버면 그렇다고 적는다", async ({ page }) => {
+test("시즌: 금액만 따로, 목표 없음과 반품 미반영을 적는다. 조회가 없는 서버면 한 줄로 적는다", async ({ page }) => {
   await open(page, { seasons: SEASONS });
   const box = region(page, "시즌 목표와 판매");
   await expect(box.getByRole("listitem").filter({ hasText: "2027 봄여름" })).toContainText(/목표 없음\s*판매 금액\s*판매 자료 없음/);
@@ -149,18 +150,29 @@ test("시즌: 금액만 따로, 목표 없음과 반품 미반영을 적는다. 
   await open(page, { seasons: { ...SEASONS, targetVisible: false, seasons: SEASONS.seasons.map((x) => ({ ...x, targetAmt: null })) } });
   await expect(box.getByRole("listitem").filter({ hasText: "2026 가을겨울" })).toContainText("볼 권한 없음");
   await open(page, { seasonStatus: 404 });
-  await expect(box).toContainText("시즌 목표와 판매를 제공하지 않는 서버입니다.");
+  await expect(box).toContainText("시즌 자료를 불러올 수 없습니다.");
 });
 
 test("분류 칸을 누르면 같은 기간의 상품 통계로. 음수인 분류는 표에만", async ({ page }) => {
   await open(page);
   const box = region(page, "관리 분류별 판매");
-  await expect(box.getByRole("link", { name: "아우터 울 코트 78.0억원 ▲ 14.7%" })).toHaveAttribute("href", "/stats/products?groupBy=CATEGORY&from=2026-11-28&to=2026-12-25");
-  await expect(box.getByRole("link", { name: /미디/ })).toHaveAccessibleName(/비교할 판매 없음/);
+  await expect(box.getByRole("link", { name: "아우터 울 코트 ▲ 14.7% 78.0억원" })).toHaveAttribute("href", "/stats/products?groupBy=CATEGORY&from=2026-11-28&to=2026-12-25");
+  // 모든 칸에 이름과 둘째 줄이 보이고, 옅은 칸은 모두 ▼. 기타로 묶은 것까지 더하면 표의 0보다 큰 분류와 같다
+  const map = box.getByRole("group", { name: /칸을 누르면/ });
+  const tiles = await map.locator("a").evaluateAll((l) => l.map((a) => {
+    const r = a.getBoundingClientRect(), seen = [...a.children].filter((c) => { const b = c.getBoundingClientRect(); return b.width > 2 && b.bottom <= r.bottom + 1; }).map((c) => c.textContent ?? "");
+    return { seen, soft: getComputedStyle(a).backgroundColor, title: a.getAttribute("title")! };
+  }));
+  const [dark] = tiles.map((x) => x.soft);
+  for (const x of tiles) { expect(x.seen.length, x.title).toBeGreaterThanOrEqual(2); expect(x.seen.some((v) => v.startsWith("▼")), x.title).toBe(x.soft !== dark); }
+  expect(tiles.some((x) => /^기타 \d+개$/.test(x.seen[0]))).toBe(true);
+  expect(tiles.reduce((a, x) => a + Number(/([\d.]+)억원/.exec(x.title)![1]) * 10, 0)).toBe(CATS.reduce((a, c) => a + Math.max(0, c[2]) * 10, 0));
   await expect(box.getByRole("link", { name: /머플러/ })).toHaveCount(0);
   await expect(box).toContainText("분류 1개는 표에만 있습니다");
   await box.getByText("표로 보기").click();
   await expect(box.getByRole("row", { name: /머플러/ })).toContainText("-100,000,000원");
+  await expect(box.getByRole("row", { name: /미디/ })).toContainText("비교 없음");
+  await expect(box.getByRole("row")).toHaveCount(CATS.length + 1);
   await expect(box.getByRole("note")).toHaveCount(0);
   await open(page, { catsOff: 12_300 });
   await expect(box.getByRole("note")).toContainText("상품 판매가와 12,300원 다릅니다");
@@ -186,5 +198,12 @@ test("더 보기: 이번 주와 이번 달은 진행 중으로 가른다", async
   await page.getByText(/^더 보기: 최근 12주/).click();
   await expect(region(page, "최근 12주")).toContainText("이번 주 (진행 중)");
   await expect(region(page, "최근 12개월")).toContainText("이번 달 (진행 중)");
+  await expect(region(page, "이번 달 결제 수단").getByRole("figure")).toBeVisible();
   await shot(page, "13주", info.project.name);
+  // 비율은 화면이 다시 세지 않고 받은 값 그대로
+  await expect(region(page, "취소·반품 비율이 높은 상품").getByRole("row", { name: /Belted Wool Coat/ })).toContainText("6 / 1250.0%");
+  await open(page, { methods: [{ methodCd: "CARD", amt: 9e9, cnt: 31204 }] });
+  await page.getByText(/^더 보기: 최근 12주/).click();
+  await expect(region(page, "이번 달 결제 수단")).toContainText("9,000,000,000원카드 31,204건");
+  await expect(region(page, "이번 달 결제 수단").getByRole("figure")).toHaveCount(0);
 });
