@@ -1,0 +1,109 @@
+# 검색 사전 v2 (3차 검색 사전 표 PRM_SEARCH_DICTIONARY가 생기면 그리로 옮긴다). 견본: tools/search_proto/search_v1.py
+# 고객이 쓰는 말(첫 말이 대표)	이름에서 찾을 영어	분류의 한글 이름(첫 이름이 주된 분류)	컬러 계열(@는 컬러 이름)	꾸밈말이면 Y: 상품 종류를 가리지 않고 이름에서 찾는다
+코트,외투,coat,overcoat	coat	코트,싱글 코트,더블 코트		
+재킷,자켓,쟈켓,jacket	jacket,blazer	재킷,블레이저,데님 재킷,레더 재킷,크롭 재킷		
+블레이저,blazer,정장 자켓,정장 재킷,수트 자켓	blazer,tailored jacket	블레이저		
+패딩,다운,푸퍼,puffer,padding,padded,down jacket,패딩 점퍼	puffer,padded	패딩		
+점퍼,잠바,blouson,bomber,블루종,봄버,항공 점퍼	bomber,aviator jacket	블루종,점퍼·패딩		
+아우터,겉옷,outer,outerwear		아우터		
+무스탕,시어링,shearling,양털,플리스	shearling			
+바이커,라이더,라이더 재킷,라이더 자켓,biker	biker			
+가디건,카디건,cardigan	cardigan	카디건		
+조끼,베스트,vest,gilet	vest			
+니트,스웨터,sweater,jumper,knit,knitwear,pullover,풀오버	jumper,sweater,knit,knitted,cardigan,turtleneck	니트,풀오버,카디건		
+터틀넥,목폴라,폴라티,폴라,turtleneck,turtle neck,roll neck,rollneck,하이넥	turtleneck,turtle neck			
+셔츠,남방,와이셔츠,shirt	shirt	셔츠		
+블라우스,blouse	blouse	블라우스		
+티셔츠,티,반팔,반팔티,t-shirt,t shirt,tshirt,tee	t-shirt	티셔츠,긴소매,반소매		
+긴팔,긴소매,긴팔티,long sleeve	long sleeve	긴소매		
+맨투맨,스웨트셔츠,스웻셔츠,sweatshirt	sweatshirt	맨투맨		
+후드,후드티,후디,hoodie,hooded	hoodie	후드		
+폴로,카라티,피케,polo,rugby shirt	polo,rugby			
+나시,민소매,탱크탑,끈나시,캐미솔,tank,sleeveless,cami,camisole	tank,cami	민소매		
+상의,윗옷,탑,top	top	상의		
+바지,팬츠,trousers,pants,trouser	trousers,jeans,shorts,sweatpants	하의,팬츠,슬랙스,와이드 팬츠,조거,반바지,데님		
+슬랙스,정장 바지,slacks,dress pants	tailored trousers	슬랙스		
+청바지,데님 팬츠,데님 바지,진,jeans,jean,denim pants	jeans	데님,스트레이트,와이드 데님		
+데님,청,denim	denim,jeans	데님,데님 재킷		Y
+반바지,쇼츠,숏팬츠,shorts	shorts	반바지		
+추리닝,츄리닝,트레이닝,트레이닝 바지,조거,조거 팬츠,sweatpants,joggers,jogger,track pants	sweatpants	조거		
+레깅스,leggings	leggings			
+스커트,치마,skirt	skirt,kilt	스커트,롱 스커트		
+원피스,드레스,dress	dress	원피스,원피스·점프슈트		
+미니스커트,미니 스커트,미니 치마,mini skirt	mini skirt	미니 스커트		
+미디,midi	midi	미디		Y
+미니,mini	mini	미니		Y
+신발,슈즈,shoes,shoe		신발		
+부츠,boots,boot	boots	부츠,앵클 부츠,롱 부츠		
+첼시,첼시 부츠,chelsea	chelsea			
+로퍼,loafers,loafer	loafer,moccasins	로퍼		
+구두,dress shoes	loafer,heeled	구두·로퍼,펌프스		
+힐,하이힐,펌프스,heels,heel,pumps	heeled	펌프스		
+뮬,mules,mule	mule,mules	뮬		
+샌들,sandals,sandal	sandal,slides	샌들·슬리퍼		
+슬리퍼,쪼리,slippers,slides,slide	slides,slide,slipper	슬리퍼		
+플랫,플랫슈즈,발레리나,ballet flats,flats	flats,ballerina			
+운동화,스니커즈,sneakers,sneaker,trainers	sneakers,trainers	스니커즈		
+가방,백,bag,bags	bag,tote,cabas	가방		
+숄더백,숄더 백,shoulder bag	shoulder	숄더백		
+크로스백,메신저백,messenger bag,crossbody	messenger	크로스백		
+토트백,토트,에코백,쇼퍼백,tote,shopper	tote,cabas	토트,토트백		
+목도리,머플러,스카프,scarf,muffler	scarf	머플러,스카프,머플러·스카프		
+모자,hat	hat,cap,beanie	모자,비니,볼캡		
+비니,beanie	beanie	비니		
+볼캡,야구 모자,캡,cap,baseball cap	cap	볼캡		
+잡화,악세사리,액세서리,accessories		패션잡화		
+가죽,레더,leather	leather	레더 재킷		Y
+스웨이드,세무,suede	suede			
+실크,silk	silk			
+울,모직,양모,wool,woollen,woolen	wool,woollen,woolen			
+면,코튼,cotton	cotton			
+린넨,마,linen	linen			
+캐시미어,cashmere	cashmere			
+코듀로이,골덴,corduroy	corduroy			Y
+캔버스,canvas	canvas			
+레이스,lace	lace			
+트위드,tweed	tweed			
+나일론,nylon	nylon			
+줄무늬,스트라이프,단가라,striped,stripe,stripes	striped,breton			
+체크,체크무늬,격자,plaid,check,checked,checkered,tartan	plaid,checkered,kilt			
+꽃무늬,플로럴,floral,flower	floral			
+아가일,argyle	argyle			
+페어아일,fairisle,fair isle	fairisle			
+프린트,print,printed	print,printed			
+꽈배기,케이블,cable	cable			
+오버핏,오버사이즈,루즈핏,oversized,oversize	oversized			
+크롭,cropped,crop	cropped,shrunken	크롭 재킷		Y
+롱,긴,long,longline	long,longline	롱,롱 부츠		Y
+와이드,통바지,wide	wide	와이드 팬츠,와이드 데님		Y
+슬림,slim	slim,fitted			Y
+주름,플리츠,pleated	pleated,pleat			
+브이넥,v넥,v-neck,v neck	v-neck			
+턱시도,tuxedo	tuxedo			
+작업복,워크웨어,workwear	workwear			
+정장,수트,suit,formal	tailored,formal,tuxedo	블레이저,슬랙스		
+검정,검은,검은색,검정색,까만,블랙,black			BLACK	
+흰,흰색,하얀,하얀색,화이트,white			WHITE	
+회색,그레이,쥐색,grey,gray			GRAY	
+차콜,charcoal			@charcoal	
+남색,네이비,navy,곤색			NAVY	
+파란,파란색,파랑,블루,blue			BLUE	
+하늘색,스카이블루,sky blue,light blue			@powder blue,@misty blue,@cornflower blue	
+빨간,빨간색,빨강,레드,red			RED	
+버건디,와인색,와인,burgundy,wine			@burgundy	
+분홍,분홍색,핑크,pink			PINK	
+노란,노란색,노랑,옐로우,yellow			YELLOW	
+주황,주황색,오렌지,orange			ORANGE	
+초록,초록색,녹색,그린,green			GREEN	
+민트,mint			@mint	
+보라,보라색,퍼플,purple			PURPLE	
+갈색,브라운,밤색,brown			BROWN	
+카멜,camel,tan			@tan,@camel	
+베이지,beige			BEIGE	
+아이보리,크림,크림색,ivory,cream,ecru			@ivory,@ecru,@cream,@off white	
+카키,khaki,olive,올리브			KHAKI	
+집업,지퍼,zip-up,zip up,zipped,zip	zip,zip-up,zipped,zip-through			Y
+더블,더블 브레스티드,double breasted,double-breasted,더블 버튼	double-breasted,double breasted	더블 코트		Y
+!MALE	남성,남자,남,남성용,남자용,men,mens,men’s,man,male,gentleman			
+!FEMALE	여성,여자,여,여성용,여자용,women,womens,women’s,woman,ladies,lady,female			
+!STOP	the,a,an,for,with,in,of,and,옷,상품,제품,추천,색,색상,용,좀,있는,의,이하의,정도,찾아줘,보여줘,주세요,있어요,있나요,show,me,please,some,any			
