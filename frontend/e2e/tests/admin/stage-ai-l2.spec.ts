@@ -147,8 +147,8 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await hideNames(cx);
     const page = await cx.newPage(), s = new Stage(page, "회의실3"), main = page.getByRole("main");
     await page.goto(`${ADMIN}/ai/meeting`);
-    const again = page.getByRole("button", { name: "새 회의" });
-    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
+    const again = page.getByRole("button", { name: "새 회의", exact: true });
+    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await again.click(); await page.getByRole("button", { name: "끝내고 새 회의" }).click(); }
     await main.getByRole("textbox").first().fill(`${styleNo} 가격 요청을 결재하기 전에, 요청 내용과 이 상품의 재고, 최근 7일 판매 순위를 함께 정리해 주세요.`);
     await page.getByRole("button", { name: "넓게 보기" }).click();   // 녹화와 무대는 왼쪽 메뉴 없이
     await s.shot("0_질문");
@@ -217,8 +217,8 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
     await hideNames(cx);
     const page = await cx.newPage(), s = new Stage(page, "HACDS"), main = page.getByRole("main");
     await page.goto(`${ADMIN}/ai/meeting`);
-    const again = page.getByRole("button", { name: "새 회의" });
-    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
+    const again = page.getByRole("button", { name: "새 회의", exact: true });
+    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await again.click(); await page.getByRole("button", { name: "끝내고 새 회의" }).click(); }
     await page.getByRole("button", { name: "넓게 보기" }).click();
     await main.getByRole("textbox").fill("현재 결재 대기 중인 할인 요청을 검토해 주세요.");
     await s.shot("0_질문");
@@ -308,8 +308,8 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       restore();
       scripts({ agent: "OPERATIONS_ASSISTANT", tools: [], reply: answer(lie, { checkPoints: [lie] }) }, ...meeting().map((l) => ({ ...l, delayMs: 0 })));
       await page.goto(`${ADMIN}/ai/meeting`);
-      const again = page.getByRole("button", { name: "새 회의" });
-      if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) await again.click();
+      const again = page.getByRole("button", { name: "새 회의", exact: true });
+      if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await again.click(); await page.getByRole("button", { name: "끝내고 새 회의" }).click(); }
       await page.getByRole("list", { name: "회의 고르기" }).getByRole("button", { name: "아침 회의", exact: true }).click();
       await page.getByRole("button", { name: "회의 시작" }).click();
       const report = page.locator("section", { has: page.getByRole("heading", { name: /^종합 보고서/ }) }).last();
