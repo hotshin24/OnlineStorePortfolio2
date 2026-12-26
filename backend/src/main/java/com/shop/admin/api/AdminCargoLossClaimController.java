@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -61,9 +62,9 @@ public class AdminCargoLossClaimController {
 
     @GetMapping
     @AdminPermission(menu = "SCM_IMPORT_COST", action = "READ")
-    public Map<String, Object> list(@RequestParam(required = false) String status, @RequestParam(required = false) String type, @RequestParam(required = false) Long cargoShipmentId,
+    public Map<String, Object> list(@AuthenticationPrincipal AdminPrincipal p, @RequestParam(required = false) String status, @RequestParam(required = false) String type, @RequestParam(required = false) Long cargoShipmentId,
                                     @RequestParam(required = false) Integer dueWithinDays, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "50") int size) {
-        return claims.list(status, type, cargoShipmentId, dueWithinDays, page, size);
+        return claims.list(status, type, cargoShipmentId, dueWithinDays, mine(p), page, size);
     }
 
     @GetMapping("/options")
@@ -73,12 +74,14 @@ public class AdminCargoLossClaimController {
     @GetMapping("/{no}")
     @AdminPermission(menu = "SCM_IMPORT_COST", action = "READ")
     public Map<String, Object> detail(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String no) {
+        seen(p, no);
         return claims.detail(no, p.adminUserId(), can(p, "WRITE"), can(p, "APPROVE"));
     }
 
     @GetMapping("/{no}/evidences/{sn}")
     @AdminPermission(menu = "SCM_IMPORT_COST", action = "READ")
     public ResponseEntity<byte[]> evidence(@AuthenticationPrincipal AdminPrincipal p, HttpServletRequest req, @PathVariable String no, @PathVariable int sn) {
+        seen(p, no);
         byte[] body = claims.evidenceFile(no, sn);
         log(p, req, "DATA_EXPORT", no, "운송 손실 청구 증빙 열람 " + sn, null);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header("Content-Disposition", "attachment; filename=\"" + no + "_" + sn + ".pdf\"")
@@ -170,6 +173,18 @@ public class AdminCargoLossClaimController {
     }
 
     private void brands(AdminPrincipal p, String no) { authz.requireBrands(p.adminUserId(), shipments.brandsOfShipment(claims.shipmentOf(no))); }
+
+    /** 담당 브랜드. 전체 담당이면 null, 하나도 없으면 아무것도 맞지 않는 값 (AD-44 B) */
+    private List<Long> mine(AdminPrincipal p) {
+        List<Long> b = authz.brandScopes(p.adminUserId());
+        return b.contains(-1L) ? null : b.isEmpty() ? List.of(0L) : b;
+    }
+
+    /** 조회는 그 배에 담당 브랜드의 상품이 하나라도 있으면 된다. 선적 조회와 같다 */
+    private void seen(AdminPrincipal p, String no) {
+        List<Long> mine = mine(p);
+        if (mine != null && shipments.brandsOfShipment(claims.shipmentOf(no)).stream().noneMatch(mine::contains)) brands(p, no);
+    }
 
     private boolean can(AdminPrincipal p, String action) { return authz.permissions(p.adminUserId()).contains(MENU + ":" + action); }
 

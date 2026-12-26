@@ -315,6 +315,9 @@ class ForeignPurchaseTest extends PayableTestSupport {
         as(CLERK, () -> claims.addEvidence(CLERK, no, cv(no), "LOSS_REPORT", PDF));
         code(OTHER, () -> { claims.approve(OTHER, no, cv(no)); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);   // 요청 전
         as(CLERK, () -> { claims.request(CLERK, no, cv(no)); return null; });
+        jdbc.update("UPDATE SCM_CARGO_SHIPMENT SET DEPARTED_AT = ? WHERE CARGO_SHIPMENT_ID = ?", NOW.plusDays(1), s[0]);
+        code(CLERK, () -> claims.create(loss(s, "CARRIER_COMPENSATION", s[2], 3, "10")), ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID);   // 떠나기 전에 잃었다고 함
+        jdbc.update("UPDATE SCM_CARGO_SHIPMENT SET DEPARTED_AT = ? WHERE CARGO_SHIPMENT_ID = ?", NOW.minusHours(2), s[0]);
         code(CLERK, () -> { claims.change(no, cv(no), loss(s, "INSURANCE", insurer, 3, "9999")); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);
         code(CLERK, () -> { claims.approve(CLERK, no, cv(no)); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);   // 자기 승인
         code(BOSS, () -> { claims.sendBack(BOSS, no, cv(no), "내 요청이 아님", true); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);
@@ -328,16 +331,23 @@ class ForeignPurchaseTest extends PayableTestSupport {
         code(CLERK, () -> { claims.cancel(no, cv(no), "잘못 냄"); return null; }, ErrorCode.CARGO_LOSS_CLAIM_STATE_CONFLICT);
         code(CLERK, () -> { claims.decide(no, cv(no), new BigDecimal("30"), NOW.toLocalDate(), " ", null); return null; }, ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID);
         as(CLERK, () -> { claims.decide(no, cv(no), new BigDecimal("30"), NOW.toLocalDate(), "자기부담금 20달러", null); return null; });
+        code(CLERK, () -> { claims.decide(no, cv(no), new BigDecimal("350"), NOW.toLocalDate(), "더 인정함", null); return null; }, ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID);   // 상대의 답이 증빙에 없음
+        as(CLERK, () -> claims.addEvidence(CLERK, no, cv(no), "DECISION", PDF));
+        code(CLERK, () -> { claims.decide(no, cv(no), new BigDecimal("350"), NOW.toLocalDate(), " ", null); return null; }, ErrorCode.CARGO_LOSS_CLAIM_INPUT_INVALID);   // 까닭이 없음
+        as(CLERK, () -> { claims.decide(no, cv(no), new BigDecimal("55"), NOW.toLocalDate(), "운임까지 인정함", null); return null; });
         as(CLERK, () -> { claims.decide(no, cv(no), new BigDecimal("35"), NOW.toLocalDate(), "다시 심사", null); return null; });
         assertThat(jdbc.queryForList("SELECT COALESCE(STATUS_CHANGE_REASON_CN, '-') FROM SYS_STATUS_HIST WHERE TARGET_TABLE_NM = 'SCM_CARGO_LOSS_CLAIM' AND TARGET_ROW_ID = (SELECT CARGO_LOSS_CLAIM_ID FROM SCM_CARGO_LOSS_CLAIM WHERE CARGO_LOSS_CLAIM_NO = ?) ORDER BY STATUS_HIST_ID", String.class, no))
-                .as("앞의 답과 누가 무엇을 했는지가 남는다").containsExactly("-", "승인 요청 (관리자 21)", "반려 (관리자 22): 금액을 다시 보세요", "승인 요청 (관리자 21)", "승인 (관리자 22)", "-", "-", "앞의 답 30 (2026-12-06)");
+                .as("앞의 답과 누가 무엇을 했는지가 남는다").containsExactly("-", "승인 요청 (관리자 21)", "반려 (관리자 22): 금액을 다시 보세요", "승인 요청 (관리자 21)", "승인 (관리자 22)", "-", "-", "앞의 답 30 (2026-12-06)", "앞의 답 55 (2026-12-06)");
         Map<String, Object> d = claims.detail(no, OTHER, true, true);
         assertThat(d).containsEntry("requestedByMe", false).doesNotContainKeys("lossItem", "lossItemJson", "evidence", "evidenceJson", "requestedByAdminUserId");
-        assertThat((List<?>) d.get("items")).hasSize(1);
-        assertThat(List.of(d.toString(), claims.list(null, null, s[0], null, 1, 50).toString())).as("파일이 놓인 자리는 나가지 않는다").noneMatch(x -> x.contains("fileRef") || x.contains("sha256") || x.contains(".pdf"));
+        assertThat(((List<?>) d.get("items")).getFirst().toString()).as("승인하는 사람이 견줄 수량").contains("lostQty=4", "shippedQty=60", "planReceivedQty=0");
+        long brand = jdbc.queryForObject("SELECT st.BRAND_ID FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID JOIN PRD_STYLE st ON st.STYLE_ID = o.STYLE_ID WHERE i.CARGO_SHIPMENT_ITEM_ID = ?", Long.class, s[1]);
+        assertThat(((List<?>) claims.list(null, null, s[0], null, List.of(brand), 1, 50).get("items"))).as("담당 브랜드의 배만").isNotEmpty();
+        assertThat(((List<?>) claims.list(null, null, s[0], null, List.of(0L), 1, 50).get("items"))).isEmpty();
+        assertThat(List.of(d.toString(), claims.list(null, null, s[0], null, null, 1, 50).toString())).as("파일이 놓인 자리는 나가지 않는다").noneMatch(x -> x.contains("fileRef") || x.contains("sha256") || x.contains(".pdf"));
         assertThat((List<?>) d.get("otherClaims")).hasSize(1);
         assertThat(claims.evidenceFile(no, 1)).isEqualTo(PDF);
-        assertThat(((List<?>) claims.list("DRAFT", null, s[0], 60, 1, 50).get("items"))).hasSize(1);
+        assertThat(((List<?>) claims.list("DRAFT", null, s[0], 60, null, 1, 50).get("items"))).hasSize(1);
 
         assertThat(((List<?>) claims.options().get("counterparties")).toString()).contains("CARGO_INSURER", "FORWARDER");
 

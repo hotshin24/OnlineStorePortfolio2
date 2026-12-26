@@ -33,8 +33,14 @@
             <if test="type != null">AND c.LOSS_CLAIM_TYPE_CD = #{type}</if>
             <if test="shipmentId != null">AND c.CARGO_SHIPMENT_ID = #{shipmentId}</if>
             <if test="dueUntil != null">AND c.LOSS_CLAIM_STATUS_CD = 'DRAFT' AND c.CLAIM_DUE_DT &lt;= #{dueUntil}</if>
+            <if test="brands != null">AND EXISTS (SELECT 1 FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID
+                JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID JOIN PRD_STYLE st ON st.STYLE_ID = o.STYLE_ID WHERE i.CARGO_SHIPMENT_ID = c.CARGO_SHIPMENT_ID
+                AND st.BRAND_ID IN <foreach collection="brands" item="b" open="(" separator="," close=")">#{b}</foreach>)</if>
         </where>
     </sql>
+    <select id="findItemQtys" resultType="map">
+        SELECT i.CARGO_SHIPMENT_ITEM_ID, i.SHIPPED_QTY, p.RECEIVED_QTY FROM SCM_CARGO_SHIPMENT_ITEM i LEFT JOIN INV_INBOUND_PLAN p ON p.INBOUND_PLAN_ID = i.INBOUND_PLAN_ID WHERE i.CARGO_SHIPMENT_ID = #{shipmentId}
+    </select>
     <select id="count" resultType="long">SELECT COUNT(*) <include refid="from"/></select>
     <select id="find" resultType="map">
         SELECT c.CARGO_LOSS_CLAIM_ID, c.CARGO_LOSS_CLAIM_NO, c.CARGO_SHIPMENT_ID, s.BILL_OF_LADING_NO, c.LOSS_CLAIM_TYPE_CD, c.COUNTERPARTY_VENDOR_ID, v.VENDOR_NM AS COUNTERPARTY_VENDOR_NM, c.LOSS_ITEM_JSON, c.LOSS_CONFIRMED_DT, c.CURRENCY_CD,

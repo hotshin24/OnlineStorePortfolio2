@@ -103,10 +103,12 @@ public class CargoLossClaimService {
 
     private void fill(CargoLossClaimRow c, Form f, long selfId, LocalDateTime now) {
         LocalDate today = now.toLocalDate();
-        if (shipments.lockCargoShipment(c.cargoShipmentId) == null) throw new BusinessException(ErrorCode.CARGO_SHIPMENT_NOT_FOUND, "선적이 없습니다.");
+        var ship = shipments.lockCargoShipment(c.cargoShipmentId);   // 출항한 배만 등록되므로 출항 일시는 늘 있다
+        if (ship == null) throw new BusinessException(ErrorCode.CARGO_SHIPMENT_NOT_FOUND, "선적이 없습니다.");
         if (f.counterpartyVendorId() == null || !COUNTERPARTY.get(c.lossClaimTypeCd).equals(shipments.findVendorType(f.counterpartyVendorId())))
             throw invalid("청구 상대가 틀렸습니다. 보험금은 화물 보험사, 관세 환급은 관세사, 운송사 배상은 포워더입니다.");
         if (f.lossConfirmedDt() == null || f.lossConfirmedDt().isAfter(today)) throw invalid("손실을 확인한 날은 오늘까지여야 합니다.");
+        if (f.lossConfirmedDt().isBefore(ship.departedAt.toLocalDate())) throw invalid("손실을 확인한 날은 배가 떠난 날(" + ship.departedAt.toLocalDate() + ")부터여야 합니다.");
         if (f.claimDueDt() == null || f.claimDueDt().isBefore(f.lossConfirmedDt())) throw invalid("청구 기한은 손실을 확인한 날부터여야 합니다.");
         if (f.responsibleAdminUserId() == null || !mapper.canBeResponsible(f.responsibleAdminUserId())) throw invalid("담당자는 지금 쓰는 관리자 계정이어야 합니다.");
         c.currencyCd = f.currencyCd() == null ? "KRW" : f.currencyCd();
@@ -209,6 +211,11 @@ public class CargoLossClaimService {
         if (decidedDt == null || decidedDt.isBefore(c.submittedDt) || decidedDt.isAfter(now.toLocalDate())) throw invalid("답을 받은 날은 청구한 날부터 오늘까지여야 합니다.");
         if (acceptedAmt == null || acceptedAmt.signum() < 0 || acceptedAmt.stripTrailingZeros().scale() > ("KRW".equals(c.currencyCd) ? 0 : ExchangeRateService.digits(c.currencyCd))) throw invalid("인정한 금액이 틀렸습니다.");
         if (acceptedAmt.compareTo(c.claimForeignAmt) < 0 && (reason == null || reason.isBlank())) throw invalid("청구액보다 적게 인정한 까닭을 적어 주세요.");
+        if (acceptedAmt.compareTo(c.claimForeignAmt) > 0) {   // 상대가 더 인정한 것이면 증빙을 더하고 올린다 (확정_운송손실청구.md 2장)
+            boolean answered = false;
+            for (JsonNode n : evidence(c.evidenceJson)) answered |= "DECISION".equals(n.get("kind").asString());
+            if (!answered || reason == null || reason.isBlank()) throw invalid("청구액보다 많이 인정받았으면 까닭과 상대의 답(증빙)이 모두 있어야 합니다. 금액의 자릿수도 확인하세요.");
+        }
         String before = c.acceptedForeignAmt == null ? null : "앞의 답 " + c.acceptedForeignAmt.stripTrailingZeros().toPlainString() + " (" + c.decidedDt + ")";
         c.acceptedForeignAmt = acceptedAmt;
         c.decidedDt = decidedDt;
@@ -231,10 +238,10 @@ public class CargoLossClaimService {
 
     /** dueWithinDays: 아직 내지 않은 청구 가운데 기한이 이 날수 안에 오거나 지난 것 */
     @Transactional(readOnly = true)
-    public Map<String, Object> list(String status, String type, Long shipmentId, Integer dueWithinDays, int page, int size) {
+    public Map<String, Object> list(String status, String type, Long shipmentId, Integer dueWithinDays, List<Long> brands, int page, int size) {
         if (page < 1 || size < 1 || size > 100 || status != null && !STATUSES.contains(status) || type != null && !COUNTERPARTY.containsKey(type) || dueWithinDays != null && (dueWithinDays < 0 || dueWithinDays > 365)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "조회 조건이 틀렸습니다.");
         LocalDate until = dueWithinDays == null ? null : now().toLocalDate().plusDays(dueWithinDays);
-        return Map.of("page", page, "size", size, "totalCnt", mapper.count(null, status, type, shipmentId, until), "items", mapper.find(null, status, type, shipmentId, until, size, (long) (page - 1) * size).stream().map(m -> {
+        return Map.of("page", page, "size", size, "totalCnt", mapper.count(null, status, type, shipmentId, until, brands), "items", mapper.find(null, status, type, shipmentId, until, brands, size, (long) (page - 1) * size).stream().map(m -> {
             Map<String, Object> o = CamelRows.one(m);
             o.keySet().removeAll(Set.of("lossItem", "evidence", "evidenceJson"));   // CamelRows가 _JSON 칸은 풀어서 Json을 뺀 이름으로 준다. 파일 경로는 내보내지 않는다
             o.remove("requestedByAdminUserId");
@@ -244,15 +251,24 @@ public class CargoLossClaimService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> detail(String no, long me, boolean canWrite, boolean canApprove) {
-        List<Map<String, Object>> found = mapper.find(no, null, null, null, null, 1, 0);
+        List<Map<String, Object>> found = mapper.find(no, null, null, null, null, null, 1, 0);
         if (found.isEmpty()) throw notFound();
         Map<String, Object> o = CamelRows.one(found.getFirst());
         String st = (String) o.get("lossClaimStatusCd");
         Object by = o.remove("requestedByAdminUserId");
         boolean draft = "DRAFT".equals(st), requested = by != null, approved = o.get("approvedAt") != null, mine = by != null && ((Number) by).longValue() == me;
         List<Map<String, Object>> items = new java.util.ArrayList<>(), ev = new java.util.ArrayList<>();
-        for (JsonNode n : (JsonNode) o.remove("lossItem"))
-            items.add(Map.of("cargoShipmentItemId", n.get("cargoShipmentItemId").asLong(), "lostQty", n.get("lostQty").asInt(), "claimForeignAmt", new BigDecimal(n.get("claimForeignAmt").asString())));
+        Map<Long, Map<String, Object>> qtys = new TreeMap<>();
+        for (Map<String, Object> q : mapper.findItemQtys(((Number) o.get("cargoShipmentId")).longValue())) qtys.put(((Number) q.get("CARGO_SHIPMENT_ITEM_ID")).longValue(), q);
+        for (JsonNode n : (JsonNode) o.remove("lossItem")) {
+            Map<String, Object> q = qtys.getOrDefault(n.get("cargoShipmentItemId").asLong(), Map.of()), x = new LinkedHashMap<>();
+            x.put("cargoShipmentItemId", n.get("cargoShipmentItemId").asLong());
+            x.put("lostQty", n.get("lostQty").asInt());
+            x.put("claimForeignAmt", new BigDecimal(n.get("claimForeignAmt").asString()));
+            x.put("shippedQty", q.get("SHIPPED_QTY"));   // 승인하는 사람이 잃었다는 수량과 견주게
+            x.put("planReceivedQty", q.get("RECEIVED_QTY"));
+            items.add(x);
+        }
         Object e = o.remove("evidence");
         o.remove("evidenceJson");   // 증빙이 아직 없을 때
         int sn = 0;
@@ -265,7 +281,7 @@ public class CargoLossClaimService {
         }
         o.put("items", items);
         o.put("evidences", ev);
-        o.put("otherClaims", mapper.find(null, null, null, ((Number) o.get("cargoShipmentId")).longValue(), null, 100, 0).stream().filter(m -> !no.equals(m.get("CARGO_LOSS_CLAIM_NO"))).map(m -> {
+        o.put("otherClaims", mapper.find(null, null, null, ((Number) o.get("cargoShipmentId")).longValue(), null, null, 100, 0).stream().filter(m -> !no.equals(m.get("CARGO_LOSS_CLAIM_NO"))).map(m -> {
             Map<String, Object> x = CamelRows.one(m);
             x.keySet().retainAll(Set.of("cargoLossClaimNo", "lossClaimTypeCd", "lossClaimStatusCd", "currencyCd", "claimForeignAmt", "acceptedForeignAmt", "receivedForeignAmt", "receivedKrwAmt"));
             return x;
@@ -280,7 +296,7 @@ public class CargoLossClaimService {
     /** 증빙 PDF. 받을 때의 지문과 다르면 주지 않는다 */
     @Transactional(readOnly = true)
     public byte[] evidenceFile(String no, int sn) {
-        List<Map<String, Object>> found = mapper.find(no, null, null, null, null, 1, 0);
+        List<Map<String, Object>> found = mapper.find(no, null, null, null, null, null, 1, 0);
         if (found.isEmpty()) throw notFound();
         Object e = found.getFirst().get("EVIDENCE_JSON");
         ArrayNode all = evidence(e == null ? null : e.toString());
