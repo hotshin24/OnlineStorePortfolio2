@@ -276,7 +276,15 @@ test("불량 전환 2장 → 원장 정정 1장 → 불량 해제 1장", async (
   const st = await admin.pickStock(8 * 3 + browserNo(browserName));
   await page.goto(`/stocks/${st.STOCK_ID}`);
   const read = async () => (await admin.call<{ stock: { NORMAL_QTY: number; DEFECTIVE_QTY: number } }>("GET", `/api/admin/stocks/${st.STOCK_ID}`)).stock;
-  const before = await read();
+  const readQty = async () => { const s = await read(); return { NORMAL_QTY: Number(s.NORMAL_QTY), DEFECTIVE_QTY: Number(s.DEFECTIVE_QTY) }; };
+  type Ledger = { STOCK_LEDGER_ID: number; NORMAL_DELTA_QTY: number; DEFECTIVE_DELTA_QTY: number };
+  const ledger = async () => (await admin.call<{ items: Ledger[] }>("GET", `/api/admin/stocks/${st.STOCK_ID}/ledger`)).items;
+  const oldIds = new Set((await ledger()).map(x => x.STOCK_LEDGER_ID));
+  const checkLedger = async (expected: number[][]) => {
+    const rows = (await ledger()).filter(x => !oldIds.has(x.STOCK_LEDGER_ID));
+    expect(rows.map(x => [Number(x.NORMAL_DELTA_QTY), Number(x.DEFECTIVE_DELTA_QTY)]).sort()).toEqual(expected.sort());
+  };
+  const before = await readQty();
   const qty = page.getByRole("region", { name: "수량" });
   await qty.getByRole("button", { name: "불량 전환" }).click();
   const t = dialog(page, "불량 전환");
@@ -291,7 +299,7 @@ test("불량 전환 2장 → 원장 정정 1장 → 불량 해제 1장", async (
   const moved = await response.json() as { stockLedgerId: number };
   let corrected = false, released = false;
   try {
-    expect(await read()).toMatchObject({ NORMAL_QTY: Number(before.NORMAL_QTY) - 2, DEFECTIVE_QTY: Number(before.DEFECTIVE_QTY) + 2 });
+    expect(await readQty()).toMatchObject({ NORMAL_QTY: Number(before.NORMAL_QTY) - 2, DEFECTIVE_QTY: Number(before.DEFECTIVE_QTY) + 2 });
     await expect(page.getByRole("status").filter({ hasText: "불량으로 옮겼습니다 (2장)" })).toBeVisible();
     // 수불 원장의 불량 전환 행을 1장으로 정정
     const row = page.getByRole("region", { name: "수불 원장" }).locator("tbody tr").filter({ hasText: "불량 전환" }).filter({ hasText: note });
@@ -303,7 +311,9 @@ test("불량 전환 2장 → 원장 정정 1장 → 불량 해제 1장", async (
     await ok(page, /정정$/, "정정");
     corrected = true;
     await expect(page.getByRole("status").filter({ hasText: "2 → 1로 정정했습니다" })).toBeVisible();
-    expect(await read()).toMatchObject({ NORMAL_QTY: Number(before.NORMAL_QTY) - 1, DEFECTIVE_QTY: Number(before.DEFECTIVE_QTY) + 1 });
+    expect(await readQty()).toMatchObject({ NORMAL_QTY: Number(before.NORMAL_QTY) - 1, DEFECTIVE_QTY: Number(before.DEFECTIVE_QTY) + 1 });
+    // 근거: inv_content.py T-6 B·IC-89 A — 원행, 반대행, 재기록을 모두 보존한다.
+    await checkLedger([[-2, 2], [2, -2], [-1, 1]]);
     await qty.getByRole("button", { name: "불량 해제" }).click();
     const r = dialog(page, "불량 해제");
     await r.getByRole("textbox", { name: /^수량/ }).fill("1");
@@ -311,12 +321,13 @@ test("불량 전환 2장 → 원장 정정 1장 → 불량 해제 1장", async (
     await ok(page, "불량 해제", "불량 해제");
     released = true;
     await expect(page.getByRole("status").filter({ hasText: "정상으로 되돌렸습니다 (1장)" })).toBeVisible();
+    await checkLedger([[-2, 2], [2, -2], [-1, 1], [1, -1]]);
     await page.reload();
-    expect(await read()).toMatchObject(before);
+    expect(await readQty()).toMatchObject(before);
   } finally {
     // 근거: IC-89 A — 실패 때도 이 시험이 옮긴 수량만 정식 해제로 복원한다.
     if (!released) await admin.call("POST", `/api/admin/stocks/${st.STOCK_ID}/defect-releases`, { qty: corrected ? 1 : 2, reasonNoteCn: "시험 수량 복원" }, { "Idempotency-Key": randomUUID() });
-    expect(await read()).toMatchObject(before);
+    expect(await readQty()).toMatchObject(before);
   }
 });
 
