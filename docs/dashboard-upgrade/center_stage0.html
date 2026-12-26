@@ -1,0 +1,145 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>AI Control Center 시안과 태그 트리</title><style>@page{size:A4 landscape}body{font:9pt/1.5 AppleGothic,sans-serif;color:#222;margin:0}h1,h2{font-weight:400;color:#1f4e79;margin:0 0 6px}h1{font-size:16pt}h2{font-size:12pt}section{break-before:page}pre{font:6.7pt/1.42 Monaco,monospace;background:#f7f8fa;border:1px solid #d5d9df;padding:8px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;table-layout:fixed;margin-bottom:12px}td,th{border:1px solid #c9ced6;padding:4px 6px;text-align:left;vertical-align:top}th{background:#edf0f4}img{display:block;height:158mm;margin:4px auto 0}p{margin:0}li{margin:3px 0}</style><h1>AI Control Center: 시안과 태그 트리</h1><p>2026-12-26 · 29번 · <b>승인 전 초안</b> · 코드는 쓰지 않음 · 값은 모두 예시 · 크게 보기: center_mock.png</p><img src="center_mock.png"><section><h2>사용자가 정할 것 3개</h2><table><tr><th style="width:18%">무엇을 정하나</th><th style="width:21%">A</th><th style="width:21%">B</th><th>추천과 예시</th></tr><tr><td>센터-1. 가짜 AI와 실제 AI를 나누는 조회</td><td>읽기 전용 조회 하나를 더함. 실행 수, 결과, 날마다의 추이, 서비스 비중이 모두 나뉨</td><td>더하지 않음. 합친 수에 "가짜와 실제를 합친 값"이라고 적고, 날마다의 추이는 뺌</td><td><b>추천 A.</b> 지금 조회는 비용과 목록만 나눠 줍니다. 예: 27일에 실제 AI로 35번 시험하면 A는 "실제 35 · 가짜 226", B는 "261"만 보입니다. 표와 권한은 그대로이고 1시간쯤 듭니다.</td></tr><tr><td>센터-2. "검증 대기"를 어디서 읽나</td><td>코드와 함께 두는 검증 표 파일. 서버가 읽어 주고, 설정 내용이나 AI 종류가 검증 때와 다르면 저절로 "검증 대기"로 돌아감</td><td>서버 밖의 시험 결과 파일(관제센터의 부하·장애 시험이 쓰는 방식). 배포 없이 고칠 수 있음</td><td><b>추천 A.</b> 켜짐은 서버 설정에 있지만 검증을 통과했는지는 서버 어디에도 없습니다. A는 누가 언제 통과로 적었는지가 커밋에 남고 배포한 코드와 어긋나지 않습니다. 예: 가격 심사의 지시문을 고쳐 배포하면 A는 그날부터 "검증 대기"로 바뀝니다. B는 파일을 옮기지 않은 서버에서 모두 "검증 대기"로 보이고, 대신 판정이 나오면 배포 없이 바로 보입니다.</td></tr><tr><td>센터-3. 관제센터의 AI 탭</td><td>AI 실행 관제를 새 묶음으로 옮기고, "운영"의 관제센터는 시스템부터 보임. 주소는 그대로</td><td>두 곳에 모두 둠</td><td><b>추천 A.</b> 같은 화면이 메뉴 두 곳에서 열리면 지금 어디에 있는지 헷갈립니다. 예: B에서는 AI 실행 관제를 보는 동안 왼쪽 메뉴의 두 줄이 함께 켜집니다.</td></tr></table><h2>알아 둘 것</h2><ul><li>이 시안은 <b>AI관제-1~3의 추천안을 전제</b>로 합니다. 다른 답이면 막대의 색과 이름만 바뀝니다.</li><li>통합 대시보드를 온전히 보는 것은 지금 권한으로는 최고 관리자뿐입니다. 다른 역할에는 회의실과 AI 서비스만 보입니다.</li><li>서비스별 건수는 회의 안에서 일한 것을 넣지 않습니다. 회의 하나는 회의실 1건입니다. 그래서 "매출 분석 17건"은 회의 밖에서 혼자 돈 것입니다.</li><li>지금 화면의 결함 하나: 사용량 화면의 이름표(AI_AGENT)에 스타일리스트, 음성, 사진 검색이 없어 코드 이름 그대로 나올 것으로 보입니다(코드로만 봄). 이 일을 할 때 함께 고칩니다.</li><li>그림의 "운영 중, 일시 중지, 검증" 표지는 모두 <b>예시</b>입니다. 배포한 서버의 값은 보지 않았고, 어느 서비스가 검증을 통과했다는 뜻이 아닙니다.</li><li>켜짐과 검증은 표지 둘로 나눴습니다. 하나로 합치면 "켜져 있는데 검증이 안 끝난 것"이 가려집니다.</li><li>쇼핑몰에 단추가 보이는지는 쇼핑몰을 빌드할 때 정해져 서버가 모릅니다. 고객용 카드 다섯에는 "확인하지 못함"이라고 적습니다.</li><li>검증 표는 지시문, 모델, 도구, 한도가 바뀐 것만 압니다. 답을 만드는 코드만 바뀌면 사람이 표를 고쳐야 합니다.</li></ul></section><section><h2>1. 메뉴와 주소</h2><pre>바탕   origin/s11-night-1 (0aefc40e6). AdminShell.tsx의 aiPages 묶음을 &quot;운영&quot; 그룹에서 떼어 홈 바로 아래의 독립된 묶음으로 옮김. 주소는 하나도 바꾸지 않음
+파일   config/menu.ts 에 AI_CENTER(이름, 항목, 보이는 조건) · AdminShell.tsx 는 그 목록을 그림
+
+nav#admin-nav[aria-label=&quot;관리자 메뉴&quot;]
+ ├ (홈)                                                                지금처럼 맨 위 상표가 홈. 홈 링크를 새로 두지 않고 묶음을 그 아래 첫 자리에
+ ├ section.group.aiGroup                                               남색 바탕(--c-hero-from → --c-hero-to), 둥근 모서리(--radius-card)
+ │   ├ h2 &gt; button[aria-expanded] &gt; Icon chief[aria-hidden] + &quot;AI Control Center&quot;
+ │   └ ul &gt; li &gt; Link[aria-current=page]
+ │        통합 대시보드          /ai                 새     SYS_AI READ
+ │        HACDS 운영 회의실      /ai/meeting         있음   도우미 목록에 OPERATIONS_MEETING이 있을 때 (지금과 같음)
+ │        AI 실행 관제           /ops-center/ai      있음   canOps (최고 관리자 역할)
+ │        AI 서비스              /ai/services        새     아래 3장
+ │        모델·비용              /ai/usage           있음   SYS_AI READ   (이름만 바뀜: AI 사용량·비용)
+ │        품질 검증              /ai/test-runs       있음   SYS_AI READ   also /ai/contests
+ │        실행 이력              /ai/runs            나눔   SYS_AI READ   지금 /ai/usage 맨 아래의 목록(Runs)을 그대로 옮김. 옛 자리에는 링크 한 줄
+ └ 상품 · 회원·주문 · 재고·물류 · 통계 · 운영 · 관리자·보안              그대로. &quot;운영&quot;에는 관제센터(시스템부터)와 설계·아키텍처 검토가 남음
+묶음은 볼 수 있는 항목이 하나라도 있을 때만 보임. 지금 역할로는 SYS_AI가 최고 관리자뿐이라 MD, 물류 같은 역할에는 &quot;HACDS 운영 회의실&quot;과 &quot;AI 서비스&quot;만 보임
+/ai/docs(설계 문서)는 메뉴에 두지 않고 AI 서비스의 카드에서 엶 · AiTabs는 품질 검증의 둘(가상 고객 시험, 쇼핑 대회)만 남김
+&quot;에이전트 관리&quot;와 설정 변경은 빈 자리로도 두지 않음 (서버에는 설정 버전을 바꾸는 API가 이미 있으나 화면에서 부르지 않음)
+390px   위쪽 [메뉴] 단추를 누르면 같은 차례로. AI Control Center가 첫 묶음</pre></section><section><h2>2. 통합 대시보드 /ai</h2><pre>하는 일  며칠의 전체와 들어가는 문. 지금 이 순간과 실행 하나는 AI 실행 관제가 맡음
+파일     pages/ai/center/CenterPage.tsx · Center.module.css (배치만) · lib/aiAdmin.ts, lib/opsCenter.ts 에 새 조회의 모양을 더함
+권한     RequireMenu SYS_AI READ. &quot;함께 일한 모습&quot;과 &quot;지금 도는 실행&quot;은 canOps일 때만 부르고 그림. 아니면 칸을 뺌
+API      A GET /api/admin/ai/usage?from=6일 전&amp;to=오늘 · B GET /api/admin/ai/usage/runs?size=5 · C GET /api/admin/ops/ai(30초마다, 관제는 2초) · D GET /ops/ai/runs/{가장 최근 회의}
+         E GET /api/admin/ai/test-runs?size=1 · 새 1 GET /api/admin/ai/usage/daily (5장)
+         서로 기다리지 않음. 하나가 실패하면 그 칸만 p.alert[role=alert] &quot;읽지 못했습니다. 0건이라는 뜻이 아닙니다.&quot; + 다시 시도
+
+main
+ ├ section.band[aria-labelledby=ct-h]                                   남색 띠 하나. 색으로 꽉 찬 자리는 여기뿐
+ │   ├ h1#ct-h &quot;AI Control Center&quot; (--fs32) + p &quot;최근 7일 {기간} · 읽은 때 · 이 DB({environmentNm})의 기록만 · 가상 고객 시험 포함&quot;
+ │   ├ div.go  Link.primary &quot;회의 시작하기&quot; /ai/meeting (도우미 목록에 회의실이 있을 때) · Link &quot;지금 도는 실행 n ›&quot; /ops-center/ai
+ │   └ ul.kpi[aria-label=&quot;최근 7일의 요약&quot;] &gt; li×4 &gt; Icon[aria-hidden] + span 이름 + b 값 + small 풀이
+ │        ① 최근 7일 실행   (--c-ink-1)   실제 AI n · 가짜 AI n                    ② 모델 호출 (새 토큰 --c-ink-5 #5a4bb0)   다시 부름 n · 실제 AI n
+ │        ③ 끝까지 돈 실행  (--c-ink-3)   끝난 n건 가운데, 일부 성공 n 포함         ④ 오늘 쓴 비용 + 예약 (--c-ink-2)   하루 한도의 n%
+ │        흰 글자의 대비는 모두 5 이상. 비율(&quot;성공률 92%&quot;)로 적지 않고 건수로 적음. 성공은 끝까지 돌았다는 뜻일 뿐이므로
+ │   └ p.sline  &quot;AI 서비스 15개&quot; · ● 운영 중 n · ◌ 그 가운데 검증 대기 n · ❚❚ 일시 중지 n · Link &quot;무엇이 왜 멈췄는지 ›&quot; /ai/services      (새 2. 켜져 있는데 검증이 안 끝난 것을 첫 화면에서 알림)
+ ├ div.g21
+ │   ├ section.card  h2 &quot;에이전트가 함께 일한 모습&quot; + small &quot;가장 최근의 운영 회의 · 때 · 실제 AI|가짜 AI&quot; + Link &quot;관제에서 자세히 ›&quot;      (C → D)
+ │   │    OpsLanes brief   에이전트마다 한 줄, 이름·막대·▼만. 글자와 호출 수는 없음 + ul.srOnly 같은 내용의 글
+ │   │    되풀이하지 않기  여기 = 한 줄 요약(brief) / 관제 현황 = 상태와 호출 수가 붙은 줄(dense), 도는 동안 2초마다 / 실행 상세 = 호출마다 한 줄(full)
+ │   │    없으면 &quot;최근 하루에 운영 회의가 없습니다.&quot; + &quot;회의 시작하기&quot;
+ │   └ section.card  h2 &quot;실행의 결과&quot;  StackBar[role=img][aria-label] + ul 성공 · 일부 성공(빗금) · 실패(빈 칸, 굵은 테두리) · 취소 · 실행 중·대기 + 건수 → /ai/runs?status=
+ ├ div.g3
+ │   ├ section.card  h2 &quot;날마다의 모델 호출&quot;  DayBars (실제 = 꽉 찬 칸, 가짜 = 빗금. 위아래로 쌓음) + ChartTable 날짜 · 실제 · 가짜 · 비용      (새 1)
+ │   ├ section.card  h2 &quot;서비스별 사용 비중&quot;  HBarChart 많은 차례 6 + &quot;그 밖의 n개&quot; · % · 건수 → /ai/services      p.note &quot;회의 안에서 일한 것은 회의실 1건으로 셉니다.&quot;
+ │   └ section.card  h2 &quot;오늘의 비용과 한도&quot;  b 쓴 것 + 예약 / 한도 · Meter(전체) · ul Meter×3 고객 · 관리자 · 시험      (A.budgets)
+ │        p.note 실제 · 추정 · 예약의 금액 + &quot;가짜 AI의 비용은 계산만 한 값이고 나가지 않은 돈입니다.&quot; · 남은 예산이 0 이하면 &quot;새 실행 멈춤&quot; 표지
+ └ div.g21
+     ├ section.card  h2 &quot;최근 실행&quot;  table 5줄: 접수 · 서비스(Link /ops-center/ai/{runNo}) · 상태와 까닭 · 실제|가짜 표지 · 걸린 시간 · 모델 호출 · 비용      (B)
+     └ section.card  h2 &quot;품질 검증&quot;  dl 고객 · 통과 · 상한 · 결함 + 실제|가짜 표지 + p.note &quot;판정은 확인 코드가 DB를 보고 정한 것. 모델이 한 말이 아닙니다.&quot;      (E) 없으면 &quot;이 DB에는 시험 기록이 없습니다.&quot;
+실제와 가짜  모든 칸에서 같은 표시: 실제 = 꽉 찬 색 + &quot;실제 AI&quot;, 가짜 = 점선·빗금 + &quot;가짜 AI&quot;. 모두 가짜면 띠 아래에 지금의 안내(modelNotice) &quot;모두 가짜 모델의 기록입니다…&quot;
+상태     처음 Loading(칸마다 자리 유지) · 실행 0건이면 KPI는 0, 그림 자리는 &quot;최근 7일에 실행이 없습니다.&quot;
+390px    KPI 두 칸씩, 나머지 한 칸씩. 최근 실행은 접수·서비스·상태·표지만, 나머지는 눌러서</pre></section><section><h2>3. AI 서비스 /ai/services (읽기만)</h2><pre>파일   pages/ai/services/ServicesPage.tsx · config/aiServices.ts (15개의 이름, 쓰는 곳, 주소, 아이콘. 화면이 아는 고정된 사실. 켜짐과 검증은 여기 적지 않음)
+권한   최고 관리자(SYS_AI READ)는 15개 모두. 그 밖은 GET /api/admin/ai/agents가 준 것만(지금 자기가 쓸 수 있는 것). 숨긴 것이 있다고도 적지 않음
+API    새 2 GET /api/admin/ai/services (5장) · A usage의 agents[].runCnt (건수) · GET /api/admin/ai/agents (그 밖의 관리자)
+
+세 상태의 뜻 (켜짐과 검증은 다른 물음이라 표지 둘로 나눠 보임. 켜져 있어도 검증 대기일 수 있고, 그것이 가장 먼저 봐야 할 것)
+      ● 운영 중       지금 이 서버가 새 요청을 받음 = 모델이 켜짐 + 이 서버에 등록됨 + 사용 중인 버전의 내용이 지금 코드와 같음 + 숨기지 않음 + (사진) 받게 설정됨 + (고객) 고객에게 열림
+      ❚❚ 일시 중지    위의 하나라도 아님. 어느 것인지를 &quot;까닭&quot;에 모두 적음
+      ◌ 검증 대기     만들지 않은 사람의 검증이 끝나지 않음. 서버 설정에는 없는 값이라 검증 표에서 읽음 (정할 것 센터-2)
+      ✓ 검증함        검증 표에 통과가 있고, 그때의 설정 내용과 AI 종류(가짜, 실제)가 지금과 같음. 가짜 AI로만 통과한 것은 &quot;✓ 검증함 · 가짜 AI&quot;로 적고, 서버가 실제 AI를 쓰면 저절로 &quot;검증 대기&quot;
+
+main
+ ├ h1 &quot;AI 서비스&quot; + p &quot;15개 · 운영 중 n (그 가운데 검증 대기 n) · 일시 중지 n · 이 서버가 {readAt}에 답한 값&quot;   수는 받은 목록을 센 것
+ ├ ul.how  ● 운영 중 · ❚❚ 일시 중지 · ◌ 검증 대기 와 그 뜻
+ ├ p.note  &quot;설정은 서버를 켤 때 읽습니다. 바꾼 뒤에는 서버를 다시 켜야 여기에도 나타납니다.&quot;
+ └ section×3 &gt; h2 &quot;고객 화면 5개&quot; | &quot;관리자 화면 9개&quot; | &quot;시험 1개&quot; &gt; ul &gt; li.card
+      Icon + h3 이름(고객은 영어 이름을 함께)
+      span.state &quot;● 운영 중&quot; | &quot;❚❚ 일시 중지&quot;      span.verify &quot;✓ 검증함 · 가짜 AI&quot; | &quot;✓ 검증함 · 실제 AI&quot; | &quot;◌ 검증 대기&quot;      (모양과 글이 다름. 색만으로 가리지 않음)
+      p.why &quot;까닭: …&quot; (일시 중지일 때. 여러 개면 모두)      p &quot;쓰는 곳: …&quot;
+      p.exp (고객 것만) &quot;쇼핑몰에 보이는지는 확인하지 못함&quot;      쇼핑몰의 단추는 쇼핑몰을 빌드할 때 정해지고(NEXT_PUBLIC_AI_ASSISTANT, _VOICE, _SIZE) 서버는 그 값을 모름
+      details &quot;자세히&quot;  설정 버전 v{n} · 사용 시작 때 · 검증한 사람, 날, 커밋, 문서 이름 · 검증이 풀린 까닭(&quot;검증한 뒤 설정 내용이 바뀜&quot; | &quot;실제 AI로는 검증하지 않음&quot; | &quot;표에 없음&quot;)
+      small &quot;최근 7일 n건&quot; + Link  관리자 것은 그 AI가 있는 화면의 목록(아래 표). 고객 것은 쇼핑몰의 그 쪽을 새 창으로. 멈춘 것은 나머지가 열려 있을 때만(치수 계산, 할인 계산)
+상태를 읽지 못하면 표지 자리에 &quot;상태를 읽지 못함&quot;과 [다시 시도]. &quot;일시 중지&quot;로 적지 않음 · 390px 카드 한 칸씩
+
+      까닭의 글과 서버의 자리
+      MODEL_OFF             AI 모델이 꺼져 있음                          SHOP_AI_MODEL_MODE = OFF. 이때는 15개 모두
+      NOT_REGISTERED        이 서버에 없음 (개발, 시험 환경에서만)        엔진의 목록에 없음
+      VERSION_NOT_STARTED   설정 버전을 시작하지 않음                    SYS_AI_AGENT_VERSION에 사용 중인 행이 없음
+      VERSION_CHANGED       배포한 뒤 설정이 바뀌어 다시 시작해야 함      사용 중인 버전의 내용이 지금 코드와 다름
+      HIDDEN                숨김 설정 (발표 전 임시 정책)                shop.ai.hidden-chats. 회의실은 숨긴 도우미도 부르므로 셋은 &quot;회의실 안에서는 일함&quot;을 덧붙임
+      PHOTO_CLOSED          사진을 받지 않게 설정함                      SHOP_AI_PHOTO_OPEN = false
+      PHOTO_NOT_EXTERNAL    실제 AI로는 고객의 사진을 보내지 않음         SHOP_AI_PHOTO_EXTERNAL_ENABLED = false이고 실제 AI일 때
+      CUSTOMER_CLOSED       실제 AI를 고객에게 열지 않음                 SHOP_AI_CUSTOMER_OPEN이 true가 아니고 실제 AI일 때
+
+      무엇                    코드                    쓰는 곳 → 여는 주소                              설정 파일의 처음 값으로 본 켜짐 (배포한 서버의 값은 보지 않음)
+      상품 찾기               PRODUCT_FINDER          검색 창 → 쇼핑몰 첫 쪽                           버전을 시작했으면 운영 중 (가짜 AI일 때)
+      사진으로 찾기           IMAGE_PRODUCT_FINDER    검색 창 → 쇼핑몰 첫 쪽                           위와 같음
+      사이즈                  SIZE_HELPER             상품 상세 → 쇼핑몰의 상품 목록                   HIDDEN. 치수 계산은 그대로
+      스타일리스트, 음성      STYLIST, VOICE_SHOPPING AI STUDIO                                        HIDDEN
+      HACDS 운영 회의실       OPERATIONS_MEETING      /ai/meeting                                      버전을 시작했으면 운영 중
+      가격 심사               PRICE_REVIEW            가격 변경 요청 상세 → /products/price-changes    버전을 시작했으면 운영 중
+      표시·광고 점검          AD_LABEL_REVIEW         상품 상세 → /products/styles                     버전을 시작했으면 운영 중
+      매출 분석               SALES_ANALYST           통계 3개 → /stats/sales                          HIDDEN + 회의실 안에서는 일함
+      재고·운영               OPERATIONS_ASSISTANT    홈 → /                                           HIDDEN + 회의실 안에서는 일함
+      시스템 검증             DAILY_CHECK_EXPLAINER   배치 실행 상세 → /batches/runs                   HIDDEN + 회의실 안에서는 일함
+      할인 시뮬레이터 설명    BUSINESS_SIMULATOR      /stats/simulator                                 HIDDEN. 계산은 그대로
+      상품 등록 초안          PRODUCT_DRAFT           상품 상세                                        HIDDEN
+      설계 문서               DESIGN_DOC              /ai/docs                                         NOT_REGISTERED (개발 환경에서만)
+      가상 고객 시험단        VIRTUAL_CUSTOMER        /ai/test-runs                                    NOT_REGISTERED (시험 환경에서만)
+화면은 켜짐을 짐작하지 않고 새 2가 준 값만 적음. 그림의 켜짐과 검증 표지는 모두 예시이고 어느 서비스가 검증을 통과했다는 뜻이 아님</pre></section><section><h2>4. 값마다의 출처</h2><pre>화면의 값                            어디에서                                         가짜·실제 나눔
+최근 7일 실행, 결과 다섯             usage.runs (total, succeeded, partial, failed, canceled, active)     안 나뉨 → 새 1
+모델 호출, 다시 부름                 usage.models[].modelCallCnt, retryCnt            나뉨 (models[].fake)
+오늘 비용, 예약, 한도, 몫            usage.budgets[] (TOTAL, CUSTOMER, ADMIN, TEST)   안 나뉨. 한도를 쓰는 것은 둘 다라 합쳐 보이고 글로 알림
+실제·추정·예약                       usage.budgets[TOTAL]의 세 칸                     위와 같음
+날마다의 호출                        없음 → 새 1                                      새 1이 나눔
+서비스별 비중                        usage.agents[].runCnt                            안 나뉨 → 새 1
+최근 실행                            usage/runs items (acceptedAt, finishedAt, agentCd, status, failure, fake, modelCallCnt, actualUsd + estimatedUsd)     나뉨
+  걸린 시간                          finishedAt − acceptedAt = 기다린 시간까지 든 값. 관제의 &quot;처리 시간&quot;(시작부터)과 다르므로 머리글을 &quot;접수부터 끝까지&quot;로 적음
+함께 일한 모습                       ops/ai runs → ops/ai/runs/{runNo}                나뉨 (run.fake)
+지금 도는 실행                       ops/ai runs.active 가운데 부모 줄의 수           -
+품질 검증                            test-runs items[0] (customerCnt, passedCnt, limitedCnt, defectCnt, fake)     나뉨
+서비스의 켜짐, 까닭, 버전            없음 → 새 2 (서버가 접수 때 쓰는 판단 그대로)
+서비스의 검증                        없음 → 새 2가 검증 표에서 (센터-2)
+쇼핑몰에 보이는지                    알 수 없음. 쇼핑몰을 빌드할 때의 값이라 서버와 관리자 화면이 모두 모름
+만들지 않은 값   정확도, 만족도, 절감 시간, 성공률, 매출 기여. 근거가 되는 기록이 없음</pre></section><section><h2>5. 새 조회 둘 (읽기만. 새 표, 새 칸, 새 권한 없음)</h2><pre>새 1  GET /api/admin/ai/usage/daily?from=&amp;to=      SYS_AI READ, 최대 92일 (usage와 같은 규칙, 접수한 날 기준)
+      { &quot;days&quot;: [ { &quot;dt&quot;: &quot;2026-12-26&quot;, &quot;fake&quot;: true, &quot;agentCd&quot;: &quot;PRICE_REVIEW&quot;, &quot;runCnt&quot;: 정수, &quot;succeededCnt&quot;, &quot;partialCnt&quot;, &quot;failedCnt&quot;, &quot;canceledCnt&quot;, &quot;activeCnt&quot;, &quot;modelCallCnt&quot;, &quot;actualUsd&quot;, &quot;estimatedUsd&quot; } ] }
+      AiUsageMapper의 counts, usage 조각을 그대로 쓰고 DATE(o.ACCEPTED_AT), MODEL_VENDOR_CD = &#x27;FAKE&#x27;로 묶음. 하나로 실행·결과·추이·비중의 가짜와 실제가 모두 나뉨
+      시험  날짜를 모두 더하면 usage의 runs, models와 같음 · 자정 · 회의 = 1건 · 실행 없는 날은 화면이 0으로 채움
+새 2  GET /api/admin/ai/services      SYS_AI READ
+      { &quot;readAt&quot;: 이 서버의 시각, &quot;modelMode&quot;: &quot;OFF&quot; | &quot;FAKE&quot; | &quot;ANTHROPIC&quot;,
+        &quot;services&quot;: [ { &quot;agentCd&quot;, &quot;forCustomer&quot;: bool, &quot;running&quot;: bool, &quot;reasons&quot;: [위 3장의 코드], &quot;worksInMeeting&quot;: bool, &quot;fake&quot;: bool | null,
+                        &quot;agentVer&quot;, &quot;useStartedAt&quot;,                         시작하지 않았으면 null
+                        &quot;verification&quot;: { &quot;state&quot;: &quot;DONE&quot; | &quot;WAITING&quot;, &quot;waitingReason&quot;: &quot;NOT_LISTED&quot; | &quot;CONTENT_CHANGED&quot; | &quot;MODEL_CHANGED&quot; | null, &quot;fake&quot;: bool | null, &quot;verifiedBy&quot;, &quot;verifiedDt&quot;, &quot;commit&quot;, &quot;document&quot; },
+                        &quot;storefront&quot;: &quot;UNKNOWN&quot; | null                      고객 것은 언제나 UNKNOWN
+                      } ] }
+      켜짐   AiRunService의 closed, photoLocked와 AiVersionService.usable을 그대로 부름. 지금은 참·거짓만 주므로 까닭을 주는 함수 하나로 바꾸고 접수도 그 함수를 쓰게 함 (판단이 두 벌이 되지 않게)
+      15개의 이름은 서버의 고정된 목록에서. 등록되지 않은 것도 NOT_REGISTERED로 나와야 하므로 엔진의 목록만으로는 모자람
+      서버가 여럿이면 답한 서버 하나의 값
+      시험  ① running과 실제 접수가 받아 주는지가 15개 모두 같음 ② 여덟 까닭이 하나씩 나옴 ③ 둘이 겹치면 둘 다 나옴 ④ 설정 내용을 한 글자 바꾸면 DONE → WAITING ⑤ 최고 관리자가 아니면 403 ⑥ 키, 지시문은 응답에 없음
+
+검증 표 (센터-2 A)  backend/src/main/resources/ai/verification.json   서비스마다 한 줄 { agentCd, contentHash, fake, result, verifiedBy, verifiedDt, commit, document }
+      적는 사람   검증한 세션의 판정을 받아 그 서비스를 만들지 않은 사람이 적음. 만든 사람이 자기 것을 적지 않음
+      한계        contentHash는 지시문, 모델, 도구, 한도가 바뀐 것만 압니다. 답을 만드는 자바 코드나 화면만 바뀐 것은 모르므로 그때는 사람이 줄을 지워야 합니다. 그래서 검증한 커밋을 늘 함께 보입니다</pre></section><section><h2>6. 다시 쓰는 것, 새로 만드는 것, 걸리는 시간 (어림)</h2><pre>다시 씀   AdminShell의 권한 판단 · OpsLanes(11번) · Runs 목록 · KpiGrid의 셈 · HBarChart · AiRunBadge · LinkTabs · errorText · 남색·둥근 카드 토큰
+새로      AI_CENTER 메뉴 묶음 · CenterPage · ServicesPage · OpsLanes의 brief · DayBars, StackBar, Meter · Icon 12개(지금 5개는 Stage.tsx에서 components/ai로 옮김) · 토큰 --c-ink-5 · 조회 둘
+
+일                                              어림        근거
+메뉴 묶음, /ai/runs 나누기, 탭 정리             30분        파일 5개, 있는 부품을 옮기는 일
+통합 대시보드                                   1시간 30분  칸 9개. 그림의 HTML과 CSS가 이미 있고 부품 셋이 새것
+AI 서비스                                       45분        카드 하나를 15번. 고정 목록은 3장에 다 적음. 표지 둘과 까닭, 자세히
+조회 둘과 DB 시험                               2시간       새 1은 SQL 조각이 있음. 새 2는 접수의 판단을 까닭을 주는 함수로 바꾸고 검증 표를 읽음. 시험 10개쯤
+화면 시험(가짜 응답, 390·1440px, 접근성)        1시간       GitHub 한 번에 20~30분, 고쳐서 두 번
+합                                              5시간 45분쯤. 막힘이 없을 때이고, 비슷한 화면을 끝까지 만든 시간을 잰 적은 없음
+AI 관제(현황, 상세)는 따로 2시간쯤. 둘을 함께 하면 OpsLanes와 부품 셋을 나눠 써 30분쯤 줄 것으로 봄
+먼저 빼도 되는 차례  ① 품질 검증 칸 ② /ai/runs 나누기(모델·비용의 아래쪽으로 링크) ③ 카드의 &quot;자세히&quot;. 새 2는 빼지 않음(켜짐을 서버와 맞추라는 지시)
+접수의 판단을 고치는 일은 AI 엔진 파일이라 담당 세션과 차례를 맞춘 뒤 (1번이 정함)</pre></section></html>
