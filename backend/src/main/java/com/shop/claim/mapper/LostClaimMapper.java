@@ -22,6 +22,8 @@ public interface LostClaimMapper {
         public String orderNo;
         public Long memberId;
         public long orderItemId;
+        public String claimItemKindCd;
+        public int notPackedQty;
         public String itemNm;
         public int requestedQty;
         public int approvedQty;

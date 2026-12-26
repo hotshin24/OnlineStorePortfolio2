@@ -57,6 +57,7 @@ public final class PickupRows {
         public long pickupRequestId;
         public long claimItemId;
         public Long skuId;
+        public Long freebieItemId;
         public String pickupRequestItemStatusCd;
         public LocalDateTime statusChangedAt;
         public int requestQty;
@@ -261,7 +262,8 @@ public final class PickupRows {
     /** 회수할 클레임 상품과 그 상품을 보낸 창고 */
     public static class SourceItem {
         public long claimItemId;
-        public long skuId;
+        public Long skuId;
+        public Long freebieItemId;
         public int openQty;
         public Long warehouseId;
     }

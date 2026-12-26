@@ -10,7 +10,7 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class FreebieOrderQuery {
     public record Waybill(String trackingNo, String statusCd, LocalDateTime shippedAt) {}
-    public record View(String name, int qty, String statusCd, List<Waybill> waybills) {}
+    public record View(String name, int qty, String statusCd, List<Waybill> waybills, long unitValueAmt) {}
     private final FreebieOrderMapper mapper;
 
     public FreebieOrderQuery(FreebieOrderMapper mapper) { this.mapper = mapper; }
@@ -26,6 +26,6 @@ public class FreebieOrderQuery {
             case "RESERVED" -> row.followUpPending ? "FOLLOW_UP_WAITING" : row.preparing ? "PREPARING" : "RESERVED";
             default -> throw new IllegalStateException("알 수 없는 사은품 예약 상태");
         };
-        return new View(row.name, row.qty, status, List.copyOf(mapper.findWaybills(row.orderId, requestId)));
+        return new View(row.name, row.qty, status, List.copyOf(mapper.findWaybills(row.orderId, requestId)), row.unitValueAmt);
     }
 }

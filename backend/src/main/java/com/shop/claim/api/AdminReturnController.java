@@ -24,7 +24,7 @@ import java.util.List;
 @RequestMapping("/api/admin/orders/{orderNo}/return-requests")
 public class AdminReturnController {
     public record ItemBody(@NotNull String orderItemNo, int qty, @NotNull String reasonCd) {}
-    public record ProxyBody(@NotEmpty @Size(max = 50) List<@Valid ItemBody> items, @Size(max = 334) String reasonDetail, @NotNull LocalDateTime receivedAt) {}
+    public record ProxyBody(@NotEmpty @Size(max = 50) List<@Valid ItemBody> items, @Size(max = 334) String reasonDetail, @NotNull LocalDateTime receivedAt, @jakarta.validation.constraints.Min(0) Integer freebieReturnQty) {}
 
     /** @param cause 왜 오지 않았는지: CUSTOMER(고객이 보내지 않음), CARRIER, SELLER, UNKNOWN */
     public record NotArrivedBody(@NotNull NotArrivedReturnService.Cause cause, @NotNull String evidence, @NotNull Long rowVersion) {}
@@ -47,7 +47,7 @@ public class AdminReturnController {
     @AdminPermission(menu = "ORD_ORDER", action = "WRITE")
     public ResponseEntity<List<AdminClaim>> proxy(@AuthenticationPrincipal AdminPrincipal p, @PathVariable String orderNo, @Valid @RequestBody ProxyBody body) {
         returns.requestByAdmin(p.adminUserId(), orderNo, body.items().stream().map(i -> new Line(i.orderItemNo(), i.qty(), i.reasonCd())).toList(),
-                body.reasonDetail(), body.receivedAt());
+                body.reasonDetail(), body.receivedAt(), body.freebieReturnQty());
         return ResponseEntity.status(HttpStatus.CREATED).body(notArrived.listByOrderNo(orderNo));
     }
 

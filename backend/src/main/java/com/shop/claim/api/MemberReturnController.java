@@ -20,7 +20,7 @@ import java.util.List;
 @RequestMapping("/api/members/orders/{orderNo}/returns")
 public class MemberReturnController {
     public record ItemBody(@NotNull String orderItemNo, int qty, @NotNull String reasonCd) {}
-    public record RequestBody_(@NotEmpty @Size(max = 50) List<@Valid ItemBody> items, @Size(max = 334) String reasonDetail) {}
+    public record RequestBody_(@NotEmpty @Size(max = 50) List<@Valid ItemBody> items, @Size(max = 334) String reasonDetail, @jakarta.validation.constraints.Min(0) Integer freebieReturnQty) {}
 
     private final ReturnRequestService returns;
     private final com.shop.pickup.service.CustomerPickupQuery pickups;
@@ -41,7 +41,7 @@ public class MemberReturnController {
     @PostMapping
     public ResponseEntity<ReturnRequestService.ReturnsView> request(@AuthenticationPrincipal Jwt jwt, @PathVariable String orderNo, @Valid @RequestBody RequestBody_ body) {
         long memberId = Long.parseLong(jwt.getSubject());
-        returns.requestByMember(memberId, orderNo, body.items().stream().map(i -> new Line(i.orderItemNo(), i.qty(), i.reasonCd())).toList(), body.reasonDetail());
+        returns.requestByMember(memberId, orderNo, body.items().stream().map(i -> new Line(i.orderItemNo(), i.qty(), i.reasonCd())).toList(), body.reasonDetail(), body.freebieReturnQty());
         return ResponseEntity.status(HttpStatus.CREATED).body(returns.viewForMember(memberId, orderNo));
     }
 
