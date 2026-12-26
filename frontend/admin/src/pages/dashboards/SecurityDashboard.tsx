@@ -1,3 +1,4 @@
+import { HBarChart } from "../../components/ui/HBarChart";
 import { Link } from "react-router";
 import { n, rows, sec, type Row } from "../../lib/dashboards";
 import { num, shortDateTime } from "../../lib/format";
@@ -48,12 +49,13 @@ export function SecurityDashboard() {
           <>
             {acc && (
               <Section id="sec-acc" title="계정 현황" link={<Link to="/admin-users">관리자 계정 ›</Link>}>
-                <KpiGrid label="관리자 계정" items={accounts} />
+                <KpiGrid colored label="관리자 계정" items={accounts} />
               </Section>
             )}
             {t && (
               <Section id="sec-today" title="오늘 보안" note="오늘 0시~지금 · 개인정보 접속 기록" link={<Link to="/pii-access-logs">접속 기록 ›</Link>}>
-                <KpiGrid label="오늘 개인정보 처리" items={[
+                <HBarChart title="오늘 보안 유형별 건수 (중복 가능)" format={(v) => `${num(v)}건`} bars={[["loginFailure", "로그인 실패"], ["offHours", "업무 시간 밖 조회"], ["download", "다운로드"], ["unmask", "가림 해제"]].filter(([k]) => typeof t[k] === "number").map(([k, label]) => ({ label, value: n(t[k]) }))} />
+                <KpiGrid colored label="오늘 개인정보 처리" items={[
                   { key: "f", label: "로그인 실패", value: n(t.loginFailure), unit: "건", to: log("resultCd=FAILED"), help: "로그인·2차 인증 실패" },
                   { key: "o", label: "업무 시간 밖 조회", value: n(t.offHours), unit: "건", help: "법정 영업일이 아니거나 08:00~20:00 밖의 개인정보 처리" },
                   { key: "d", label: "개인정보 다운로드", value: n(t.download), unit: "건", to: log("accessTypeCd=DOWNLOAD") },
