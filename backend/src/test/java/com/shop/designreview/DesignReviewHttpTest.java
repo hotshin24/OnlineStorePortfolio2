@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
@@ -28,7 +29,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /** 설계 검토 주소: 개발 환경에서 켰을 때만, 최고 관리자만, 읽기만. 저장소의 실제 결과 파일과 시험 DB로 본다 */
-@SpringBootTest(properties = {"shop.design-review.enabled=true", "shop.design-review.dir=../docs/검토기록", "shop.design-review.commit=abc"})
+@SpringBootTest(properties = {"shop.design-review.enabled=true", "shop.design-review.dir=../docs/검토기록", "shop.design-review.commit=abc", "shop.batch.scheduling.enabled=false"})
+// 전후 CHECKSUM 비교는 각 메서드가 새 컨텍스트와 전용 DB에서 수행한다.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 @AutoConfigureMockMvc
 @ActiveProfiles("testdata")
 @Import(TestcontainersConfiguration.class)

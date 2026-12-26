@@ -35,6 +35,10 @@ function checkModules(dir) {
   }
 }
 checkModules(root);
+// HTTP·DB·브라우저를 쓰지 않는 공통 도구 회귀 검사를 실제 E2E 준비 전에 실행한다.
+const infra = readdirSync(join(root, 'scripts/infra-tests')).filter(file => file.endsWith('.test.mjs')).sort();
+const regression = run(['--test', ...infra.map(file => join(root, 'scripts/infra-tests', file))]);
+if (regression.status !== 0) fail('scripts/infra-tests', regression.stdout || regression.stderr);
 // 인자를 넘기지 않아 파일·프로젝트·shard 선택과 무관하게 전체를 읽는다.
 const result = run([require.resolve('@playwright/test/cli'), 'test', '--list', '--reporter=json']);
 let report;
@@ -70,4 +74,4 @@ function visit(suite) {
 }
 for (const suite of report.suites) visit(suite);
 if (!count) fail('tests', '수집된 시험이 없습니다');
-console.log(`전체 읽기 통과: ${files.size}파일 ${count}개, 타입 검사, mjs ${modules}파일 (실행 통과 수 아님)`);
+console.log(`전체 읽기 통과: ${files.size}파일 ${count}개, 타입 검사, mjs ${modules}파일, 공통 도구 회귀 ${infra.length}파일 (E2E 실행 통과 수 아님)`);

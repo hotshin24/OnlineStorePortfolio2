@@ -2,6 +2,7 @@ import { request } from "@playwright/test";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { Admin, adminLogin, ADMIN_PERSONAS, assertAdminPersona } from "./admin";
+import { prepareDisplayWriter, assertDisplayWriter } from "./displayWriter";
 import { ADMIN_PASSWORD, ADMIN_STATE, BACKEND, MD_STATE, QA_STATE, SECOND_STATE } from "./env";
 
 // 전역 준비: 최고 관리자 세션을 한 번 만들어 둔다 (데이터 만들기·관리자 화면 테스트가 함께 씀, IM-849 A).
@@ -10,6 +11,7 @@ export default async function globalSetup() {
   await login("admin.root", ADMIN_STATE);
   const setup = await Admin.open();
   await prepareLiveRoles(setup);
+  await prepareDisplayWriter(setup);
   await setup.close();
   // 요청자 ≠ 승인자인 처리(검수·가격 결재·컬러 승인)의 요청 쪽 (4단계)
   await login("md.kim", MD_STATE);
@@ -26,12 +28,17 @@ export default async function globalSetup() {
   await a.close();
 }
 
+function assertPreparedAdmin(loginId: string, me: { loginId: string; superAdmin: boolean; permissions: string[] }) {
+  assertAdminPersona(loginId, me);
+  if (loginId === "md.kim") assertDisplayWriter(me);
+}
+
 async function login(loginId: string, state: string) {
   if (existsSync(state)) {
     const saved = await request.newContext({ storageState: state });
     const me = await saved.get(`${BACKEND}/api/admin/me`);
     try {
-      if (me.ok()) { assertAdminPersona(loginId, await me.json()); return; }
+      if (me.ok()) { assertPreparedAdmin(loginId, await me.json()); return; }
     } finally { await saved.dispose(); }
   }
   const ctx = await request.newContext();
@@ -39,7 +46,7 @@ async function login(loginId: string, state: string) {
   mkdirSync(dirname(state), { recursive: true });
   const me = await ctx.get(`${BACKEND}/api/admin/me`);
   if (!me.ok()) throw new Error(`시험 관리자 확인 실패 ${loginId}: ${me.status()}`);
-  assertAdminPersona(loginId, await me.json());
+  assertPreparedAdmin(loginId, await me.json());
   await ctx.storageState({ path: state });
   await ctx.dispose();
 }

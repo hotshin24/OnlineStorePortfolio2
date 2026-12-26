@@ -58,10 +58,8 @@ jobs:
           SHARD: "${{ matrix.shard }}"
         run: |
           git rev-parse HEAD
-          if [ "$TESTS" = all ]; then
-            LIST=$(find backend/src/test/java -name '*Test.java' -printf '%f\n' | sed 's/\.java$//' | sort | awk -v s="$SHARD" 'NR % 8 == s')
-          else LIST="$TESTS"; fi
-          ARGS=(); for t in $LIST; do ARGS+=(--tests "*$t"); done
+          LIST=$(python3 backend/src/test/scripts/plan-db-tests.py)
+          ARGS=(); for t in $LIST; do ARGS+=(--tests "$t"); done
           cd backend && bash ./gradlew --no-daemon test "${ARGS[@]}"
       - name: 결과 요약
         if: always()
