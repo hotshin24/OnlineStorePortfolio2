@@ -10,6 +10,8 @@ import { useAgents } from "../lib/ai";
 import { useReviewScreens } from "../lib/designReview";
 import styles from "./Pages.module.css";
 import tabs from "../components/ui/LinkTabs.module.css";
+import { Loading } from "../components/ui/Loading";
+import { errorText } from "../lib/errors";
 import { HomeTab } from "./home/HomeTab";
 
 // 관리자 홈 (관리자 01, 관리자 29 IM-938~IM-942): [홈] 탭은 오늘 요약(관리자 28 IM-933 A) · 오늘의 할 일 · 현황 + 오른쪽 칸(pages/home/HomeTab),
@@ -18,8 +20,10 @@ import { HomeTab } from "./home/HomeTab";
 // 요약 카드는 권한별로 응답에 들어온 것만 보임(매출 = SYS_STAT_SALES, 가입 = SYS_STAT_MEMBER 조회)
 
 function StatCards() {
-  const { data } = useQuery({ queryKey: ["statSummary"], queryFn: fetchSummary, staleTime: 60_000 });
-  if (!data || (!data.sales && !data.members)) return null;
+  const { data, error, isLoading, isFetching, refetch } = useQuery({ queryKey: ["statSummary"], queryFn: fetchSummary, staleTime: 60_000 });
+  const failure = error && <p role="alert">오늘 요약: {errorText(error)} <button type="button" disabled={isFetching} onClick={() => void refetch()}>다시 불러오기</button></p>;
+  if (!data) return <section aria-label="오늘 요약">{failure}{isLoading && <Loading />}</section>;
+  if (!data.sales && !data.members) return <>{failure}</>;
   const d = data.today;
   const diff = (a: number | undefined, b: number | undefined) => a == null || b == null ? null : a - b;
   const items: Kpi[] = [];
@@ -31,6 +35,7 @@ function StatCards() {
   return (
     <section aria-labelledby="today-summary">
       <h2 id="today-summary" className={styles.groupTitle}>오늘 요약 ({d}, 지금 기준)</h2>
+      {failure}
       <KpiGrid colored label="오늘 요약" items={items} />
     </section>
   );
