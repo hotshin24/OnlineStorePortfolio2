@@ -881,6 +881,8 @@ test("접수되지 않은 질문은 회차로 세지 않고, 할인 요청이 0�
   const x = cross(SB, "60", 1, "Black / FREE 3장", "2026-12-18 ~ 2026-12-24"), noAsk = x.meeting.basis.filter((b) => b.agent !== "가격 결재 도우미");
   const kids = KIDS4().map((k) => (k.agentCd === "PRICE_REVIEW" ? { ...k, reading: { state: "EMPTY", writing: "DONE", reasons: [] } } : k));
   const answer = { ...x, meeting: { ...x.meeting, basis: noAsk, conflicts: [{ styleNo: SB, pair: "많이 팔렸는데 재고가 적음", sides: x.meeting.conflicts.flatMap((c) => (c ? c.sides : [])).filter((v) => v.agent !== "가격 결재 도우미") }], systemCheck: { finished: false, jobCnt: 8, doneCnt: 8, violatedCnt: 1, unverifiedCnt: 3, readAt: "2026-12-25T10:00:00" } } };
+  await adminSession(page, ["SYS_STAT_PRODUCT:READ", "PRD_PRICE_CHANGE:READ", "PRD_STYLE:READ"], ROOM);
+  await product(page);
   await fakeAi(page, "admin", [{ ...ok(answer, { missingParts: [], children: kids }), status: "SUCCEEDED" }] as Parameters<typeof fakeAi>[2]);
   let refuse = true;
   await page.route("**/api/admin/ai/runs", (r) => { if (r.request().method() !== "POST" || !refuse) return r.fallback(); refuse = false; return json(r, { code: "AI_BUSY", detail: "앞선 질문에 답하는 중입니다. 끝난 뒤 다시 질문해 주세요." }, 429); });
