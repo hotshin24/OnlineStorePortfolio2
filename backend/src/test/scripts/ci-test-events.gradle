@@ -1,0 +1,23 @@
+// CI에서 실제 클래스 시작·종료와 Spring 문맥 캐시 통계를 남긴다.
+// 필터의 순서는 실행 순서가 아니므로 마지막 PASSED로 다음 클래스를 추측하지 않는다.
+allprojects {
+    tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+        systemProperty 'logging.level.org.springframework.test.context.cache', 'DEBUG'
+        onOutput { descriptor, event ->
+            // 정상 통과 때 숨겨지는 표준 출력에서도 캐시 수치 한 줄만 보존한다.
+            if (event.message.contains('Spring test ApplicationContext cache statistics:')) {
+                logger.lifecycle("CI_CONTEXT_CACHE ${java.time.Instant.now()} ${event.message.trim()}")
+            }
+        }
+        beforeSuite { descriptor ->
+            if (descriptor.className != null) {
+                logger.lifecycle("CI_CLASS_START ${java.time.Instant.now()} ${descriptor.className}")
+            }
+        }
+        afterSuite { descriptor, result ->
+            if (descriptor.className != null) {
+                logger.lifecycle("CI_CLASS_END ${java.time.Instant.now()} ${descriptor.className} ${result.resultType} tests=${result.testCount} failed=${result.failedTestCount} skipped=${result.skippedTestCount}")
+            }
+        }
+    }
+}
