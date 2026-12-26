@@ -3,6 +3,10 @@ package com.shop.ai.run;
 import com.shop.TestcontainersConfiguration;
 import com.shop.ai.model.AiModelClient.ToolCall;
 import com.shop.ai.model.FakeAiModelClient;
+import com.shop.ai.model.DemoAiModelClient;
+import com.shop.ai.model.AiModelClient;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import com.shop.ai.run.AiRunService.Context;
 import com.shop.ai.run.AiRunService.Selected;
 import com.shop.ai.run.AiRunService.Start;
@@ -48,13 +52,21 @@ class VoiceShoppingDbTest {
     @TestConfiguration(proxyBeanMethods = false)
     static class Config {
         @Bean @Primary Clock voiceTestClock() { return Clock.fixed(LocalDateTime.of(2026, 12, 6, 12, 0).atZone(ZoneId.of("Asia/Seoul")).toInstant(), ZoneId.of("Asia/Seoul")); }
-        @Bean FakeAiModelClient model() { return new FakeAiModelClient(); }
+        @Bean VoiceModel model() { return new VoiceModel(); }
+    }
+
+    static class VoiceModel extends FakeAiModelClient {
+        volatile boolean demo;
+        final DemoAiModelClient client = new DemoAiModelClient(null);
+        @Override public AiModelClient.Reply call(AiModelClient.Request r) throws InterruptedException {
+            return demo ? client.call(r) : super.call(r);
+        }
     }
 
     @Autowired AiRunService runs;
     @Autowired AiVersionService versions;
     @Autowired AiEngine engine;
-    @Autowired FakeAiModelClient model;
+    @Autowired VoiceModel model;
     @Autowired FieldCipher cipher;
     @Autowired ProductQueryService products;
     @Autowired JdbcTemplate jdbc;
@@ -77,6 +89,7 @@ class VoiceShoppingDbTest {
     void clean() {
         waitUntil(() -> engine.load().runs() == 0);
         model.clear();
+        model.demo = false;
         for (String t : List.of("SYS_AI_TOOL_CALL", "SYS_AI_MODEL_CALL", "SYS_AI_RUN", "SYS_AI_CONVERSATION")) jdbc.update("DELETE FROM " + t);
     }
 
@@ -176,4 +189,71 @@ class VoiceShoppingDbTest {
         assertThat(answer(say(list, "그냥 주문까지 해 줘", sku.styleNo, null, null, null, "{\"text\":\"주문할게요.\",\"actions\":[{\"type\":\"PLACE_ORDER\",\"styleNo\":null}]}")).path("actions")).isEmpty();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_RUN WHERE AI_RUN_STATUS_CD='SUCCEEDED'", Integer.class)).isEqualTo(4);
     }
+
+    private Map<String, Object> demoSay(Map<String, Object> before, String said, String screen) {
+        return demoSay(before, said, screen, null);
+    }
+
+    private Map<String, Object> demoSay(Map<String, Object> before, String said, String screen, Long selected) {
+        model.demo = true;
+        Start start = new Start(AGENT, before == null ? null : (String) before.get("conversationNo"), said,
+                new Context(screen == null ? "VOICE_LIST" : "VOICE_PRODUCT", screen), null, null, null,
+                selected == null ? null : new Selected((String) before.get("runNo"), selected));
+        String no = (String) as(me, () -> runs.accept(me, SalesChannel.PC, "key-demo-voice-" + ++n, start)).run().get("runNo");
+        waitUntil(() -> runs.get(me, no).get("finishedAt") != null);
+        waitUntil(() -> engine.load().runs() == 0);
+        Map<String, Object> out = runs.get(me, no);
+        assertThat(out).as(said).containsEntry("status", "SUCCEEDED");
+        return out;
+    }
+
+    @ParameterizedTest(name = "음성 조회 {index}")
+    @ValueSource(strings = {"코트 보여 주세요", "재킷 찾아 줘", "니트 추천해 줘", "티셔츠 보여 줘", "바지 찾아 주세요",
+            "원피스 보여 줘", "신발 찾아 줘", "가방 추천", "액세서리 보여 주세요", "검은색 코트 보여 줘",
+            "여성 니트 찾아 줘", "남성 바지 보여 줘", "50만 원 이하로 찾아 줘", "더 싼 거 보여 줘", "다른 거 보여 줘"})
+    void demoSearchesRealProducts(String said) {
+        List<Object> before = business();
+        JsonNode a = answer(demoSay(null, said, null));
+        assertThat(a.path("text").asString()).contains("테스트 모델");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_AI_TOOL_CALL WHERE TOOL_CD='find_products'", Integer.class)).isGreaterThan(0);
+        for (JsonNode product : a.path("products"))
+            assertThat(products.detail(SalesChannel.PC, product.path("styleNo").asString())).isNotNull();
+        assertThat(a.path("actions").toString()).doesNotContain("ADD_TO_BAG", "OPEN_CHECKOUT");
+        assertThat(business()).isEqualTo(before);
+    }
+
+    @Test
+    void demoContinuesAndOnlyOpensCheckout() {
+        List<Object> before = business();
+        Map<String, Object> list = demoSay(null, "1억 원 이하로 보여 줘", null);
+        JsonNode items = answer(list).path("products");
+        assertThat(items.size()).isGreaterThanOrEqualTo(2);
+        String no = items.get(1).path("styleNo").asString();
+        Map<String, Object> chosen = demoSay(list, "두 번째 거 보여 줘", null);
+        assertThat(answer(chosen).path("actions").get(0).path("type").asString()).isEqualTo("OPEN_PRODUCT");
+        assertThat(answer(chosen).path("actions").get(0).path("styleNo").asString()).isEqualTo(no);
+        Map<String, Object> uncertain = demoSay(chosen, "이거 담아 줘", no);
+        assertThat(answer(uncertain).path("actions").toString()).doesNotContain("OPEN_CHECKOUT");
+        JsonNode checkout = answer(demoSay(uncertain, "이제 주문할게", null));
+        assertThat(checkout.path("actions").get(0).path("type").asString()).isEqualTo("OPEN_CHECKOUT");
+        assertThat(answer(demoSay(null, "장바구니 열어 줘", null)).path("actions").get(0).path("type").asString()).isEqualTo("OPEN_BAG");
+        assertThat(answer(demoSay(null, "무슨 말인지 모르겠어", null)).path("text").asString()).contains("?");
+        assertThat(business()).isEqualTo(before);
+    }
+
+    @Test
+    void demoAddsOnlyConfirmedSelection() {
+        List<Object> before = business();
+        Map<String, Object> shown = demoSay(null, "이거 보여 줘", sku.styleNo);
+        Map<String, Object> asked = demoSay(shown, "이거 담아 줘", sku.styleNo, sku.skuId);
+        assertThat(answer(asked).path("text").asString()).isEqualTo("몇 개 담을까요?");
+        JsonNode added = answer(demoSay(asked, "하나", sku.styleNo)).path("actions").get(0);
+        assertThat(added.path("type").asString()).isEqualTo("ADD_TO_BAG");
+        assertThat(added.path("skuId").asLong()).isEqualTo(sku.skuId);
+        assertThat(added.path("qty").asInt()).isEqualTo(1);
+        assertThat(added.path("needs")).isEmpty();
+        assertThat(answer(demoSay(shown, "담지 마", sku.styleNo)).path("actions")).isEmpty();
+        assertThat(business()).isEqualTo(before);
+    }
+
 }
