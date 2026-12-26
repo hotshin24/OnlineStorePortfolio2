@@ -38,6 +38,9 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   const warehouseId = warehouses.find(x => x.warehouseNm.includes("이천"))!.warehouseId;
   const before = await stockOf(admin, sku.skuNo, warehouseId);
 
+  let cleanupReceipt: string | undefined, cleanupInspection: string | undefined;
+  const contexts: import("@playwright/test").BrowserContext[] = [];
+  try {
   // 생산 계획: 요청한 사람과 승인한 사람을 분리하고 승인 결과를 다시 읽는다.
   const mdApi = await mdAdmin();
   const plan = await mdApi.call<{ productionPlanId: number; rowVer: number }>("POST", "/api/admin/production-plans", {
@@ -52,6 +55,7 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
 
   // 김하늘: 협력사 등록, 거래 시작, 발주 작성
   const mdCtx = await browser.newContext({ storageState: MD_STATE, baseURL: ADMIN });
+  contexts.push(mdCtx);
   const md = await mdCtx.newPage();
   const code = `E2E_${`${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase()}`, vendor = `화면시험봉제 ${code.slice(-5)}`;
   await md.goto("/suppliers/new");
@@ -124,6 +128,7 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   await page.getByRole("button", { name: "1건으로 입고 시작" }).click();
   await expect(page).toHaveURL(/\/receipts\/RC/);
   const receiptUrl = page.url();
+  cleanupReceipt = new URL(receiptUrl).pathname.split("/").pop()!;
   await btn(page, "도착 적기").click();
   await page.getByRole("dialog").getByRole("button", { name: "저장" }).click();
   await page.getByLabel(`${name} 센 수량`).fill("12");   // 10장 예정에 12장
@@ -149,6 +154,7 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   await btn(page, "검수 시작").click();
   await expect(page).toHaveURL(/\/receipt-inspections\/IN/);
   const inspectionNo = new URL(page.url()).pathname.split("/").pop()!;
+  cleanupInspection = inspectionNo;
   await page.getByRole("textbox", { name: "제조연월" }).or(page.locator("input[type=month]")).first().fill(kst(0, 7));
   await page.getByLabel("정상 수량").fill("9");
   await page.getByLabel("오염").fill("1");
@@ -199,6 +205,7 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
 
   // 대금: 10장을 샀지만 불량 1장을 아직 정하지 않아 9장분(342,000원)만 치른다
   const finCtx = await browser.newContext({ storageState: MD_STATE, baseURL: ADMIN });
+  contexts.push(finCtx);
   const fin = await finCtx.newPage();
 
   // 지급 계좌: 김하늘이 등록하고, 박서준이 전화로 들은 번호를 넣어 확인하고, 최고 관리자가 승인한다 (WC-428 C). 번호는 정해 둔 시연용이다
@@ -219,6 +226,7 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
 
 
   const qaCtx = await browser.newContext({ storageState: QA_STATE, baseURL: ADMIN });
+  contexts.push(qaCtx);
   const qa = await qaCtx.newPage();
   await qa.goto("/supplier-account-checks");
   await expect(qa.getByRole("row").filter({ hasText: vendor })).not.toContainText("2345");   // 등록한 번호는 가린 값도 보이지 않음
@@ -299,4 +307,46 @@ test("협력사 등록부터 검수와 재고까지 한 번에 잇는다", async
   expect(costs.find(c => c.skuNo === sku.skuNo)).toMatchObject({ receiptQty: 10, totalCostAmt: 380000, averageUnitCostAmt: 38000 });
   await page.reload();
   await expect(page.getByRole("region", { name: "평균 원가" })).toContainText("38,000원");
+  } finally {
+    try {
+      if (cleanupReceipt) {
+        type Receipt = { workStatusCd: string; rowVer: number; lines: { inboundPlanId: number; receivedQty: number }[]; deliveryReceipts: { inspectionNotifiedAt: string | null }[] };
+        const rp = `/api/admin/receipts/${cleanupReceipt}`;
+        const receipt = await admin.call<Receipt>("GET", rp);
+        if (receipt.workStatusCd !== "COMPLETED" && receipt.workStatusCd !== "CANCELED") {
+          await admin.call("POST", `${rp}/cancel`, { rowVer: receipt.rowVer, reason: "시험 입고 정리" });
+        } else if (receipt.workStatusCd === "COMPLETED") {
+          type Inspection = { workStatusCd: string; rowVer: number; lines: { receiptInspectionLineId: number; normalQty: number; defectiveQty: number }[] };
+          const ip = cleanupInspection ? `/api/admin/receipt-inspections/${cleanupInspection}` : undefined;
+          const inspection = ip ? await admin.call<Inspection>("GET", ip) : undefined;
+          const notified = receipt.deliveryReceipts.some(d => !!d.inspectionNotifiedAt);
+          if (notified) {
+            // 근거: Receipt 정정 제한·inv_content.py IC-107 A — 통지 뒤 원문은 보존하고 시험이 늘린 수량만 실사 정정 원장으로 되돌린다.
+            const normal = inspection?.lines.reduce((n, l) => n + l.normalQty, 0) ?? 0;
+            const defective = inspection?.lines.reduce((n, l) => n + l.defectiveQty, 0) ?? 0;
+            if (normal || defective) {
+              const stocks = await admin.call<{ items: { STOCK_ID: number; SKU_ID: number; WAREHOUSE_ID: number; NORMAL_QTY: number; DEFECTIVE_QTY: number }[] }>("GET", `/api/admin/stocks?skuNo=${sku.skuNo}&size=100`);
+              const stock = stocks.items.find(s => Number(s.SKU_ID) === sku.skuId && Number(s.WAREHOUSE_ID) === warehouseId)!;
+              expect(stock).toBeTruthy();
+              const exception = await admin.call<{ stockExceptionId: number }>("POST", "/api/admin/stock-exceptions", { stockId: stock.STOCK_ID, warehouseId, handlingCn: `화면 시험 입고 ${cleanupReceipt} 수량 원복` });
+              const users = await admin.call<{ adminUserId: number; loginId: string }[]>("GET", "/api/admin/admin-users");
+              const requester = users.find(u => u.loginId === "wh.ich");
+              expect(requester).toBeTruthy();
+              await admin.call("POST", `/api/admin/stock-exceptions/${exception.stockExceptionId}/stocktake-adjustment`, { normalDelta: -normal, defectiveDelta: -defective, reasonCd: "INPUT_ERROR", expectedNormalQty: stock.NORMAL_QTY, expectedDefectiveQty: stock.DEFECTIVE_QTY, noteCn: `화면 시험 ${cleanupReceipt} 수량 원복`, requestedByAdminUserId: requester!.adminUserId });
+            }
+          } else {
+            if (inspection && ip) {
+              if (inspection.workStatusCd === "COMPLETED") await admin.call("POST", `${ip}/correct`, { reason: "시험 검수 원복", lines: inspection.lines.map(l => ({ receiptInspectionLineId: l.receiptInspectionLineId, normalQty: 0, defectiveQty: 0, defectReasons: {} })) });
+              else if (inspection.workStatusCd !== "CANCELED") await admin.call("POST", `${ip}/cancel`, { rowVer: inspection.rowVer, reason: "시험 검수 정리" });
+            }
+            const plans = [...new Set(receipt.lines.filter(l => l.receivedQty > 0).map(l => l.inboundPlanId))];
+            if (plans.length) await admin.call("POST", `${rp}/correct`, { reason: "시험 입고 원복", lines: plans.map(inboundPlanId => ({ inboundPlanId, receivedQty: 0 })) });
+          }
+        }
+        const restored = await stockOf(admin, sku.skuNo, warehouseId);
+        for (const key of ["NORMAL_QTY", "DEFECTIVE_QTY", "INSPECTION_PENDING_QTY"] as const) expect(restored[key], `시험 정리 ${key}`).toBe(before[key]);
+      }
+    } finally { await Promise.all(contexts.map(ctx => ctx.close())); }
+  }
+
 });
