@@ -50,7 +50,7 @@ function ledger(file, mode, begin) {
 export function load(text) {
   const t = { calls: new Map(), closed: null, seats: {} };
   for (const x of text.split("\n").filter(Boolean).map((l) => JSON.parse(l))) {
-    if (x.sent) { if (!Number.isInteger(x.n) || t.calls.has(x.n)) throw new Error("셈 파일의 번호가 이상함"); t.calls.set(x.n, { max: x.max === undefined ? null : amount(x.max, "최대"), usd: null, seat: x.seat ?? null, run: x.run === true }); }
+    if (x.sent) { if (!Number.isInteger(x.n) || t.calls.has(x.n)) throw new Error("셈 파일의 번호가 이상함"); t.calls.set(x.n, { max: x.max === undefined ? null : amount(x.max, "최대"), usd: null, seat: x.seat ?? null, run: x.run === true, stage: x.stage ?? null, at: Date.parse(x.at) }); }
     else if (x.usd !== undefined) { const c = t.calls.get(x.n); if (!c) throw new Error("셈 파일에 보내지 않은 호출의 금액이 있음"); if (c.usd !== null) throw new Error("셈 파일에 한 호출의 금액이 두 번 있음"); c.usd = amount(x.usd, "금액"); }
     if (x.refused) t.closed = x.refused; if (x.seatClosed) t.seats[x.seat] = x.seatClosed;
   }
@@ -66,9 +66,21 @@ export function paid(status, j) {
   if (status !== 200 || !n("input_tokens", true) || !n("output_tokens", true) || !n("cache_read_input_tokens") || !n("cache_creation_input_tokens")) return null;
   return cost(u) * ((u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)) > 100000 ? 5 : 1);
 }
-/** 새 질문 하나의 첫 호출인가. 서버는 한 실행의 첫 호출에 메시지를 하나만 보낸다. 회의의 도우미와 모으기는 그 회의의 안이라 세지 않는다. 끊겨서 다시 부른 것은 하나로 더 센다(적게 세지 않으려고) */
-const INSIDE = /\n맡은 부분만 답한다\. 자료는 한 번에 모두 조회한다\.$|^\[단계: (?!나누기)/;
-const begins = (b) => { const c = b?.messages, x = c?.[0]?.content, text = typeof x === "string" ? x : Array.isArray(x) ? x.filter((p) => p?.type === "text").map((p) => p.text).join("\n") : ""; return !(Array.isArray(c) && c.length > 1) && !INSIDE.test(text); };
+/** 한 실행의 첫 호출이면 그 글의 모양. 서버는 첫 호출에 메시지를 하나만 보낸다. 이어지는 호출이면 null */
+const PART = /\n맡은 부분만 답한다\. 자료는 한 번에 모두 조회한다\.$/, MEETING_MS = 5 * 60e3;
+const stageOf = (b) => { const c = b?.messages, x = c?.[0]?.content, text = typeof x === "string" ? x : Array.isArray(x) ? x.filter((p) => p?.type === "text").map((p) => p.text).join("\n") : ""; return Array.isArray(c) && c.length > 1 ? null : text.startsWith("[단계: 나누기]") ? "나누기" : text.startsWith("[단계: 모으기]") ? "모으기" : PART.test(text) ? "부분" : "질문"; };
+/**
+ * 새 질문으로 세는가. 글의 모양은 사람의 질문으로도 만들 수 있어 모양만 믿지 않는다(14번이 찾음): 회의 안의 호출은 앞서 센 나누기 하나마다 부분 넷과 모으기 하나까지만 인정하고,
+ * 모으기가 지나갔거나 5분이 넘은 회의의 남은 몫은 쓸 수 없다. 넘으면 새 질문으로 센다. 끊겨서 다시 부른 것도 하나로 더 셀 수 있다(적게 세지 않으려고)
+ */
+function begins(b, calls) {
+  const stage = stageOf(b); let parts = 0, reports = 0; if (stage !== "부분" && stage !== "모으기") return stage !== null;
+  for (const c of calls.values()) {
+    if (!(Date.now() - c.at < MEETING_MS)) continue;
+    if (c.run) { if (c.stage === "나누기") { parts += 4; reports++; } } else if (c.stage === "부분") parts--; else if (c.stage === "모으기") { reports--; parts = Math.min(parts, 4 * reports); }
+  }
+  return (stage === "부분" ? parts : reports) <= 0;
+}
 const HEADERS = ["x-api-key", "anthropic-version", "anthropic-beta", "content-type", "accept", "user-agent"];
 /**
  * @param seat 사람이 화면에서 직접 묻는 자리의 상한 {name, usd, runs, calls}. 없으면 유료-2 전체의 상한만 본다
@@ -90,7 +102,7 @@ export function door(mode, upstream, file, kind, seat = null, key = null, begin 
       if (t.closed) return no(/^(개인정보|모델)/.test(t.closed) ? 400 : 402, t.closed);
       if (body?.model !== MODEL) return stop(`모델이 다름 ${body?.model}`, 400);
       const p = personal(body); if (p.length) return stop("개인정보 모양: " + p.join(", "), 400, { body: "적지 않음" });
-      const max = most(body), run = begins(body), all = sum(t), over = (used, cap) => used + max > cap + 1e-9 ? `다음 호출의 최대 $${max.toFixed(4)}까지 더하면 $${cap}를 넘을 수 있음 (쓴 것과 기다리는 것의 최대 $${used.toFixed(4)})` : null;
+      const max = most(body), stage = stageOf(body), run = begins(body, t.calls), all = sum(t), over = (used, cap) => used + max > cap + 1e-9 ? `다음 호출의 최대 $${max.toFixed(4)}까지 더하면 $${cap}를 넘을 수 있음 (쓴 것과 기다리는 것의 최대 $${used.toFixed(4)})` : null;
       // 402는 업체의 지출 한도와 같은 답이라, 서버가 "요금 없음"으로 적고 새 질문을 받지 않는다. 화면의 말은 서버의 limit-notice다
       const whole = all.calls >= LIMIT.calls ? `호출 ${LIMIT.calls}번에 닿음` : over(all.usd, LIMIT.usd); if (whole) return stop(whole, 402);
       if (run && all.runs >= LIMIT.runs) return no(402, `실행 ${LIMIT.runs}번에 닿음`);   // 도는 것은 끝까지 두고 새 질문만 막는다
@@ -99,7 +111,7 @@ export function door(mode, upstream, file, kind, seat = null, key = null, begin 
         if (run && u.runs >= seat.runs) return no(402, `이 자리의 실행 ${seat.runs}번에 닿음`);   // 도는 회의는 끝까지 두고 새 질문만 막는다
         const why = u.calls >= seat.calls ? `이 자리의 호출 ${seat.calls}번에 닿음` : over(u.usd, seat.usd); if (why) { t.seats[seat.name] = "이 자리: " + why; log(was, { seatClosed: "이 자리: " + why, seat: seat.name }); return no(402, "이 자리: " + why); }
       }
-      const n = Math.max(0, ...t.calls.keys()) + 1, call = { max, usd: null, seat: seat?.name ?? null, run }; log(was, { n, sent: true, max, seat: call.seat, ...(run ? { run: true } : {}), body }); was.calls.set(n, call);
+      const n = Math.max(0, ...t.calls.keys()) + 1, call = { max, usd: null, seat: seat?.name ?? null, run, stage, at: Date.now() }; log(was, { n, sent: true, max, seat: call.seat, ...(run ? { run: true } : {}), ...(stage ? { stage } : {}), body }); was.calls.set(n, call);
       const h = {}; for (const k of HEADERS) if (q.headers[k]) h[k] = q.headers[k]; if (key) h["x-api-key"] = key;
       let r, text; try { r = await fetch(upstream + q.url, { method: "POST", headers: h, body: raw, redirect: "error" }); text = await r.text(); }
       catch (e) { call.usd = max; log(was, { n, failed: e.name, usd: max }); return no(502, "업체의 답을 받지 못함"); }   // 돈이 나갔을 수 있다
