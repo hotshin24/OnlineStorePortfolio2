@@ -66,6 +66,7 @@ class DepositLedgerServiceTest {
     }
 
     @Autowired DepositLedgerService deposits;
+    @Autowired DepositPayoutService payouts;
     @Autowired com.shop.batch.SumCheckMapper sums;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager tm;
@@ -326,6 +327,47 @@ class DepositLedgerServiceTest {
         assertThat(com.jayway.jsonpath.JsonPath.<Object>read(next, "$.nextCursor")).isNull();
         assertThat(get("/api/members/me/deposits", other)).contains("\"balanceAmt\":0").contains("\"hasHistory\":false");
         assertThat(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/members/me/deposits")).andReturn().getResponse().getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("출금 신청 API 서비스: 같은 키의 동시 두 건은 한 건만 예약하고 취소도 한 번만 복원한다")
+    void payoutRequestSameKeyRace() throws Exception {
+        refund(1, "CASH_LIKE", 10_000);
+        var results = parallel(times(2, () -> payouts.request(m, "same", 6_000).id));
+        assertThat(results).allMatch(Long.class::isInstance);
+        assertThat(results.stream().distinct().count()).isEqualTo(1);
+        long id = (Long) results.getFirst();
+        assertThat(deposits.balance(m)).isEqualTo(4_000);
+        assertThatThrownBy(() -> payouts.cancel(other, id)).isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.code()).isEqualTo(ErrorCode.NOT_FOUND));
+        parallel(times(2, () -> payouts.cancel(m, id).status));
+        assertThat(deposits.balance(m)).isEqualTo(10_000);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_DEPOSIT_LEDGER WHERE DEPOSIT_PAYOUT_REQUEST_ID = ? AND DEPOSIT_TRANSACTION_TYPE_CD = 'PAYOUT_CANCEL'", Integer.class, id)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("다른 키의 출금 신청 두 건은 회원 잠금으로 잔액을 초과하지 않으며 실패한 신청 행도 되돌린다")
+    void payoutRequestDifferentKeyRace() throws Exception {
+        refund(1, "CASH_LIKE", 10_000);
+        var results = parallel(List.of(() -> payouts.request(m, "first", 6_000).id, () -> payouts.request(m, "second", 6_000).id));
+        assertThat(results.stream().filter(Long.class::isInstance).count()).isEqualTo(1);
+        assertThat(results).contains(ErrorCode.DEPOSIT_NOT_ENOUGH);
+        assertThat(deposits.balance(m)).isEqualTo(4_000);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM PAY_DEPOSIT_PAYOUT_REQUEST WHERE DEPOSIT_PAYOUT_REQUEST_ID > ?", Integer.class, maxPayout)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("고객 출금은 로그인 필수이고 다른 회원 목록 및 감사·계좌 정보가 보이지 않는다")
+    void payoutRequestVisibility() throws Exception {
+        refund(1, "CASH_LIKE", 10_000);
+        payouts.request(m, "visible", 3_000);
+        assertThat(get("/api/members/me/deposits/payouts", m)).contains("\"amount\":3000").doesNotContain("createdBy", "account", "requestKey");
+        assertThat(get("/api/members/me/deposits/payouts", other)).isEqualTo("[]");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/members/me/deposits/payouts")
+                .contentType("application/json").content("{\"requestKey\":\"blocked\",\"amount\":1}"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/admin/deposit-payouts"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
     }
 
     // ---------------------------------------------------------------- 도우미
