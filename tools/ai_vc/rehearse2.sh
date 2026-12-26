@@ -82,33 +82,56 @@ want 비싼_답 "모든 유료 시험" p run --rehearsal
 N=$((N + 1))
 [ -e "$L" ] && mv -n "$L" "$O/ledger_$N.jsonl"
 GATE="$O/paid2_sent_stub_ok-$N.jsonl"
-python3 -B -c 'import json,sys; open(sys.argv[1],"x").write("".join(json.dumps({"n": i + 1, "sent": True}) + "\n" for i in range(400)))' "$GATE"
+python3 -B -c 'import json,sys; open(sys.argv[1],"x").write("".join(json.dumps({"n": i + 1, "sent": True, "max": 0}) + "\n" for i in range(400)))' "$GATE"
 curl -s -X POST "http://127.0.0.1:8397/kind/ok-$N" > /dev/null
 want 호출_400 "호출 .* > 400" p run --rehearsal
 is 호출_400_안_보냄 "$(count SENT)" ""
 is 문도_막음 "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{"model":"claude-haiku-5-5","messages":[{"role":"user","content":"hi"}]}' http://127.0.0.1:8398/v1/messages)" 402
 
-# 5-1. 사람이 화면에서 직접 묻는 자리: 문만 자리로 다시 켜고, 실행기가 아니라 관리자 API로 묻는다
+# 5-1. 사람이 화면에서 직접 묻는 자리 (STB-166): 문만 자리로 다시 켜고, 실행기가 아니라 관리자 API로 묻는다. 실행 수와 호출 수의 근거는 문의 셈 파일이다
 kill $G; wait $G 2>/dev/null
-echo "유료2-자리 연습 0.10 2 96" > "$VC_DATA/PAID_OK"
+echo "유료2-자리 연습 0.10 4 96" > "$VC_DATA/PAID_OK"
 SEAT="$O/paid2_sent_stub_ok-900.jsonl"
-seat() { node paid2_gate.mjs stub ok-900 --seat 연습 > "$O/gate_seat_$1.log" 2>&1 & G=$!; for i in $(seq 1 20); do curl -s http://127.0.0.1:8398/health | grep -q '"seat":{' && break; sleep 0.5; done; }
+# 문을 다시 켜면 서버가 쥔 연결이 모두 끊겨 있다. 서버는 10초 넘게 쉰 연결만 살아 있는지 보고 쓰므로 그만큼 기다린 뒤 묻는다 (무대에서도 같게)
+seat() { STUB_SLOW_MS="${2:-0}" node paid2_gate.mjs stub ok-900 --seat 연습 > "$O/gate_seat_$1.log" 2>&1 & G=$!; for i in $(seq 1 20); do curl -s http://127.0.0.1:8398/health | grep -q '"seat":{' && break; sleep 0.5; done; sleep 12; }
+sent() { cat "$SEAT" 2>/dev/null | grep -c '"sent":true'; }
+runs() { cat "$SEAT" 2>/dev/null | grep -c '"run":true'; }
+ANY="^SUCCEEDED|^PARTIALLY_SUCCEEDED"; NOTICE="이 시험의 한도에 닿아 멈췄습니다"; KEY="$(node -p 'crypto.randomUUID()')"
 seat 1
 [ -e "$L" ] && mv -n "$L" "$O/ledger_seat.jsonl"
-want 자리_첫_질문 "^SUCCEEDED|^PARTIALLY_SUCCEEDED" node seat_ask.mjs "지난주 매출을 정리해 주세요."
+want 자리_첫_질문 "$ANY" node seat_ask.mjs "지난주 매출을 정리해 주세요." "$KEY"
+is 첫_질문의_실행 "$(runs)" 1
+A="$(sent)"; is 도우미의_호출까지_셈 "$([ "$A" -gt 2 ] && echo 예)" 예
+want 새로고침하고_같은_질문 "$ANY" node seat_ask.mjs "지난주 매출을 정리해 주세요." "$KEY"
+is 새로고침에_나간_호출 "$(sent)" "$A"
 want 자리가_열려_있으면 "화면의 자리.*열려 있음" p run --rehearsal
 kill $G; wait $G 2>/dev/null
 seat 2
-want 껐다_켠_뒤_둘째 "^SUCCEEDED|^PARTIALLY_SUCCEEDED" node seat_ask.mjs "급한 주문을 정리해 주세요."
-B="$(grep -c '"sent":true' "$SEAT")"
-want 한도에_닿은_질문의_말 "이 시험의 한도에 닿아 멈췄습니다" node seat_ask.mjs "재고를 정리해 주세요."
-want 그_다음_질문의_말 "이 시험의 한도에 닿아 멈췄습니다" node seat_ask.mjs "재고를 정리해 주세요."
-is 막은_뒤_나간_호출 "$(grep -c '"sent":true' "$SEAT")" "$B"
-want 자리의_셈 '"used":\{"runs":2,' curl -s http://127.0.0.1:8398/health
+want 껐다_켠_뒤_새_회의 "$ANY" node seat_ask.mjs "급한 주문을 정리해 주세요."
+is 둘째의_실행 "$(runs)" 2
+kill $G; wait $G 2>/dev/null
+# 답을 기다리는 도중 문이 죽음: 그 호출은 최대로 남고, 실행도 하나 쓴 것이다
+seat 3 3000
+node seat_ask.mjs "재고를 정리해 주세요." > "$O/log_도중에_끊김.txt" 2>&1 & Q=$!
+for i in $(seq 1 100); do [ "$(runs)" = 3 ] && break; sleep 0.1; done
+kill -9 $G; wait $G 2>/dev/null; wait $Q
+seat 4
+want 도중에_끊긴_것도_셈 '"held":0\.0[0-9]*[1-9].*"used":\{"runs":3,' curl -s http://127.0.0.1:8398/health
+# 하나 남았을 때 둘이 함께 물음
+node seat_ask.mjs "지난주 매출을 정리해 주세요." > "$O/log_함께_1.txt" 2>&1 & Q=$!
+node seat_ask.mjs "급한 주문을 정리해 주세요." > "$O/log_함께_2.txt" 2>&1; wait $Q
+is 함께_물어_된_것 "$(cat "$O"/log_함께_[12].txt | grep -cE "$ANY")" 1
+is 함께_물은_뒤의_실행 "$(runs)" 4
+B="$(sent)"
+want 한도에_닿은_질문의_말 "$NOTICE" node seat_ask.mjs "재고를 정리해 주세요."
+want 그_다음_새_회의의_말 "$NOTICE" node seat_ask.mjs "재고를 정리해 주세요."
+is 막은_뒤_나간_호출 "$(sent)" "$B"
+is 서버가_센_호출이_문보다_적지_않음 "$([ "$($SQL "SELECT COUNT(*) FROM SYS_AI_MODEL_CALL")" -ge "$B" ] && echo 예)" 예
+want 자리의_셈 '"used":\{"runs":4,' curl -s http://127.0.0.1:8398/health
 kill $G; wait $G 2>/dev/null
 node paid2_gate.mjs stub ok-900 > "$O/gate_after.log" 2>&1 & G=$!
-for i in $(seq 1 20); do curl -s http://127.0.0.1:8398/health | grep -q '"seat":null' && break; sleep 0.5; done
-want 실행기의_35에_더함 "실행 2/35" p status --rehearsal
+for i in $(seq 1 20); do curl -s http://127.0.0.1:8398/health | grep -q '"seat":null' && break; sleep 0.5; done; sleep 12
+want 실행기의_35에_더함 "실행 4/35" p status --rehearsal
 $SQL "UPDATE SYS_AI_RUN SET FAILURE_REASON_CD='MODEL_ERROR' WHERE FAILURE_REASON_CD='SPEND_LIMIT'"
 
 # 6. 서버의 하루 한도가 먼저 닿으면 서버가 받지 않고, 실행기는 멈춘다
