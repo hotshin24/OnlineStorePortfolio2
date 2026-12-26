@@ -73,6 +73,43 @@ class FreebiePickupLossTest {
         r.record(1, 9, 1, plan, "WITHDRAW:9:1", now);
         verifyNoInteractions(stocks, ledger);
     }
+    @Test void mainProductLossAllocatesNewVersionBeforeGiftDeductionHistory() {
+        var versions = new java.util.concurrent.atomic.AtomicInteger(4);
+        var used = new java.util.HashSet<Integer>(java.util.Set.of(4));
+        when(mapper.advanceClaim(any())).thenAnswer(i -> { versions.incrementAndGet(); return 1; });
+        when(mapper.recordDeduction(any(), anyString())).thenAnswer(i -> {
+            assertThat(used.add(versions.get())).as("클레임 이력의 행 버전은 중복할 수 없다").isTrue();
+            return 1;
+        });
+        var feeClaims = mock(com.shop.claim.mapper.ReturnShippingFeeMapper.class);
+        when(feeClaims.findLastClaim(9)).thenReturn(7L);
+        when(mapper.pickupReturns(1)).thenReturn(List.of());
+        var r = new FreebieReturnService(gifts, mapper, null, null, feeClaims);
+        r.record(1, 9, 0, new FreebieReturnService.Plan(2, 0, 0, 10000), "WITHDRAW_LOST:8:REVIEW", now);
+        assertThat(used).containsExactlyInAnyOrder(4, 5);
+        var order = inOrder(mapper);
+        order.verify(mapper).advanceClaim(argThat(row -> row.claimId == 7));
+        order.verify(mapper).recordDeduction(any(), eq("WITHDRAW_LOST:8:REVIEW"));
+    }
+    @Test void giftLossAllocatesNewVersionBeforeHistoryAndCompletion() {
+        var versions = new java.util.concurrent.atomic.AtomicInteger(4);
+        var used = new java.util.HashSet<Integer>(java.util.Set.of(4));
+        when(mapper.advanceClaim(any())).thenAnswer(i -> { versions.incrementAndGet(); return 1; });
+        when(mapper.recordDeduction(any(), anyString())).thenAnswer(i -> {
+            assertThat(used.add(versions.get())).as("사은품 분실 이력도 별도 행 버전이 필요하다").isTrue();
+            return 1;
+        });
+        var completion = mock(ReturnRequestService.class);
+        ReflectionTestUtils.setField(service, "claims", completion);
+        when(mapper.pickupReturn(8)).thenReturn(loss(0));
+        when(mapper.acceptLoss(any(), eq(2), eq(now))).thenReturn(1);
+        ActorContext.runAs(Actor.admin(7), () -> service.settle(8, 2, now));
+        assertThat(used).containsExactlyInAnyOrder(4, 5);
+        var order = inOrder(mapper, completion);
+        order.verify(mapper).advanceClaim(any());
+        order.verify(mapper).recordDeduction(any(), eq("FREEBIE_LOST:8:2"));
+        order.verify(completion).completeIfDone(7, now);
+    }
     @Test void customerOmissionDeductsSnapshotValueAndCannotBecomeCourierLoss() {
         var r = new FreebieReturnService(gifts, mapper, null, null, null);
         var item = new OrderShipmentItem(); item.orderItemId = 9; item.orderQty = 1;
