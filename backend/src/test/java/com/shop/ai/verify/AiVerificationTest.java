@@ -13,25 +13,24 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 /** AI 서비스의 검증 상태 (센터-2 A). DB 없음 */
 class AiVerificationTest {
 
     private static final String M = "OPERATIONS_MEETING", P = "PRICE_REVIEW", F = "PRODUCT_FINDER";
-    private final List<String> codes = List.copyOf(AiVerificationService.records().keySet());
+    private final List<String> codes = AiVerificationService.CODES;
     private final List<String[]> rules = AiVerificationService.read("/ai/verification_sources.tsv");
 
     private static AiCatalog catalog() { return new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null); }
 
     private static AiProperties props(boolean finderServerText) { return new AiProperties(null, "t", null, null, null, "true", false, finderServerText, List.of(), null); }
 
-    private static AiVerificationService.Record passed(boolean real) { return passed(real, "12번 세션", "518"); }
-
-    private static AiVerificationService.Record passed(boolean real, String by, String evidence) {
-        return new AiVerificationService.Record(M, true, real, "abc", "src", "cfg", null, "m", "p", "2026-12-26", by, List.of("7번 세션", "11번 세션"), evidence, "통과", List.of("남은 것"), List.of());
+    private static AiVerificationService.Record passed(boolean real) {
+        return new AiVerificationService.Record(M, true, real, "abc", "src", "cfg", null, "m", "p", "2026-12-26", "12번 세션", List.of("7번 세션"), "518", "통과", List.of("남은 것"), List.of());
     }
 
     @Test @DisplayName("15개 서비스가 한 줄씩 있고, 소스 묶음과 설정을 모두 셀 수 있다")
@@ -41,7 +40,7 @@ class AiVerificationTest {
         assertThat(codes).hasSize(15).containsExactlyInAnyOrderElementsOf(all);
         for (String[] r : rules) if (!r[1].equals("*")) assertThat(codes).as(r[0]).contains(r[1].split(","));
         for (String[] r : rules) assertThat(AiVerificationService.read("/ai/source_files.tsv")).as("없는 자리: " + r[0]).anyMatch(f -> f[0].startsWith(r[0]));
-        AiVerificationService.records().values().stream().filter(AiVerificationService.Record::passed)
+        AiVerificationService.records(AiVerificationService.read("/ai/verification.tsv")).values().stream().filter(AiVerificationService.Record::passed)
                 .forEach(r -> assertThat(AiVerificationService.configs(catalog(), props(true))).containsKey(r.agentCd()));
     }
 
@@ -67,13 +66,49 @@ class AiVerificationTest {
         }
     }
 
-    @Test @DisplayName("만든 사람이 판정했거나 시험 번호가 없는 통과는 받지 않는다. 지문이 알아채지 못하는 것은 제한에 늘 나온다")
-    void whoMayPass() {
-        AiVerificationService.check(passed(false));
-        assertThatThrownBy(() -> AiVerificationService.check(passed(false, "11번 세션", "518"))).hasMessageContaining("만든 사람");
-        assertThatThrownBy(() -> AiVerificationService.check(passed(false, "12번 세션", null))).hasMessageContaining("빈 칸");
-        assertThat(AiVerificationService.item(passed(false), "src", "cfg", false).limits()).containsAll(AiVerificationService.BLIND);
+    private static String[] line(String code, String by, String evidence) {
+        return new String[]{code, "PASS", "TEST", "abc", "src", "cfg", "-", "m", "p", "2026-12-26", by, "7번 세션,11번 세션", evidence, "통과", "-", "-"};
     }
+
+    private static List<Item> shown(Supplier<List<String[]>> table) {
+        return new AiVerificationService(table, () -> Map.of(M, "src", P, "src"), () -> Map.of(M, "cfg", P, "cfg"), false).all();
+    }
+
+    private static Item of(List<Item> all, String code) { return all.stream().filter(i -> i.agentCd().equals(code)).findFirst().orElseThrow(); }
+
+    @Test @DisplayName("저장소의 표는 한 줄도 규칙에 어긋나지 않는다: 만든 사람의 판정, 시험 번호 없는 통과, 두 번 적힘, 빠진 서비스가 없다")
+    void repositoryTable() {
+        List<String[]> lines = AiVerificationService.read("/ai/verification.tsv");
+        assertThat(lines.stream().map(l -> l[0])).containsExactlyInAnyOrderElementsOf(codes);
+        for (String[] l : lines) assertThatCode(() -> AiVerificationService.record(l)).as(l[0]).doesNotThrowAnyException();
+    }
+
+    @Test @DisplayName("규칙에 어긋난 줄은 그 서비스만 미검증이고 까닭이 제한에 나온다. 다른 서비스는 그대로다")
+    void brokenLine() {
+        for (String[] bad : List.of(line(P, "11번 세션", "518"), line(P, "12번 세션", "-"), new String[]{P, "PASS"}, new String[]{P})) {
+            List<Item> all = shown(() -> List.of(line(M, "12번 세션", "518"), bad, new String[]{"NOBODY", "PASS"}));
+            assertThat(all).extracting(Item::agentCd).containsExactlyElementsOf(codes);
+            assertThat(of(all, P).state()).isEqualTo(State.UNVERIFIED);
+            assertThat(of(all, P).limits()).hasSize(1);
+            assertThat(of(all, P).commit()).isNull();
+            assertThat(of(all, M).state()).isEqualTo(State.VERIFIED_TEST);
+            assertThat(of(all, F).limits()).containsExactly("검증 기록이 없음");
+        }
+        assertThat(of(shown(() -> List.of(line(M, "12번 세션", "518"), line(M, "12번 세션", "519"))), M).state()).as("두 번 적힘").isEqualTo(State.UNVERIFIED);
+    }
+
+    @Test @DisplayName("표나 지문 파일이 없거나 읽히지 않아도 앱은 뜨고 15개 모두 미검증이다")
+    void noFile() {
+        List<String[]> good = List.<String[]>of(line(M, "12번 세션", "518"));
+        Supplier<Map<String, String>> missing = () -> { AiVerificationService.read("/ai/없는파일.tsv"); return Map.of(); };
+        for (AiVerificationService s : List.of(new AiVerificationService(() -> AiVerificationService.read("/ai/없는파일.tsv"), Map::of, Map::of, false),
+                new AiVerificationService(() -> good, missing, Map::of, false), new AiVerificationService(() -> good, Map::of, missing, false), new AiVerificationService(List::of, Map::of, Map::of, false))) {
+            assertThat(s.all()).hasSize(15).allMatch(i -> i.state() == State.UNVERIFIED && i.limits().size() == 1);
+        }
+    }
+
+    @Test @DisplayName("지문이 알아채지 못하는 것은 통과한 서비스의 제한에 늘 나온다")
+    void blind() { assertThat(AiVerificationService.item(passed(false), "src", "cfg", false).limits()).containsAll(AiVerificationService.BLIND); }
 
     private Map<String, String> after(String path) {
         List<String[]> files = new ArrayList<>(List.of(new String[]{"java/com/shop/ai/run/AiEngine.java", "1"}, new String[]{"java/com/shop/ai/agent/PriceTools.java", "1"},
@@ -112,7 +147,7 @@ class AiVerificationTest {
 
     @Test @DisplayName("지금 표: 실제 AI로 검증했다고 적힌 것이 없고, 통과한 기록이 없는 서비스는 미검증이다")
     void table() {
-        AiVerificationService.records().values().forEach(r -> {
+        AiVerificationService.records(AiVerificationService.read("/ai/verification.tsv")).values().forEach(r -> {
             assertThat(r.real()).as(r.agentCd()).isNotEqualTo(Boolean.TRUE);   // 실제 AI로 검증한 날 이 줄을 근거와 함께 고친다
             if (!r.passed()) assertThat(AiVerificationService.item(r, "x", "y", false).state()).isEqualTo(State.UNVERIFIED);
             if (r.passed()) assertThat(r.commit()).matches("[0-9a-f]{9,40}");

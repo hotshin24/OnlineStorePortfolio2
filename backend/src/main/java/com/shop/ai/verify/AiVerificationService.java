@@ -5,6 +5,9 @@ import com.shop.ai.agent.AiDefinition;
 import com.shop.ai.model.AiModelSettings.Mode;
 import com.shop.ai.run.AiProperties;
 import com.shop.common.crypto.Hasher;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -17,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Supplier;
 
 /**
  * AI 서비스의 검증 상태 (센터-2 A). 검증한 기록은 코드와 함께 두는 표(ai/verification.tsv)이고, 여기서는 지금 서버가 그 기록과 같은지만 본다.
@@ -43,13 +47,30 @@ public class AiVerificationService {
     /** 지문에 들지 않는 것. 통과한 기록이 있는 서비스의 제한에 늘 붙인다 */
     static final List<String> BLIND = List.of("화면 코드의 변경은 재검증 대기에 반영되지 않음", "DB에 저장된 AI 정책값의 변경은 재검증 대기에 반영되지 않음");
 
+    /** 표가 없거나 깨져도 한 줄씩은 보인다 */
+    static final List<String> CODES = List.of("PRODUCT_FINDER", "IMAGE_PRODUCT_FINDER", "SIZE_HELPER", "STYLIST", "VOICE_SHOPPING", "OPERATIONS_MEETING", "PRICE_REVIEW", "AD_LABEL_REVIEW", "SALES_ANALYST",
+            "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER", "BUSINESS_SIMULATOR", "PRODUCT_DRAFT", "DESIGN_DOC", "VIRTUAL_CUSTOMER");
+
+    private static final Logger log = LoggerFactory.getLogger(AiVerificationService.class);
+
     private final List<Item> items;
 
+    @Autowired
     public AiVerificationService(AiCatalog catalog, AiProperties props) {
-        Mode mode = props.model().mode();
-        Map<String, String> configs = configs(catalog, props);
-        Map<String, String> sources = sources(read("/ai/verification_sources.tsv"), read("/ai/source_files.tsv"), records().keySet().stream().toList());
-        items = records().values().stream().map(r -> item(r, sources.get(r.agentCd), configs.get(r.agentCd), mode == Mode.ANTHROPIC)).toList();
+        this(() -> read("/ai/verification.tsv"), () -> sources(read("/ai/verification_sources.tsv"), read("/ai/source_files.tsv"), CODES), () -> configs(catalog, props), props.model().mode() == Mode.ANTHROPIC);
+    }
+
+    /** 보여 주는 자료라 무엇이 잘못되어도 앱은 뜬다. 잘못된 것은 미검증으로 보이고 로그에 남는다. 잘못된 표를 막는 일은 단위 시험이 한다 */
+    AiVerificationService(Supplier<List<String[]>> table, Supplier<Map<String, String>> sources, Supplier<Map<String, String>> configs, boolean realServer) {
+        List<Item> all;
+        try {
+            Map<String, String> source = sources.get(), config = configs.get();
+            all = records(table.get()).values().stream().map(r -> item(r, source.get(r.agentCd), config.get(r.agentCd), realServer)).toList();
+        } catch (RuntimeException e) {
+            log.error("AI 검증 기록을 읽지 못해 모두 미검증으로 보입니다", e);
+            all = CODES.stream().map(c -> item(none(c, "검증 기록을 읽을 수 없음"), null, null, realServer)).toList();
+        }
+        items = all;
     }
 
     /** 15개 모두, 표의 차례대로. 코드와 설정은 서버가 떠 있는 동안 바뀌지 않으므로 한 번만 견준다 */
@@ -99,26 +120,44 @@ public class AiVerificationService {
         return out;
     }
 
-    static Map<String, Record> records() {
-        Map<String, Record> m = new LinkedHashMap<>();
-        for (String[] c : read("/ai/verification.tsv")) {
-            if (c.length != 16) throw new IllegalStateException("검증 표의 칸이 16개가 아님: " + c[0]);
-            for (int i = 0; i < c.length; i++) if (c[i].equals("-")) c[i] = null;
-            boolean passed = "PASS".equals(c[1]);
-            Boolean real = c[2] == null ? null : switch (c[2]) { case "REAL" -> true; case "TEST" -> false; default -> throw new IllegalStateException("TEST나 REAL: " + c[2]); };
-            Record r = new Record(c[0], passed, real, c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11] == null ? List.of() : List.of(c[11].split(",")), c[12], c[13], list(c[14]), list(c[15]));
-            check(r);
-            if (m.put(c[0], r) != null) throw new IllegalStateException("두 번 적힘: " + c[0]);
+    /** 15개를 정해진 차례로. 규칙에 어긋난 줄, 없는 줄은 미검증이고 까닭이 제한에 남는다 */
+    static Map<String, Record> records(List<String[]> lines) {
+        Map<String, Record> read = new LinkedHashMap<>();
+        for (String[] c : lines) {
+            if (!CODES.contains(c[0])) {
+                log.error("AI 검증 기록에 없는 서비스: {}", c[0]);
+                continue;
+            }
+            String wrong = null;
+            Record r = null;
+            try {
+                r = record(c);
+                if (read.containsKey(c[0])) wrong = "검증 기록이 두 번 적혀 있음";
+            } catch (RuntimeException e) {
+                wrong = e.getMessage();
+            }
+            if (wrong != null) log.error("AI 검증 기록이 규칙에 어긋남: {} {}", c[0], wrong);
+            read.put(c[0], wrong == null ? r : none(c[0], wrong));
         }
+        Map<String, Record> m = new LinkedHashMap<>();
+        CODES.forEach(c -> m.put(c, read.containsKey(c) ? read.get(c) : none(c, "검증 기록이 없음")));
         return m;
     }
 
-    /** 통과로 적으려면 판정한 커밋과 시험 번호가 있어야 하고, 만든 사람이 자기 서비스를 판정할 수 없다 */
-    static void check(Record r) {
-        if (!r.passed) return;
-        if (r.real == null || r.commit == null || r.sourceHash == null || r.configHash == null || r.verifiedDt == null || r.verifiedBy == null || r.madeBy.isEmpty() || r.evidence == null || r.result == null)
-            throw new IllegalStateException("통과한 기록에 빈 칸이 있음: " + r.agentCd);
-        if (r.madeBy.contains(r.verifiedBy)) throw new IllegalStateException("만든 사람이 판정함: " + r.agentCd);
+    private static Record none(String code, String why) { return new Record(code, false, null, null, null, null, null, null, null, null, null, List.of(), null, null, List.of(), List.of(why)); }
+
+    /** 줄 하나. 규칙에 어긋나면 까닭과 함께 던진다: 통과로 적으려면 판정한 커밋과 시험 번호가 있어야 하고, 만든 사람이 자기 서비스를 판정할 수 없다 */
+    static Record record(String[] line) {
+        if (line.length != 16) throw new IllegalArgumentException("검증 기록의 칸 수가 맞지 않음");
+        String[] c = Arrays.stream(line).map(v -> v.equals("-") || v.isBlank() ? null : v).toArray(String[]::new);
+        if (!"PASS".equals(c[1]) && !"NONE".equals(c[1])) throw new IllegalArgumentException("검증 기록의 결과 구분이 잘못됨");
+        if (c[2] != null && !c[2].equals("REAL") && !c[2].equals("TEST")) throw new IllegalArgumentException("검증 기록의 모델 구분이 잘못됨");
+        List<String> madeBy = c[11] == null ? List.of() : List.of(c[11].split(","));
+        if (c[1].equals("PASS")) {
+            for (int i : new int[]{2, 3, 4, 5, 9, 10, 11, 12, 13}) if (c[i] == null) throw new IllegalArgumentException("검증 근거가 빠져 있음");
+            if (madeBy.contains(c[10])) throw new IllegalArgumentException("개발에 참여한 담당자의 판정이라 독립 검증이 필요함");
+        }
+        return new Record(c[0], c[1].equals("PASS"), c[2] == null ? null : c[2].equals("REAL"), c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], madeBy, c[12], c[13], list(c[14]), list(c[15]));
     }
 
     private static List<String> list(String s) { return s == null ? List.of() : List.of(s.split("\\|")); }
