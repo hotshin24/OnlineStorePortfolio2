@@ -29,7 +29,7 @@
 .main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sp40);
+  gap: var(--sp60);
 }
 
 .panel { min-width: 0; padding-top: var(--sp25); border-top: 1px solid var(--c-line); }
@@ -63,8 +63,8 @@
 
 .panelHead h2 {
   margin: 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs18);
+  font-family: var(--font-serif);
+  font-size: var(--fs24);
   font-weight: 500;
 }
 
@@ -161,7 +161,7 @@
 
 .items li {
   display: grid;
-  grid-template-columns: 80px minmax(0, 1fr) auto;
+  grid-template-columns: var(--checkout-photo) minmax(0, 1fr);
   gap: var(--sp15);
   padding-bottom: var(--sp15);
   margin-bottom: var(--sp15);
@@ -170,7 +170,8 @@
 
 .thumb {
   position: relative;
-  aspect-ratio: 700 / 880;
+  aspect-ratio: 4 / 5;
+  grid-row: span 2;
   background: var(--c-paper);
 }
 
@@ -186,11 +187,13 @@
 }
 
 .itemInfo strong {
-  font-size: var(--fs15);
+  font-size: var(--fs18);
   font-weight: 500;
 }
 
 .itemPrice {
+  text-align: right;
+  grid-column: 2;
   align-self: end;
   font-size: var(--fs15);
   font-weight: 500;
@@ -212,7 +215,7 @@
 
 .totals .total {
   padding-top: var(--sp10);
-  font-size: var(--fs17);
+  font-size: var(--fs29);
   font-weight: 500;
   color: var(--c-text);
 }
@@ -309,4 +312,17 @@
 /* 주소록에 저장 체크 (구현 IM-956 A) */
 .saveAddress {
   margin: 0 0 var(--sp20);
+}
+
+.summaryAddress { padding: var(--sp20); background: var(--c-surface); margin-bottom: var(--sp20); }
+.dockTotal { display: none; }
+.dockHint { font-size: var(--fs13); color: var(--c-text-sub); }
+.skeleton { display: grid; gap: var(--sp15); }
+.skeleton span { height: var(--sp20); background: var(--c-line); }
+.skeleton span:last-child { height: var(--sp40); }
+@media (max-width: 1023px) {
+  .payDock { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp20); }
+  .dockTotal { display: grid; gap: var(--sp05); margin: 0; font-size: var(--fs13); }
+  .dockTotal strong { font-size: var(--fs20); }
+  .dockHint { display: none; }
 }

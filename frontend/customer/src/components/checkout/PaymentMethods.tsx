@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { benefitText } from "@/lib/coupons";
 import { formatPrice } from "@/lib/format";
 import { fits, OTHER_CARD, payName, pickOf, choiceOf, type BetterPayment, type PaymentOffer } from "@/lib/paymentDiscount";
@@ -47,11 +48,11 @@ export function PaymentMethods({ method, card, onChange, offers, applied, better
       <fieldset className={choices.group} disabled={locked}>
         <legend className={styles.srOnly}>Payment method</legend>
         {(["CARD", "EASY_PAY"] as const).map((kind) => <div key={kind}>
-          <h3 className={choices.heading}>{kind === "CARD" ? "General payment" : "Easy payment"}</h3>
+          <h3 className={choices.heading}>{kind === "CARD" ? "Card" : "Easy pay"}</h3>
           <div className={choices.cards}>{PAY_METHODS.filter((m) => m.paymentMethodCd === kind).map((m) => (
             <label key={m.code} className={choices.choice} data-selected={method === m.code}>
               <input type="radio" name="pay" value={m.code} checked={method === m.code} onChange={() => onChange(m.code, "")} />
-              <span>{m.label}{hint(m.code) && <span className={styles.hint}> {hint(m.code)}</span>}</span>
+              <span>{m.code === "TOSS_PAY" ? <Image src="/payments/toss-pay.png" alt={m.label} width={124} height={40} className={choices.logo} unoptimized /> : m.label}{hint(m.code) && <span className={styles.hint}> {hint(m.code)}</span>}</span><span className={choices.tick} aria-hidden="true">{method === m.code ? "✓" : ""}</span>
             </label>
           ))}</div>
         </div>)}

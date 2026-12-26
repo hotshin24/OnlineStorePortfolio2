@@ -7,4 +7,7 @@
 .choice:focus-within { outline: 2px solid var(--c-text); outline-offset: 2px; }
 .choice input { accent-color: var(--c-text); flex-shrink: 0; width: var(--sp20); height: var(--sp20); margin: 0; }
 .choice:has(input:disabled) { cursor: not-allowed; opacity: .5; }
-@media (max-width: 359px) { .cards { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) { .cards { grid-template-columns: minmax(0, 1fr); } }
+
+.tick { margin-left: auto; font-size: var(--fs20); }
+.logo { display: block; width: var(--checkout-logo-width); height: auto; object-fit: contain; }

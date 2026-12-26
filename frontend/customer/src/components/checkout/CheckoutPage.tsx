@@ -96,6 +96,7 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
   const [qKey, setQKey] = useState(""); // q가 어떤 줄과 쿠폰의 금액인지. 지금 것과 다르면 다시 세는 중
   const [again, setAgain] = useState(0);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [addressExpanded, setAddressExpanded] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [d, setD] = useState<Draft>(EMPTY);
   const [touched, setTouched] = useState(false);
@@ -193,6 +194,7 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
           if (alive) {
             setD(draftFrom(a));
             setChosen(a.deliveryAddressId);
+            setAddressExpanded(false);
           }
         } else {
           const me = await getMe();
@@ -209,6 +211,7 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
     setAreaError(null);
     if (v === "NEW") {
       setChosen(null);
+      setAddressExpanded(true);
       setD((x) => ({ ...EMPTY, recipientNm: x.recipientNm }));
       return;
     }
@@ -216,6 +219,7 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
     if (a) {
       setD(draftFrom(a));
       setChosen(a.deliveryAddressId);
+      setAddressExpanded(false);
       setSaveAddr(false);
     }
   }
@@ -355,12 +359,12 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
       <div className={styles.layout}>
         <div className={styles.main}>
           <section className={styles.panel} aria-labelledby="co-orderer">
-            <div className={styles.panelHead}><h2 id="co-orderer">Orderer</h2><span>01</span></div>
+            <div className={styles.panelHead}><h2 id="co-orderer">01 · Orderer</h2></div>
             <p className={styles.orderer} role="status">{orderer ? [orderer.name, orderer.maskedEmail, orderer.maskedMobilePhone].filter(Boolean).join(" · ") || "Account details unavailable." : ordererError ? "Your account details could not be loaded." : "Loading account details…"}</p>
           </section>
           <section className={styles.panel} aria-labelledby="co-address">
             <div className={styles.panelHead}>
-              <h2 id="co-address">Delivery address</h2>
+              <h2 id="co-address">02 · Delivery address</h2>
               <span>{step === 1 ? "02 · Address details" : "02 · Address checked"}</span>
             </div>
             {step === 1 ? (
@@ -383,7 +387,11 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
                     />
                   </div>
                 )}
-                <AddressFields
+                {chosen != null && !addressExpanded && <div className={styles.summaryAddress}>
+                  <p><strong>{d.recipientNm}</strong> · {d.recipientPhone}<br />({d.postalCode}) {d.roadAddr} {d.detailAddress}<br />{d.deliveryRequest}</p>
+                  <button type="button" className={styles.textLink} onClick={() => setAddressExpanded(true)}>Edit</button>
+                </div>}
+                {(chosen == null || addressExpanded) && <AddressFields
                   d={d}
                   touched={touched}
                   onChange={(next) => {
@@ -391,7 +399,7 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
                     setAreaError(null);
                     if (chosen != null && JSON.stringify(next) !== JSON.stringify(d)) setChosen(null); // 고친 주소는 새 주소로 본다
                   }}
-                />
+                />}
                 {chosen == null && (
                   <div className={styles.saveAddress}>
                     <label className={form.check}>
@@ -433,20 +441,20 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
           </section>
 
           <section className={styles.panel} aria-labelledby="co-items">
-            <div className={styles.panelHead}><h2 id="co-items">Order items</h2><Link href="/bag" className={styles.textLink}>Modify bag</Link></div>
+            <div className={styles.panelHead}><h2 id="co-items">03 · Order items</h2><Link href="/bag" className={styles.textLink}>Modify bag</Link></div>
+          {skus && bag.some((l) => !skus[l.skuId]?.purchasable) && <p className={form.alert} role="alert">Some items are unavailable and cannot be ordered. <Link href="/bag">Review your bag</Link></p>}
           <ul className={styles.items}>
             {lines.map((l) => {
               const k = skus?.[l.skuId];
               const ql = q?.lines?.find((x) => x.skuId === l.skuId);
               return (
                 <li key={l.skuId}>
-                  <span className={styles.thumb}>{k?.thumbnailUrl && <Image src={mediaSrc(k.thumbnailUrl)!} alt="" fill sizes="80px" />}</span>
+                  <span className={styles.thumb}>{k?.thumbnailUrl && <Image src={mediaSrc(k.thumbnailUrl)!} alt="" fill sizes="104px" />}</span>
                   <span className={styles.itemInfo}>
                     <strong>{k?.styleNm}</strong>
                     <span>
-                      {k?.colorDisplayNm} · Size {k?.sizeCd}
+                      {k?.colorDisplayNm} · Size {k?.sizeCd} · Qty {l.qty}
                     </span>
-                    <span>Quantity: {l.qty}</span>
                     {ql?.promotionDiscountAmt ? <span>{ql.promotionNm ?? "Sale"} −{formatPrice(ql.promotionDiscountAmt)}</span> : null}
                   </span>
                   <span className={styles.itemPrice}>{ql ? formatPrice(ql.productAmt!) : k?.salePriceAmt != null ? formatPrice(k.salePriceAmt * l.qty) : ""}</span>
@@ -456,12 +464,12 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
           </ul>
           </section>
           {(q?.freebie || freebieNotice) && <section className={styles.panel} aria-labelledby="co-gifts">
-            <div className={styles.panelHead}><h2 id="co-gifts">Gifts</h2><span>04</span></div>
+            <div className={styles.panelHead}><h2 id="co-gifts">04 · Gifts</h2></div>
           {freebieNotice && <p className={form.notice} role="status">{freebieNotice}</p>}
           {q && <OrderFreebies item={ready && !quoteError ? q.freebie : undefined} preview />}
           </section>}
           {(COUPONS_ENABLED || POINTS === "on") && <section className={styles.panel} aria-labelledby="co-discounts">
-            <div className={styles.panelHead}><h2 id="co-discounts">Coupons &amp; points</h2><span>05</span></div>
+            <div className={styles.panelHead}><h2 id="co-discounts">05 · Coupons &amp; points</h2></div>
                 {COUPONS_ENABLED && (
                   <CouponPicker
                     coupons={coupons}
@@ -477,11 +485,12 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
                     status={quoteError || picks === NO_COUPONS ? "" : totalStatus(ready, q?.paymentAmt)}
                   />
                 )}
+          {ready && <p className={styles.small} role="status">Coupons applied: −{formatPrice(q.couponDiscountAmt ?? 0)} · Points applied: −{formatPrice(q.pointUsedAmt ?? 0)}</p>}
           {POINTS === "on" && <PointsPicker value={pointUseAmt} max={pointMax} busy={!ready} onChange={(n) => { setPointUseAmt(n); setAgreeOrder(false); setError(null); }} status={quoteError ?? totalStatus(ready, q?.paymentAmt)} />}
           </section>}
           <section className={styles.panel} aria-labelledby="co-payment">
             <div className={styles.panelHead}>
-              <h2 id="co-payment">Payment method</h2>
+              <h2 id="co-payment">06 · Payment method</h2>
               <span>06</span>
             </div>
             <PaymentMethodSection mode={paymentMode} tossWidget={paymentMode === "TOSS_TEST" ? tossWidget?.({ amount: ready ? q.paymentAmt! : null, onReady: setTossReadyAmount }) : undefined}>
@@ -504,11 +513,11 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
                 <fieldset className={choices.group} disabled={!!mismatch}>
                   <legend className={styles.srOnly}>Payment method</legend>
                   {(["CARD", "EASY_PAY"] as const).map((kind) => <div key={kind}>
-                    <h3 className={choices.heading}>{kind === "CARD" ? "General payment" : "Easy payment"}</h3>
+                    <h3 className={choices.heading}>{kind === "CARD" ? "Card" : "Easy pay"}</h3>
                     <div className={choices.cards}>{PAY_METHODS.filter((m) => m.paymentMethodCd === kind).map((m) => (
                       <label key={m.code} className={choices.choice} data-selected={method === m.code}>
                         <input type="radio" name="pay" value={m.code} checked={method === m.code} onChange={() => setMethod(m.code)} />
-                        <span>{m.label}</span>
+                        <span>{m.code === "TOSS_PAY" ? <Image src="/payments/toss-pay.png" alt={m.label} width={124} height={40} className={choices.logo} unoptimized /> : m.label}</span><span className={choices.tick} aria-hidden="true">{method === m.code ? "✓" : ""}</span>
                       </label>
                     ))}</div>
                   </div>)}
@@ -517,7 +526,7 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
             </PaymentMethodSection>
           </section>
           <section className={styles.panel} aria-labelledby="co-agreements">
-            <div className={styles.panelHead}><h2 id="co-agreements">Agreements</h2><span>07</span></div>
+            <div className={styles.panelHead}><h2 id="co-agreements">07 · Agreements</h2></div>
                 <fieldset className={styles.agree}>
                   <legend className={styles.srOnly}>Agreements</legend>
                   <label className={form.check}>
@@ -540,7 +549,7 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
                 </fieldset>
                 {error && (
                   <p className={form.alert} role="alert">
-                    {error}
+                    {error} <button type="button" className={styles.textLink} onClick={() => { setError(null); void payNow(); }} disabled={busy || !ready || step !== 2}>Try again</button>
                   </p>
                 )}
                 {mismatch && <CardMismatch key={mismatch.paymentNo} paymentNo={mismatch.paymentNo} first={mismatch.view} condition={mismatch.condition} onPayAgain={payNow} busy={busy} />}
@@ -556,6 +565,7 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
               <button type="button" className={styles.textLink} onClick={() => setAgain((n) => n + 1)}>Try again</button>
             </p>
           )}
+          {!q && !quoteError && <div className={styles.skeleton} aria-hidden="true"><span /><span /><span /></div>}
           {q && (
             <dl className={styles.totals}>
               <dt>Subtotal</dt>
@@ -568,12 +578,15 @@ export function CheckoutPage({ paymentMode = "FAKE", tossWidget, onTossPay }: Ch
             </dl>
           )}
           {q && q.expectedPointAmt! > 0 && <p className={styles.small}>You will earn {formatPrice(q.expectedPointAmt!)} in points after purchase confirmation.</p>}
+          {changed && <p className={form.notice} role="status">Total updated: {formatPrice(changed.from)} → {formatPrice(changed.to)}. Please review and agree again.</p>}
           <div className={styles.payDock}>
-            {step === 1 && <p className={styles.small}>Check your delivery address with Continue before paying.</p>}
+            <p className={styles.dockTotal}>Total <strong>{ready ? formatPrice(q.paymentAmt!) : "Updating…"}</strong></p>
+            {step === 1 && <p className={styles.dockHint}>Check your delivery address with Continue before paying.</p>}
                 <button type="button" className={`${styles.btnDark} ${styles.full}`} onClick={() => (cameByVoice() && agreeOrder && agreeTerms ? setReview(true) : void payNow())} disabled={busy || checking || step !== 2 || !ready || !!quoteError || pointsInvalid || !!mismatch || (paymentMode === "TOSS_TEST" && (tossReadyAmount !== q?.paymentAmt || !tossWidget || !onTossPay))}>
                   {busy ? "Placing order…" : q && !ready && !quoteError ? "Updating total…" : q ? `Pay now · ${formatPrice(q.paymentAmt!)}` : "Pay now"}
                 </button>
           </div>
+          <p className={styles.small}><Link href="/shipping-returns">Shipping information</Link> · <Link href="/shipping-returns">Returns &amp; exchanges</Link></p>
         </aside>
       </div>
 
