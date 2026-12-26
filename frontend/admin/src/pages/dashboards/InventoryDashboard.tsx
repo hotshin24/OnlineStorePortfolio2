@@ -86,7 +86,7 @@ function Body({ data }: { data: Dashboard }) {
       </div>
       {sections.trend !== undefined && <Trend first={data} />}
       <Panel title="처리할 일" sub="위에 없는 것만. 누르면 그 목록으로 갑니다">
-        <TodoGrid label="재고·물류 처리할 일" cells={cells} />
+        <div className={s.todo}><TodoGrid label="재고·물류 처리할 일" cells={cells} /></div>
       </Panel>
       {stocks && (
         <Panel title="재고 현황" sub="창고마다의 모든 수량" to="/stocks" link="재고 목록">
@@ -188,7 +188,7 @@ function Share({ share }: { share?: Row }) {
           </div>
           {total === 0 ? <PanelEmpty>팔 수 있는 재고가 없습니다.</PanelEmpty> : (
             <>
-              <Treemap label="판매 가능 수량의 몫" format={(v) => `${num(v)}개`} items={list.map((r) => ({ key: String(r.key), label: String(r.name), value: n(r.available), note: part(r), to: to(r) }))} />
+              <Treemap label="판매 가능 수량의 몫" height={400} format={(v) => `${num(v)}개`} items={list.map((r) => ({ key: String(r.key), label: String(r.name), value: n(r.available), note: part(r), to: to(r) }))} />
               {zero > 0 && <PanelNote>팔 수 있는 재고가 없는 {num(zero)}개는 그림에 없습니다.</PanelNote>}
               <details className={s.gapTop}>
                 <summary>표로 보기</summary>
@@ -203,7 +203,7 @@ function Share({ share }: { share?: Row }) {
 }
 
 function Shortage({ list, total, low }: { list: unknown; total: unknown; low: number }) {
-  const items = rows(list).slice(0, 8);
+  const items = rows(list).slice(0, 6);
   return (
     <Panel title="곧 품절될 상품" sub={list === undefined ? undefined : `적은 순서로 ${num(items.length)}건${n(total) > items.length ? ` (모두 ${num(n(total))}건)` : ""}`} to="/stocks?saleStatus=ON_SALE&sort=ORDERABLE" link="적은 순서 목록">
       {list === undefined ? <PanelEmpty>{NONE}</PanelEmpty> : (

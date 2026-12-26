@@ -65,3 +65,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* 여덟 칸이라 넓은 화면에서는 네 칸씩 두 줄 */
+@media (min-width: 1024px) {
+  .todo > ul {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
