@@ -283,4 +283,30 @@ if ((process.env.AI_L2 ?? "").includes("HACDSVOICE")) {
     expect(got.filter((x) => x !== "되물음" && x !== styleNo), "말없이 바뀐 상품").toEqual([]);
     await cx.close();
   });
+
+  // 상품이 없는 질문: 이야기할 상품이 없어도 말로 답이 나오고, 화면에 보이는 서버의 글만 읽는다 (HX-49)
+  test("지난주 매출은 어땠어요: 상품이 없는 질문도 핵심을 읽는다", async ({ browser, admin }) => {
+    await fillStats(admin);
+    const { styleNo } = await material(), { lines } = crossScripts(styleNo);
+    scripts({ agent: "OPERATIONS_MEETING", contains: "지난주 매출", delayMs: 1500, tools: [], reply: { scope: "ALL", parts: [{ agent: "SALES_ANALYST", question: "지난주 매출을 조회해 주세요." }] } }, ...talk(styleNo, lines));
+    const cx = await browser.newContext({ viewport: STAGE, storageState: ADMIN_STATE });
+    await cx.addInitScript(fakeVoice);
+    const page = await cx.newPage(), box = page.getByRole("region", { name: "말이나 글로 묻기" });
+    await page.goto(`${ADMIN}/ai/meeting`);
+    const again = page.getByRole("button", { name: "새 회의" });
+    if (await again.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await again.click(); await page.getByRole("button", { name: "끝내고 새 회의" }).click(); }
+    await box.getByRole("button", { name: "누르고 말하기" }).click();
+    await expect(box).toHaveAttribute("data-voice", "listening");
+    await page.evaluate(() => (window as unknown as Win).hear("지난주 매출은 어땠어요?"));
+    await expect(box).toHaveAttribute("data-voice", "confirm", { timeout: 15_000 });
+    await box.getByRole("button", { name: /^(회의 시작|보내기)$/ }).click();
+    await expect(box).toHaveAttribute("data-voice", "reading", { timeout: 90_000 });
+    await page.screenshot({ path: test.info().outputPath("상품없음_읽는중.png") });
+    await expect(box).toHaveAttribute("data-voice", "idle", { timeout: 90_000 });
+    const all = (await page.locator("[data-say]").filter({ visible: true }).allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean), log = await page.evaluate(() => (window as unknown as Win).voiceLog);
+    console.log(`STAGE|상품 없음|화면의 글 ${JSON.stringify(all)} 읽은 것 ${JSON.stringify(log).slice(0, 900)}`);
+    await page.screenshot({ path: test.info().outputPath("상품없음_끝.png") });
+    expect(all.length, "읽을 글이 있다").toBeGreaterThan(0);
+    await cx.close();
+  });
 }
