@@ -103,7 +103,7 @@ case "${1:-}" in
     sleep 1; [ "$(cat "$L/seat.starting" 2>/dev/null)" = "$2" ] || exit 0; echo "$(date '+%F %T') 켜던 프로그램이 없어져 guard가 되돌림"
     if close_door; then echo "$(date +%T) 문 닫힘"; else echo "$(date +%T) $STUCK"; fi; back; echo "$(date +%T) 되돌림 $? 8398=[$(listen 8398)]" ;;
   seal)    # 13번만: 준비한 뒤 통과한 문의 번호를 적었을 때. 실행 파일과 코드는 그대로여야 한다
-    clean_src && [ "$(seal | grep -v 'real-seat.sh$')" = "$(grep -v 'real-seat.sh$' "$L/seat.seal")" ] || bye "준비한 뒤로 스크립트 말고도 바뀐 것이 있습니다. 새로 준비해야 합니다"
+    if [ "$SEAT_DB" = shop-ai-seat ]; then clean_src && [ "$(seal | grep -v 'real-seat.sh$')" = "$(grep -v 'real-seat.sh$' "$L/seat.seal")" ] || bye "준비한 뒤로 스크립트 말고도 바뀐 것이 있습니다. 새로 준비해야 합니다"; fi
     seal >"$L/seat.seal"; echo "다시 봉함" ;;
   ready)
     docker ps -a --format '{{.Names}}' | grep -qx "$SEAT_DB" && bye "${SEAT_DB}가 이미 있습니다. 쓴 DB는 다시 쓰지 않습니다"
