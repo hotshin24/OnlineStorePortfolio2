@@ -48,6 +48,11 @@ test("배송 사고: 등록 → 청구 → 일부 받음 → 승인 요청 → �
     const { request } = await admin.call<{ request: { ROW_VER: number } }>("GET", `/api/admin/accident-approvals/${id}`);
     await expect(admin.call("POST", `/api/admin/accident-approvals/${id}/approve`, { reason: null, rowVersion: request.ROW_VER }), "단추를 지나 직접 불러도 서버가 막는다").rejects.toThrow();
 
+    // 근거: 사고승인-1 B·DC-281 A — 자기 승인 거절은 요청과 사고를 바꾸지 않는다.
+    const denied = await read();
+    expect(denied.accident.accidentStatusCd).toBe(before.accident.accidentStatusCd);
+    expect(denied.accident.rowVer).toBe(before.accident.rowVer);
+    expect(denied.approvals.pending?.approvalRequestId).toBe(id);
     const r = await second.call<{ statusCd: string }>("POST", `/api/admin/accident-approvals/${id}/approve`, { reason: "시험 승인", rowVersion: request.ROW_VER });
     expect(r.statusCd).toBe("APPROVED");
     expect((await read()).accident.accidentStatusCd).toBe("CLOSED");

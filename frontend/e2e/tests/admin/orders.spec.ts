@@ -20,7 +20,8 @@ test.describe("열람 사유 없이", () => {
   });
 });
 
-test("주문 보류 걸기 → 해제: 출고 요청도 함께 보류", async ({ page, shop }) => {
+// 근거: ord_content.py OC-376 A·OC-377 A·OC-239 A — 주문 보류와 해제는 출고 요청에도 함께 적용된다.
+test("주문 보류 걸기 → 해제: 출고 요청도 함께 보류", async ({ page, shop, admin }) => {
   const no = await shop.order();
   await page.goto(`/orders/${no}`);
   await page.getByRole("button", { name: "보류 걸기" }).click();
@@ -30,7 +31,13 @@ test("주문 보류 걸기 → 해제: 출고 요청도 함께 보류", async ({
   await d.getByRole("button", { name: "보류 걸기" }).click();
   await expect(d).toBeHidden();
   const hold = page.getByRole("region", { name: "보류" });
+  await page.reload();
   await expect(page.getByRole("button", { name: "보류 해제" })).toBeVisible();
+  const read = () => admin.call<{ order: { HOLD_YN: string }; shipmentRequests: { ACTIVE_HOLD_CNT: number }[] }>("GET", `/api/admin/orders/${no}`, undefined, admin.reason);
+  const held = await read();
+  expect(held.order.HOLD_YN).toBe("Y");
+  expect(held.shipmentRequests.length).toBeGreaterThan(0);
+  for (const request of held.shipmentRequests) expect(request.ACTIVE_HOLD_CNT).toBe(1);
   await expect(page.getByRole("region", { name: "출고" }).getByRole("row").nth(1)).toContainText(/1$/);
   await page.getByRole("button", { name: "보류 해제" }).click();
   const r = dialog(page, "주문 보류 해제");
@@ -39,6 +46,12 @@ test("주문 보류 걸기 → 해제: 출고 요청도 함께 보류", async ({
   await expect(r).toBeHidden();
   await expect(page.getByRole("button", { name: "보류 걸기" })).toBeVisible();
   await expect(hold).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "보류 걸기" })).toBeVisible();
+  const released = await read();
+  expect(released.order.HOLD_YN).toBe("N");
+  expect(released.shipmentRequests.length).toBe(held.shipmentRequests.length);
+  for (const request of released.shipmentRequests) expect(request.ACTIVE_HOLD_CNT).toBe(0);
 });
 
 test("배송지 변경: 우편번호 찾기로 바꾸고, 바뀐 주소가 보임", async ({ page, shop }) => {

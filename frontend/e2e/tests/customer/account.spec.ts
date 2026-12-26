@@ -1,10 +1,11 @@
 import { test, expect } from "../../lib/fixtures";
 import { Admin } from "../../lib/admin";
 import { H, buyableSku, newMember, placeOrder } from "../../lib/member";
-import { accountMenu } from "../../lib/ui";
+import { accountMenu, ready, submitLogin } from "../../lib/ui";
 
 // 고객 08 내 계정 · 11 수신 동의 (IM-842 C: 쪽과 처리 모두)
 
+// 근거: content.py 30-3·C-296·IM-985 A — 저장한 별명과 변경한 비밀번호는 재조회·다음 로그인에 적용된다.
 test("내 정보: 회원 정보 · 닉네임 저장 · 비밀번호 바꾸기", async ({ page }) => {
   const m = await newMember(page.request);
   await page.goto("/account");
@@ -21,6 +22,21 @@ test("내 정보: 회원 정보 · 닉네임 저장 · 비밀번호 바꾸기", 
   await page.getByLabel("Confirm new password").fill("Next5678!");
   await page.getByRole("button", { name: "Change password" }).click();
   await expect(page.getByText(/password has been changed|Your password/i).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Nickname" })).toHaveValue(nick);
+  await page.goto("/account");
+  await (await accountMenu(page)).getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/login");
+  await ready(page);
+  await submitLogin(page, m.email, m.password);
+  await expect(page.getByText("The email address or password is incorrect.", { exact: false })).toBeVisible();
+  const loggedIn = page.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/api/members/login"));
+  await submitLogin(page, m.email, "Next5678!");
+  const response = await loggedIn;
+  expect(response.ok()).toBe(true);
+  const me = await page.request.get("/api/members/me", { headers: { ...H, Authorization: `Bearer ${(await response.json()).accessToken}` } });
+  expect(me.ok()).toBe(true);
+  expect(await me.json()).toMatchObject({ memberNo: m.memberNo, nickname: nick });
 });
 
 test("수신 동의: 이메일 광고를 켜고 저장하면 Agreed로 바뀜", async ({ page }) => {

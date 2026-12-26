@@ -36,7 +36,9 @@ test("구조화 데이터의 가격·품절이 화면의 사이즈 단추와 같
     await page.goto(`/products/${p!.styleNo}?color=${code}`);
     const buy = page.getByRole("region", { name: "Purchase options" }).filter({ has: page.getByRole("group", { name: "Size" }) });
     for (const v of mine) {
-      const b = buy.getByRole("group", { name: "Size" }).getByRole("button", { name: new RegExp(`^${v.size}( \\(sold out\\))?$`) });
+      const sizes = buy.getByRole("group", { name: "Size" });
+      const b = sizes.getByRole("button", { name: v.size, exact: true })
+        .or(sizes.getByRole("button", { name: `${v.size} (sold out)`, exact: true }));
       // 근거: prd_content.py 재입고 알림(42 세부 B), 32번 C32-036 — 품절 선택은 알림용이며 구매 가능과 다르다.
       if (!v.offers.availability.endsWith("/InStock")) {
         await expect(b).toContainText("sold out");

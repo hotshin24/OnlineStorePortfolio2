@@ -14,40 +14,65 @@ const ok = async (page: Page, title: string | RegExp, okText: string) => {
 const card = (page: Page, title: string | RegExp) =>
   page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: title, exact: typeof title === "string" }) }).last();
 
-test("배치: 수동 실행 → 실행 상세 → 재실행, 사용 중지 → 다시 사용", async ({ page, browserName }) => {
-  // 하루 한 번이 아닌 작업 (같은 날 다시 돌려도 됨), 브라우저마다 다른 작업
+// 근거: bat_content.py BT-57 A·BT-18 A — 수동 실행과 재실행은 각각 실행 결과·원래 실행 번호를 남기며 실패는 성공이 아니다.
+test("배치: 수동 실행 → 실행 상세 → 재실행, 사용 중지 → 다시 사용", async ({ page, browserName, admin }) => {
+  test.setTimeout(180_000);
   const job = ["PAY_MONITOR", "PRD_PRICE_APPROVAL_EXPIRY", "PRD_DISPLAY_START"][browserNo(browserName)];
-  await page.goto(`/batches?job=${job}`);
-  await expect(page.getByRole("heading", { level: 2, name: new RegExp(`^${job}`) })).toBeVisible();
-  await expect(card(page, "운영 칸")).toBeVisible();
-  if (await card(page, "운영 칸").getByRole("button", { name: "다시 사용" }).isVisible()) {   // 앞선 실행이 중지한 채 끝났으면 먼저 되돌림
+  type Run = { batchRunId: number; jobCd: string; batchRunStatusCd: string; rerunOfBatchRunId: number | null };
+  type Job = { useYn: string; stopReasonCn: string | null; useStatusChangedAt: string | null; recentRuns: Run[] };
+  const path = `/api/admin/batch-jobs/${job}`;
+  const read = () => admin.call<Job>("GET", path);
+  const before = await read();
+  const oldIds = new Set(before.recentRuns.map(x => x.batchRunId));
+  try {
+    await page.goto(`/batches?job=${job}`);
+    if (before.useYn === "N") {
+      await card(page, "운영 칸").getByRole("button", { name: "다시 사용" }).click();
+      await ok(page, `${job} 다시 사용`, "다시 사용");
+    }
+    await card(page, "수동 실행").getByRole("button", { name: "수동 실행" }).click();
+    await ok(page, `${job} 수동 실행`, "실행");
+    let manual: Run | undefined;
+    await expect.poll(async () => {
+      manual = (await read()).recentRuns.find(x => !oldIds.has(x.batchRunId));
+      return manual?.batchRunStatusCd;
+    }, { timeout: 60_000 }).toBe("SUCCEEDED");
+    expect(manual!.jobCd).toBe(job);
+    await page.goto(`/batches/runs/${manual!.batchRunId}`);
+    await page.getByRole("button", { name: "재실행" }).first().click();
+    await ok(page, `실행 #${manual!.batchRunId} 재실행`, "재실행");
+    let rerun: Run | undefined;
+    await expect.poll(async () => {
+      rerun = (await read()).recentRuns.find(x => x.rerunOfBatchRunId === manual!.batchRunId);
+      return rerun?.batchRunStatusCd;
+    }, { timeout: 60_000 }).toBe("SUCCEEDED");
+    expect(rerun!.batchRunId).not.toBe(manual!.batchRunId);
+    await page.goto(`/batches/runs/${rerun!.batchRunId}`);
+    await page.reload();
+    const saved = await admin.call<Run>("GET", `/api/admin/batch-runs/${rerun!.batchRunId}`);
+    expect(saved).toMatchObject({ jobCd: job, batchRunStatusCd: "SUCCEEDED", rerunOfBatchRunId: manual!.batchRunId });
+    await page.goto(`/batches?job=${job}`);
+    await card(page, "운영 칸").getByRole("button", { name: "사용 중지" }).click();
+    await dialog(page, `${job} 사용 중지`).getByRole("textbox", { name: "중지 사유 (필수, 500자)" }).fill("점검 (화면 테스트)");
+    await ok(page, `${job} 사용 중지`, "사용 중지");
+    await page.reload();
+    expect((await read()).useYn).toBe("N");
     await card(page, "운영 칸").getByRole("button", { name: "다시 사용" }).click();
     await ok(page, `${job} 다시 사용`, "다시 사용");
-  }
-  await card(page, "수동 실행").getByRole("button", { name: "수동 실행" }).click();
-  await ok(page, `${job} 수동 실행`, "실행");
-  await expect(page.getByRole("status").first()).toContainText("수동 실행을 접수했습니다");
-  // 실행이 끝날 때까지 최근 실행 표를 다시 읽음
-  const recent = card(page, "최근 실행");
-  await expect(async () => {
     await page.reload();
-    await expect(recent.locator("tbody tr").first()).toContainText(/성공|실패|일부/, { timeout: 2000 });
-  }).toPass({ timeout: 60_000 });
-  await recent.locator("tbody a").first().click();
-  await expect(page).toHaveURL(/\/batches\/runs\/\d+$/);
-  const runId = page.url().match(/(\d+)$/)![1];
-  await page.getByRole("button", { name: "재실행" }).first().click();
-  await ok(page, `실행 #${runId} 재실행`, "재실행");
-  await expect(page.getByRole("status").first()).toBeVisible();
-
-  await page.goto(`/batches?job=${job}`);
-  await card(page, "운영 칸").getByRole("button", { name: "사용 중지" }).click();
-  await dialog(page, `${job} 사용 중지`).getByRole("textbox", { name: "중지 사유 (필수, 500자)" }).fill("점검 (화면 테스트)");
-  await ok(page, `${job} 사용 중지`, "사용 중지");
-  await expect(card(page, "운영 칸")).toContainText("사용 중지");
-  await card(page, "운영 칸").getByRole("button", { name: "다시 사용" }).click();
-  await ok(page, `${job} 다시 사용`, "다시 사용");
-  await expect(card(page, "운영 칸").getByRole("button", { name: "사용 중지" })).toBeVisible();
+    expect((await read()).useYn).toBe("Y");
+  } finally {
+    // 공용 작업의 사용 상태와 중지 사유를 시험 전 값으로 복원한다.
+    const current = await read();
+    if (current.useYn !== before.useYn) {
+      await admin.call("POST", `${path}/${before.useYn === "Y" ? "resume" : "stop"}`, {
+        seenUseStatusChangedAt: current.useStatusChangedAt, reason: before.stopReasonCn,
+      });
+    }
+    const restored = await read();
+    expect(restored.useYn).toBe(before.useYn);
+    expect(restored.stopReasonCn).toBe(before.stopReasonCn);
+  }
 });
 
 test("알림 발송 조회: 주문한 회원의 발송 → 펼침", async ({ page, shop }) => {

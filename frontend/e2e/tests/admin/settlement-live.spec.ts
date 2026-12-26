@@ -1,5 +1,6 @@
 import { expect, test, dialog } from "../../lib/adminFixtures";
 
+// 근거: stl_content.py WC-472 A·WC-473 A — 회계 검토 전 임시 기준으로 결산을 확정할 수 없다.
 test("정산 마감: 미제공 서버는 처리 단추가 없고, 제공 서버는 가마감 후 다시 읽음", async ({ admin, page }) => {
   const data = await admin.call<{ items: { closingYm: string; settlementClosingStatusCd: string }[] }>("GET", "/api/admin/settlement-closings").catch((e: Error) => {
     if (/: 404\b/.test(e.message)) return null;
@@ -31,7 +32,10 @@ test("정산 마감: 미제공 서버는 처리 단추가 없고, 제공 서버�
     await expect(page.locator("main")).toContainText("회계 검토 전, 제출 금지");
     await expect(page.getByRole("button", { name: "결산 확정", exact: true })).toBeDisabled();
     await expect(admin.call("POST", `${path}/finalize`, { rowVer: before.rowVer })).rejects.toThrow(/: 4\d\d/);
-    expect((await admin.call<typeof before>("GET", path)).settlementClosingStatusCd).toBe(before.settlementClosingStatusCd);
+    const rejected = await admin.call<typeof before>("GET", path);
+    expect(rejected.settlementClosingStatusCd).toBe(before.settlementClosingStatusCd);
+    expect(rejected.rowVer).toBe(before.rowVer);
+    expect(rejected.accountingReviewedYn).toBe(before.accountingReviewedYn);
     await page.reload(); await expect(page.locator("main")).toContainText("회계 검토 전, 제출 금지");
     return;
   }
