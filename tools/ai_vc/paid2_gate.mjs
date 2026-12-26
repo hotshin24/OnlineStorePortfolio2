@@ -21,12 +21,16 @@ export function most(body) {
  * 금액의 최대를 셀 수 있는 글인가. 우리 서버가 보내는 모양만 넘긴다: 업체 쪽 도구(web_search 등), 문서와 주소로 주는 사진, 오래 두는 캐시, 빠른 처리처럼 따로 요금이 붙거나 most가 모르는 것은 보내지 않는다 (32번이 찾음)
  * @return 처음 걸린 것의 이름. 없으면 null
  */
-const TOP = new Set(["model", "max_tokens", "system", "messages", "tools", "thinking", "output_config"]), TOOL = new Set(["type", "name", "description", "input_schema", "strict"]), BLOCK = new Set(["text", "image", "tool_use", "tool_result", "thinking", "redacted_thinking"]);
-export function strange(b) {
+const TOP = new Set(["model", "max_tokens", "system", "messages", "tools", "thinking", "output_config"]), TOOL = new Set(["name", "description", "input_schema"]), FORM = { output_config: ["effort", "format"], format: ["type", "schema"], source: ["type", "media_type", "data"] }, BLOCK = new Set(["text", "image", "tool_use", "tool_result", "thinking", "redacted_thinking"]);
+export function strange(b, raw = "") {
+  if (!b || typeof b !== "object" || Array.isArray(b)) return "글의 모양";
+  const seen = new Set(); let depth = 0, last = null; for (const [x] of raw.matchAll(/"(?:[^"\\]|\\.)*"|[{}[\]:]/g)) { if (x === "{" || x === "[") depth++; else if (x === "}" || x === "]") depth--; else if (x === ":" && depth === 1) { if (seen.has(last)) return "두 번 적은 칸 " + last; seen.add(last); } else last = x; }
+  if (!Number.isInteger(b.max_tokens) || b.max_tokens < 1) return "max_tokens";
   const key = Object.keys(b).find((k) => !TOP.has(k)); if (key) return key; if (typeof b.system !== "string" && b.system !== undefined) return "system"; if (!Array.isArray(b.messages) || !b.messages.length) return "messages"; if (b.tools !== undefined && !Array.isArray(b.tools)) return "tools";
-  for (const t of b.tools ?? []) if (!t || typeof t !== "object" || (t.type ?? "custom") !== "custom" || !t.input_schema || Object.keys(t).some((k) => !TOOL.has(k))) return "tools: " + (t?.type ?? "모르는 칸");
-  if (b.thinking !== undefined && !["disabled", "adaptive"].includes(b.thinking?.type)) return "thinking";
-  const blocks = (list) => { for (const x of list) { if (!BLOCK.has(x?.type)) return x?.type ?? "모르는 조각"; if (x.cache_control) return "cache_control"; if (x.type === "image" && x.source?.type !== "base64") return "image: " + x.source?.type; if (Array.isArray(x.content)) { const y = blocks(x.content); if (y) return y; } } return null; };
+  for (const t of b.tools ?? []) if (!t || typeof t !== "object" || !t.input_schema || Object.keys(t).some((k) => !TOOL.has(k))) return "tools: " + (t?.type ?? "모르는 칸");
+  const only = (o, name) => o === undefined || o && typeof o === "object" && Object.keys(o).every((k) => FORM[name].includes(k));
+  if (b.thinking !== undefined && JSON.stringify(b.thinking) !== '{"type":"disabled"}') return "thinking"; if (!only(b.output_config, "output_config") || !only(b.output_config?.format, "format")) return "output_config";
+  const blocks = (list) => { for (const x of list) { if (!BLOCK.has(x?.type)) return x?.type ?? "모르는 조각"; if (x.cache_control) return "cache_control"; if (x.type === "image" && (x.source?.type !== "base64" || !only(x.source, "source"))) return "image: " + x.source?.type; if (x.type === "tool_result" && typeof x.content !== "string") return "tool_result"; } return null; };
   for (const m of b.messages) { if (!["user", "assistant"].includes(m?.role)) return "role"; if (typeof m.content === "string") continue; if (!Array.isArray(m.content)) return "content"; const y = blocks(m.content); if (y) return y; }
   return null;
 }
@@ -75,6 +79,10 @@ const sum = (t, pick = () => true) => [...t.calls.values()].filter(pick).reduce(
 /** 업체의 답에서 실제 금액. 셈을 읽을 수 없으면 null이고 최대로 센다. 입력이 10만 토큰을 넘으면 긴 글의 단가 */
 export function paid(status, j) {
   // 거절한 답(4xx)도 0원으로 세지 않는다: 요금이 없다는 공식 문장을 찾지 못했다(오류 문서, 12-26 확인)
+  // 모르는 쓰임(업체 도구, 오래 두는 캐시, 다른 등급과 지역)이 적혀 있으면 우리 단가로 셀 수 없다
+  const none = (v) => v === null || v === undefined || v === 0 || v === false || typeof v === "object" && Object.values(v).every(none), PLAIN = { service_tier: ["standard"], speed: ["standard"], inference_geo: ["global", "not_available"] };
+  const known = (k, v) => ["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens_details"].includes(k) || none(v) || PLAIN[k]?.includes(v) || k === "cache_creation" && Object.entries(v).every(([x, y]) => x === "ephemeral_5m_input_tokens" || none(y));
+  if (j?.usage && typeof j.usage === "object" && !Object.entries(j.usage).every(([k, v]) => known(k, v))) return null;
   const u = j?.usage, n = (k, need) => u?.[k] === undefined || u?.[k] === null ? !need : Number.isInteger(u[k]) && u[k] >= 0;
   if (status !== 200 || !n("input_tokens", true) || !n("output_tokens", true) || !n("cache_read_input_tokens") || !n("cache_creation_input_tokens")) return null;
   return cost(u) * ((u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0)) > 100000 ? 5 : 1);
@@ -94,7 +102,7 @@ function begins(b, calls) {
   }
   return (stage === "부분" ? parts : reports) <= 0;
 }
-const HEADERS = ["x-api-key", "anthropic-version", "anthropic-beta", "content-type", "accept", "user-agent"];
+const HEADERS = ["x-api-key", "anthropic-version", "content-type", "accept", "user-agent"];
 /**
  * @param seat 사람이 화면에서 직접 묻는 자리의 상한 {name, usd, runs, calls}. 없으면 유료-2 전체의 상한만 본다
  * @param key  업체에 보낼 키. 없으면 받은 머리글을 그대로 넘긴다(가짜 업체)
@@ -106,7 +114,7 @@ export function door(mode, upstream, file, kind, seat = null, key = null, begin 
     const json = (c, b) => { s.writeHead(c, { "content-type": "application/json" }); s.end(typeof b === "string" ? b : JSON.stringify(b)); }, no = (c, why) => json(c, { type: "error", error: { type: c === 402 ? "billing_error" : c === 400 ? "invalid_request_error" : "api_error", message: "gate: " + why } });
     try {
       if (q.method === "GET" && q.url === "/health") { const all = sum(t); return json(200, { mode, runs: all.runs, calls: all.calls, usd: all.usd, held: sum(t, (c) => c.usd === null).usd, closed: t.closed, seat: seat ? { ...seat, used: { ...sum(t, mine), closed: t.seats[seat.name] ?? null } } : null, screen: sum(t, (c) => c.seat !== null), batch: "유료2", kind: typeof kind === "function" ? kind() : kind }); }
-      if (q.method !== "POST" || q.url.split("?")[0] !== "/v1/messages") return no(404, "문은 /v1/messages만 넘긴다");
+      if (q.method !== "POST" || q.url !== "/v1/messages") return no(404, "문은 /v1/messages만 넘긴다");
       const c = []; let size = 0; for await (const x of q) { size += x.length; if (size > 4e6) return no(400, "글이 너무 큼"); c.push(x); }
       const raw = Buffer.concat(c).toString("utf8"); let body; try { body = JSON.parse(raw); } catch { return no(400, "읽을 수 없는 글"); }
       // 여기부터 보내기 전의 기록까지는 기다림이 없다: 함께 온 호출들이 서로의 최대를 본다
@@ -114,7 +122,7 @@ export function door(mode, upstream, file, kind, seat = null, key = null, begin 
       if (!t.closed && !t.book.same()) t.closed = LOST;   // 도는 도중 없어지거나 줄거나 바뀜. 파일에 적지 않는다: 켤 때 다시 막힌다
       if (t.closed) return no(/^(개인정보|모델)/.test(t.closed) ? 400 : 402, t.closed);
       if (body?.model !== MODEL) return stop(`모델이 다름 ${body?.model}`, 400);
-      const odd = strange(body); if (odd) return no(400, "금액을 셀 수 없는 글: " + odd);   // 나가지 않았으므로 문은 닫지 않는다
+      const odd = q.headers["anthropic-beta"] ? "anthropic-beta" : strange(body, raw); if (odd) return no(400, "금액을 셀 수 없는 글: " + odd);   // 나가지 않았으므로 문은 닫지 않는다
       const p = personal(body); if (p.length) return stop("개인정보 모양: " + p.join(", "), 400, { body: "적지 않음" });
       const max = most(body), stage = stageOf(body), run = begins(body, t.calls), all = sum(t), over = (used, cap) => used + max > cap + 1e-9 ? `다음 호출의 최대 $${max.toFixed(4)}까지 더하면 $${cap}를 넘을 수 있음 (쓴 것과 기다리는 것의 최대 $${used.toFixed(4)})` : null;
       // 402는 업체의 지출 한도와 같은 답이라, 서버가 "요금 없음"으로 적고 새 질문을 받지 않는다. 화면의 말은 서버의 limit-notice다
@@ -127,7 +135,7 @@ export function door(mode, upstream, file, kind, seat = null, key = null, begin 
       }
       const n = Math.max(0, ...t.calls.keys()) + 1, call = { max, usd: null, seat: seat?.name ?? null, run, stage, at: Date.now() }; log(was, { n, sent: true, max, seat: call.seat, ...(run ? { run: true } : {}), ...(stage ? { stage } : {}), body }); was.calls.set(n, call);
       const h = {}; for (const k of HEADERS) if (q.headers[k]) h[k] = q.headers[k]; if (key) h["x-api-key"] = key;
-      let r, text; try { r = await fetch(upstream + q.url, { method: "POST", headers: h, body: raw, redirect: "error" }); text = await r.text(); }
+      let r, text; try { r = await fetch(upstream + "/v1/messages", { method: "POST", headers: h, body: JSON.stringify(body), redirect: "error" }); text = await r.text(); }
       catch (e) { call.usd = max; log(was, { n, failed: e.name, usd: max }); return no(502, "업체의 답을 받지 못함"); }   // 돈이 나갔을 수 있다
       let j = null; try { j = JSON.parse(text); } catch { /* JSON이 아님 */ }
       const real = paid(r.status, j), unread = real === null; call.usd = unread ? max : real; log(was, { n, status: r.status, model: j?.model, stop: j?.stop_reason, usage: j?.usage, usd: call.usd, ...(unread ? { unread: "셈을 읽지 못해 최대로" } : {}), error: r.ok ? undefined : j?.error?.type });
