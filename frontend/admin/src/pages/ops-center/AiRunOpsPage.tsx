@@ -59,7 +59,7 @@ export function AiRunOpsPage() {
           <ol>
             {v.turns!.map((t, i) => (
               <li key={t.runNo} aria-current={t.runNo === run.runNo ? "true" : undefined}>
-                {i + 1}회차 · {clock(t.acceptedAt)} · {t.childCnt > 0 && `하위 실행 ${t.childCnt}개 · `}{t.durationMs === null ? "진행 중" : ms(t.durationMs)} <AiRunBadge status={t.status} fake={t.fake} /> {t.runNo === run.runNo ? <b>현재 실행</b> : <Link to={`/ops-center/ai/${encodeURIComponent(t.runNo)}`}>실행 보기</Link>}
+                {i + 1}회차 · {clock(t.acceptedAt)} · {t.childCnt > 0 && `하위 실행 ${t.childCnt}개 · `}{t.durationMs == null ? "진행 중" : ms(t.durationMs)} <AiRunBadge status={t.status} fake={t.fake} /> {t.runNo === run.runNo ? <b>현재 실행</b> : <Link to={`/ops-center/ai/${encodeURIComponent(t.runNo)}`}>실행 보기</Link>}
               </li>
             ))}
           </ol>
@@ -125,10 +125,10 @@ function Calls({ r, from }: { r: RunNode; from: string }) {
           {r.calls.map((c) => (
             <tr key={`${c.kind}${c.sn}`}>
               <td>{c.sn}</td>
-              <td>{callName(c)}{c.kind === "MODEL" && c.attempt > 1 && <span className={table.badge}>재시도</span>}{c.kind === "TOOL" && <div className={page.muted}>{c.askedBySn !== null && `${c.askedBySn}번 모델 호출의 요청`}{c.menuCd && ` · 권한 확인 ${c.menuCd}`}</div>}</td>
+              <td>{callName(c)}{c.kind === "MODEL" && c.attempt > 1 && <span className={table.badge}>재시도</span>}{c.kind === "TOOL" && <div className={page.muted}>{[c.askedBySn == null ? "시스템 조회 (모델 요청 아님)" : `${c.askedBySn}번 모델 호출의 요청`, c.menuCd && `권한 확인 ${c.menuCd}`].filter(Boolean).join(" · ")}</div>}</td>
               <td className={table.num}>{ms(gap(from, c.startedAt))}</td>
               <td className={table.num}>{c.kind === "MODEL" ? ms(c.waitMs) : "-"}</td>
-              <td className={table.num}>{c.durationMs === null ? "진행 중" : ms(c.kind === "MODEL" ? Math.max(0, c.durationMs - c.waitMs) : c.durationMs)}</td>
+              <td className={table.num}>{c.durationMs == null ? "진행 중" : ms(c.kind === "MODEL" ? Math.max(0, c.durationMs - c.waitMs) : c.durationMs)}</td>
               <td className={table.num}>{c.kind === "MODEL" ? `${num(c.inputTokens)} / ${num(c.outputTokens)}` : "-"}</td>
               <td className={table.num}>{c.kind === "MODEL" ? <>{usd(c.costUsd)}{!c.usageVerified && <div className={page.muted}>추정</div>}</> : "-"}</td>
               <td>{result(c)}</td>

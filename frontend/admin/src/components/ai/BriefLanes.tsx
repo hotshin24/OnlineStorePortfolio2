@@ -12,7 +12,7 @@ import styles from "./BriefLanes.module.css";
 // 길이는 서버가 적은 시각 그대로다. 기록에 없는 것은 그리지 않고, 진행률도 만들지 않는다.
 const shown = (r: RunNode) => faceOf(r.agentCd, r.agentCd);
 const did = (r: RunNode) => `모델 ${r.usage.modelCallCnt} · 조회 ${r.usage.toolCallCnt}`;
-const took = (r: RunNode) => (notJoined(r.failureCd) ? `참여하지 않음 (${notJoined(r.failureCd)})` : r.durationMs !== null ? ms(r.durationMs) : r.startedAt ? "진행 중" : "시작 전");
+const took = (r: RunNode) => (notJoined(r.failureCd) ? `참여하지 않음 (${notJoined(r.failureCd)})` : r.durationMs != null ? ms(r.durationMs) : r.startedAt ? "진행 중" : "시작 전");
 
 /** @param dense 줄 끝에 상태와 부른 수를 붙인다 (관제 현황) */
 export function BriefLanes({ tree, readAt, dense, large }: { tree: RunTree; /** 읽은 때. 없으면 끝나지 않은 막대의 길이를 알 수 없어 시작만 그린다 */ readAt: string | null; dense?: boolean; /** 통합 대시보드의 큰 막대 */ large?: boolean }) {

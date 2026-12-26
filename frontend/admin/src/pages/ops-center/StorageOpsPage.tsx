@@ -124,7 +124,7 @@ function Collect({ d }: { d: OpsStorage }) {
 function DiskCard({ x, d }: { x: StorageDisk; d: OpsStorage }) {
   const g = d.growth?.[x.code], goal = d.limits.goalFreeBytes[x.code], gate = d.testGates[x.code], stop = d.limits.testStopBytes[x.code];
   const mine = d.alarms.filter((a) => isDisk(a) && a.target === x.code), level = worst(mine), f = d.forecasts[x.code], least = d.limits.dangerFreeBytes[x.code], name = label(DISK, x.code);
-  if (!x.available || x.totalBytes === null || x.freeBytes === null) return <li><b>{name}</b><p>확인할 수 없음 (빠져 있거나 재지 못함)</p></li>;
+  if (!x.available || x.totalBytes == null || x.freeBytes == null) return <li><b>{name}</b><p>확인할 수 없음 (빠져 있거나 재지 못함)</p></li>;
   const used = x.totalBytes - x.freeBytes, pct = Math.floor((x.freeBytes / x.totalBytes) * 1000) / 10;
   return (
     <li>
@@ -134,7 +134,7 @@ function DiskCard({ x, d }: { x: StorageDisk; d: OpsStorage }) {
       {mine.length > 0 && <p>걸린 기준: {mine.map((a) => reason(a, d)).join(", ")}</p>}
       <p className={page.muted}>절대 기준: {least ? `남은 양 ${gib(least)} 이하면 위험` : d.limits.warnFreeBytes[x.code] ? `남은 양 ${gib(d.limits.warnFreeBytes[x.code])} 이하면 주의` : "기준 없음 (비율만 봄)"}</p>
       <p className={page.muted}>목표: {!goal ? "정하지 않음" : x.freeBytes >= goal ? `남은 양 ${bytes(goal)}를 채움` : `남은 양 ${bytes(goal)}까지 ${bytes(goal - x.freeBytes)} 모자람`}</p>
-      <p className={page.muted}>늘어난 양: 24시간 {g?.day === null || g?.day === undefined ? "기록 없음" : plus(g.day)} · 7일 {g?.week === null || g?.week === undefined ? "기록 없음" : plus(g.week)}{g?.baseDate && ` (${g.baseDate.slice(5)} 기록까지)`}</p>
+      <p className={page.muted}>늘어난 양: 24시간 {g?.day == null || g?.day === undefined ? "기록 없음" : plus(g.day)} · 7일 {g?.week == null || g?.week === undefined ? "기록 없음" : plus(g.week)}{g?.baseDate && ` (${g.baseDate.slice(5)} 기록까지)`}</p>
       <p className={page.muted}>신규 시험: {label(TEST_GATE, gate ?? "NONE")}{stop && gate !== "NONE" ? ` (남은 양 ${gib(stop)} 아래면 제한)` : ""}</p>
       <p className={page.muted}>며칠 뒤 가득 찰까: {!f ? "지금은 계산하지 않음" : f.guess === "DAYS" ? `약 ${num(f.days)}일 (하루 ${bytes(f.bytesPerDay)}씩, 하루 기록 ${f.dayCnt}일치)` : f.guess === "NOT_GROWING" ? "늘지 않음"
         : f.guess === "JUMP" ? "하루에 몰려 늘어 날짜를 말할 수 없음" : f.guess === "GAP" ? "크게 는 때의 기록이 빠져 날짜를 말할 수 없음" : `자료 부족 (하루 기록 ${f.dayCnt}일치. 이레에 걸친 닷새치가 필요합니다)`}</p>
@@ -257,7 +257,7 @@ function DiskTrend({ d }: { d: OpsStorage }) {
       <div className={table.wrap} role="group" aria-label="하루마다 디스크 쓴 양" tabIndex={0}>
         <table className={table.table}>
           <thead><tr><th scope="col">날짜</th>{codes.map((k) => <th key={k} scope="col" className={table.num}>{label(DISK, k)}</th>)}</tr></thead>
-          <tbody>{[...days].reverse().map((s) => <tr key={s}><th scope="row" className={table.nowrap}>{s}</th>{codes.map((k) => <td key={k} className={table.num}>{at(s, k) === null ? "기록 없음" : bytes(at(s, k))}</td>)}</tr>)}</tbody>
+          <tbody>{[...days].reverse().map((s) => <tr key={s}><th scope="row" className={table.nowrap}>{s}</th>{codes.map((k) => <td key={k} className={table.num}>{at(s, k) == null ? "기록 없음" : bytes(at(s, k))}</td>)}</tr>)}</tbody>
         </table>
       </div>
     </>
@@ -265,7 +265,7 @@ function DiskTrend({ d }: { d: OpsStorage }) {
 }
 
 function Trend({ d }: { d: OpsStorage }) {
-  const h = (d.history ?? []).filter((x): x is StorageDay & { totalBytes: number; domains: Record<string, number> } => x.totalBytes !== null && x.domains !== null);
+  const h = (d.history ?? []).filter((x): x is StorageDay & { totalBytes: number; domains: Record<string, number> } => x.totalBytes != null && x.domains != null);
   const daily = h.filter((x) => x.daily), last = h.at(-1);
   // 빠진 날은 줄을 만들고 값을 비운다: 선이 끊기고 0으로 보이지 않게
   const days: string[] = [];
@@ -276,7 +276,7 @@ function Trend({ d }: { d: OpsStorage }) {
   return (
     <section className={page.block} aria-labelledby="st-trend">
       <h2 id="st-trend">늘어난 양</h2>
-      {d.history === null ? <p>{d.enabled ? "하루 기록을 아직 읽지 못했습니다." : "읽기가 꺼져 있어 값이 없습니다."}</p> : h.length === 0 ? <p>하루 기록이 아직 없습니다. 매일 06:40에 하나씩 쌓입니다.</p> : (
+      {d.history == null ? <p>{d.enabled ? "하루 기록을 아직 읽지 못했습니다." : "읽기가 꺼져 있어 값이 없습니다."}</p> : h.length === 0 ? <p>하루 기록이 아직 없습니다. 매일 06:40에 하나씩 쌓입니다.</p> : (
         <>
           {days.length > 1 && <LineChart title="하루마다 DB 크기 (논리 크기)" labels={days.map((s) => s.slice(5))} format={bytes} empty="기록 없음"
             series={[{ name: "전체", values: days.map((s) => at(s)?.totalBytes ?? null) }, ...big.map((k) => ({ name: label(STORAGE_DOMAIN, k), values: days.map((s) => at(s)?.domains[k] ?? null) }))]} />}
@@ -318,7 +318,7 @@ function Keep({ d }: { d: OpsStorage }) {
               <td><code>{r.table}</code><div className={page.muted}>{r.what}</div></td>
               <td>{r.periodText}{r.periodValue && ` ${r.periodValue}${label(PERIOD_UNIT, r.periodUnit)}`}</td>
               <td>{!r.jobCd ? "지우는 작업 없음" : <>{r.job?.jobNm ?? r.jobCd}{r.job && <div className={page.muted}>{r.job.schedule}</div>}{!!r.job?.stopped && <span className={table.badgeStrong}>사용 중지</span>}</>}</td>
-              <td>{!r.jobCd ? "-" : !r.job ? "읽지 못함" : r.job.lastRunId === null || r.job.lastRunId === undefined ? "한 번도 돌지 않음" : <>{label(BATCH_RUN_STATUS, r.job.lastStatus)} · {shortDateTime(r.job.lastEndedAt)}<div className={page.muted}>처리 {num(r.job.successCnt)}건{!!r.job.failureCnt && ` · 실패 ${num(r.job.failureCnt)}건`} (그 작업 전체) · <Link to={`/batches/runs/${r.job.lastRunId}`}>실행 기록 ›</Link></div></>}</td>
+              <td>{!r.jobCd ? "-" : !r.job ? "읽지 못함" : r.job.lastRunId == null || r.job.lastRunId === undefined ? "한 번도 돌지 않음" : <>{label(BATCH_RUN_STATUS, r.job.lastStatus)} · {shortDateTime(r.job.lastEndedAt)}<div className={page.muted}>처리 {num(r.job.successCnt)}건{!!r.job.failureCnt && ` · 실패 ${num(r.job.failureCnt)}건`} (그 작업 전체) · <Link to={`/batches/runs/${r.job.lastRunId}`}>실행 기록 ›</Link></div></>}</td>
               <td>{r.basis}</td>
             </tr>
           ))}</tbody>
@@ -352,7 +352,7 @@ function Backup({ d }: { d: OpsStorage }) {
                 {[...copies].sort((a, b) => b.copiedAt.localeCompare(a.copiedAt)).map((c) => (
                   <tr key={c.device + c.place + c.name}>
                     <td>{c.name}<div className={page.muted}>{c.db} · {c.device} {c.place}</div></td><td className={table.nowrap}>{label(COPY_KIND, c.kind)}</td><td className={table.nowrap}>{shortDateTime(c.copiedAt)}<div className={page.muted}>{num(old(c))}일 지남</div></td><td className={table.num}>{bytes(c.bytes)}</td>
-                    <td className={table.nowrap}>{c.checksumSaved ? "있음" : "없음"}</td><td className={table.nowrap}>{RESTORE[c.restoreResult] ?? c.restoreResult}<div className={page.muted}>{c.restoreTestedAt ? shortDateTime(c.restoreTestedAt) : "검증한 적 없음"}</div></td><td className={table.num}>{c.ledgerMismatchRows === null ? "재지 않음" : num(c.ledgerMismatchRows)}</td>
+                    <td className={table.nowrap}>{c.checksumSaved ? "있음" : "없음"}</td><td className={table.nowrap}>{RESTORE[c.restoreResult] ?? c.restoreResult}<div className={page.muted}>{c.restoreTestedAt ? shortDateTime(c.restoreTestedAt) : "검증한 적 없음"}</div></td><td className={table.num}>{c.ledgerMismatchRows == null ? "재지 않음" : num(c.ledgerMismatchRows)}</td>
                   </tr>
                 ))}
               </tbody>
