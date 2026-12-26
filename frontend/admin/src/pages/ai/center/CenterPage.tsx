@@ -10,7 +10,7 @@ import type { ServiceIconName } from "../../../config/aiCenter";
 import { label } from "../../../config/codes";
 import { AGENT, useAgents } from "../../../lib/ai";
 import { AI_AGENT, AI_BUDGET, fetchAiRuns, fetchAiUsage, fetchDaily, fetchServices, fetchTestRuns, modelNotice, usd } from "../../../lib/aiAdmin";
-import { daysAgo, num, shortDateTime } from "../../../lib/format";
+import { daysAgo, kstClock, num, shortDateTime } from "../../../lib/format";
 import { canOps, clock, fetchOpsAi, fetchOpsRun, gap, ms } from "../../../lib/opsCenter";
 import { useMe } from "../../../lib/session";
 import table from "../../../components/ui/Table.module.css";
@@ -35,7 +35,9 @@ export function CenterPage() {
   const services = useQuery({ queryKey: ["aiServices"], queryFn: fetchServices, refetchInterval: EVERY });
   const now = useQuery({ queryKey: ["ops", "ai"], queryFn: fetchOpsAi, enabled: ops, refetchInterval: 5000 });
   const u = usage.data, r = u?.runs, total = r?.totalCnt ?? 0;
-  const mix = u ? (u.models.length === 0 ? null : u.models.every((m) => m.fake) ? "모두 테스트 모델" : u.models.some((m) => m.fake) ? "실제·테스트 모델 합계" : "모두 실제 모델") : null;
+  // 실제 모델과 테스트 모델의 구분은 실행 전체를 센 일별 집계로만 말한다: 모델 호출 목록에는 호출 전에 끝난 실행이 없다
+  const t = daily.data?.total, mix = t && t.real.runCnt + t.fake.runCnt > 0 ? (t.real.runCnt === 0 ? "모두 테스트 모델" : t.fake.runCnt === 0 ? "모두 실제 모델" : `실제 ${num(t.real.runCnt)} · 테스트 ${num(t.fake.runCnt)}`) : null;
+  const notice = t && modelNotice([...(t.real.runCnt > 0 ? [false] : []), ...(t.fake.runCnt > 0 ? [true] : [])]);
   const active = now.data?.runs.value?.active.filter((x) => !x.parentRunNo).length;
   const tiles: { key: string; color: ColorKpiItem["color"]; name: string; value: number | undefined; icon: ServiceIconName; sub: string; to: string }[] = [
     { key: "all", color: "purple", name: "전체 실행", value: r?.totalCnt, icon: "chief", sub: mix ?? "최근 7일 접수 기준", to: "/ai/runs" },
@@ -61,11 +63,11 @@ export function CenterPage() {
         <ColorKpi label="최근 7일 실행 현황" items={tiles.map((t) => ({ ...t, unit: "건", icon: <ServiceIcon name={t.icon} />, sub: usage.error && !u ? "불러오지 못함" : t.sub }))} />
         <StaleNote q={usage} />
         <p className={styles.basis}>
-          <span>집계 기간 {from} ~ {to} (오늘은 집계 중)</span>{u && <span>데이터베이스 {u.environmentNm ?? "이름 미설정"}</span>}<span>가상 고객 시험 포함</span>{usage.dataUpdatedAt > 0 && <span>{new Date(usage.dataUpdatedAt).toTimeString().slice(0, 8)} 조회</span>}
-          {services.data && <Link to="/ai/services">AI 서비스 운영 중 {num(services.data.services.filter((s) => s.running).length)} · 중지 {num(services.data.services.filter((s) => !s.running).length)} ›</Link>}
+          <span>집계 기간 {from} ~ {to} (오늘은 집계 중)</span>{u && <span>데이터베이스 {u.environmentNm ?? "이름 미설정"}</span>}<span>가상 고객 시험 포함</span>{usage.dataUpdatedAt > 0 && <span>{kstClock(usage.dataUpdatedAt)} 조회</span>}
+          {services.data && <Link to="/ai/services">AI 서비스 운영 중 {num(services.data.services.filter((s) => s.running).length)} · 중지 {num(services.data.services.filter((s) => !s.running).length)}{services.error ? ` (${kstClock(services.dataUpdatedAt)} 조회 값, 갱신 실패)` : ""} ›</Link>}
         </p>
       </section>
-      {u && total > 0 && modelNotice(u.models.map((m) => m.fake)) && <p className={styles.notice} role="note">{modelNotice(u.models.map((m) => m.fake))}</p>}
+      {notice && <p className={styles.notice} role="note">{notice}</p>}
 
       <div className={styles.grid}>
         {ops && <Together q={now} runs={now.data?.runs.value} meeting={meeting} />}
@@ -148,7 +150,7 @@ function Together({ q, runs, meeting }: { q: Q; runs: { active: { runNo: string;
   return (
     <Panel title="멀티에이전트 실행 현황" q={last ? tree : q} to={last ? `/ops-center/ai/${encodeURIComponent(last.runNo)}` : undefined} link="실행 상세"
       sub={v && <>{live ? <b className={styles.live}>진행 중</b> : "최근 운영 회의"} · {clock(v.run.acceptedAt)} 접수 · {v.run.fake ? "테스트 모델" : "실제 모델"}</>}>
-      {v ? <BriefLanes tree={v} readAt={tree.data!.readAt ?? v.run.acceptedAt} dense large />
+      {v ? <BriefLanes tree={v} readAt={tree.data!.readAt} dense large />
         : last || runs === null ? <PanelFailed retry={last ? tree.refetch : q.refetch} />
           : <PanelEmpty action={meeting && <Link className={styles.start} to="/ai/meeting">운영 회의 시작하기</Link>}>최근 24시간 동안 진행된 운영 회의가 없습니다. 회의를 시작하면 에이전트별 실행 구간이 실제 시간 기준으로 표시됩니다.</PanelEmpty>}
     </Panel>

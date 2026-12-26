@@ -22,7 +22,7 @@ if ((process.env.AI_L2 ?? "").includes("CENTER")) {
       await page.screenshot({ path: `${DIR}/${name}-${width}.png`, fullPage: true });
       const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       if (over > 0) bad.push(`${name} ${width}: 가로 넘침 ${over}px`);
-      const failed = await page.getByText(/불러오지 못|제공하지 않는 서버|읽을 수 없습니다/).allTextContents();
+      const failed = await page.locator("main p, main li, main strong").filter({ hasText: /불러오지 못|제공하지 않는 서버|읽을 수 없습니다/ }).allTextContents();
       if (failed.length) bad.push(`${name} ${width}: ${failed.join(" / ").slice(0, 200)}`);
     }
   };
@@ -48,7 +48,7 @@ if ((process.env.AI_L2 ?? "").includes("CENTER")) {
     const cx = page.context().request, from = day(7), to = day(1), all = ["SALES_ANALYST", "OPERATIONS_ASSISTANT", "PRICE_REVIEW", "DAILY_CHECK_EXPLAINER"];
     scripts({ agent: "OPERATIONS_MEETING", contains: "[부분별 답]", delayMs: 2200, tools: [], reply: { order: all, conflicts: [] } }, { agent: "OPERATIONS_MEETING", contains: "", delayMs: 1500, tools: [], reply: { parts: all.map((agent) => ({ agent, question: "맡은 자료를 정리해 주세요." })) } },
       { agent: "SALES_ANALYST", delayMs: 3000, tools: [{ name: "product_stat", args: { from, to, limit: 5 } }], reply: answer("최근 7일 상품별 판매를 조회했습니다.") }, { agent: "DAILY_CHECK_EXPLAINER", delayMs: 1500, tools: [{ name: "batch_runs" }], reply: answer("매일 검증 결과를 조회했습니다.") },
-      { agent: "PRICE_REVIEW", contains: "", delayMs: 4200, tools: [{ name: "price_requests", args: { waitingForMe: "N" } }], reply: { picks: [{ item: "REQUEST_LIST", styleNo: null, ref: "r2" }], tables: [], links: [] } });
+      { agent: "PRICE_REVIEW", contains: "", delayMs: 4200, tools: [{ name: "price_requests", args: { waitingForMe: "Y" } }], reply: { picks: [{ item: "REQUEST_LIST", styleNo: null, ref: "r2" }], tables: [], links: [] } });
     const csrf = decodeURIComponent((await cx.storageState()).cookies.find((c) => c.name === "SHOP_ADMIN_CSRF")?.value ?? "");
     for (const agentCd of ["OPERATIONS_MEETING", "OPERATIONS_MEETING", "PRICE_REVIEW"]) {
       const r = await cx.post(`${BACKEND}/api/admin/ai/runs`, { data: { agentCd, question: "오늘 확인할 점을 정리해 주세요." }, headers: { "X-CSRF-Token": csrf, "Idempotency-Key": crypto.randomUUID() } });

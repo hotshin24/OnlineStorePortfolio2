@@ -9,7 +9,7 @@ const AGENTS = [{ agentCd: "OPERATIONS_MEETING", agentNm: "운영 회의실" }, 
 const DATES = ["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"];
 const FAKE = [74, 96, 61, 142, 118, 176, 81], REAL = [0, 0, 0, 0, 0, 17, 24];
 const zero = { runCnt: 0, succeededCnt: 0, partialCnt: 0, failedCnt: 0, canceledCnt: 0, activeCnt: 0, modelCallCnt: 0, retryCnt: 0, actualUsd: 0, estimatedUsd: 0, reservedUsd: 0 };
-const days = (on: boolean) => ({ readAt: "2026-12-26T14:20:31", days: DATES.map((dt, i) => ({ dt, counting: dt === "2026-12-26", real: { ...zero, modelCallCnt: on ? REAL[i] : 0 }, fake: { ...zero, modelCallCnt: on ? FAKE[i] : 0, activeCnt: on && i === 5 ? 1 : 0, retryCnt: on ? 3 : 0 } })), total: { real: zero, fake: zero }, agents: [] });
+const days = (on: boolean) => ({ readAt: "2026-12-26T14:20:31", days: DATES.map((dt, i) => ({ dt, counting: dt === "2026-12-26", real: { ...zero, modelCallCnt: on ? REAL[i] : 0 }, fake: { ...zero, modelCallCnt: on ? FAKE[i] : 0, activeCnt: on && i === 5 ? 1 : 0, retryCnt: on ? 3 : 0 } })), total: on ? { real: { ...zero, runCnt: 14 }, fake: { ...zero, runCnt: 226 } } : { real: zero, fake: zero }, agents: [] });
 const use = { modelCallCnt: 10, retryCnt: 0, inputTokens: 100, outputTokens: 10, actualUsd: 0, estimatedUsd: 0 };
 const agent = (agentCd: string, runCnt: number) => ({ ...use, agentCd, runCnt, succeededCnt: runCnt, partialCnt: 0, failedCnt: 0, canceledCnt: 0 });
 const usage = (on: boolean) => ({
@@ -139,6 +139,32 @@ test("서비스: 운영, 검증, 현재 실행이 따로이고 HACDS 안에서 �
   await expect(of("표시·광고 점검").getByRole("link", { name: /실행 이력/ })).toHaveAttribute("href", "/ai/runs?agentCd=AD_LABEL_REVIEW");
   if (DIR) await page.screenshot({ path: `${DIR}/services-${page.viewportSize()!.width}.png`, fullPage: true });
   expect((await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0].target}`)).toEqual([]);
+});
+
+test("실제와 테스트의 구분은 실행 전체로 말하고, 집계가 없으면 말하지 않는다", async ({ page }) => {
+  await open(page, "/ai");
+  await expect(page.getByRole("list", { name: "최근 7일 실행 현황" }).getByRole("listitem").first()).toContainText("실제 14 · 테스트 226");
+  await page.unrouteAll();
+  const u = usage(true);
+  await open(page, "/ai", true, { daily: NONE, usage: [{ ...u, models: u.models.slice(0, 1) }, 200] });
+  await expect(card(page, "실행 결과")).toContainText("201건");
+  await expect(page.locator("main"), "호출 목록만 보고 모두 테스트 모델이라고 하지 않는다").not.toContainText("모두 테스트 모델");
+});
+
+test("한국이 아닌 시간대의 브라우저에서도 오늘은 한국 날짜다", async ({ browser }) => {
+  const cx = await browser.newContext({ timezoneId: "America/New_York" }), page = await cx.newPage(), asked: string[] = [];
+  await page.clock.install({ time: new Date("2026-12-26T01:00:00+09:00") });
+  page.on("request", (r) => { if (r.url().includes("/usage/daily?")) asked.push(r.url()); });
+  await open(page, "/ai");
+  await expect.poll(() => asked[0]).toContain("from=2026-12-20&to=2026-12-26");
+  await cx.close();
+});
+
+test("읽은 때를 받지 못하면 진행 중인 막대의 끝을 그리지 않는다", async ({ page }) => {
+  const live = structuredClone(tree) as typeof tree, k = live.value.children[0] as unknown as { endedAt: string | null; durationMs: number | null; calls: { endedAt: string | null }[] };
+  k.endedAt = null; k.durationMs = null; k.calls[2].endedAt = null;
+  await open(page, "/ai", true, { tree: [{ ...live, readAt: null }, 200] });
+  await expect(card(page, "멀티에이전트 실행 현황")).toContainText("진행 중인 구간은 시작 지점만 표시");
 });
 
 test("막대의 길이는 값에 비례한다", async ({ page }) => {
