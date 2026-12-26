@@ -57,8 +57,8 @@ test("모든 자료가 있을 때: 숫자가 응답과 같고, 누르면 같은 
   await expect(todo.getByRole("listitem")).toHaveCount(8);
   await expect(todo).not.toContainText(/작업 지시 전|창고 작업 중|출고 기한/);   // 위에 이미 있는 것은 되풀이하지 않는다
   const urgent = page.getByRole("list", { name: "곧 품절될 상품, 남은 수량이 적은 순서" }).getByRole("listitem");
-  await expect(urgent).toHaveCount(6);
-  await expect(urgent).toContainText([/Wool Coat.*마지막 1개/, /Cable Knit.*마지막 1개/, /Loafer Bag.*2개 남음/, /Straight Jeans.*2개 남음/, /Argyle Jumper.*3개 남음/, /Puffer Jacket.*3개 남음/]);
+  await expect(urgent).toHaveCount(8);
+  await expect(urgent).toContainText([/Wool Coat.*마지막 1개/, /Cable Knit.*마지막 1개/, /Loafer Bag.*2개 남음/, /Straight Jeans.*2개 남음/, /Argyle Jumper.*3개 남음/, /Puffer Jacket.*3개 남음/, /Satin Dress.*4개 남음/, /Leather Boots.*4개 남음/]);
   await expect(panel(page, "최근 14일 출고·배송 완료").getByText("오늘 (진행 중)")).toHaveCount(2);
   const ticks = (name: string) => page.getByRole("img", { name: new RegExp(`최근 14일 ${name}`) }).locator('[class*="yTick"]').allTextContents();
   const out = await ticks("창고 출발");
