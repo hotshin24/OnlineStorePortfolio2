@@ -1,8 +1,8 @@
 import { browserNo, pickStyle } from "../../lib/admin";
-import { expect, mdAdmin, planAdmin, test } from "../../lib/adminFixtures";
+import { expect, mdAdmin, planAdmin, test, dialog, choose } from "../../lib/adminFixtures";
 import { H } from "../../lib/member";
 
-// 근거: C34-013 2항 — 중복 대상을 피하고 등록·숨김을 고객 응답으로 재조회한다.
+// 근거: prd_content.py 14 B 및 C34-014 F090 — 화면에서 등록·숨김 뒤 관리자와 고객 응답을 다시 읽는다.
 test("연관 상품: 등록 → 고객에게 노출 → 숨기기 → 재조회해 제외", async ({ admin, page, shop, browserName }) => {
   const base = await pickStyle(admin, 60 + browserNo(browserName) * 2);
   const path = `/api/admin/styles/${base.STYLE_ID}/relations`;
@@ -15,7 +15,17 @@ test("연관 상품: 등록 → 고객에게 노출 → 숨기기 → 재조회�
   }
   if (!target) throw new Error("자료의 잘못: 중복이 아닌 연관 상품 후보 없음");
   const title = `함께 입기 ${Date.now()}`;
-  await admin.call("POST", path, { baseColorId: null, type: "COORDINATION", styleId: target.STYLE_ID, colorId: null, title, startAt: null, endAt: null });
+  await page.goto(`/products/styles/${base.STYLE_ID}`);
+  await page.getByRole("button", { name: "어울리는 상품 넣기", exact: true }).click();
+  const d = dialog(page, "어울리는 상품 넣기");
+  await expect(d.getByRole("button", { name: "넣기", exact: true })).toBeDisabled();
+  await choose(d.getByRole("combobox", { name: "관계 (필수)", exact: true }), "COORDINATION");
+  await d.getByLabel("상품 찾기 (품번이나 이름, 두 글자부터)").fill(target.STYLE_NO);
+  await d.getByRole("button", { name: "찾기", exact: true }).click();
+  await d.getByRole("list", { name: "찾은 상품" }).getByRole("button", { name: new RegExp(target.STYLE_NO) }).click();
+  await d.getByLabel("고객에게 보일 문구 (예: 같은 원단의 바지)").fill(title);
+  await d.getByRole("button", { name: "넣기", exact: true }).click();
+  await expect(d).toBeHidden();
   type Relation = { relationId: number; rowVersion: number; title: string; on: boolean };
   const read = async () => (await admin.call<{ items: Relation[] }>("GET", path)).items.find(x => x.title === title)!;
   const row = await read();
@@ -28,10 +38,19 @@ test("연관 상품: 등록 → 고객에게 노출 → 숨기기 → 재조회�
   expect(await seen()).toBe(true);
   await page.goto(`/products/styles/${base.STYLE_ID}`);
   await expect(page.locator("main")).toContainText(title);
-  await admin.call("PUT", `${path}/${row.relationId}/on`, { rowVersion: row.rowVersion, on: false });
+  await page.reload();
+  const selected = page.getByRole("row").filter({ hasText: title });
+  await expect(selected).toContainText(target.STYLE_NO);
+  await selected.getByRole("button", { name: /숨기기$/ }).click();
+  await expect(selected).toContainText("숨김");
   expect((await read()).on).toBe(false); expect(await seen()).toBe(false);
   await page.reload();
   await expect(page.getByRole("row").filter({ hasText: title })).toContainText("숨김");
+  await selected.getByRole("button", { name: /빼기$/ }).click();
+  const remove = dialog(page, "어울리는 상품 빼기");
+  await remove.getByRole("button", { name: "빼기", exact: true }).click();
+  await expect(remove).toBeHidden();
+  expect((await admin.call<{ items: Relation[] }>("GET", path)).items.some(x => x.title === title)).toBe(false);
 });
 
 // 근거: prd_content.py PC-48 재확인 A·할인한도-5 수정 B — 인상은 다른 결재자 승인 뒤 효력이 생긴다.
