@@ -145,6 +145,11 @@ class StockSnapshotJobTest {
                 .isGreaterThan(0).isLessThanOrEqualTo(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK", Integer.class));
         run(today);
         assertThat(closing.reconcile(last).negatives()).isEmpty();
+        // 사은품 원장이 더 이른 달에 있으면 그 달부터 차례로 마감한다.
+        for (ClosingMapper.Row month : closing.months()) {
+            YearMonth ym = YearMonth.parse(month.closingYm, java.time.format.DateTimeFormatter.ofPattern("yyyyMM"));
+            if (ym.isBefore(last)) closing.close(ym, "시험", 1);
+        }
         closing.close(last, "시험", 1);
         closing.allowRevision(last, "빠진 입고", 1, 7);
         int end = normal(A, last.atEndOfMonth());

@@ -59,6 +59,6 @@ class SearchDictionaryRetryTest {
     }
 
     private SearchDictionaryService.Input input() {
-        return new SearchDictionaryService.Input("BLOCKED", "검수 낱말", null, null, "PROFANITY", "CONTAINS", List.of(), List.of("REVIEW"), null, null, null, null, null, null);
+        return new SearchDictionaryService.Input("BLOCKED", "검수 낱말", null, null, "PROFANITY", "CONTAINS", List.of(), List.of("REVIEW"), "시험용 차단 사유", null, null, null, null, null);
     }
 }

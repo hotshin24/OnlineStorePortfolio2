@@ -180,7 +180,7 @@ class ReconRetryJudgeTest {
         clock.set(LocalDateTime.of(2026, 12, 8, 1, 0));
         reconService.recon();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_ID > ? AND RECONCILIATION_DT = '2026-12-07' AND RECONCILIATION_RUN_STATUS_CD = 'COMPLETED'"
-                + " AND EXECUTION_TRIGGER_CD = 'SCHEDULED'", Integer.class, maxRecon)).isEqualTo(3);
+                + " AND EXECUTION_TRIGGER_CD = 'SCHEDULED'", Integer.class, maxRecon)).isEqualTo(4);
         assertThat(statuses(PLAN)).as("앞 기준일은 그대로").containsExactly("FAILED", "COMPLETED");
     }
 

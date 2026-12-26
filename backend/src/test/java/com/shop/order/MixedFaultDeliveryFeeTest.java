@@ -511,6 +511,25 @@ class MixedFaultDeliveryFeeTest {
     }
 
     @Test
+    @DisplayName("결품 환불 완료 안내 직전에 반품이 들어와도 회원과 결제 잠금이 교착하지 않고 결제사 환불이 끝난다")
+    void shortageNoticeAndReturnLockOrder() throws Exception {
+        Order o = order(false, 1, 1);
+        Step change = new Step(CHANGE, 0), seller = new Step(SHORT, 1);
+        threshold(o, false, List.of());
+        ship(o, List.of(seller));
+        tick();
+        prepare(o, change);
+        var race = com.shop.NotificationInsertHook.race("PAY_REFUND_COMPLETED",
+                com.shop.NotificationInsertHook.Mode.PAUSE_BEFORE,
+                () -> { finish(o, seller); return true; },
+                () -> { finish(o, change); return true; });
+        assertThat(race.holder().ok()).as(race.holder().error()).isTrue();
+        assertThat(race.intruder().ok()).as(race.intruder().error()).isTrue();
+        assertThat(race.retries()).isZero();
+        settled(o, o.paid());
+    }
+
+    @Test
     @DisplayName("한 상품의 변심 한 벌과 불량 한 벌의 도착 확인이 함께 들어와도 합계는 낸 돈과 같다")
     void togetherOnOneItem() throws Exception {
         for (int round = 0; round < 3; round++) {

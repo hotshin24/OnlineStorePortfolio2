@@ -142,12 +142,14 @@ class StockReconTest {
     // ---------------------------------------------------------------- 통합
 
     @Test
-    @DisplayName("테스트 데이터: 대사 3개 모두 완료·MATCHED, 기준일 12-05·키 SCHED, 새 예외·알림 없음, 같은 날 다시 돌리면 건너뜀")
+    @DisplayName("테스트 데이터: 대사 4개 모두 완료·MATCHED 또는 NO_TARGET, 기준일 12-05·키 SCHED, 새 예외·알림 없음, 같은 날 다시 돌리면 건너뜀")
     void matchedOnTestdata() {
         BatchRunRow b = reconService.recon();
         assertThat(b.batchRunStatusCd).isEqualTo("SUCCEEDED");
         List<Map<String, Object>> runs = runs();
-        assertThat(runs).hasSize(3);
+        assertThat(runs).hasSize(4);
+        assertThat(runs).extracting(r -> r.get("RECONCILIATION_TYPE_CD")).containsExactlyInAnyOrder(
+                COMMIT, PLAN, TRANSFER, "INTERNAL_RECONCILIATION_FREEBIE");
         assertThat(runs).allSatisfy(r -> {
             assertThat(r.get("RECONCILIATION_RUN_STATUS_CD")).isEqualTo("COMPLETED");
             assertThat(r.get("RUN_OUTCOME_CD")).isIn("MATCHED", "NO_TARGET");
@@ -158,7 +160,7 @@ class StockReconTest {
         assertThat(newExceptions()).isZero();
         assertThat(sends()).isZero();
         reconService.recon();
-        assertThat(runs()).hasSize(3);
+        assertThat(runs()).hasSize(4);
     }
 
     @Test

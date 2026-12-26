@@ -369,7 +369,7 @@ class DisplayFlowTest {
 
     private void incident(String no, String step) {
         jdbc.update("INSERT INTO SYS_ADMIN_ACTION_LOG (ADMIN_USER_ID, LOGGED_AT, ACTION_TYPE_CD, SCREEN_FUNCTION_CD, REQUEST_IP, REFERENCE_JSON, RESULT_CD, CREATED_BY_TYPE_CD, CREATED_BY)"
-                + " VALUES (1, ?, 'PII_BREACH_RESPONSE', 'SYS_PII_BREACH', '192.0.2.18', JSON_OBJECT('incidentNo', ?, 'step', ?), 'SUCCESS', 'ADMIN', '1')", NOW.minusHours(1), no, step);
+                + " VALUES (1, ?, 'PII_BREACH_RESPONSE', 'SYS_PII_BREACH', '192.0.2.18', JSON_OBJECT('incidentNo', ?, 'step', ?, 'detectedAt', ?), 'SUCCESS', 'ADMIN', '1')", NOW.minusHours(1), no, step, NOW.minusHours(1).toString());
     }
 
     private long tabOf(String name) {
