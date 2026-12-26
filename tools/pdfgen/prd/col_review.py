@@ -5916,6 +5916,10 @@ for no, t, tg, bg, opts, rec, why, ch, ans, res, chg in S + C + L + R:
     h += f'</table><p>추천: {rec}. {il(why)}</p>'
     h += (f'<div class="ans">사용자 답변: {il(ans)} → {ch}</div>' + ul(res)) if ch else '<div class="ans" style="color:#888">사용자 답변: (미결정)</div>'
     h += '</div>'
+# 12-25에 답한 결정은 원문 그대로 끝에 붙인다 (dec1225/build.py, 24번)
+import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dec1225'))
+import build as dec1225
+h += dec1225.record('상품')
 out = sys.argv[1]
 open(out, 'w', encoding='utf-8').write(
   f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>상품 컬럼정의서 검토 결정</title><style>{CSS}</style></head><body>{h}</body></html>')

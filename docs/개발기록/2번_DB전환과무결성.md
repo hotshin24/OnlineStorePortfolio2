@@ -24,7 +24,7 @@
 
 ## 2. Oracle에서 MySQL로 (12-03)
 
-사용자 지시로 바꿨다. 질문 16개와 답은 `tools/pdfgen/dbms/decision.txt`, PDF는 `docs/pdf/결정/DB전환결정/`에 있다. 추천과 다른 답은 MY-6 하나다(추천 B, 고른 것 A).
+사용자 지시로 바꿨다. 비용이 덜 든다는 추천을 받은 것이 까닭이다(사용자 12-25, `학습/45_기술선택_Oracle에서MySQL로_JPA와MyBatis.md`). 질문 16개와 답은 `tools/pdfgen/dbms/decision.txt`, PDF는 `docs/pdf/결정/DB전환결정/`에 있다. 추천과 다른 답은 MY-6 하나다(추천 B, 고른 것 A).
 
 | 바뀐 것 | 결정 | 지금 코드의 자리 |
 |---|---|---|

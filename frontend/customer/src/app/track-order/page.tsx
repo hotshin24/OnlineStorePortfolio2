@@ -1,3 +1,4 @@
+import { LeaveReset } from "@/components/ui/LeaveReset";
 import type { Metadata } from "next";
 import { InfoShell } from "@/components/layout/InfoShell";
 import { TrackOrder } from "@/components/info/TrackOrder";
@@ -8,7 +9,7 @@ export const metadata: Metadata = { title: "Track Your Order" };
 export default function Page() {
   return (
     <InfoShell active="/track-order" title="Track Your Order">
-      <TrackOrder />
+      <LeaveReset><TrackOrder /></LeaveReset>
     </InfoShell>
   );
 }

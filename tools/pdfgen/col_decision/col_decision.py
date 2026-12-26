@@ -5156,6 +5156,10 @@ h += ul([
   '2026-12-03 사용자 지시 "1차 확정 체크해.": 1차 테이블 7개(`MBR_MEMBER`, `MBR_MEMBER_DETAIL`, `MBR_LOGIN_ACCOUNT`, `MBR_EXTERNAL_AUTHENTICATION_LOG`, `MBR_CONSENT`, `MBR_DEVICE_SESSION`, `MBR_GRADE`)에서 차수가 1차인 행 508개(컬럼·공통 컬럼·코드 값·인덱스·제약, 1차 생성 (2차 사용)·FK 2차 포함)를 ☑로 표시했다(`cols/render.py`의 `P1_CONFIRMED`). 차수가 2차인 코드 값과 2차 테이블은 비워 두었다. C-192 B로 비웠던 표시도 이것으로 다시 받았다.',
   '그룹 이름: "묶음" → "그룹", "가입 본인 정보" → "본인 가입 정보" → "회원 가입 정보" (표기 지시, 2026-11-23).'])
 
+# 12-25에 답한 결정은 원문 그대로 끝에 붙인다 (dec1225/build.py, 24번)
+import os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dec1225'))
+import build as dec1225
+h += dec1225.record('회원')
 out = sys.argv[1]
 open(out, 'w', encoding='utf-8').write(
   f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>회원 컬럼정의서 검토 결정</title><style>{CSS}</style></head><body>{h}</body></html>')
