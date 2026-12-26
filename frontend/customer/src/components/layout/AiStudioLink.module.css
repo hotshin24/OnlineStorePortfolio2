@@ -1,0 +1,9 @@
+/* AI STUDIO 앞의 선 아이콘 (사용자 2026-12-26): 15px, 글자와 6px, 글자 높이의 가운데 */
+.icon {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  filter: var(--header-icon-shadow, none); /* 메인 사진 위에서만 SiteHeader가 준다 */
+}

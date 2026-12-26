@@ -123,3 +123,8 @@
   background: var(--c-surface-alt);
   font-weight: 500;
 }
+
+.primary { min-height: 400px; }
+.primary > ul { display: grid; align-content: center; min-height: 280px; }
+@media (min-width: 1200px) { .grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+@media (max-width: 767px) { .kpis > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

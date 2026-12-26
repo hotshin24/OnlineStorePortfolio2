@@ -358,3 +358,7 @@
     margin: 0 0 3px;
   }
 }
+
+.timeline { min-height: 400px; grid-column: 1 / -1; }
+.band { padding: 20px 24px; }
+.band .head p { margin: 0; }

@@ -60,7 +60,7 @@ export function AnalyticsDashboard() {
                     deltaLabel: "앞 기간 대비", sub: `결제 완료 주문 ${num(n(s.paidOrderCnt))}건` },
                 ]} />
 
-                <div className={d.insights}>
+                <div className={d.stack}>
                   <CompareChart height={300} title="일별 순매출" name="순매출" points={trend.map((r) => ({ label: String(r.dt).slice(5), value: typeof r.netSalesAmt === "number" ? r.netSalesAmt : null }))} format={won} tick={shortWon} />
                   <DonutChart title="첫 구매·재구매 고객 비율" totalLabel="구매자" format={(v) => `${num(v)}명`} parts={[{ label: "첫 구매", value: first }, { label: "재구매", value: repeat }]} />
                 </div>
