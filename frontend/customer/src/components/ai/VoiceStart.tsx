@@ -7,7 +7,7 @@ import { installVoice, voiceSupport, type VoiceSupport } from "@/lib/voice";
 import { openDock } from "@/lib/voiceStore";
 import styles from "./Ai.module.css";
 
-/** Ask 서랍의 "Shop by voice" 탭: 이 브라우저에서 되는지 알리고 음성 막대를 연다. 여기서는 마이크를 켜지 않는다 */
+/** AI Studio 서랍의 "Shop by voice" 탭: 이 브라우저에서 되는지 알리고 음성 막대를 연다. 여기서는 마이크를 켜지 않는다 */
 export function VoiceStart() {
   const { closeAi } = useShell();
   const [support, setSupport] = useState<VoiceSupport | null>(null);

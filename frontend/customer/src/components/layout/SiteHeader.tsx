@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { site } from "@/config/site";
-import { AccountLink, AskButton, BagButton, MenuToggle } from "./HeaderActions";
+import { AccountLink, BagButton, MenuToggle } from "./HeaderActions";
+import { AiStudioLink } from "./AiStudioLink";
 import { HeaderFrame } from "./HeaderFrame";
 import { PrimaryNav } from "./PrimaryNav";
 import styles from "./SiteHeader.module.css";
@@ -26,7 +27,7 @@ function HeaderInner() {
           <Link href="/customer-service">Customer Service</Link>
         </nav>
         <nav className={styles.utilityRight} aria-label="Account and bag">
-          <AskButton />
+          <AiStudioLink className={styles.studio} />
           <AccountLink />
           <BagButton />
         </nav>

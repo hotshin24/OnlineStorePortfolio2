@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { AI_ENABLED } from "@/lib/ai";
 import { useShell } from "./ShellProvider";
 import { useSession } from "./session";
 import { useBagCount } from "./bag";
@@ -37,18 +36,6 @@ export function BagButton() {
       onClick={() => setBagOpen(true)}
     >
       Bag ({count})
-    </button>
-  );
-}
-
-/** 쇼핑 도우미 (IM-1001 A). 백엔드가 연결된 빌드에서만 보임 */
-export function AskButton() {
-  const { openAi } = useShell();
-  // Safari는 마우스로 누른 단추에 초점을 주지 않아, 서랍을 닫을 때 돌아올 자리를 먼저 잡는다
-  if (!AI_ENABLED) return null;
-  return (
-    <button type="button" className={styles.utilityButton} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openAi("find"))}>
-      Ask
     </button>
   );
 }

@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
+import { openStudio } from "../lib/ui";
 
 // 스타일리스트 화면 (사용자 승인 2026-12-25 12:13). 응답 모양은 서버의 Outfits.view, OutfitDesk.Response와 같다
 const shot = (page: Page, name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}_${page.viewportSize()!.width}.png` }) : undefined);
@@ -34,8 +35,8 @@ async function open(page: Page, opt: { extra?: object; reply?: (b: Sent, n: numb
     await json(r, x.body, x.status);
   });
   await page.goto(CUSTOMER);
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "Shopping assistant" });
+  await openStudio(page);
+  const d = page.getByRole("dialog", { name: "AI Studio" });
   await d.getByRole("tab", { name: "Style me" }).click();
   return { d, log, sent };
 }
@@ -152,7 +153,7 @@ test("서버 목록에 없으면 탭이 없고, 예산이 잘못되면 보내지
   expect(await page.evaluate(() => { const b = document.querySelector("dialog[open]")!; return b.scrollWidth - b.clientWidth; })).toBeLessThanOrEqual(0);
   await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER" }]));
   await page.reload();
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await openStudio(page);
   await expect(page.getByRole("tab", { name: "Find my size" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Style me" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Search with a photo" })).toHaveCount(0);

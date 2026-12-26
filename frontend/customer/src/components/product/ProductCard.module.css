@@ -114,7 +114,8 @@
   display: flex;
   justify-content: center;
   align-items: baseline;
-  gap: var(--sp10);
+  flex-wrap: wrap; /* 390px 두 칸에서 "₩199,000 ₩159,000 -20%"가 카드 밖으로 나가지 않게 */
+  gap: var(--sp05) var(--sp10);
   font-size: var(--fs17);
   font-weight: 500;
   line-height: 17px;

@@ -4,6 +4,7 @@ import { CUSTOMER } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { signedIn } from "../../lib/member";
 import { sql } from "../../lib/l2db";
+import { openStudio } from "../../lib/ui";
 import { hideNames, restore, scripts, STAGE, Stage } from "../../lib/stage";
 
 // 발표 시연 (11번): 사진 검색과 예비 스타일리스트. 실제 서버와 DB, 테스트 모델. 사진을 알아보는 힘은 보지 않는다
@@ -16,8 +17,8 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
   const open = async (page: Page) => {
     await signedIn(page);
     await page.goto(CUSTOMER);
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
-    return page.getByRole("dialog", { name: "Shopping assistant" });
+    await openStudio(page, "Style an outfit");
+    return page.getByRole("dialog", { name: "AI Studio" });
   };
   // 정답: 4번의 조회와 같은 것 (tools/ai_vc/cases_new.py PIC)
   const TRUTH = ["SELECT DISTINCT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID JOIN PRD_COLOR b ON b.COLOR_ID = c.COLOR_ID WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE') AND s.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND s.PC_EXPOSURE_YN = 'Y' AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y' AND c.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT > NOW()) AND g.CATEGORY_PATH_KEY_VAL LIKE 'OUTER/JACKET%' AND (b.COLOR_FAMILY_CD IN ('BLACK') OR (b.COLOR_FAMILY_CD = 'MULTI' AND b.COLOR_NM REGEXP 'Black' AND b.COLOR_NM NOT LIKE '% and %' AND b.COLOR_NM NOT LIKE '%Multi%')) ORDER BY s.STYLE_NO", "SELECT DISTINCT s.STYLE_NO, s.STYLE_NM FROM PRD_STYLE s JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_ID = s.STYLE_ID JOIN PRD_COLOR b ON b.COLOR_ID = c.COLOR_ID WHERE s.STYLE_STAGE_CD = 'SALES_REGISTRATION' AND s.SALE_STATUS_CD IN ('READY', 'ON_SALE') AND s.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND s.PC_EXPOSURE_YN = 'Y' AND c.FIRST_APPROVED_AT IS NOT NULL AND c.DISPLAY_YN = 'Y' AND c.FIRST_DISPLAYED_AT IS NOT NULL AND COALESCE(c.DISPLAY_START_AT, s.DISPLAY_START_AT, s.SALE_START_AT) <= NOW() AND (c.DISPLAY_END_AT IS NULL OR c.DISPLAY_END_AT > NOW()) AND g.CATEGORY_PATH_KEY_VAL LIKE 'TOP/KNIT%' AND (b.COLOR_FAMILY_CD IN ('BEIGE') OR (b.COLOR_FAMILY_CD = 'MULTI' AND b.COLOR_NM REGEXP 'Beige' AND b.COLOR_NM NOT LIKE '% and %' AND b.COLOR_NM NOT LIKE '%Multi%')) ORDER BY s.STYLE_NO"];
@@ -36,6 +37,7 @@ if ((process.env.AI_L2 ?? "").includes("STAGE")) {
       scripts({ agent: "IMAGE_PRODUCT_FINDER", delayMs: 2500, tools: [{ name: "find_products", args }], reply: { text: "Here are items that look close to your photo.", tables: [], links: [], checkPoints: [], drafts: [], sources: [],
         products: nos.map((styleNo) => ({ styleNo, why: bag ? "A black shoulder bag." : i ? "A soft knit in a close colour." : "A tailored jacket with a similar shape." })), imageFeatures: { type: bag ? "SHOULDER" : i ? "KNIT" : "JACKET", color: i === 1 ? "BEIGE" : "BLACK", fit: null, pattern: null } } });
       const s = new Stage(page, `사진검색${i + 1}`), d = await open(page);
+      await d.getByRole("tab", { name: "Find products" }).click();
       await s.shot("0_서랍");
       s.start();
       const chooser = page.waitForEvent("filechooser");

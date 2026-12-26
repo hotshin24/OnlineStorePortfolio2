@@ -42,4 +42,5 @@ export async function adminSession(page: Page, permissions: string[], agents: un
 export async function memberSession(page: Page) {
   await page.route("**/api/members/**", (r) => json(r, { code: "NOT_MOCKED" }, 404));
   await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: "t", identityReverificationRequired: false }));
+  await page.route("**/api/members/ai/agents", (r) => json(r, ["PRODUCT_FINDER", "SIZE_HELPER", "STYLIST", "IMAGE_PRODUCT_FINDER", "VOICE_SHOPPING"].map((agentCd) => ({ agentCd }))));   // AI Studio의 단추를 여는 서버 목록
 }

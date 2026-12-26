@@ -5,6 +5,7 @@ import { BACKEND, CUSTOMER } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
 import { signedIn } from "../../lib/member";
+import { openStudio } from "../../lib/ui";
 
 // 고객 AI 네 화면의 L2 시험 (실제 백엔드·DB + 테스트 모델): 사이즈, 스타일리스트, 사진 검색, 음성(글로). 모델의 답은 scripts/fake-l2.json의 대본이고 기대값은 DB와 상품 API에서 따로 읽는다.
 // 실제 모델의 말이나 사진을 알아보는 힘은 보지 않는다. AI_L2에 STYLIST가 있을 때만 등록
@@ -13,7 +14,7 @@ if (process.env.AI_L2?.includes("STYLIST")) {
 
   const STYLE = "MW26FWCT101", H = { "X-Sales-Channel": "PC" };
   const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`${name}_${page.viewportSize()!.width}.png`) });
-  const drawer = (page: Page) => page.getByRole("dialog", { name: "Shopping assistant" });
+  const drawer = (page: Page) => page.getByRole("dialog", { name: "AI Studio" });
   const log = () => readFileSync(join(process.env.E2E_DIR!, ".logs/backend.log"), "utf8");
   const won = (n: number) => `₩${n.toLocaleString("en-US")}`;
 
@@ -56,7 +57,7 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     test.setTimeout(180_000);
     await signedIn(page);
     await page.goto(CUSTOMER);
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await openStudio(page);
     const d = drawer(page);
     await d.getByRole("tab", { name: "Style me" }).click();
     await d.getByRole("radio", { name: "Women", exact: true }).check();
@@ -89,7 +90,7 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     test.setTimeout(180_000);
     await signedIn(page);
     await page.goto(CUSTOMER);
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await openStudio(page);
     const d = drawer(page);
     let image = "";
     page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/ai/runs")) image = r.postDataJSON()?.image ?? image; });
@@ -122,7 +123,7 @@ if (process.env.AI_L2?.includes("STYLIST")) {
     await page.addInitScript(() => { for (const k of ["SpeechRecognition", "webkitSpeechRecognition"]) Object.defineProperty(window, k, { configurable: true, value: undefined }); });
     await signedIn(page);
     await page.goto(CUSTOMER);
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
+    await openStudio(page);
     await drawer(page).getByRole("tab", { name: "Shop by voice" }).click();
     await drawer(page).getByRole("button", { name: "Type instead" }).click();
     const before = sql("SELECT COUNT(*) FROM ORD_ORDER")[0][0];

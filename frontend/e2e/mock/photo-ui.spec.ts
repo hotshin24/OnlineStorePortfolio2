@@ -2,6 +2,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
+import { openStudio } from "../lib/ui";
 
 // 사진 검색 화면 (사용자 승인 2026-12-25 12:13). 사진은 그려 만든 그림이고, 실제 업체로는 아무것도 보내지 않는다
 const PHOTO = join(__dirname, "photo-gps.jpg");   // 바로 세우면 200×400, 위치 정보가 든 그림
@@ -18,14 +19,14 @@ async function open(page: Page, steps = [found], onStart?: Parameters<typeof fak
   await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "PRODUCT_FINDER" }, { agentCd: "IMAGE_PRODUCT_FINDER" }, { agentCd: "STYLIST" }]));
   const log = await fakeAi(page, "members", steps, onStart);
   await page.goto(CUSTOMER);
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "Shopping assistant" });
+  await openStudio(page);
+  const d = page.getByRole("dialog", { name: "AI Studio" });
   await expect(d.getByRole("button", { name: "Search with a photo" })).toBeVisible();
   return { d, log };
 }
 async function pick(page: Page, name = "Search with a photo", file: string | { name: string; mimeType: string; buffer: Buffer } = PHOTO) {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name }).click();
+  await page.getByRole("dialog").getByRole("button", { name }).click();   // 허브에도 같은 이름의 단추가 있다
   await (await chooser).setFiles(file);
 }
 /** 고객이 직접 고르기: 상자를 조금 줄인다 */
@@ -130,7 +131,7 @@ test("더 보기는 사진 도우미의 것으로 부르고, 이어 묻는 말�
   expect(log.starts[1].body).not.toHaveProperty("image");
   expect(log.starts[1].body).not.toHaveProperty("photo");
   await page.reload();
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await openStudio(page);
   await d.getByRole("button", { name: "See your last photo search" }).click();
   await expect(d.getByText("Photo not kept.")).toBeVisible();
   await d.getByRole("button", { name: "Style this item with Navy Knit" }).first().click();

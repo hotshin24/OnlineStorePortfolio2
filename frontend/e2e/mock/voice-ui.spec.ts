@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { CUSTOMER, fakeAi, json, memberSession, ok, running } from "./lib";
+import { openStudio } from "../lib/ui";
 
 // 음성 쇼핑 화면 (#9). 음성 인식, AI, 주문 API가 모두 가짜다: 화면의 규칙만 본다. 실제 마이크와 실제 모델은 보지 않았다
 const card = { styleId: 1, styleNo: "MOCK001", styleNm: "Mock Wool Coat", salePriceAmt: 199000, soldOut: false, colors: [{ colorCd: "BK", colorDisplayNm: "Black", salePriceAmt: 199000, sizes: [{ skuId: 11, sizeCd: "M", salePriceAmt: 199000, soldOut: false, purchasable: true }] }] };
@@ -34,10 +35,12 @@ async function say(page: Page, text: string) {
 async function open(page: Page, start = "Start shopping by voice") {
   await page.route("**/api/products/skus?*", (r) => json(r, [sku]));
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();   // 화면이 준비되기 전의 누름은 사라진다
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await page.getByRole("tab", { name: "Shop by voice" }).click();
+  const from = page.url();
+  await openStudio(page, "Start talking");
   await page.getByRole("button", { name: start }).click();
   await expect(dock(page)).toBeVisible();
+  await page.goBack();   // 음성 막대는 쪽을 옮겨도 남는다. 시험이 시작한 쪽에서 이어 간다
+  await expect(page).toHaveURL(from);
 }
 /** 주문·결제로 나가는 요청을 센다 */
 async function orders(page: Page) {
@@ -223,7 +226,7 @@ test("음성을 못 쓰는 브라우저: 까닭을 알리고 글로 같은 일�
   await voice(page, "none");
   await fakeAi(page, "members", [ok({ text: "찾았습니다.", products: [card] })]);
   await page.goto(CUSTOMER);
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await openStudio(page);
   await page.getByRole("tab", { name: "Shop by voice" }).click();
   await expect(page.getByText("Voice isn't available in this browser.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Start shopping by voice" })).toHaveCount(0);
@@ -393,7 +396,7 @@ test("\"더 읽어 줘\"와 \"다시 읽어 줘\"는 AI를 부르지 않고 화�
 test("다른 도우미로 넘어가기: 상품이 하나로 분명할 때만 단추가 있고, 누르면 마이크를 끄고 그 상품으로 연다", async ({ page }) => {
   await memberSession(page);
   await voice(page);
-  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "STYLIST" }, { agentCd: "SIZE_HELPER" }]));
+  await page.route("**/api/members/ai/agents", (r) => json(r, [{ agentCd: "VOICE_SHOPPING" }, { agentCd: "STYLIST" }, { agentCd: "SIZE_HELPER" }]));
   const steps = [ok({ text: "두 개를 찾았습니다.", products: [card, { ...card, styleId: 2, styleNo: "MOCK002", styleNm: "Other Coat" }], actions: [] })];
   await fakeAi(page, "members", steps);
   await page.goto(CUSTOMER);
@@ -407,6 +410,6 @@ test("다른 도우미로 넘어가기: 상품이 하나로 분명할 때만 단
   await dock(page).getByRole("button", { name: "말하기" }).click();
   expect(await micOn(page)).toBe(1);
   await dock(page).getByRole("button", { name: "이 상품으로 코디 보기" }).click();
-  await expect(page.getByRole("dialog", { name: "Shopping assistant" }).getByText("Starting with Mock Wool Coat.")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "AI Studio" }).getByText("Starting with Mock Wool Coat.")).toBeVisible();
   expect(await micOn(page)).toBe(0);
 });

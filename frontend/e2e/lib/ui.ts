@@ -57,3 +57,9 @@ export async function submitLogin(page: Page, email: string, password: string, s
   }).toPass({ timeout: 15_000 });
   await button.click();
 }
+
+/** AI STUDIO 메뉴 → 서비스 카드의 단추. 서버 목록을 읽을 때까지 단추가 잠겨 있어 누름이 기다린다 */
+export async function openStudio(page: Page, action = "Find products") {
+  await page.getByRole("link", { name: "AI STUDIO", exact: true }).click();
+  await page.getByRole("main").getByRole("button", { name: action, exact: true }).click();
+}

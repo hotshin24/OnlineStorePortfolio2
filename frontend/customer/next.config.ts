@@ -15,6 +15,7 @@ const nextConfig = (phase: string): NextConfig => ({
       // 값이 없을 때도 "off"를 박아 넣는다. 비워 두면 서버는 띄울 때의 값, 브라우저는 빌드할 때의 값으로 그려 화면이 어긋난다 (React 오류 418)
       NEXT_PUBLIC_AI_ASSISTANT: process.env.NEXT_PUBLIC_AI_ASSISTANT || "off",
       NEXT_PUBLIC_AI_VOICE: process.env.NEXT_PUBLIC_AI_VOICE || "off",
+      NEXT_PUBLIC_AI_STUDIO: process.env.NEXT_PUBLIC_AI_STUDIO || "off",
       NEXT_PUBLIC_AI_SIZE: process.env.NEXT_PUBLIC_AI_SIZE || "off",
     },
   }),

@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useSession } from "@/components/layout/session";
 import { useShell } from "@/components/layout/ShellProvider";
+import { aiServiceModes } from "@/config/aiStudio";
 import drawer from "@/components/layout/BagDrawer.module.css";
 import form from "@/components/ui/Form.module.css";
 import { TabPanel, Tabs } from "@/components/ui/Tabs";
@@ -15,7 +16,7 @@ import { VoiceStart } from "./VoiceStart";
 import styles from "./Ai.module.css";
 
 const TABS = [
-  { id: "find", label: "Find products" },
+  ...(aiServiceModes.find || aiServiceModes.photo ? [{ id: "find", label: "Find products" }] : []),
   ...(SIZE_ENABLED ? [{ id: "size", label: "Find my size" }] : []),
   { id: "style", label: "Style me" },
   ...(VOICE_ENABLED ? [{ id: "voice", label: "Shop by voice" }] : []),
@@ -48,7 +49,7 @@ export function AiDrawer() {
   return (
     <dialog ref={ref} className={drawer.drawer} aria-labelledby="ai-title" onClose={closeAi}>
       <div className={drawer.head}>
-        <h2 id="ai-title">Shopping assistant</h2>
+        <h2 id="ai-title">AI Studio</h2>
         <button type="button" className={drawer.close} onClick={closeAi}>
           Close
         </button>

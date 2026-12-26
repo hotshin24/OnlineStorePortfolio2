@@ -5,18 +5,17 @@ import { adminCall } from "../../lib/api";
 import { SIGNED_IN } from "../../lib/queryClient";
 import { can, serverDown, useMe } from "../../lib/session";
 import { DASHBOARDS, MENU_GROUPS, menuActive, RETURNS_PAGE } from "../../config/menu";
+import { aiMenuGroups, aiPageOn } from "../../config/aiMenu";
 import styles from "./AdminShell.module.css";
 import { Loading } from "../ui/Loading";
 import { StatePage } from "../ui/StatePage";
 import state from "../ui/StatePage.module.css";
 import { AiPanel } from "../ai/AiPanel";
 import { AGENT, hasChat, useAgents } from "../../lib/ai";
-import { AI_MENU } from "../../lib/aiAdmin";
 import { useReviewScreens } from "../../lib/designReview";
-import { canOps } from "../../lib/opsCenter";
 import { clearAiStorage } from "../../lib/aiRun";
 
-// 관리자 공통 틀 (관리자 01, 구현 IM-540 A): 위쪽 이름·로그아웃, 왼쪽 메뉴 그룹 6개(펼치기·접기),
+// 관리자 공통 틀 (관리자 01, 구현 IM-540 A): 위쪽 이름·로그아웃, 왼쪽 메뉴 그룹 6개와 AI 세 그룹(펼치기·접기),
 // 메뉴는 권한 "메뉴:READ"이 있을 때만 보인다. /me를 읽기 전에는 틀을 그리지 않고, 401·2차 인증 전이면 lib/queryClient가 로그인 쪽으로 보낸다.
 export function AdminShell() {
   const { data: me, isPending, error, refetch, isFetching } = useMe();
@@ -69,21 +68,24 @@ export function AdminShell() {
     </li>
   );
 
-  // AI 쪽: 메뉴 하나(SYS_AI)에 화면이 셋이고, 설계 문서는 도우미 목록에 있을 때만 보여 MENUS에 넣지 않는다
-  const aiPages: { path: string; label: string; also?: string }[] = [
-    ...(agents.some((a) => a.agentCd === AGENT.MEETING) ? [{ path: "/ai/meeting", label: "운영 회의실" }] : []),
-    ...(agents.some((a) => a.agentCd === AGENT.DESIGN_DOC) ? [{ path: "/ai/docs", label: "설계 문서 도우미" }] : []),
-    ...(can(me, AI_MENU) ? [{ path: "/ai/usage", label: "AI 사용량·시험", also: "/ai/test-runs" }] : []),
-    ...(canOps(me) ? [{ path: "/ops-center/ai", label: "관제센터", also: "/ops-center" }] : []),
-    ...(review.data?.screens.SUMMARY && review.data.screens.SUMMARY !== "OFF" ? [{ path: "/design-review", label: "설계·아키텍처 검토", also: "/design-review" }] : []),
-  ];
+  // AI 세 그룹은 맨 아래에 (AI메뉴-4 A, config/aiMenu.ts)
+  const reviewMode = review.data?.screens.SUMMARY;
+  const aiGroups = aiMenuGroups(me, agents, !!reviewMode && reviewMode !== "OFF");
 
   // 그룹 맨 위 대시보드 (관리자 33): 그 대시보드 메뉴 READ 중 하나라도 있으면
   const groups = MENU_GROUPS.map((g) => ({
     ...g,
     dashboards: (DASHBOARDS[g.name] ?? []).filter((d) => d.anyOf.some((m) => can(me, m))),
     items: g.items.filter((m) => can(me, m.code)),
-  })).filter((g) => (g.name === "운영" && aiPages.length > 0) || g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns));
+  })).filter((g) => g.items.length > 0 || g.dashboards.length > 0 || (g.name === RETURNS_PAGE.group && showReturns));
+
+  const head = (name: string) => (
+    <h2>
+      <button type="button" aria-expanded={!closed[name]} onClick={() => setClosed((c) => ({ ...c, [name]: !c[name] }))}>
+        {name}
+      </button>
+    </h2>
+  );
 
   return (
     <div className={`${styles.shell} ${aiOpen && helpers.length > 0 ? styles.withAi : ""}`}>
@@ -111,11 +113,7 @@ export function AdminShell() {
           const isClosed = !!closed[g.name];
           return (
             <section key={g.name} className={styles.group}>
-              <h2>
-                <button type="button" aria-expanded={!isClosed} onClick={() => setClosed((c) => ({ ...c, [g.name]: !isClosed }))}>
-                  {g.name}
-                </button>
-              </h2>
+              {head(g.name)}
               {!isClosed && (
                 <ul>
                   {g.dashboards.map((d) => (
@@ -130,10 +128,6 @@ export function AdminShell() {
                       </Link>
                     </li>
                   ))}
-                  {g.name === "운영" && aiPages.map((p) => {
-                    const on = location.pathname === p.path || (p.also && location.pathname.startsWith(p.also));
-                    return <li key={p.path}><Link to={p.path} className={on ? styles.active : undefined} aria-current={on ? "page" : undefined} onClick={() => setMenuOpen(false)}>{p.label}</Link></li>;
-                  })}
                   {g.items.map((m) => (
                     <Fragment key={m.code}>
                     <li>
@@ -155,7 +149,20 @@ export function AdminShell() {
             </section>
           );
         })}
-        {groups.length === 0 && <p className={styles.empty}>쓸 수 있는 메뉴가 없습니다. 계정·권한 관리자에게 역할을 요청하세요.</p>}
+        {aiGroups.map((g) => (
+          <section key={g.name} className={styles.group}>
+            {head(g.name)}
+            {!closed[g.name] && (
+              <ul>
+                {g.pages.map((p) => {
+                  const on = aiPageOn(p, location.pathname);
+                  return <li key={p.path}><Link to={p.path} className={on ? styles.active : undefined} aria-current={on ? "page" : undefined} onClick={() => setMenuOpen(false)}>{p.label}</Link></li>;
+                })}
+              </ul>
+            )}
+          </section>
+        ))}
+        {groups.length === 0 && aiGroups.length === 0 && <p className={styles.empty}>쓸 수 있는 메뉴가 없습니다. 계정·권한 관리자에게 역할을 요청하세요.</p>}
       </nav>
       <main className={styles.content}>
         <Outlet />

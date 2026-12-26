@@ -4,6 +4,7 @@ import { BACKEND, CUSTOMER } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
 import { newMember, signedIn } from "../../lib/member";
+import { openStudio } from "../../lib/ui";
 
 // 고객 도우미 L2 연결 시험 (실제 백엔드 + 테스트 모델). AI_L2에 PRODUCT_FINDER가 있을 때만 등록 (사이즈 도우미도 함께 켜져 있어야 함). 설명은 tests/admin/ai-l2.spec.ts
 if (process.env.AI_L2?.includes("PRODUCT_FINDER")) {
@@ -40,8 +41,8 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER")) {
     test.setTimeout(180_000);
     await signedIn(page);
     await page.goto(CUSTOMER);
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
-    const d = page.getByRole("dialog", { name: "Shopping assistant" });
+    await openStudio(page);
+    const d = page.getByRole("dialog", { name: "AI Studio" });
     await d.getByRole("textbox", { name: "Your question" }).fill("Show me women's coats under ₩2,000,000.");
     await d.getByRole("button", { name: "Send" }).click();
     const art = d.getByRole("article", { name: "AI answer" });

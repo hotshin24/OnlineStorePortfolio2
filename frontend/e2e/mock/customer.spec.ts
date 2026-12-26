@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { CUSTOMER, fakeAi, json, memberSession, ok } from "./lib";
-import { submitLogin } from "../lib/ui";
+import { submitLogin, openStudio } from "../lib/ui";
 
 const card = { styleId: 1, styleNo: "MOCK001", styleNm: "Mock Wool Coat", salePriceAmt: 199000, soldOut: false, colors: [{ colorCd: "BK", colorDisplayNm: "Black", salePriceAmt: 199000, sizes: [{ skuId: 11, sizeCd: "M", salePriceAmt: 199000, purchasable: true }] }] };
 
@@ -9,8 +9,8 @@ test("쇼핑 도우미: 상품 카드로 답하고, 상품을 누르면 닫히�
   await memberSession(page);
   const log = await fakeAi(page, "members", [{ status: "RUNNING", progress: { step: "상품을 찾는 중", toolCallCnt: 1 } }, ok({ text: "This coat fits your budget.", products: [card, { bad: 1 }] })]);
   await page.goto(CUSTOMER);
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  const d = page.getByRole("dialog", { name: "Shopping assistant" });
+  await openStudio(page);
+  const d = page.getByRole("dialog", { name: "AI Studio" });
   await d.getByRole("button", { name: /A warm wool coat/ }).click();
   await expect(d.getByText("Checking products…")).toBeVisible();
   await expect(d.getByRole("article", { name: "AI answer" })).toContainText("₩199,000");
@@ -27,7 +27,7 @@ test("Find my size: 글을 묻는 칸이 없고, Esc로 닫으면 단추로 초�
   await memberSession(page);
   await page.goto(`${CUSTOMER}/products/MOCK001`);
   await page.getByRole("button", { name: "Find my size" }).click();
-  const d = page.getByRole("dialog", { name: "Shopping assistant" });
+  const d = page.getByRole("dialog", { name: "AI Studio" });
   await expect(d.getByRole("heading", { name: "Compare measurements" })).toBeVisible();
   await expect(d.getByRole("textbox", { name: "Your question" })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -38,8 +38,8 @@ test("Find my size: 글을 묻는 칸이 없고, Esc로 닫으면 단추로 초�
 test("로그인하지 않으면 접수하지 않고 로그인을 안내한다", async ({ page }) => {
   await page.route("**/api/members/token/refresh", (r) => json(r, {}, 401));
   await page.goto(CUSTOMER);
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.getByText("Please sign in to use the assistant.")).toBeVisible();
+  await openStudio(page);
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page.getByLabel("Your question")).toHaveCount(0);
 });
 
@@ -59,7 +59,7 @@ test("로그인이 저절로 풀리면 탭에 남은 질문을 지워, 다음에
   status = 200;
   await page.route("**/api/members/token/refresh", (r) => json(r, { accessToken: "t2", identityReverificationRequired: false }));
   await page.reload();
-  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await openStudio(page);
   await expect(page.getByRole("button", { name: /A warm wool coat/ })).toBeVisible();
   expect(log.starts).toEqual([]);
 });

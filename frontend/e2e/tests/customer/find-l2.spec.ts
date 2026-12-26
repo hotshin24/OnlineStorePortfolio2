@@ -3,6 +3,7 @@ import { BACKEND, CUSTOMER } from "../../lib/env";
 import { startAgents } from "../../lib/l2agents";
 import { sql } from "../../lib/l2db";
 import { signedIn } from "../../lib/member";
+import { openStudio } from "../../lib/ui";
 
 // 상품 찾기 화면 L2 (실제 백엔드·DB + 테스트 모델): 조건 빼기, 더 보기, 정렬, 예산, 0건 단추, 비교, 이어 묻기.
 // 기대값은 상품 목록 API와 DB에서 따로 읽는다. AI_L2에 PRODUCT_FINDER가 있을 때만 등록. 주요 브라우저 셋 × PC·모바일
@@ -14,8 +15,8 @@ if (process.env.AI_L2?.includes("PRODUCT_FINDER"))
     test.setTimeout(180_000);
     await signedIn(page);
     await page.goto(CUSTOMER);
-    await page.getByRole("button", { name: "Ask", exact: true }).click();
-    const d = page.getByRole("dialog", { name: "Shopping assistant" });
+    await openStudio(page);
+    const d = page.getByRole("dialog", { name: "AI Studio" });
     const ask = async (q: string) => {
       await d.getByRole("textbox", { name: "Your question" }).fill(q);
       await d.getByRole("button", { name: "Send" }).click();
