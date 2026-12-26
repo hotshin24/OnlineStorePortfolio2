@@ -1,3 +1,5 @@
+import { StageBars } from "../../components/ui/StageBars";
+import { KpiGrid } from "../../components/ui/KpiGrid";
 import { useState } from "react";
 import { Link } from "react-router";
 import { SortHead, type SortDir } from "../../components/ui/SortHead";
@@ -39,6 +41,11 @@ export function OrdersDashboard() {
           list.filter(([k]) => k in src).map(([key, label, to]) => ({ key, label, count: n(src[key]), to }));
         return (
           <>
+            <KpiGrid colored label="오늘 주문 요약" items={[
+              { key: "order", label: "오늘 주문 금액", value: n(t.orderAmt), format: won, sub: `${num(n(t.orderCnt))}건` },
+              { key: "paid", label: "오늘 실결제", value: n(t.paidAmt), format: won, sub: `${num(n(t.paidCnt))}건` },
+              ...(pay ? [{ key: "refund", label: "오늘 환불", value: n(t.refundAmt), format: won }] : []),
+            ]} />
             <Section id="ord-sales" title="실시간 매출 현황" note={`오늘 0시~지금 · 이번 달 ${monthFrom.slice(5)}~지금`}>
               <div className={table.wrap}>
                 <table className={table.table}>
@@ -57,6 +64,7 @@ export function OrdersDashboard() {
               </div>
             </Section>
             <Section id="ord-todo" title="오늘의 할 일" note={`지금 남은 건 · 주문은 최근 92일(${listFrom}부터)`}>
+              <StageBars label="현재 주문 단계" stages={([ ["PAYMENT_PENDING", "결제 대기"], ["SHIPMENT_REQUESTED", "출고 준비"], ["SHIPPED", "배송 중"] ]).filter(([k]) => k in todo).map(([key, name]) => ({ key, name, count: n(todo[key]) }))} />
               <TodoGrid label="오늘의 할 일" cells={cells([
                 ["PAYMENT_PENDING", "결제 대기", `/orders?status=PAYMENT_PENDING&from=${listFrom}&to=${today}`],
                 ["SHIPMENT_REQUESTED", "출고 준비", `/orders?status=SHIPMENT_REQUESTED&from=${listFrom}&to=${today}`],
