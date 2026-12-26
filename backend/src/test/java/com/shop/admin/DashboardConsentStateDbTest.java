@@ -35,7 +35,8 @@ class DashboardConsentStateDbTest {
             if (i>0) history.append(" UNION ALL ");
             history.append("SELECT ").append(i+1).append(" CONSENT_ID, ").append(choices[i][0])
                     .append(" MEMBER_ID, 'ADVERTISING_SMS' CONSENT_ITEM_CD, '").append(choices[i][1])
-                    .append("' AGREED_YN, CAST('2026-12-").append(choices[i][2]).append("' AS DATETIME) CONSENT_CHANGED_AT");
+                    .append("' AGREED_YN, '").append(java.util.Set.of(5, 6, 8, 9, 10, 12, 13).contains(i) ? "Y" : "N")
+                    .append("' CURRENT_YN, CAST('2026-12-").append(choices[i][2]).append("' AS DATETIME) CONSENT_CHANGED_AT");
         }
         String query = DashboardConsentStateTest.sql();
         assertThat(query).startsWith("WITH ");
@@ -58,8 +59,8 @@ class DashboardConsentStateDbTest {
         String query = DashboardConsentStateTest.sql();
         query = "WITH MBR_MEMBER AS (SELECT 1 MEMBER_ID, 'ACTIVE' MEMBER_STATUS_CD, 'N' TEST_ACCOUNT_YN), "
                 + "MBR_CONSENT AS (SELECT 1 CONSENT_ID, 1 MEMBER_ID, 'ADVERTISING_SMS' CONSENT_ITEM_CD, "
-                + "'Y' AGREED_YN, CAST('2026-12-25 12:00:00' AS DATETIME) CONSENT_CHANGED_AT "
-                + "UNION ALL SELECT 2, 1, 'ADVERTISING_SMS', 'N', CAST('2026-12-26 00:00:00' AS DATETIME)), "
+                + "'Y' AGREED_YN, 'N' CURRENT_YN, CAST('2026-12-25 12:00:00' AS DATETIME) CONSENT_CHANGED_AT "
+                + "UNION ALL SELECT 2, 1, 'ADVERTISING_SMS', 'N', 'Y', CAST('2026-12-26 00:00:00' AS DATETIME)), "
                 + query.substring(5);
         var rows = jdbc.queryForList(query, "2026-12-27 00:00:00", "2026-12-26 00:00:00");
         assertThat(rows).hasSize(3);

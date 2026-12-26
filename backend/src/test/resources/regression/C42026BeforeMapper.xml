@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- s1/hot 69ef024f5의 변경 전 SQL: 전체 최신 정렬 + 기간 안 변경 회원의 시작 경계 조회 -->
+<mapper namespace="C42026Before">
+<sql id="notTest">NOT EXISTS (SELECT 1 FROM ORD_MEMBER_ORDER_DETAIL t WHERE t.ORDER_ID = o.ORDER_ID AND t.ORDER_TEST_ACCOUNT_YN = 'Y')</sql>
+    <select id="consents" resultType="java.util.LinkedHashMap">
+        WITH bounds AS (
+            SELECT CAST(#{to} AS DATETIME(6)) AS toAt, CAST(#{from} AS DATETIME(6)) AS fromAt
+        ), eligible AS (
+            SELECT c.MEMBER_ID, c.CONSENT_ITEM_CD, c.AGREED_YN, c.CONSENT_CHANGED_AT, c.CONSENT_ID
+              FROM MBR_CONSENT c
+              JOIN MBR_MEMBER m ON m.MEMBER_ID = c.MEMBER_ID
+             WHERE m.MEMBER_STATUS_CD IN ('ACTIVE', 'DORMANT', 'WITHDRAWAL_PENDING', 'SUSPENDED')
+               AND m.TEST_ACCOUNT_YN = 'N'
+               AND c.CONSENT_ITEM_CD IN ('ADVERTISING_SMS', 'ADVERTISING_EMAIL', 'NIGHT_ADVERTISING')
+               AND c.CONSENT_CHANGED_AT &lt; (SELECT toAt FROM bounds)
+        ), latestChoice AS (
+            SELECT c.*, ROW_NUMBER() OVER (PARTITION BY c.MEMBER_ID, c.CONSENT_ITEM_CD
+                       ORDER BY c.CONSENT_CHANGED_AT DESC, c.CONSENT_ID DESC) AS rn
+              FROM eligible c
+        ), previousChoice AS (
+            SELECT e.MEMBER_ID, e.CONSENT_ITEM_CD,
+                   CASE WHEN e.CONSENT_CHANGED_AT &lt; (SELECT fromAt FROM bounds)
+                        THEN e.AGREED_YN
+                        ELSE (SELECT p.AGREED_YN FROM MBR_CONSENT p
+                               WHERE p.MEMBER_ID = e.MEMBER_ID AND p.CONSENT_ITEM_CD = e.CONSENT_ITEM_CD
+                                 AND p.CONSENT_CHANGED_AT &lt; (SELECT fromAt FROM bounds)
+                               ORDER BY p.CONSENT_CHANGED_AT DESC, p.CONSENT_ID DESC LIMIT 1)
+                   END AS AGREED_YN
+              FROM latestChoice e WHERE e.rn = 1
+        ), totals AS (
+            SELECT e.CONSENT_ITEM_CD AS itemCd, SUM(e.AGREED_YN = 'Y') AS agreedCnt,
+                   SUM(e.AGREED_YN = 'Y' AND COALESCE(p.AGREED_YN, 'N') = 'N') AS todayAgreedCnt,
+                   SUM(e.AGREED_YN = 'N' AND COALESCE(p.AGREED_YN, 'N') = 'Y') AS todayRevokedCnt
+              FROM latestChoice e
+              LEFT JOIN previousChoice p ON p.MEMBER_ID = e.MEMBER_ID
+               AND p.CONSENT_ITEM_CD = e.CONSENT_ITEM_CD
+             WHERE e.rn = 1 GROUP BY e.CONSENT_ITEM_CD
+        )
+        SELECT codes.itemCd, COALESCE(t.agreedCnt, 0) AS agreedCnt,
+               COALESCE(t.todayAgreedCnt, 0) AS todayAgreedCnt, COALESCE(t.todayRevokedCnt, 0) AS todayRevokedCnt
+          FROM (SELECT 'ADVERTISING_SMS' AS itemCd UNION ALL SELECT 'ADVERTISING_EMAIL'
+                UNION ALL SELECT 'NIGHT_ADVERTISING') codes
+          LEFT JOIN totals t ON t.itemCd = codes.itemCd
+    </select>
+    <select id="buyers" resultType="java.util.LinkedHashMap">
+        <!-- 두 기간 [prevFrom, from), [from, to) 결제 회원과 그중 첫 구매(그 기간 앞에 결제 완료 주문이 없음) 수.
+             기간 주문은 결제 완료 일시 인덱스로(주문 일시 가드 없음), 앞 결제 여부는 (회원, 주문 일시) 인덱스로 찾는다 -->
+        SELECT COALESCE(SUM(b.periodCd = 'CUR'), 0) AS buyerCnt,
+               COALESCE(SUM(b.periodCd = 'CUR' AND NOT EXISTS (SELECT 1 FROM ORD_ORDER p WHERE p.MEMBER_ID = b.MEMBER_ID
+                   AND p.ORDERED_AT &lt; #{from} AND p.PAYMENT_COMPLETED_AT &lt; #{from})), 0) AS firstCnt,
+               COALESCE(SUM(b.periodCd = 'PREV'), 0) AS prevBuyerCnt,
+               COALESCE(SUM(b.periodCd = 'PREV' AND NOT EXISTS (SELECT 1 FROM ORD_ORDER p WHERE p.MEMBER_ID = b.MEMBER_ID
+                   AND p.ORDERED_AT &lt; #{prevFrom} AND p.PAYMENT_COMPLETED_AT &lt; #{prevFrom})), 0) AS prevFirstCnt
+          FROM (SELECT DISTINCT o.MEMBER_ID, IF(o.PAYMENT_COMPLETED_AT &gt;= #{from}, 'CUR', 'PREV') AS periodCd
+                  FROM ORD_ORDER o
+                 WHERE o.PAYMENT_COMPLETED_AT &gt;= #{prevFrom} AND o.PAYMENT_COMPLETED_AT &lt; #{to}
+                   AND o.MEMBER_ID IS NOT NULL AND <include refid="notTest"/>) b
+    </select>
+</mapper>
