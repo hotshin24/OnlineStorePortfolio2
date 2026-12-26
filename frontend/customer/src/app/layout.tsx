@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: { default: "MONOWAVE", template: "%s | MONOWAVE" },
   description: "MONOWAVE online store",
+  other: { "build-commit": process.env.NEXT_PUBLIC_BUILD_COMMIT ?? "unknown" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
