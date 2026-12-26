@@ -27,7 +27,14 @@ async function read<T>(c: APIRequestContext, path: string, token: string): Promi
 
 // 근거: PM-29 A·PM-151 A·IC-45 C — 진행 중 행사로 주문을 만들고, 없으면 API로 품목·현재고·행사를 준비한다.
 async function giftOrder(admin: Admin, c: APIRequestContext, token: string, member: Awaited<ReturnType<typeof newMember>>) {
-  const sku = (await orderSkuCandidates(admin))[0];
+  // 앞 시험이 새로 등록한 상품처럼 아직 주문할 수 없는 SKU는 건너뛴다 (서버의 주문 미리 보기로 확인)
+  let sku = 0;
+  for (const id of (await orderSkuCandidates(admin)).slice(0, 120)) {
+    const q = await c.post("/api/members/orders/quote", { headers: { ...H, Authorization: `Bearer ${token}` }, data: { orderEntryPath: "CART", items: [{ skuId: id, qty: 1 }] } });
+    // 15만 원 이상이면 가액이 더 큰 데모 행사(재고 없음)가 먼저 골라져 사은품이 없는 것이 맞다 (PM-22 A)
+    if (q.ok() && ((await q.json()) as { paymentAmt: number }).paymentAmt < 150_000) { sku = id; break; }
+  }
+  expect(sku, "자료의 잘못: 주문할 수 있는 SKU 필요").toBeGreaterThan(0);
   let no = await placeOrder(c, member, sku);
   let order = await read<Order>(c, `/api/members/orders/${no}`, token);
   if (!order.freebie) {
@@ -42,18 +49,18 @@ async function giftOrder(admin: Admin, c: APIRequestContext, token: string, memb
     const warehouses = await admin.call<{ warehouseId: number }[]>("GET", "/api/admin/warehouses");
     expect(warehouses.some(w => w.warehouseId === 1)).toBe(true);
     await admin.call("POST", "/api/admin/freebie-stocks", { warehouseId: 1, freebieItemId: item.freebieItemId, normalQty: 100, defectiveQty: 0, businessDt: at().slice(0, 10) });
-    const made = await admin.call<{ policy: { policyNo: string; rowVer: number; approvalStatusCd: string } }>("POST", "/api/admin/discount-policies", {
-      typeCd: "FREEBIE", managementNm: name, customerDisplayNm: name, minPurchaseAmt: 0,
+    const made = await admin.call<{ policy: { discountPolicyNo: string; rowVer: number; approvalStatusCd: string } }>("POST", "/api/admin/discount-policies", {
+      typeCd: "FREEBIE", noticeDesc: "구매 금액 조건을 채우면 드려요. 준비한 수량이 소진 시 종료돼요.", managementNm: name, customerDisplayNm: name, minPurchaseAmt: 0,
       startAt: at(15), endAt: at(3600), freebieItemId: item.freebieItemId, freebieQty: 2,
-      gradeStackable: true, employeeStackable: true, targets: [], requestReason: "C34-038 사은품 시험",
+      gradeStackable: true, employeeStackable: true, firstPurchaseOnly: false, employeeExcluded: false, rejoinRestrictionApplied: false, targets: [], requestReason: "C34-038 사은품 시험",
     });
-    createdPolicies.push(made.policy.policyNo);
+    createdPolicies.push(made.policy.discountPolicyNo);
     if (made.policy.approvalStatusCd === "PENDING") {
       const other = await secondAdmin();
-      try { await other.call("POST", `/api/admin/discount-policies/${made.policy.policyNo}/approve`, { rowVer: made.policy.rowVer, comment: "시험 자료" }); }
+      try { await other.call("POST", `/api/admin/discount-policies/${made.policy.discountPolicyNo}/approve`, { rowVer: made.policy.rowVer, comment: "시험 자료" }); }
       finally { await other.close(); }
     }
-    await expect.poll(async () => (await admin.call<{ policy: { displayStatusCd: string } }>("GET", `/api/admin/discount-policies/${made.policy.policyNo}`)).policy.displayStatusCd,
+    await expect.poll(async () => (await admin.call<{ policy: { displayStatusCd: string } }>("GET", `/api/admin/discount-policies/${made.policy.discountPolicyNo}`)).policy.displayStatusCd,
       { timeout: 180_000, intervals: [3000] }).toBe("RUNNING");
     no = await placeOrder(c, member, sku);
     order = await read<Order>(c, `/api/members/orders/${no}`, token);
@@ -82,7 +89,7 @@ for (const returned of [false, true]) {
       expect((await read<Claims>(ctx.request, `/api/members/orders/${no}/returns`, m.token)).claims).toHaveLength(0);
       await page.goto(`/account/orders/${no}/return`);
       await page.getByRole("checkbox").first().check();
-      await page.getByRole("combobox", { name: "Reason", exact: true }).click();
+      await page.getByRole("combobox", { name: /Reason/ }).click();
       await page.getByRole("option", { name: "Changed my mind", exact: true }).click();
       const submit = page.getByRole("button", { name: "Request return", exact: true });
       await expect(submit).toBeDisabled();
