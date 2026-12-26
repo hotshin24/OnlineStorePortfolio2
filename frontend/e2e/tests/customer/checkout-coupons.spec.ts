@@ -35,6 +35,7 @@ const won = (t: string | null) => Number((t ?? "").replace(/[^0-9]/g, ""));
 test("쿠폰과 적립금을 함께 쓰면 배송비·결제액과 주문 저장값이 같다", async ({ page }) => {
   test.skip(process.env.NEXT_PUBLIC_POINTS !== "on", "F067 동시 적용은 쿠폰·적립금 스위치가 모두 켜져야 검증 가능");
   const root = await Admin.open(), md = await Admin.open(MD_STATE);
+  try {
   const cart = await coupon(root, md, "CART_COUPON", "E2E five thousand", { benefitMethodCd: "FIXED_AMOUNT", discountAmt: 5000, discountRt: null, maxDiscountAmt: null });
   const big = await coupon(root, md, "CART_COUPON", "E2E big order", { benefitMethodCd: "FIXED_AMOUNT", discountAmt: 1000, discountRt: null, maxDiscountAmt: null }, 90_000_000);
   const m = await newMember(page.request);
@@ -134,6 +135,5 @@ test("쿠폰과 적립금을 함께 쓰면 배송비·결제액과 주문 저장
   await expect(page.getByRole("tab", { name: "Available (1)" })).toBeVisible();
   await page.getByRole("tab", { name: "Used and expired" }).click();
   await expect(mine.getByRole("link", { name: `Order ${no}` })).toBeVisible();
-  await root.close();
-  await md.close();
+  } finally { await root.close(); await md.close(); }
 });
