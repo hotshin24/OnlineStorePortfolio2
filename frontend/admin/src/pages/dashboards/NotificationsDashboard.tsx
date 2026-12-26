@@ -33,6 +33,7 @@ export function NotificationsDashboard() {
               <div className={d.stack}>
                 {measured && <RatioGauge label="발송 성공률" used={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent), 0)} limit={CHANNELS.reduce((a, c) => a + n(ch[c]?.sent) + n(ch[c]?.failed), 0)} description="접수·도달 / (접수·도달 + 실패), 대기·발송 안 함 제외" />}
                 {complete.length > 0 ? <>
+                  {complete.every((c) => n(ch[c].sent) + n(ch[c].failed) + n(ch[c].waiting) === 0) && <p className={d.cellSub}>오늘 집계된 발송이 없어 채널 구성비를 계산하지 않습니다.</p>}
                   <DonutChart title="오늘 채널별 발송 비중" totalLabel="발송" format={(v) => `${num(v)}건`} parts={complete.map((c) => ({ label: label(NOTIFICATION_CHANNEL, c), value: n(ch[c].sent) + n(ch[c].failed) + n(ch[c].waiting) }))} />
                   <div className={table.wrap}><table className={table.table}>
                     <thead><tr><th>채널</th><th>접수·도달</th><th>실패</th><th>대기</th></tr></thead>
