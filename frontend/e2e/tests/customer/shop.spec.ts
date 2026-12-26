@@ -10,12 +10,24 @@ test("장바구니 쪽: 수량 늘리고 줄이기, 지우면 빈 장바구니",
   await seedBag(page, [{ skuId: sku.skuId, qty: 1 }]);
   await page.goto("/bag");
   const qty = page.getByRole("group", { name: `Quantity of ${sku.name}` }).first();
+  const subtotal = page.locator("dl").filter({ has: page.getByText("Subtotal", { exact: true }) }).locator("dd").first();
+  await expect(subtotal).toContainText("₩");
+  const unit = Number((await subtotal.innerText()).replace(/[^0-9]/g, ""));
+  expect(unit).toBeGreaterThan(0);
   await qty.getByRole("button", { name: "Increase quantity" }).click();
   await expect(qty.getByRole("status").or(qty.locator("output"))).toHaveText("2");
+  // 근거: ord_content.py 1차 브라우저 장바구니(OC-29 B), C34-003 1항 — 수량과 판매가 합계는 브라우저에 보존된다.
+  await expect(subtotal).toHaveText(`₩${(unit * 2).toLocaleString("en-US")}`);
+  await page.reload();
+  await expect(qty.getByRole("status").or(qty.locator("output"))).toHaveText("2");
+  await expect(subtotal).toHaveText(`₩${(unit * 2).toLocaleString("en-US")}`);
   await qty.getByRole("button", { name: "Decrease quantity" }).click();
   await expect(qty.getByRole("status").or(qty.locator("output"))).toHaveText("1");
+  await expect(subtotal).toHaveText(`₩${unit.toLocaleString("en-US")}`);
   await expect(page.getByText("Estimated total")).toBeVisible();
   await page.getByRole("button", { name: `Remove ${sku.name}` }).click();
+  await expect(page.getByRole("main").getByText("Your bag is empty.")).toBeVisible();
+  await page.reload();
   await expect(page.getByRole("main").getByText("Your bag is empty.")).toBeVisible();
 });
 
