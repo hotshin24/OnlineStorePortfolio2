@@ -64,6 +64,19 @@
 
 /* 768px 미만은 이름을 숨기고 브랜드·메뉴·로그아웃만 (이름은 홈 인사에 있음) */
 @media (max-width: 767px) {
+  .top {
+    gap: var(--sp10);
+    padding-inline: var(--sp10);
+    min-width: 0;
+  }
+
+  .top .brand {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .who {
     display: none;
   }
@@ -92,6 +105,11 @@
   composes: btn line small from "../ui/Button.module.css";
   flex: none;
   white-space: nowrap;
+}
+
+.menuButton {
+  /* 글자와 바탕이 함께 반전되는 중간색의 대비 저하를 막는다. */
+  transition-property: border-color;
 }
 
 /* 공용 .btn의 display: block보다 앞서도록 부모를 붙여 높임 */
@@ -228,3 +246,21 @@
     display: none;
   }
 }
+
+/* 재로그인을 브라우저 최상위에 표시하고 뒤의 처리 내용을 가린다. */
+.relogin {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: var(--sp20);
+  box-sizing: border-box;
+  border: 0;
+  overflow: auto;
+  background: var(--c-bg);
+  color: var(--c-text);
+}
+.relogin::backdrop { background: var(--c-bg); }

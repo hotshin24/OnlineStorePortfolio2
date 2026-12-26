@@ -1,3 +1,4 @@
+import { StatCoverage } from "./StatCoverage";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ExcelExportButton } from "../../components/ui/ExcelExport";
@@ -5,7 +6,7 @@ import { SelectField } from "../../components/ui/DialogParts";
 import { can, useMe } from "../../lib/session";
 import { errorText } from "../../lib/errors";
 import { num, won, shortWon } from "../../lib/format";
-import { fetchProducts, n0, useStatQuery } from "../../lib/stats";
+import { fetchProductsResult, n0, useStatQuery } from "../../lib/stats";
 import { label, type CodeList } from "../../config/codes";
 import { StatAiCard } from "./StatAiCard";
 import { StatForm } from "./StatForm";
@@ -32,9 +33,9 @@ export function ProductStatPage() {
   const defaults = { ...last30(), groupBy: "STYLE", limit: "50" };
   const query = useStatQuery(KEYS, defaults);
   const { data: me } = useMe();
-  const q = useQuery({ queryKey: ["statProducts", query.toString()], queryFn: () => fetchProducts(query) });
+  const q = useQuery({ queryKey: ["statProducts", query.toString()], queryFn: () => fetchProductsResult(query) });
   const g = query.get("groupBy") ?? "STYLE";
-  const rows = q.data ?? [];
+  const rows = q.data?.rows ?? [];
 
   return (
     <>
@@ -53,6 +54,7 @@ export function ProductStatPage() {
       {q.data && (
         <>
           <p className={styles.sub}>{query.get("from")} ~ {query.get("to")} · {label(GROUP_BY, g)} 기준 · 판매 금액 순 {num(rows.length)}행</p>
+          <StatCoverage coverage={q.data.coverage} />
           {/* 그래프 (관리자 30 IM-946): 순위는 가로 막대 위 10개, 몫은 원(위 5개 + 기타, 받은 행 안에서) */}
           {/* 몫(원)은 묶음이 적은 관리 분류·브랜드일 때만: 스타일·SKU는 위 5개 몫이 몇 %라 "기타"만 커짐 */}
           <div className={g === "CATEGORY" || g === "BRAND" ? styles.grid2 : undefined}>

@@ -1,6 +1,7 @@
+import { seedAccessReason } from "./accessReason.mjs";
 import { request, test as base, expect } from "@playwright/test";
 import { Admin, orderSkuCandidates } from "./admin";
-import { ADMIN_STATE, CUSTOMER, MD_STATE, SECOND_STATE } from "./env";
+import { ADMIN_STATE, BACKEND, CUSTOMER, MD_STATE, SECOND_STATE } from "./env";
 import { fakePostcode } from "./fixtures";
 import { newMember, placeOrder, type Member } from "./member";
 
@@ -14,7 +15,12 @@ export const test = base.extend<{ shop: Shop; admin: Admin; withReason: boolean 
   storageState: async ({}, use) => use(ADMIN_STATE),
   page: async ({ page, withReason }, use) => {
     await fakePostcode(page);
-    if (withReason) await page.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "ORDER_DELIVERY", desc: "" })));
+    if (withReason) {
+      const response = await page.request.get(`${BACKEND}/api/admin/me`);
+      if (!response.ok()) throw new Error(`열람 사유 관리자 확인 실패: ${response.status()}`);
+      const { adminUserId } = await response.json();
+      await seedAccessReason(page, adminUserId, "ORDER_DELIVERY");
+    }
     await use(page);
   },
   // 주문은 이천 출고 센터 재고가 넉넉한 SKU로 (같은 SKU만 사면 이천 재고가 떨어져 보관 센터에서 잡혀 "재고 입고 대기"가 되고 작업 지시가 막힘)

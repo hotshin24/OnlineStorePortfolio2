@@ -113,7 +113,7 @@ export function SaleStatusDialog({ options: o, target, id, name, styleNo, status
         )}
         {needReason && <SelectField label="사유" value={reason} onChange={setReason} list={reasons} empty="고르세요" />}
         <MemoField label={reason === "OTHER" ? "상세 사유 (기타라 필수)" : "상세 사유 (선택)"} value={desc} onChange={setDesc} maxLength={334} />
-        {action === "SUSPEND" && <p className={form.small}>진행 중인 주문·재고 확보는 그대로이고, 새 결제는 판매 중지 SKU면 막힙니다 (IM-268 A).</p>}
+        {action === "SUSPEND" && <p className={form.small}>진행 중인 주문과 재고 확보는 유지됩니다. 판매 중지된 SKU는 새로 결제할 수 없습니다.</p>}
         {action === "DISCONTINUE" && (
           <>
             {target !== "sku" && (

@@ -158,3 +158,9 @@ test("서버 목록에 없으면 탭이 없고, 예산이 잘못되면 보내지
   await expect(page.getByRole("tab", { name: "Style me" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Search with a photo" })).toHaveCount(0);
 });
+
+test("코디 상품이 있는 답에도 서버의 미적용 조건을 함께 표시한다 (STB-161)", async ({ page }) => {
+  const { art } = await ask(page, { extra: { notApplied: ["Price per item", "On sale"] } });
+  await expect(art.getByRole("note").filter({ hasText: "We couldn't filter by:" })).toContainText("Price per item, On sale");
+  await expect(art.getByRole("heading", { name: "Your outfit" })).toBeVisible();
+});

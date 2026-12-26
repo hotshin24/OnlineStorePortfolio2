@@ -1,8 +1,9 @@
+import { notifyAdminSessionChanged } from "../lib/adminTabs";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { adminCall, isApiError } from "../lib/api";
-import { fetchMe, ME_KEY } from "../lib/session";
+import { fetchMe, ME_KEY, type Me } from "../lib/session";
 import { safeNext, SIGNED_IN } from "../lib/queryClient";
 import { Field } from "../components/ui/Field";
 import form from "../components/ui/Form.module.css";
@@ -46,7 +47,7 @@ function message(e: unknown): string {
   }
 }
 
-export function LoginPage() {
+export function LoginPage({ onAuthenticated }: { onAuthenticated?: (me: Me) => void } = {}) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -59,8 +60,11 @@ export function LoginPage() {
 
   async function done() {
     sessionStorage.setItem(SIGNED_IN, "1");
+    const me = await fetchMe();
+    notifyAdminSessionChanged();
+    if (onAuthenticated) { onAuthenticated(me); return; }
     qc.removeQueries();
-    await qc.fetchQuery({ queryKey: ME_KEY, queryFn: fetchMe });
+    qc.setQueryData(ME_KEY, me);
     navigate(next, { replace: true });
   }
 
@@ -73,7 +77,8 @@ export function LoginPage() {
         if (me.stage === "PASSWORD_CHANGE") setStep("password");
         else {
           sessionStorage.setItem(SIGNED_IN, "1");
-          navigate(next, { replace: true });
+          if (onAuthenticated) onAuthenticated(me);
+          else navigate(next, { replace: true });
         }
       })
       .catch((e) => {
@@ -83,7 +88,7 @@ export function LoginPage() {
     return () => {
       alive = false;
     };
-  }, [navigate, next]);
+  }, [navigate, next, onAuthenticated]);
 
   async function run(work: () => Promise<void>) {
     if (busy) return;

@@ -1,6 +1,9 @@
 import { canOps } from "../../lib/opsCenter";
 import { AI_MENU } from "../../lib/aiAdmin";
-import { Fragment, useCallback, useRef, useState } from "react";
+import { ADMIN_SESSION_SIGNAL, notifyAdminSessionChanged } from "../../lib/adminTabs";
+import { LoginPage } from "../../pages/LoginPage";
+import { ME_KEY, fetchMe, type Me } from "../../lib/session";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { adminCall } from "../../lib/api";
@@ -30,6 +33,69 @@ export function AdminShell() {
   const aiButton = useRef<HTMLButtonElement>(null);
   const closeAi = useCallback(() => setAiOpen(false), []);
 
+  const [expired, setExpired] = useState(false);
+  const resumeFocus = useRef<HTMLElement | null>(null);
+  const loginRegion = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (expired) {
+      if (loginRegion.current && !loginRegion.current.open) loginRegion.current.showModal();
+      (loginRegion.current?.querySelector<HTMLElement>("input:not([disabled])") ?? loginRegion.current)?.focus();
+    } else if (resumeFocus.current) {
+      if (resumeFocus.current.isConnected) resumeFocus.current.focus();
+      resumeFocus.current = null;
+    }
+  }, [expired]);
+  useEffect(() => {
+    const show = () => {
+      if (!resumeFocus.current && document.activeElement instanceof HTMLElement) resumeFocus.current = document.activeElement;
+      setExpired(true);
+    };
+    window.addEventListener("admin-session-expired", show);
+    return () => window.removeEventListener("admin-session-expired", show);
+  }, []);
+  const authenticated = useCallback((next: Me) => {
+    if (next.adminUserId !== me?.adminUserId) {
+      clearAiStorage();
+      qc.clear();
+      window.location.reload();
+      return;
+    }
+    qc.setQueryData(ME_KEY, next);
+    setExpired(false);
+  }, [me?.adminUserId, qc]);
+
+  useEffect(() => {
+    if (!me) return;
+    let checking = false, pending = false, disposed = false;
+    const check = async () => {
+      if (document.visibilityState === "hidden" || disposed) return;
+      if (checking) { pending = true; return; }
+      checking = true;
+      try {
+        const current = await fetchMe();
+        if (!disposed) authenticated(current);
+      } catch {
+        // 401은 공통 API 처리에서 재로그인을 연다. 통신 실패만으로 기존 글을 버리지 않는다.
+      } finally {
+        checking = false;
+        if (pending && !disposed) { pending = false; void check(); }
+      }
+    };
+    const signal = (event: StorageEvent) => { if (event.key === ADMIN_SESSION_SIGNAL || event.key === null) void check(); };
+    const visible = () => { if (document.visibilityState === "visible") void check(); };
+    window.addEventListener("storage", signal);
+    window.addEventListener("focus", visible);
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", visible);
+    return () => {
+      disposed = true;
+      window.removeEventListener("storage", signal);
+      window.removeEventListener("focus", visible);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pageshow", visible);
+    };
+  }, [authenticated, !!me]);
+
   if (isPending) return <Loading />;
   // 한 번 읽은 뒤에는 다시 확인하다 실패해도 쓰던 화면을 지우지 않는다. 401은 lib/queryClient가 로그인 쪽으로 보낸다
   if (!me) {
@@ -45,12 +111,13 @@ export function AdminShell() {
         } />
     );
   }
-  if (me.stage !== "ACTIVE") return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
+  if (!expired && me.stage !== "ACTIVE") return <Navigate to={`/login?next=${encodeURIComponent(location.pathname)}`} replace />;
 
   async function logout() {
     try {
       await adminCall("/api/admin/auth/logout", { method: "POST" });
     } finally {
+      notifyAdminSessionChanged();
       sessionStorage.removeItem(SIGNED_IN);
       clearAiStorage();
       qc.clear();   // 다른 관리자가 같은 창으로 로그인할 때 앞사람 데이터가 남지 않게
@@ -107,7 +174,19 @@ export function AdminShell() {
   );
 
   return (
-    <div className={`${styles.shell} ${aiOpen && helpers.length > 0 ? styles.withAi : ""}`}>
+    <>
+    {expired && <dialog ref={loginRegion} onCancel={(event) => event.preventDefault()} className={styles.relogin} tabIndex={-1} role="dialog" aria-modal="true" aria-label="다시 로그인" onKeyDown={(event) => {
+      if (event.key !== "Tab") return;
+      const controls = [...event.currentTarget.querySelectorAll<HTMLElement>("input:not([disabled]), button:not([disabled]), a[href], select:not([disabled]), textarea:not([disabled])")].filter(e => e.getClientRects().length > 0);
+      const first = controls[0], last = controls.at(-1);
+      if (!first) { event.preventDefault(); return; }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }}>
+      <p>로그인이 만료되었습니다. 같은 계정으로 로그인하면 작성 중인 내용을 이어 쓸 수 있습니다. 다른 계정으로 로그인하면 작성 중인 내용은 버립니다.</p>
+      <LoginPage onAuthenticated={authenticated} />
+    </dialog>}
+    <div inert={expired} className={`${styles.shell} ${aiOpen && helpers.length > 0 ? styles.withAi : ""}`}>
       <header className={styles.top}>
         <button type="button" className={styles.menuButton} aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(!menuOpen)}>
           메뉴
@@ -182,5 +261,6 @@ export function AdminShell() {
       </main>
       {aiOpen && helpers.length > 0 && <AiPanel agents={helpers} opener={aiButton} onClose={closeAi} />}
     </div>
+    </>
   );
 }

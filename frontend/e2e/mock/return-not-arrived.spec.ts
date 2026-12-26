@@ -1,3 +1,4 @@
+import { seedAccessReason } from "../lib/accessReason.mjs";
 import { expect, test, type Page } from "@playwright/test";
 import { ADMIN, adminSession, json } from "./lib";
 
@@ -10,7 +11,7 @@ const claim = (o: object = {}) => ({
 const NO = "20261130-ABCDEF";
 async function open(page: Page, claims: unknown[], perms = ["ORD_ORDER:READ", "ORD_ORDER:WRITE"]) {
   await adminSession(page, perms);
-  await page.addInitScript(() => sessionStorage.setItem("adminAccessReason", JSON.stringify({ code: "CUSTOMER_INQUIRY", desc: "" })));
+  await seedAccessReason(page, 1, "CUSTOMER_INQUIRY");
   await page.route(`**/api/admin/orders/${NO}`, (r) => json(r, {
     order: { ORDER_NO: NO, ORDER_STATUS_CD: "COMPLETED", ORDERED_AT: "2026-11-30T10:00:00", GUEST_ORDER_YN: "N", HOLD_YN: "N", SALES_CHANNEL_CD: "PC" },
     items: [{ ORDER_ITEM_ID: 1, ORDER_ITEM_NO: "001", ORDER_ITEM_STATUS_CD: "DELIVERED", STYLE_NM: "니트", COLOR_DISPLAY_NM: "네이비", SIZE_NM: "M", ORDER_QTY: 1, ROW_VER: 1 }],

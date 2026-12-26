@@ -1,3 +1,4 @@
+import { bindAccessReasonOwner } from "./accessReason";
 import { useQuery } from "@tanstack/react-query";
 import { adminCall, isApiError } from "./api";
 
@@ -18,7 +19,7 @@ export type Me = {
 export const ME_KEY = ["me"] as const;
 
 export function fetchMe(): Promise<Me> {
-  return adminCall<Me>("/api/admin/me");
+  return adminCall<Me>("/api/admin/me").then(me => { bindAccessReasonOwner(me.adminUserId); return me; });
 }
 
 export function useMe() {

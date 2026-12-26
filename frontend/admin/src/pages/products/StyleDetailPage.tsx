@@ -10,7 +10,7 @@ import { AI_DRAFT_COLUMN,
 import type { Row } from "../../lib/orders";
 import { date, dateTime, num, won } from "../../lib/format";
 import { countryName, label } from "../../config/codes";
-import { ColorDialog, DecisionDialog, InspectionDialog, OriginalStyleDialog, SaleDetailDialog, SkuDialog, StageDialog, StyleBasicDialog } from "./StyleDialogs";
+import { ColorDialog, DecisionDialog, InspectionDialog, OriginalStyleDialog, SaleDetailDialog, SizeNoticeDialog, SkuDialog, StageDialog, StyleBasicDialog } from "./StyleDialogs";
 import { ContentDialog } from "./ContentDialog";
 import { AiCard } from "../../components/ai/AiCard";
 import { AGENT } from "../../lib/ai";
@@ -34,6 +34,7 @@ type Open =
   | { k: "saleStatus"; target: SaleTarget; id: number; name: string; status: string; cascade: { colors: number; skus: number } }
   | { k: "drop" } | { k: "delete" } | { k: "revision"; kind: "approve" | "reject" | "withdraw" } | { k: "set"; sku: Row }
   | { k: "decide"; target: "style" | "color"; id: number; name: string; approve: boolean }
+  | { k: "sizeNotice"; sku: Row }
   | { k: "color"; color?: Row } | { k: "sku"; color: ColorRow; sku?: Row }
   | null;
 
@@ -458,6 +459,9 @@ export function StyleDetailPage() {
                                 편집
                               </button>
                             )}
+                            {write && !full && !!c.FIRST_APPROVED_AT && (
+                              <button type="button" className={styles.toolSmall} onClick={() => setOpen({ k: "sizeNotice", sku: k })}>사이즈 안내</button>
+                            )}
                             {write && !!c.FIRST_APPROVED_AT && (
                               <button type="button" className={styles.toolSmall} onClick={() => openStatus("sku", Number(k.SKU_ID), String(k.SKU_NO), k.SALE_STATUS_CD)}>
                                 판매 상태
@@ -664,6 +668,7 @@ export function StyleDetailPage() {
         <SetComponentDialog options={o} sku={open.sku} pieceQty={Number(s.PIECE_QTY ?? 1)} canWrite={write} canApprove={approver} me={me?.adminUserId}
           onClose={() => setOpen(null)} onDone={(text) => setNotice(text)} />
       )}
+      {open?.k === "sizeNotice" && <SizeNoticeDialog sku={open.sku} onClose={() => setOpen(null)} onDone={done} />}
       {open?.k === "sku" && (
         <SkuDialog options={o} style={s} color={open.color} sku={open.sku} sizeSystem={(n.SIZE_SYSTEM_CD as string) ?? null} onClose={() => setOpen(null)} onDone={done} />
       )}

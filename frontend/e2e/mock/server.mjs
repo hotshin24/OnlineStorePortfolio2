@@ -22,6 +22,7 @@ const routes = [
   [/^\/api\/products\?.*size=100.*cursor=next/, { items: [{ styleNo: "MOCK002" }], nextCursor: null }],
   [/^\/api\/products\/delivery-policy/, { freeDeliveryThresholdAmt: 50000, baseDeliveryFeeAmt: 3000, returnDeliveryFeeAmt: 3000 }],
   [/^\/api\/products\/MOCK006/, fit],
+  [/^\/api\/products\/MOCK007/, { ...fit, styleId: 7, styleNo: "MOCK007", itemNotice: { 제조국: "ZZ" } }],
   [/^\/api\/products\/MOCK001/, detail],
   [/^\/api\/products\?/, { items: [], nextCursor: null, totalCnt: 0 }],
   [/^\/api\/categories/, [cat("OUTER", "Outerwear", 2, [cat("OUTER/COAT", "Coats", 2)]), cat("DRESS", "Dresses", 0)]],

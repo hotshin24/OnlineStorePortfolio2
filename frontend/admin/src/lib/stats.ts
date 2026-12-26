@@ -7,11 +7,21 @@ export type Card = { netSalesAmt?: number; paidOrderCnt?: number; paidAmt?: numb
 export type Summary = { today: string; sales?: { today: Card; yesterday: Card }; members?: { today: Card; yesterday: Card } };
 
 export const fetchSummary = () => adminCall<Summary>("/api/admin/stats/summary");
-export const fetchSales = (q: URLSearchParams) => adminCall<Row[]>(`/api/admin/stats/sales?${q}`);
-export const fetchMembers = (q: URLSearchParams) => adminCall<Row[]>(`/api/admin/stats/members?${q}`);
+export type Coverage = { missingDates: string[]; liveDate: string | null };
+export type StatResult = { rows: Row[]; coverage?: Coverage; lateDates?: { statDt: string; createdDt: string }[] };
+/** 이전 배열 응답도 받아 새 메타데이터가 없으면 기존 표시를 유지한다. */
+async function fetchStat(path: string, q: URLSearchParams): Promise<StatResult> {
+  const data = await adminCall<Row[] | StatResult>(`${path}?${q}`);
+  return Array.isArray(data) ? { rows: data } : data;
+}
+export const fetchSalesResult = (q: URLSearchParams) => fetchStat("/api/admin/stats/sales", q);
+export const fetchSales = async (q: URLSearchParams) => (await fetchSalesResult(q)).rows;
+export const fetchMembersResult = (q: URLSearchParams) => fetchStat("/api/admin/stats/members", q);
+export const fetchMembers = async (q: URLSearchParams) => (await fetchMembersResult(q)).rows;
 /** 가입 유입 경로 (관리자 20, 백엔드 IM-761 A): basis JOIN|FIRST_VISIT, groupBy SOURCE|SOURCE_MEDIUM|CAMPAIGN, 기간 최대 3개월 */
 export const fetchAttribution = (q: URLSearchParams) => adminCall<Row[]>(`/api/admin/stats/members/attribution?${q}`);
-export const fetchProducts = (q: URLSearchParams) => adminCall<Row[]>(`/api/admin/stats/products?${q}`);
+export const fetchProductsResult = (q: URLSearchParams) => fetchStat("/api/admin/stats/products", q);
+export const fetchProducts = async (q: URLSearchParams) => (await fetchProductsResult(q)).rows;
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 /** 기본 기간: 이번 달 1일 ~ 오늘 */
