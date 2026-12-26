@@ -204,6 +204,12 @@
     display: none;
   }
 
+  .name b {
+    font-size: var(--fs13);
+    line-height: 1.25;
+    white-space: normal;
+  }
+
   .name svg,
   .large .name svg {
     padding: 4px;
