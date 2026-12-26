@@ -679,6 +679,8 @@ class MixedFaultDeliveryFeeTest {
 
     /** 환불 요청의 합, 결제사에서 실제로 나간 돈이 기대 금액과 같고 면제 배송비 매일 검증에 위반이 없다 */
     private void settled(Order o, long expected) {
+        // 배송비-2 B 승인 5항, 배송비-3 A 승인 3항 및 ord_content.py 혼합 귀책 규칙: 환불 합계는 낸 돈을 넘지 않는다.
+        assertThat(refunded(o)).as("혼합 귀책 환불 상한: DB에서 다시 읽은 요청 합계").isBetween(0L, o.paid());
         assertThat(refunded(o)).as("환불 합계").isEqualTo(expected);
         assertThat(jdbc.queryForObject("SELECT PG_CANCELED_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Long.class, o.paymentId())).as("결제사에서 나간 돈").isEqualTo(expected);
         assertThat(jdbc.queryForObject("SELECT REFUND_PENDING_AMT FROM PAY_PAYMENT WHERE PAYMENT_ID = ?", Long.class, o.paymentId())).as("환불 대기").isZero();
