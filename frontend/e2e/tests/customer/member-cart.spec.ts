@@ -6,9 +6,6 @@ import { ready } from "../../lib/ui";
 
 // 회원 서버 장바구니 (21번, 장바구니-화면 A 12-25 12:46, 서버 26번): 실제 서버와 DB.
 // 확인하는 것: 합치기는 한 번만, 기기 여러 대, 동시에 고침, 결제 뒤 산 것만 빠짐, 로그아웃과 회원 바뀜.
-test.skip(process.env.NEXT_PUBLIC_MEMBER_CART !== "on", "회원 장바구니 스위치가 꺼져 있음");
-test.describe.configure({ timeout: 180_000 });
-
 const auth = (m: Member) => ({ ...H, Authorization: `Bearer ${m.token}` });
 type Item = { cartId: number; skuId: number; qty: number };
 const cart = async (rq: APIRequestContext, m: Member): Promise<Item[]> => {
@@ -28,6 +25,27 @@ async function twoSkus(rq: APIRequestContext) {
   for (let i = 6; b.styleNo === a.styleNo; i += 3) b = await buyableSku(rq, i);
   return [a, b];
 }
+
+
+test.describe("회원 장바구니 꺼짐", () => {
+  test.skip(process.env.NEXT_PUBLIC_MEMBER_CART === "on", "회원 장바구니를 켠 실행");
+  test("로그인 회원도 서버 장바구니 요청을 보내지 않고 로컬 담기를 유지", async ({ page }) => {
+    const calls: string[] = [];
+    page.on("request", r => { if (r.url().includes("/api/members/me/cart")) calls.push(r.url()); });
+    const { skuId } = await buyableSku(page.request);
+    await newMember(page.request);
+    await page.goto("/bag");
+    await seed(page, [{ skuId, qty: 2 }]);
+    await page.reload();
+    await expect(bag(page)).toHaveText("Bag (2)");
+    expect(await local(page)).toBe(1);
+    expect(calls).toEqual([]);
+  });
+});
+
+test.describe("회원 장바구니 켜짐", () => {
+test.skip(process.env.NEXT_PUBLIC_MEMBER_CART !== "on", "회원 장바구니 스위치가 꺼져 있음");
+test.describe.configure({ timeout: 180_000 });
 
 test("두 창이 함께 로그인을 알아도 브라우저의 상품은 한 번만 더해진다", async ({ page, context }) => {
   await page.goto("/bag");
@@ -113,4 +131,6 @@ test("로그아웃하면 서버에는 남고, 다음 회원에게는 보이지 �
   await login(page.request, first.email, first.password);
   await page.goto("/bag");
   await expect(bag(page)).toHaveText("Bag (2)");
+});
+
 });
