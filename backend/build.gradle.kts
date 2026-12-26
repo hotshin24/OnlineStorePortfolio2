@@ -113,3 +113,9 @@ tasks.register<JavaExec>("demoProducts") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.shop.demo.DemoProducts")
 }
+
+// C42-012: 오너 승인 뒤 shop-expo에서만. 기본 실행은 없고 명세/구간/승인 표지가 필수.
+tasks.register<JavaExec>("expoOrders") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.demo.ExpoOrders")
+}
