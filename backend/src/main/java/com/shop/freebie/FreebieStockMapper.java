@@ -19,6 +19,7 @@ public interface FreebieStockMapper {
     }
     class Ledger extends Audited {
         public Long freebieLedgerId;
+        public Long reversedFreebieLedgerId;
         public long freebieStockId;
         public String freebieLedgerReasonCd, ledgerKeyVal, adjustmentDetailReasonCd, reasonNoteCn;
         public LocalDate businessDt;

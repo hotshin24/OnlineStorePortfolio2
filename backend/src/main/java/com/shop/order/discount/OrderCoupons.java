@@ -27,6 +27,7 @@ import java.util.stream.Collectors;
 @Service
 @Transactional(propagation = Propagation.MANDATORY)
 public class OrderCoupons {
+    @org.springframework.beans.factory.annotation.Autowired private com.shop.freebie.FreebieFulfillmentMapper gifts;
 
     private final OrderDiscountMapper mapper;
     private final CouponOrderService coupons;
@@ -57,6 +58,7 @@ public class OrderCoupons {
     public void lockBeforeStock(Collection<Long> orderIds) {
         TreeSet<Long> policies = new TreeSet<>(), used = new TreeSet<>();
         for (long o : orderIds) {
+            Long gift = mapper.findGiftPolicy(o); if (gift != null) policies.add(gift);
             mapper.findApplied(o).forEach(a -> policies.add(a.discountPolicyId));
             mapper.findUsedCoupons(o).forEach(u -> used.add(u.memberCouponId));
         }
@@ -98,6 +100,14 @@ public class OrderCoupons {
             long amt = (a.deliveryFee ? (allCanceled ? a.discountAmt : 0) : ended == i.orderQty ? a.discountAmt : a.discountAmt * ended / i.orderQty) - a.restoredAmt;
             if (amt > 0) budgets.restore(a.discountPolicyId, orderId, a.orderItemId, ended, amt, reason, now);
         }
+        if (gifts != null && items.stream().allMatch(i -> i.orderQty == i.canceledQty + i.returnedQty)) {
+            var gift = gifts.findGift(orderId);
+            if (gift != null && gift.promotionId != null && "RESERVED".equals(gift.freebieReservationStatusCd)) {
+                var first = items.getFirst();
+                budgets.restore(gift.promotionId, orderId, first.orderItemId, first.orderQty,
+                        Math.multiplyExact(gift.freebieUnitValueAmt, gift.freebieQty), reason, now);
+            }
+        }
     }
 
     static Set<Long> restorable(List<UsedCoupon> used, List<OrderShipmentItem> items) {
@@ -109,7 +119,7 @@ public class OrderCoupons {
 
     /** 할인을 쓴 주문이면 회원부터 차례로 잠그고 true */
     private boolean locked(long orderId, Long memberId) {
-        if (mapper.findApplied(orderId).isEmpty() && mapper.findUsedCoupons(orderId).isEmpty()) return false;
+        if (mapper.findGiftPolicy(orderId) == null && mapper.findApplied(orderId).isEmpty() && mapper.findUsedCoupons(orderId).isEmpty()) return false;
         if (memberId != null) members.lockSharedBeforeStock(memberId);
         lockBeforeStock(List.of(orderId));
         return true;

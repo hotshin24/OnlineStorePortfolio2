@@ -53,6 +53,8 @@ import java.util.regex.Pattern;
  */
 @Service
 public class WarehouseWorkService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.shop.freebie.FreebieFulfillmentService freebies;
 
     /** 처리 결과. done = false이면 blockedReasonCd(출고 예외 사유 또는 ORDER_HOLD·REQUEST_HELD·CANCEL_REQUESTED·ALREADY_DISPATCHED) */
     public record WorkResult(boolean done, String blockedReasonCd, String message) {
@@ -305,6 +307,18 @@ public class WarehouseWorkService {
         List<ShipmentRequestItemRow> found = mapper.findRequestItemsByIds(List.of(itemId));
         if (found.isEmpty()) throw new BusinessException(ErrorCode.SHIPMENT_REQUEST_NOT_FOUND, "출고 요청 상품이 없습니다. " + itemId);
         ShipmentRequestItemRow it0 = found.get(0);
+        if (it0.freebieOrderId != null) {
+            orders.lockOrder(it0.freebieOrderId);
+            var request = mapper.lockRequests(List.of(it0.shipmentRequestId)).getFirst();
+            var giftLine = mapper.findRequestItemsByIds(List.of(itemId)).getFirst();
+            if (giftLine.outOfStockQty == giftLine.requestQty) return new ShortageResult(false, "ALREADY_PROCESSED", key, request.shipmentRequestStatusCd, null);
+            if (!SHORTAGE_STATES.contains(request.shipmentRequestStatusCd) || giftLine.packableQty() != giftLine.requestQty)
+                throw new BusinessException(ErrorCode.SHORTAGE_QTY_EXCEEDED, "포장 전 사은품 전량만 결품 처리할 수 있습니다.");
+            if (mapper.addOutOfStock(new ItemShortageChange(itemId, giftLine.requestQty, "PICKING_SHORTAGE", now, giftLine.rowVer)) != 1)
+                throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "사은품 결품 처리 중 수량이 바뀌었습니다.");
+            freebies.ensureFollowUp(it0.freebieOrderId, now);
+            return new ShortageResult(true, null, key, request.shipmentRequestStatusCd, null);
+        }
         if (it0.orderItemId == null)
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "비주문 출고의 결품은 여기서 받지 않습니다. 창고 작업을 취소한 뒤 요청을 취소하고 다시 등록하세요.");
         OrderShipmentOrder o = orders.lockOrder(it0.orderId);
@@ -521,7 +535,7 @@ public class WarehouseWorkService {
             checkPackable(s, lines, its);
             Map<Long, ShipmentRequestItemRow> byId = new HashMap<>();
             its.forEach(i -> byId.put(i.shipmentRequestItemId, i));
-            Long declared = declaredValues.forNewBox(lines.stream().map(l -> new DeclaredValues.Line(byId.get(l.shipmentRequestItemId()).orderItemId,
+            Long declared = declaredValues.forNewBox(lines.stream().filter(l -> byId.get(l.shipmentRequestItemId()).freebieOrderId == null).map(l -> new DeclaredValues.Line(byId.get(l.shipmentRequestItemId()).orderItemId,
                     byId.get(l.shipmentRequestItemId()).skuId, l.qty())).toList());
             String key = "ISSUE:" + s.shipmentNo + ":" + boxNo;
             return new Prep(key, issueRequest(s, key, boxSizeCd, lines.stream().mapToInt(PackLine::qty).sum(), declared, its.stream().map(i -> i.orderId).toList()));
@@ -604,6 +618,8 @@ public class WarehouseWorkService {
                 throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "창고 작업 중인 요청의 상품만 담을 수 있습니다. 요청 상품 " + i.shipmentRequestItemId);
             if (i.warehouseId != s.warehouseId)
                 throw new BusinessException(ErrorCode.SHIPMENT_MERGE_NOT_ALLOWED, "출고 창고와 요청 창고가 다릅니다.");
+            if (i.freebieOrderId != null && l.qty() != i.requestQty)
+                throw new BusinessException(ErrorCode.PACK_QTY_EXCEEDED, "사은품은 전량을 한 박스에 함께 담으세요.");
             if (i.packableQty() < l.qty())
                 throw new BusinessException(ErrorCode.PACK_QTY_EXCEEDED, "요청 상품 " + i.shipmentRequestItemId + "에 담을 수 있는 수량은 " + i.packableQty() + "입니다.");
             if ("N".equals(i.bundleDeliveryYn) && lines.size() > 1)
@@ -629,6 +645,8 @@ public class WarehouseWorkService {
         if (w == null) throw new BusinessException(ErrorCode.WAYBILL_NOT_FOUND, "운송장이 없습니다. " + waybillId);
         if (!"WAYBILL_ISSUED".equals(w.shipmentWaybillStatusCd))
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "송장 발번 상태의 운송장만 포장 확인합니다. 지금 " + w.shipmentWaybillStatusCd);
+        if ("BARCODE_SCAN".equals(methodCd) && freebies.manualPackRequired(waybillId))
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "바코드가 없는 사은품은 수기 실물 확인으로 확인하세요.");
         w.packVerifiedAt = now();
         w.packVerifiedByAdminUserId = adminId;
         w.packVerificationMethodCd = methodCd;
@@ -673,7 +691,7 @@ public class WarehouseWorkService {
         // 요청 상품마다 한 줄. 원장 사유는 요청 원인으로 고른다: 주문 → 판매 출고, 출고 누락 재발송 → 재발송 출고 (7-1 A, IC-169 A)
         Map<Long, ShipLine> ship = new LinkedHashMap<>();
         for (ShipmentLine l : lines)
-            ship.merge(l.shipmentRequestItemId, new ShipLine(l.shipmentRequestId, l.shipmentRequestItemId, l.orderItemId, l.skuId, l.packedQty,
+            if (l.freebieOrderId == null) ship.merge(l.shipmentRequestItemId, new ShipLine(l.shipmentRequestId, l.shipmentRequestItemId, l.orderItemId, l.skuId, l.packedQty,
                             ledgerReason(l.shipmentRequestReasonCd)),
                     (a, b) -> new ShipLine(a.shipmentRequestId(), a.shipmentRequestItemId(), a.orderItemId(), a.skuId(), a.qty() + b.qty(),
                             a.ledgerReasonCd()));
@@ -698,9 +716,17 @@ public class WarehouseWorkService {
         // 재고 출고 차감 (IM-68 A) → 운송장 상품의 확보 ID (DC-75 A). 재고 행보다 회원 행을 먼저 (뒤의 출고 안내, 구현 IM-971 A)
         orders.lockMembersBeforeStock(byOrder.values());
         Map<Long, Long> commitments = stock.ship(shipmentId, s.warehouseId, shipLines, now);
+        Map<Long, List<ShipmentLine>> giftLines = lines.stream().filter(l -> l.freebieOrderId != null)
+                .collect(java.util.stream.Collectors.groupingBy(l -> l.freebieOrderId, TreeMap::new, java.util.stream.Collectors.toList()));
+        for (var entry : giftLines.entrySet().stream().sorted(java.util.Comparator.comparingLong(e -> freebies.stockId(e.getKey()))).toList()) {
+            var firstGift = entry.getValue().getFirst();
+            if (entry.getValue().stream().anyMatch(l -> l.shipmentWaybillId != firstGift.shipmentWaybillId))
+                throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "사은품 부분 출고는 허용하지 않습니다.");
+            freebies.ship(entry.getKey(), s.warehouseId, shipmentId, firstGift.shipmentWaybillId, entry.getValue().stream().mapToInt(l -> l.packedQty).sum(), now);
+        }
         Map<Long, Integer> qtyByRequestItem = new TreeMap<>();
         for (ShipmentLine l : lines) {
-            mapper.setWaybillItemCommitment(new ItemQtyChange(l.shipmentWaybillId, l.shipmentRequestItemId, 0, commitments.get(l.shipmentRequestItemId)));
+            if (l.freebieOrderId == null) mapper.setWaybillItemCommitment(new ItemQtyChange(l.shipmentWaybillId, l.shipmentRequestItemId, 0, commitments.get(l.shipmentRequestItemId)));
             qtyByRequestItem.merge(l.shipmentRequestItemId, l.packedQty, Integer::sum);
         }
         qtyByRequestItem.forEach((id, q) -> {
@@ -721,6 +747,8 @@ public class WarehouseWorkService {
         // 도착 예정일 (DC-231 A, 구현 IM-393 A): 1차는 집화 이벤트가 없어 출발 일자 + 일반 2·도서산간 3영업일(토·일만 뺌, 영업일 달력 전 [확인 필요])
         mapper.setExpectedDeliveryDt(shipmentId, expectedDeliveryDt(now.toLocalDate(), s.remoteAreaCd), new ShipmentRow());
 
+        lines.stream().filter(l -> l.orderItemId != null && "ORDER".equals(l.shipmentRequestReasonCd)).map(l -> l.orderId).distinct()
+                .forEach(id -> freebies.markMissingAtProductDispatch(id, now));
         // 요청: 완료 = 모든 줄 출고 + 결품 + 확정 취소 = 요청 수량, 취소 대기 없음, 출고 합계 1 이상 (DC-50 A, DC-150 A)
         Map<Long, List<ShipmentRequestItemRow>> itemsByRequest = new TreeMap<>();
         for (ShipmentRequestItemRow i : mapper.findRequestItems(requestIds))
@@ -736,12 +764,13 @@ public class WarehouseWorkService {
         // 주문: 주문 상품 출고 요청 → 출고, 첫 출고 일시 (1-7 A, OC-257 A). 재발송 줄은 주문 상품 상태·이력을 그대로 둔다 (IM-136 A, 출고 조 11항)
         Map<Long, Map<Long, Integer>> qtyByOrder = new TreeMap<>();
         for (ShipmentLine l : lines)
-            if ("ORDER".equals(l.shipmentRequestReasonCd))
+            if ("ORDER".equals(l.shipmentRequestReasonCd) && l.orderItemId != null)
                 qtyByOrder.computeIfAbsent(l.orderId, k -> new HashMap<>()).merge(l.orderItemId, l.packedQty, Integer::sum);
         qtyByOrder.forEach((orderId, q) -> {
             List<OrderShipmentItem> items = orders.lockItems(orderId);
             orders.markShipped(byOrder.get(orderId), items, q, shipmentId, now);
         });
+        qtyByOrder.keySet().forEach(id -> freebies.ensureFollowUp(id, now));
         // 출고 안내 (구현 IM-259 A): 같은 트랜잭션에서 대기 행
         notices.shipped(shipmentId, byOrder.values(), waybills.stream().map(w -> w.trackingNo).toList());
         return WorkResult.ok();

@@ -42,6 +42,8 @@ import java.util.TreeSet;
  */
 @Service
 public class OrderCancelService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.shop.freebie.FreebieFulfillmentService freebies;
 
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
@@ -139,6 +141,7 @@ public class OrderCancelService {
             it.orderItemStatusCd = "CANCELED";
             it.canceledQty = it.orderQty;
         }
+        freebies.releaseIfAllEnded(orderId, now);
         employees.canceled(orderId, employeeBack);
         coupons.ended(orderId, o.memberId, items, false, now);   // 이 주문에 쓴 쿠폰을 돌려준다 (PM-13 A). 회원 공유 잠금은 재고 앞에서 잡았다
         summary.resummarize(o, items);

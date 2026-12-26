@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.freebie.FreebieFulfillmentMapper">
+    <select id="manualPackRequired" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM DLV_SHIPMENT_WAYBILL_ITEM wi JOIN DLV_SHIPMENT_REQUEST_ITEM ri USING (SHIPMENT_REQUEST_ITEM_ID)
+            JOIN SCM_FREEBIE_ITEM i ON i.FREEBIE_ITEM_ID = ri.FREEBIE_ITEM_ID
+            WHERE wi.SHIPMENT_WAYBILL_ID = #{waybillId} AND i.BARCODE_VAL IS NULL)
+    </select>
+    <select id="originalLedger" resultType="long">
+        SELECT FREEBIE_LEDGER_ID FROM INV_FREEBIE_LEDGER
+        WHERE FREEBIE_STOCK_ID = #{stockId} AND SHIPMENT_ID = #{shipmentId} AND FREEBIE_LEDGER_REASON_CD = 'ORDER_SHIPMENT'
+          AND REVERSED_FREEBIE_LEDGER_ID IS NULL LIMIT 1
+    </select>
+    <update id="undoStatus">
+        UPDATE ORD_ORDER_SUPPLEMENT SET FREEBIE_RESERVATION_STATUS_CD = 'RESERVED', FREEBIE_RESERVATION_CHANGED_AT = #{now},
+            UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+        WHERE ORDER_ID = #{orderId} AND FREEBIE_RESERVATION_STATUS_CD = 'SHIPPED'
+    </update>
+    <insert id="followUpHistory">
+        INSERT INTO DLV_SHIPMENT_STATUS_HIST (SHIPMENT_REQUEST_ID, AFTER_TARGET_ROW_VER, HISTORY_EVENT_TYPE_CD,
+            AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD, CHANGED_AT, AFTER_REQUEST_SHIPPED_QTY, AFTER_REQUEST_REMAINING_SHIP_QTY,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT r.SHIPMENT_REQUEST_ID, r.ROW_VER, 'CREATED', r.SHIPMENT_REQUEST_STATUS_CD, 'REQUEST_CREATED', #{now}, 0, SUM(ri.REQUEST_QTY),
+            #{w.createdByTypeCd}, #{w.createdBy}, #{w.createdAt}
+        FROM DLV_SHIPMENT_REQUEST r JOIN DLV_SHIPMENT_REQUEST_ITEM ri USING (SHIPMENT_REQUEST_ID)
+        WHERE r.SHIPMENT_REQUEST_ID = #{requestId}
+        GROUP BY r.SHIPMENT_REQUEST_ID
+    </insert>
+    <select id="findGift" resultType="com.shop.freebie.FreebieFulfillmentMapper$Gift">
+        SELECT s.ORDER_ID, s.FREEBIE_ITEM_ID, s.FREEBIE_STOCK_ID, s.FREEBIE_QTY, s.FREEBIE_UNIT_VALUE_AMT, s.PROMOTION_ID,
+               s.FREEBIE_RESERVATION_STATUS_CD, st.WAREHOUSE_ID
+        FROM ORD_ORDER_SUPPLEMENT s JOIN INV_FREEBIE_STOCK st USING (FREEBIE_STOCK_ID)
+        WHERE s.ORDER_ID = #{orderId}
+    </select>
+    <!-- 주문 행을 가진 호출자가 판매 상품 현재고 뒤에 사은품 현재고를 잠그고 호출한다. -->
+    <update id="changeStatus">
+        UPDATE ORD_ORDER_SUPPLEMENT SET FREEBIE_RESERVATION_STATUS_CD = #{status}, FREEBIE_RESERVATION_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}
+        WHERE ORDER_ID = #{orderId} AND FREEBIE_RESERVATION_STATUS_CD = 'RESERVED'
+    </update>
+    <select id="allEnded" resultType="boolean">
+        SELECT NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d USING (ORDER_ITEM_ID)
+                           WHERE i.ORDER_ID = #{orderId} AND i.ORDER_QTY &gt; d.CANCELED_QTY + d.RETURNED_QTY)
+    </select>
+    <select id="firstProductShipped" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d USING (ORDER_ITEM_ID)
+                       WHERE i.ORDER_ID = #{orderId} AND d.FIRST_SHIPPED_AT IS NOT NULL)
+    </select>
+    <select id="findOpenGiftRequest" resultType="long">
+        SELECT ri.SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN DLV_SHIPMENT_REQUEST r USING (SHIPMENT_REQUEST_ID)
+        WHERE ri.FREEBIE_ORDER_ID = #{orderId} AND r.SHIPMENT_REQUEST_STATUS_CD &lt;&gt; 'CANCELED'
+          AND ri.REQUEST_QTY &gt; ri.SHIPPED_QTY + ri.CANCELED_QTY + ri.OUT_OF_STOCK_QTY
+        ORDER BY ri.SHIPMENT_REQUEST_ID LIMIT 1
+    </select>
+    <insert id="insertGiftLine">
+        INSERT INTO DLV_SHIPMENT_REQUEST_ITEM (SHIPMENT_REQUEST_ID, SHIPMENT_REQUEST_REASON_CD, FREEBIE_ORDER_ID, FREEBIE_ITEM_ID,
+            BUNDLE_DELIVERY_YN, REQUEST_QTY, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT r.SHIPMENT_REQUEST_ID, r.SHIPMENT_REQUEST_REASON_CD, s.ORDER_ID, s.FREEBIE_ITEM_ID, 'Y', s.FREEBIE_QTY,
+            #{w.createdByTypeCd}, #{w.createdBy}, #{w.createdAt}
+        FROM ORD_ORDER_SUPPLEMENT s JOIN DLV_SHIPMENT_REQUEST r ON r.SHIPMENT_REQUEST_ID = #{requestId} AND r.ORDER_ID = s.ORDER_ID
+        JOIN INV_FREEBIE_STOCK st ON st.FREEBIE_STOCK_ID = s.FREEBIE_STOCK_ID AND st.WAREHOUSE_ID = r.WAREHOUSE_ID
+        WHERE s.ORDER_ID = #{orderId} AND s.FREEBIE_RESERVATION_STATUS_CD = 'RESERVED'
+          AND NOT EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri WHERE ri.SHIPMENT_REQUEST_ID = r.SHIPMENT_REQUEST_ID AND ri.FREEBIE_ORDER_ID = s.ORDER_ID)
+    </insert>
+    <update id="markUnpackedShort">
+        UPDATE DLV_SHIPMENT_REQUEST_ITEM ri JOIN DLV_SHIPMENT_REQUEST r USING (SHIPMENT_REQUEST_ID)
+        SET ri.OUT_OF_STOCK_QTY = ri.REQUEST_QTY, ri.OUT_OF_STOCK_EVENT_CNT = ri.OUT_OF_STOCK_EVENT_CNT + 1,
+            ri.LAST_OUT_OF_STOCK_REASON_CD = 'PICKING_SHORTAGE', ri.LAST_OUT_OF_STOCK_CONFIRMED_AT = #{now}, ri.ROW_VER = ri.ROW_VER + 1,
+            ri.UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, ri.UPDATED_BY = #{w.updatedBy}, ri.UPDATED_AT = #{w.updatedAt}
+        WHERE ri.FREEBIE_ORDER_ID = #{orderId} AND r.SHIPMENT_REQUEST_REASON_CD = 'ORDER'
+          AND ri.PACKED_TOTAL_QTY = 0 AND ri.SHIPPED_QTY = 0 AND ri.CANCELED_QTY = 0 AND ri.CANCEL_PENDING_QTY = 0 AND ri.OUT_OF_STOCK_QTY = 0
+    </update>
+    <select id="followUpId" resultType="long">SELECT SHIPMENT_REQUEST_ID FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_KEY_VAL = #{key}</select>
+    <insert id="insertFollowUp">
+        INSERT INTO DLV_SHIPMENT_REQUEST (SHIPMENT_REQUEST_REASON_CD, SHIPMENT_REQUEST_KEY_VAL, ORDER_ID, SHIPMENT_REQUEST_STATUS_CD,
+            REQUESTED_AT, STATUS_CHANGED_AT, INTERNAL_SHIP_TARGET_DT, DELIVERY_SERVICE_TYPE_CD, WAREHOUSE_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        SELECT 'FREEBIE_FOLLOW_UP', #{key}, s.ORDER_ID, 'READY', #{now}, #{now}, DATE(#{now}), 'STANDARD', st.WAREHOUSE_ID,
+            #{w.createdByTypeCd}, #{w.createdBy}, #{w.createdAt}
+        FROM ORD_ORDER_SUPPLEMENT s JOIN INV_FREEBIE_STOCK st USING (FREEBIE_STOCK_ID)
+        WHERE s.ORDER_ID = #{orderId} AND s.FREEBIE_RESERVATION_STATUS_CD = 'RESERVED'
+          AND NOT EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST r WHERE r.SHIPMENT_REQUEST_KEY_VAL = #{key})
+    </insert>
+</mapper>

@@ -52,6 +52,8 @@
           FROM MBR_MEMBER m WHERE m.MEMBER_ID = #{memberId}
     </select>
 
+    <select id="findGiftPolicy" resultType="long">SELECT PROMOTION_ID FROM ORD_ORDER_SUPPLEMENT WHERE ORDER_ID = #{orderId} AND FREEBIE_ITEM_ID IS NOT NULL</select>
+
     <select id="findUsedCoupons" resultType="com.shop.order.mapper.OrderDiscountMapper$UsedCoupon">
         SELECT i.ORDER_ITEM_ID, d.PRODUCT_MEMBER_COUPON_ID AS MEMBER_COUPON_ID
           FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = #{orderId} AND d.PRODUCT_MEMBER_COUPON_ID IS NOT NULL
