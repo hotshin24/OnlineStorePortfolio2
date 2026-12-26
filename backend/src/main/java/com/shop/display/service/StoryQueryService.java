@@ -6,6 +6,8 @@ import com.shop.display.domain.DisplayRows.*;
 import com.shop.display.mapper.DisplayMapper;
 import com.shop.product.domain.ProductCard;
 import com.shop.product.service.ProductQueryService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
@@ -35,6 +37,7 @@ public class StoryQueryService {
     public record StoryPage(List<StoryView> items, String nextCursor, Integer totalCount, List<String> types) {}
     public record StoryLink(String contentNo, String title, String imageUrl) {}
 
+    private static final Logger log = LoggerFactory.getLogger(StoryQueryService.class);
     private static final List<String> TYPES = List.of("LOOK", "LOOKBOOK", "MAGAZINE");
     private static final int OF_PRODUCT_MAX = 4;
 
@@ -51,7 +54,63 @@ public class StoryQueryService {
     private record Open(Version version, JsonNode json) {}
 
     private List<Open> open(SalesChannel channel) {
-        return mapper.findOpenAll(Kind.CONTENT, flow.now()).stream().map(v -> new Open(v, json(v))).filter(o -> on(o.json, channel)).toList();
+        List<Open> result = new ArrayList<>();
+        for (Version v : mapper.findOpenAll(Kind.CONTENT, flow.now())) {
+            JsonNode c;
+            try {
+                c = json(v);
+            } catch (tools.jackson.core.JacksonException e) {
+                warnInvalid(v);
+                continue;
+            }
+            if (!readable(c) || v.firstStartAt == null) {
+                warnInvalid(v);
+                continue;
+            }
+            if (on(c, channel)) result.add(new Open(v, c));
+        }
+        return List.copyOf(result);
+    }
+
+    private static void warnInvalid(Version v) {
+        log.warn("Skipping malformed story snapshot: contentId={}, publishHistId={}", v.displayContentId, v.displayPublishHistId);
+    }
+
+    /** 고객 조회에서 사용하는 구조를 검사한다. 잘못된 한 게시물이 다른 게시물을 막지 않는다. */
+    private static boolean readable(JsonNode c) {
+        if (c == null || !c.isObject() || !text(c, "contentNo") || !text(c, "title")
+                || !text(c, "image") || !text(c, "type") || !TYPES.contains(str(c, "type"))
+                || c.get("blocks") == null || !c.get("blocks").isArray() || c.get("blocks").isEmpty()) return false;
+        if (!nil(c, "channels") && (!c.get("channels").isArray()
+                || c.get("channels").valueStream().anyMatch(x -> !x.isString()))) return false;
+        for (String key : List.of("summary", "alt", "disclosure"))
+            if (!nil(c, key) && !c.get(key).isString()) return false;
+        for (JsonNode b : c.get("blocks")) {
+            if (!b.isObject() || !text(b, "kind")) return false;
+            for (String key : List.of("heading", "body", "alt", "caption"))
+                if (!nil(b, key) && !b.get(key).isString()) return false;
+            String kind = str(b, "kind");
+            if ("TEXT".equals(kind)) {
+                if (!text(b, "body") || !nil(b, "products")) return false;
+                continue;
+            }
+            if (!List.of("PHOTO", "PRODUCTS").contains(kind)
+                    || "PHOTO".equals(kind) && !text(b, "image")
+                    || b.get("products") == null || !b.get("products").isArray()) return false;
+            for (JsonNode p : b.get("products")) {
+                if (!p.isObject() || !text(p, "styleNo") || p.get("styleColorId") == null
+                        || !p.get("styleColorId").isIntegralNumber() || !p.get("styleColorId").canConvertToLong()
+                        || p.get("styleColorId").asLong() <= 0) return false;
+                if (!nil(p, "wornSize") && !p.get("wornSize").isString()) return false;
+                if (nil(p, "x") != nil(p, "y")) return false;
+                if (!nil(p, "x") && (!p.get("x").isNumber() || !p.get("y").isNumber())) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean text(JsonNode c, String key) {
+        return !nil(c, key) && c.get(key).isString() && !str(c, key).isBlank();
     }
 
     @Transactional(readOnly = true)
