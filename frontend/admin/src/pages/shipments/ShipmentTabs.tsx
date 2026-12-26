@@ -14,6 +14,8 @@ export function ShipmentTabs() {
       label="배송 화면"
       tabs={[
         { to: "/shipments", text: "출고" },
+        { to: "/courier-rates", text: "택배 운임표" },
+        { to: "/remote-areas", text: "도서산간 기준" },
         { to: "/pickups", text: "회수", count: data && (data.COUNT_WAITING ?? 0) + (data.MANUAL_OPEN ?? 0) },
         ...(READY.lostClaims ? [{ to: "/lost-claims", text: "오지 않은 상품 심사" }] : []),
         { to: "/delivery-accidents", text: "배송 사고" },

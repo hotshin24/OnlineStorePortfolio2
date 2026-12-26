@@ -58,7 +58,7 @@ export class Admin {
     await this.ctx.dispose();
   }
 
-  async call<T>(method: "GET" | "POST" | "PUT", path: string, data?: unknown, headers: Record<string, string> = {}): Promise<T> {
+  async call<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, data?: unknown, headers: Record<string, string> = {}): Promise<T> {
     const r = await this.ctx.fetch(`${BACKEND}${path}`, { method, data, headers: { ...(method === "GET" ? {} : await csrf(this.ctx)), ...headers } });
     if (!r.ok()) throw new Error(`${method} ${path}: ${r.status()} ${await r.text()}`);
     return (r.status() === 204 ? undefined : await r.json()) as T;

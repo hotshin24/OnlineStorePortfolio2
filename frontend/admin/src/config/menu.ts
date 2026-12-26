@@ -11,9 +11,9 @@ export const MENU_GROUPS: MenuGroup[] = [
   {
     name: "상품",
     items: [
-      { code: "PRD_STYLE", name: "상품 등록·심사", path: "/products/styles", screen: "관리자_상품_화면.pdf" },
+      { code: "PRD_STYLE", name: "상품 등록·심사", path: "/products/styles", also: ["/products/functional-claims"], screen: "관리자_상품_화면.pdf" },
       { code: "PRD_PRICE_CHANGE", name: "가격 변경 요청·결재", path: "/products/price-changes", screen: "관리자_가격_화면.pdf" },
-      { code: "PRD_MASTER", name: "브랜드·시즌·컬러·관리 분류", path: "/products/masters", screen: "관리자_상품마스터_화면.pdf" },
+      { code: "PRD_MASTER", name: "브랜드·시즌·컬러·관리 분류", path: "/products/masters", also: ["/products/fabrics"], screen: "관리자_상품마스터_화면.pdf" },
       { code: "PRM_DISCOUNT_POLICY", name: "할인·쿠폰", path: "/discounts", screen: "관리자_프로모션_화면.pdf", also: ["/campaigns", "/coupon-packs"] },   // 22번 (AD-59 A, IM-1405 A)
       { code: "PRM_MEMBER_COUPON", name: "회원 쿠폰", path: "/discounts/member-coupons", screen: "관리자_프로모션_화면.pdf", tabOf: "PRM_DISCOUNT_POLICY" },   // 22번 (AD-61 A)
       { code: "PRM_EXHIBITION", name: "기획전", path: "/exhibitions", screen: "관리자_전시_화면.pdf" },   // 22번 (PM-406 A, IM-1413 A)
@@ -22,6 +22,7 @@ export const MENU_GROUPS: MenuGroup[] = [
         { code: "PRM_DISPLAY_PAGE", name: "메인 화면", path: "/home-pages", screen: "관리자_전시_화면.pdf" },
         { code: "PRM_DISPLAY_CATEGORY", name: "고객 메뉴", path: "/display-menus", screen: "관리자_전시_화면.pdf" },
       ] : []),
+      { code: "PRM_SEARCH_DICTIONARY", name: "검색 사전", path: "/search-dictionary", screen: "관리자_전시_화면.pdf" },
       { code: "PRM_REVIEW", name: "상품평", path: "/reviews", screen: "관리자_리뷰_화면.pdf" },   // 22번 (AD-56 A, IM-1400 A)
     ],
   },
@@ -29,6 +30,9 @@ export const MENU_GROUPS: MenuGroup[] = [
     name: "회원·주문",
     items: [
       { code: "MBR_MEMBER", name: "회원 관리", path: "/members", screen: "관리자_회원_화면.pdf" },
+      { code: "MBR_REQUEST", name: "계정 합치기", path: "/account-merges", screen: "관리자_회원_화면.pdf", tabOf: "MBR_MEMBER" },
+      { code: "MBR_TAG", name: "회원 태그", path: "/members/tags", screen: "관리자_회원_화면.pdf", tabOf: "MBR_MEMBER" },
+      { code: "MBR_SANCTION", name: "회원 제재", path: "/members/sanctions", also: ["/members/employees"], screen: "관리자_회원_화면.pdf", tabOf: "MBR_MEMBER" },
       { code: "ORD_ORDER", name: "주문 목록·상세", path: "/orders", screen: "관리자_주문_화면.pdf" },
       { code: "PAY_PAYMENT", name: "결제·환불·예외 처리", path: "/payments", screen: "관리자_결제_화면.pdf", also: ["/refund-requests", "/payment-exceptions", "/payment-webhooks"] },
       { code: "CLM_INQUIRY", name: "고객센터", path: "/inquiries", screen: "관리자_고객센터_화면.pdf", also: ["/product-questions", "/faqs", "/inquiry-satisfaction"] },   // 22번 (IM-1411 A)
@@ -42,7 +46,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     items: [
       { code: "INV_STOCK", name: "재고 현황·조정·창고 이동·예외", path: "/stocks", screen: "관리자_재고_화면.pdf", also: ["/stock-exceptions", "/stock-transfers", "/set-conversions", "/stock-recon-runs", "/opening-stocks", "/supply-stocks", "/supply-items", "/supply-purchases", "/supply-transfers"] },
       { code: "INV_GRADE_STANDARD", name: "재고 등급 기준", path: "/stocks/grade-standards", screen: "관리자_재고_화면.pdf" },
-      { code: "DLV_SHIPMENT", name: "출고·배송 완료·재발송", path: "/shipments", screen: "관리자_출고작업_화면.pdf", also: ["/pickups", "/lost-claims", "/delivery-accidents"] },
+      { code: "DLV_SHIPMENT", name: "출고·배송·택배 기준", path: "/shipments", screen: "관리자_출고작업_화면.pdf", also: ["/courier-rates", "/remote-areas", "/pickups", "/lost-claims", "/delivery-accidents"] },
       { code: "SCM_WAREHOUSE_SETUP", name: "창고·로케이션", path: "/warehouses", screen: "관리자_운영_화면.pdf" },
     ],
   },
@@ -60,6 +64,7 @@ export const MENU_GROUPS: MenuGroup[] = [
   {
     name: "정산",   // 4차 (30번, IM-1602~1606 A). 제휴 지급은 화면이 생길 때 더한다
     items: [
+      { code: "INV_MONTHLY_CLOSING", name: "재고 월 마감", path: "/stock-closings", screen: "관리자_재고_화면.pdf" },
       { code: "SCM_SETTLEMENT_CLOSING", name: "월 마감", path: "/settlement-closings", screen: "관리자_정산_화면.pdf" },
       { code: "SCM_SETTLEMENT_RECONCILIATION", name: "대사", path: "/settlement-differences", screen: "관리자_정산_화면.pdf", also: ["/settlement-runs", "/settlement-files", "/bank-transactions"] },
       { code: "SCM_SETTLEMENT_ADJUSTMENT", name: "손실·조정", path: "/settlement-adjustments", screen: "관리자_정산_화면.pdf" },

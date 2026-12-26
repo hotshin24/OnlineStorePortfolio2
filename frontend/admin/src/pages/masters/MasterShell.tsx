@@ -19,6 +19,7 @@ export function MasterShell({ notice, list, detail }: { notice: string; list: Re
         label="상품 마스터"
         tabs={[
           { to: "/products/masters/brands", text: "브랜드" },
+          { to: "/products/fabrics", text: "원단" },
           { to: "/products/masters/seasons", text: "시즌" },
           { to: "/products/masters/categories", text: "관리 분류" },
           { to: "/products/masters/colors", text: "컬러", count: drafts },

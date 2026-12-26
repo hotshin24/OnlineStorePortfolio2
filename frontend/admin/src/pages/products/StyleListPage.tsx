@@ -1,3 +1,4 @@
+import { LinkTabs } from "../../components/ui/LinkTabs";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -47,6 +48,7 @@ export function StyleListPage() {
   return (
     <>
       <h1 className={styles.title}>상품 등록·심사</h1>
+      <LinkTabs label="상품 관리" tabs={[{to:"/products/styles",text:"상품 목록"},{to:"/products/functional-claims",text:"기능성 표시"}]} />
       {notice && (
         <p className={form.notice} role="status">
           {notice}
