@@ -12,6 +12,8 @@ type Usage = { id: number; rowVersion: number; status: string; channel: string; 
 type Page = { items: Usage[]; totalCnt: number };
 const base = "/api/admin/media-usages";
 const fail = (e: unknown) => isApiError(e) && e.status === 403 ? "권한 또는 담당 브랜드 범위가 없습니다." : isApiError(e) && e.status === 409 ? "다른 작업으로 기록이 바뀌었습니다. 최신 상세를 확인하고 다시 시도하세요." : errorText(e);
+const labels: Record<string, string> = { id: "기록 번호", source: "사진 원천", mediaId: "사진 번호", styleId: "상품 번호", styleNo: "상품 코드", styleName: "상품명", purpose: "용도", channel: "게시처", placement: "게시 자리", campaignId: "캠페인 번호", campaignName: "캠페인", rightsScope: "계약 이용 범위", rightsStartAt: "계약 시작", rightsEndAt: "계약 끝", usableUntil: "사용 가능 기한", status: "상태", plannedStartAt: "게시 예정", plannedEndAt: "내림 예정", postedAt: "게시 시각", takedownRequestedAt: "내림 요청 시각", takedownReason: "내림 사유", takenDownAt: "내림 시각", takenDownConfirmedBy: "내림 확인자", takenDownEvidence: "내림 확인 근거", postId: "게시물 번호", postUrl: "게시물 주소", landingUrl: "연결 주소", caption: "게시 문구", registeredBy: "등록자", rowVersion: "기록 버전", expired: "기한 경과" };
+const statuses: Record<string, string> = { PLANNED: "게시 예정", POSTED: "게시 중", TAKEDOWN_REQUESTED: "내림 요청", ENDED: "내림 완료", CANCELED: "취소" };
 const choices = {
   purpose: [["PAID_AD", "유료 광고"], ["OWNED_SNS", "자사 SNS"], ["CRM_MESSAGE", "고객 메시지"], ["EXTERNAL_MEDIA", "외부 매체"]],
   channel: ["INSTAGRAM", "YOUTUBE", "KAKAO", "NAVER", "META_ADS", "GOOGLE_ADS", "OTHER"].map(x => [x, x]),
@@ -49,10 +51,10 @@ export function ExternalMediaPanel({ styleId, canWrite }: { styleId: number; can
     {list.isPending && <p>불러오는 중…</p>}{list.isError && <p role="alert">{fail(list.error)}</p>}
     {list.data && <><div className={table.wrap}><table className={table.table}><thead><tr><th>번호</th><th>게시처</th><th>상태</th></tr></thead><tbody>
       {!list.data.items.length && <tr><td colSpan={3}>등록된 외부 게시 사진이 없습니다.</td></tr>}
-      {list.data.items.map(r => <tr key={r.id}><td><button onClick={() => { setSelected(r.id); setMode(null); setError(""); }}>게시 상세 #{r.id}</button></td><td>{r.channel} · {r.placement}</td><td>{r.status}</td></tr>)}
-    </tbody></table></div><Pagination page={page} size={20} total={list.data.totalCnt} onPage={setPage} onSize={() => {}} /></>}
+      {list.data.items.map(r => <tr key={r.id}><td><button onClick={() => { setSelected(r.id); setMode(null); setError(""); }}>게시 상세 #{r.id}</button></td><td>{r.channel} · {r.placement}</td><td>{statuses[r.status] ?? r.status}</td></tr>)}
+    </tbody></table></div><Pagination page={page} size={20} sizes={[20]} total={list.data.totalCnt} onPage={setPage} onSize={() => {}} /></>}
     {selected && <><h3>외부 게시 사진 상세 #{selected}</h3>{detail.isPending && <p>불러오는 중…</p>}{detail.isError && <p role="alert">{fail(detail.error)}</p>}
-      {row && <><dl className={table.dl}>{Object.entries(row).filter(([k]) => !["actions", "imageUrl"].includes(k)).map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v == null ? "미입력·미처리" : String(v)}</dd></div>)}</dl>
+      {row && <><dl className={table.dl}>{Object.entries(row).filter(([k]) => !["actions", "imageUrl"].includes(k)).map(([k,v]) => <div key={k}><dt>{labels[k] ?? k}</dt><dd>{v == null ? (["rightsEndAt", "usableUntil"].includes(k) ? "기한 없음" : "미입력·미처리") : k === "status" ? statuses[String(v)] ?? String(v) : typeof v === "boolean" ? (v ? "예" : "아니요") : String(v)}</dd></div>)}</dl>
         {canWrite && [["POST", "post", "게시 기록"], ["REQUEST_TAKEDOWN", "takedown-request", "내림 요청"], ["CONFIRM_TAKEN_DOWN", "taken-down", "내림 확인"]].map(([a,m,l]) => row.actions.includes(a) && <button key={a} onClick={() => { setMode(m); setError(""); }}>{l}</button>)}
       </>}
     </>}
