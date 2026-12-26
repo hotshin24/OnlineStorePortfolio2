@@ -64,5 +64,5 @@ export const navTiles: Record<string, NavTile[] | undefined> = {
 /** MEDIA_URL(저장소 상대 경로) → 화면 경로. 프록시가 /media/**를 백엔드로 넘긴다 (IM-343 A) */
 export function mediaSrc(path: string | null | undefined): string | undefined {
   if (!path) return undefined;
-  return /^https?:\/\//.test(path) ? path : `/media/${path}`;
+  return path.startsWith("/media/") || /^https?:\/\//.test(path) ? path : `/media/${path}`;
 }

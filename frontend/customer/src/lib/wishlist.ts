@@ -29,7 +29,7 @@ export type Wish = {
   source: string | null;
   /** 찜했을 때의 판매가와 때. 칸이 생기기 전의 찜은 null. 내린 금액은 서버가 지금 값과 견주어 셈하고, 내렸을 때만 온다 (IM-1570 A) */
   savedPriceAmt?: number | null;
-  savedAt?: string | null;
+  wishlistedAt?: string | null;
   droppedAmt?: number | null;
   /** 이 상품의 가격 인하 알림을 켰는지. 켤 수 없는 줄(찜할 때의 값을 모름)과 서버가 아직 모르는 판은 오지 않고, 그때는 단추를 두지 않는다 */
   priceAlert?: boolean | null;
