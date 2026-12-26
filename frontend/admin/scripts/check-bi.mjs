@@ -24,6 +24,15 @@ for (const name of ['LineChart', 'CompareChart']) {
   assert(html.includes('height="300"'), `${name}: 대표 그래프 높이`);
   assert(!/NaN|Infinity/.test(html), `${name}: 누락과 0`);
 }
+// 누적합 축과 누락 채널을 검사한다.
+const {LineChart} = await server.ssrLoadModule('/src/components/ui/LineChart.tsx');
+const stacked = (values) => renderToStaticMarkup(React.createElement(LineChart,{title:'메시지',height:300,labels:['12/01'],format:String,series:[{name:'실패',values:[1]}],stackedBars:[{name:'문자',values:[values[0]]},{name:'메일',values:[values[1]]}]}));
+const stackedHtml=stacked([100,200]);
+assert(stackedHtml.includes('12/01 · 문자 100'));assert(stackedHtml.includes('12/01 · 메일 200'));
+assert(stackedHtml.includes('300</text>'),'개별 채널 최대가 아닌 누적합 축');
+assert(!/NaN|Infinity/.test(stackedHtml));
+assert(!stacked([100,null]).includes('12/01 · 문자 100'),'누락 채널이 있는 날은 불완전 누적막대 생략');
+console.log('PASS: 메시지 채널 누적합 축/실패선/누락 채널');
 // 실제 시각 없는 접수와 대기시간 합계를 실행 구간으로 만들지 않는다.
 const {BriefLanes} = await server.ssrLoadModule('/src/components/ai/BriefLanes.tsx');
 const node = {runNo:'run',agentCd:'OPERATIONS_MEETING',acceptedAt:'2026-12-26T10:00:00Z',startedAt:null,endedAt:null,status:'ACCEPTED',failureCd:null,durationMs:null,usage:{modelCallCnt:0,toolCallCnt:0},calls:[]};

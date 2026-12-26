@@ -35,8 +35,8 @@ export function NotificationsDashboard() {
             <Section id="ntf-trend" title="최근 14일 발송">
               <div className={d.stack}>
                 <LineChart height={300} title="최근 14일 채널별 발송·실패" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}건`}
-                  series={[...CHANNELS.map((c) => ({ name: label(NOTIFICATION_CHANNEL, c), values: trend.map((r) => n(r[c])) })),
-                    { name: "실패", values: trend.map((r) => n(r.failed)) }]} />
+                  stackedBars={CHANNELS.map((c, i) => ({ color: `var(--c-series-${i + 1})`, name: label(NOTIFICATION_CHANNEL, c), values: trend.map((r) => typeof r[c] === "number" ? r[c] as number : null) }))}
+                  series={[{ color: "var(--c-series-5)", name: "실패", values: trend.map((r) => typeof r.failed === "number" ? r.failed : null) }]} />
                 <details><summary>표로 보기</summary><div className={table.wrap}>
                   <table className={table.table}>
                     <thead><tr><th>날짜</th>{CHANNELS.map((c) => <th key={c} className={table.num}>{label(NOTIFICATION_CHANNEL, c)}</th>)}<th className={table.num}>실패</th></tr></thead>
