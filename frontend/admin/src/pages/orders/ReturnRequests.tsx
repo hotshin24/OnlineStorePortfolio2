@@ -1,3 +1,5 @@
+import { FreebieReturnChoice } from "../../lib/FreebieReturnChoice";
+import { validGiftReturn, type OrderFreebie } from "../../lib/orderFreebies";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dialog } from "../../components/ui/Dialog";
@@ -128,7 +130,7 @@ export function NotArrivedDialog({ orderNo, claim: c, onClose, onDone }: { order
   );
 }
 
-export function ProxyReturnDialog({ orderNo, items, closedAt, onClose }: { orderNo: string; items: ProxyItem[]; closedAt?: string | null; onClose: () => void }) {
+export function ProxyReturnDialog({ orderNo, items, gift, giftMax = 0, remainingQty, closedAt, onClose }: { orderNo: string; items: ProxyItem[]; gift?: OrderFreebie | null; giftMax?: number; remainingQty: number; closedAt?: string | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [itemNo, setItemNo] = useState(items[0]?.orderItemNo ?? "");
   const [qty, setQty] = useState("1");
@@ -137,14 +139,17 @@ export function ProxyReturnDialog({ orderNo, items, closedAt, onClose }: { order
   const [memo, setMemo] = useState("");
   const max = items.find((i) => i.orderItemNo === itemNo)?.max ?? 0;
   const q = Number(qty);
+  const [giftQty, setGiftQty] = useState("");
+  const askGift = gift?.statusCd === "SHIPPED" && giftMax > 0 && q === remainingQty;
+  const giftOK = !askGift || (validGiftReturn(giftQty, giftMax) && typeof gift?.unitValueAmt === "number");
   const m = useMutation({
-    mutationFn: () => proxyReturn(orderNo, { items: [{ orderItemNo: itemNo, qty: q, reasonCd: reason }], reasonDetail: memo, receivedAt: `${receivedAt}:00` }),
+    mutationFn: () => proxyReturn(orderNo, { freebieReturnQty: askGift ? Number(giftQty) : undefined, items: [{ orderItemNo: itemNo, qty: q, reasonCd: reason }], reasonDetail: memo, receivedAt: `${receivedAt}:00` }),
     onSuccess: () => {
       ["order", "orders", "orderClaims"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       onClose();
     },
   });
-  const ok = itemNo !== "" && Number.isInteger(q) && q >= 1 && q <= max && receivedAt !== "";
+  const ok = giftOK && itemNo !== "" && Number.isInteger(q) && q >= 1 && q <= max && receivedAt !== "";
   return (
     <Dialog
       title="반품 대리 신청"
@@ -152,7 +157,7 @@ export function ProxyReturnDialog({ orderNo, items, closedAt, onClose }: { order
       onClose={onClose}
       actions={<DialogActions busy={m.isPending} ok={ok} okText="신청" onCancel={onClose} formId="proxy-return-form" />}
     >
-      <form id="proxy-return-form" className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), m.mutate())}>
+      <form id="proxy-return-form" className={styles.dialogForm} onSubmit={(e) => (e.preventDefault(), ok && m.mutate())}>
         <p className={form.small}>
           고객센터가 전화·메일로 받은 반품을 고객 대신 신청합니다. 신청은 바로 승인되고, 상품이 도착하면 주문 상품 줄의 [반품 확인]으로 받습니다.
         </p>
@@ -175,6 +180,7 @@ export function ProxyReturnDialog({ orderNo, items, closedAt, onClose }: { order
           </p>
         )}
         <p className={form.small}>접수 일시는 배송 완료일부터 7일 안이어야 합니다. 불량, 오배송, 설명과 다름은 3개월까지 받습니다.</p>
+        {askGift && gift && <FreebieReturnChoice gift={gift} max={giftMax} value={giftQty} onChange={setGiftQty} />}
         <MemoField value={memo} onChange={setMemo} label="메모 (고객이 말한 내용)" maxLength={334} />
       </form>
     </Dialog>

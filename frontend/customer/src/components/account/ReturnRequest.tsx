@@ -1,5 +1,8 @@
 "use client";
 
+import { getOrder, type OrderView } from "@/lib/order";
+import { validGiftReturn } from "@/lib/orderFreebies";
+import { FreebieReturnChoice } from "@/lib/FreebieReturnChoice";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,6 +24,8 @@ type Pick = { on: boolean; qty: string; reason: string | null };
 export function ReturnRequest({ orderNo }: { orderNo: string }) {
   const router = useRouter();
   const [view, setView] = useState<ReturnsView | null>(null);
+  const [order, setOrder] = useState<OrderView | null>(null);
+  const [giftQty, setGiftQty] = useState("");
   const [failed, setFailed] = useState(false);
   const [picks, setPicks] = useState<Record<string, Pick>>({});
   const [detail, setDetail] = useState("");
@@ -28,8 +33,8 @@ export function ReturnRequest({ orderNo }: { orderNo: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    getReturns(orderNo)
-      .then(setView)
+    Promise.all([getReturns(orderNo), getOrder(orderNo)])
+      .then(([v, o]) => { setView(v); setOrder(o); })
       .catch(() => setFailed(true));
   }, [orderNo]);
 
@@ -38,14 +43,26 @@ export function ReturnRequest({ orderNo }: { orderNo: string }) {
   const set = (no: string, p: Partial<Pick>) => setPicks((s) => ({ ...s, [no]: { ...(s[no] ?? EMPTY), ...p } }));
   const chosen = Object.entries(picks).filter(([, p]) => p.on);
 
+  const gift = order?.freebie;
+  const claims = view?.claims.filter(c => c.claimStatusCd !== "WITHDRAWN" && c.claimStatusCd !== "REJECTED") ?? [];
+  const giftMax = Math.max(0, (gift?.qty ?? 0) - (view?.claims ?? []).filter(c => c.claimStatusCd !== "WITHDRAWN").reduce((sum, c) => sum + (c.freebieReturn?.returnQty ?? 0), 0));
+  const allReturning = chosen.length > 0 && !!order?.items?.length && order.items.every(i => {
+    const claimed = claims.reduce((sum, c) => sum + c.items.filter(x => x.orderItemNo === i.orderItemNo).reduce((n, x) => n + (c.claimStatusCd === "APPROVED" ? x.requestedQty : x.approvedQty), 0), 0);
+    const pick = picks[i.orderItemNo ?? ""];
+    return (i.canceledQty ?? 0) + claimed + (pick?.on ? Number(pick.qty) : 0) >= (i.orderQty ?? Infinity);
+  });
+  const askGift = gift?.statusCd === "SHIPPED" && giftMax > 0 && allReturning;
+  const giftOK = !askGift || (validGiftReturn(giftQty, giftMax) && typeof gift?.unitValueAmt === "number");
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (chosen.length === 0) return setError("Choose at least one item to return.");
     if (chosen.some(([, p]) => !p.reason)) return setError("Choose a reason for each item.");
+    if (!giftOK) return setError("Choose how many gifts you will send back.");
     setBusy(true);
     setError(null);
     try {
-      await requestReturn(orderNo, chosen.map(([no, p]) => ({ orderItemNo: no, qty: Number(p.qty), reasonCd: p.reason! })), detail.trim());
+      await requestReturn(orderNo, chosen.map(([no, p]) => ({ orderItemNo: no, qty: Number(p.qty), reasonCd: p.reason! })), detail.trim(), askGift ? Number(giftQty) : undefined);
       router.push(back);
     } catch (e) {
       setError(returnErrorText((e as ApiError)?.code));
@@ -126,6 +143,8 @@ export function ReturnRequest({ orderNo }: { orderNo: string }) {
             })}
           </fieldset>
 
+          {askGift && gift && <FreebieReturnChoice gift={gift} max={giftMax} value={giftQty} onChange={setGiftQty} />}
+
           <textarea
             className={styles.textarea}
             aria-label="Tell us more (optional)"
@@ -150,7 +169,7 @@ export function ReturnRequest({ orderNo }: { orderNo: string }) {
               {error}
             </p>
           )}
-          <button type="submit" className={styles.btnDarkFull} disabled={busy}>
+          <button type="submit" className={styles.btnDarkFull} disabled={busy || !giftOK}>
             {busy ? "Sending…" : "Request return"}
           </button>
         </form>
