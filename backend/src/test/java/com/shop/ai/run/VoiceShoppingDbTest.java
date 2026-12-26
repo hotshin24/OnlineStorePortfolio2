@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,7 +60,14 @@ class VoiceShoppingDbTest {
     static class VoiceModel extends FakeAiModelClient {
         volatile boolean demo;
         final DemoAiModelClient client = new DemoAiModelClient(null);
+        private final List<AiModelClient.Request> recorded = new CopyOnWriteArrayList<>();
+        @Override public List<AiModelClient.Request> requests() { return List.copyOf(recorded); }
+        @Override public void clear() {
+            super.clear();
+            recorded.clear();
+        }
         @Override public AiModelClient.Reply call(AiModelClient.Request r) throws InterruptedException {
+            recorded.add(r);
             return demo ? client.call(r) : super.call(r);
         }
     }
