@@ -169,13 +169,16 @@ class MoneyStockRegressionTest {
 
     private void fees(Order o) {
         long fee = number("SELECT RETURN_DELIVERY_FEE_AMT FROM ORD_ORDER WHERE ORDER_ID=?", o.id());
-        assertThat(fee).isPositive();
+        // 1차 CL-108 A·110 A. 변심은 고객이 직접 내고 불량은 착불이므로 몰에서 또 받지 않는다.
+        assertThat(fee).isEqualTo(3000);
         assertThat(jdbc.queryForList("""
-                SELECT CONCAT(c.FAULT_PARTY_CD, ':', CAST(c.CUSTOMER_SHIPPING_FEE_AMT AS SIGNED))
+                SELECT CONCAT(c.PICKUP_METHOD_CD, ':', c.FAULT_PARTY_CD, ':',
+                              COALESCE(c.SHIPPING_FEE_WAIVER_REASON_CD,'NONE'), ':',
+                              CAST(c.CUSTOMER_SHIPPING_FEE_AMT AS SIGNED))
                 FROM CLM_CLAIM c JOIN CLM_CLAIM_ITEM i ON i.CLAIM_ID=c.CLAIM_ID
                 WHERE i.ORDER_ITEM_ID=?
                 """, String.class, o.items().get(0).id()))
-                .containsExactlyInAnyOrder("SELLER:0", "CUSTOMER:" + fee);
+                .containsExactlyInAnyOrder("CUSTOMER_SEND:SELLER:SELLER_FAULT:0", "CUSTOMER_SEND:CUSTOMER:NONE:0");
     }
 
     private void stocks(Order o) {
