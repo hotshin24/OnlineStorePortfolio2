@@ -16,7 +16,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** C42-012: 오너 승인 뒤 1번이 격리된 shop-expo에서만 실행하는 시험 소스 도구. */
+/** 컨테이너 shop-expo, DB shop_expo. C42-012: 오너 승인 뒤 1번이 격리된 shop_expo에서만 실행하는 시험 소스 도구. */
 public final class ExpoOrders {
     public record Entry(String day, int sequence, String key, String outcome) {}
 
@@ -33,13 +33,15 @@ public final class ExpoOrders {
                 .properties("spring.config.location=classpath:/application.yml", "server.port=0",
                         "shop.batch.scheduling.enabled=false", "spring.main.banner-mode=off")
                 .initializers(c -> c.getBeanFactory().registerSingleton("demoTestClassExclude", new DemoOrders.TestClassExclude()))
-                .run("--shop.payment.pg.client=fake", "--shop.delivery.courier.client=fake",
+                .run("--spring.flyway.enabled=false", "--shop.payment.pg.client=fake", "--shop.delivery.courier.client=fake",
                         "--shop.notification.vendor.client=fake")) {
             var s = new DemoOrders.Scenario(ctx);
-            if (!"shop-expo".equals(s.jdbc.queryForObject("SELECT DATABASE()", String.class)))
-                throw new IllegalStateException("shop-expo DB만 허용");
+            if (!"shop_expo".equals(s.jdbc.queryForObject("SELECT DATABASE()", String.class)))
+                throw new IllegalStateException("shop_expo DB만 허용");
             if (ctx.getBeansOfType(PgClient.class).values().stream().anyMatch(p -> !"FAKE".equals(p.environmentCode())))
                 throw new IllegalStateException("FAKE PG만 허용");
+            if (s.jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version = '343' AND success = 1", Integer.class) != 1)
+                throw new IllegalStateException("V343 적용 확인 필요 (실행기는 마이그레이션하지 않음)");
             var members = s.members();
             if (members.isEmpty()) throw new IllegalStateException("성인 데모 회원 필요");
             var tx = new TransactionTemplate(ctx.getBean(PlatformTransactionManager.class));
