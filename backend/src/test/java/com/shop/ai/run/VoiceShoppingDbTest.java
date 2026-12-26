@@ -273,6 +273,16 @@ class VoiceShoppingDbTest {
 
     @Test
     void demoAddsOnlyConfirmedSelection() {
+        // 근거: AI-100 A·C34-044 — 화면에서 고른 SKU의 상품·색·사이즈가 현재 자료와 같아야 수량만 되묻는다.
+        BagSku selected = products.bagSkus(SalesChannel.PC, List.of(sku.skuId)).getFirst();
+        assertThat(selected.styleNo).isEqualTo(sku.styleNo);
+        assertThat(selected.colorCd).isEqualTo(sku.colorCd);
+        assertThat(selected.sizeCd).isEqualTo(sku.sizeCd);
+        assertThat(selected.purchasable).isTrue();
+        var detail = products.detail(SalesChannel.PC, sku.styleNo);
+        assertThat(detail.colors.stream().filter(c -> c.colorCd.equals(sku.colorCd)).flatMap(c -> c.skus.stream()).filter(k -> k.skuId == sku.skuId).toList())
+                .as("상품 상세와 화면 선택 SKU가 같은 색·사이즈인지 확인").singleElement()
+                .satisfies(k -> assertThat(k.sizeCd).isEqualTo(sku.sizeCd));
         List<Object> before = business();
         Map<String, Object> shown = demoSay(null, "이거 보여 줘", sku.styleNo);
         Map<String, Object> asked = demoSay(shown, "이거 담아 줘", sku.styleNo, sku.skuId);

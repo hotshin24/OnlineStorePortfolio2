@@ -40,7 +40,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** 스타일리스트(#3)를 접수부터 답, 바꾸기까지 실제 DB로. 모델은 가짜다. 예산과 재고와 합계는 서버가 지키는지 본다 */
-@SpringBootTest
+// 근거: 관리자글-1 A·C34-044 — 코디 FAKE 시험만 열며 고객 개방과 외부 사진 전송은 닫는다.
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.customer-open=false",
+        "shop.ai.photo-external-enabled=false",
+        "shop.ai.hidden-chats=OPERATIONS_ASSISTANT,SALES_ANALYST,DAILY_CHECK_EXPLAINER,BUSINESS_SIMULATOR,PRODUCT_DRAFT,VOICE_SHOPPING,SIZE_HELPER"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, OutfitDbTest.Config.class})
 class OutfitDbTest {
@@ -69,6 +72,13 @@ class OutfitDbTest {
 
     @BeforeEach
     void setUp() {
+        // 근거: C34-044 — 준비 실패는 코디 결과 실패와 구분하고 유료 모델 정의를 쓰지 않는다.
+        assertThat(engine.definitions().get(AGENT).vendor()).isEqualTo("FAKE");
+        AiProperties p = (AiProperties) org.springframework.test.util.ReflectionTestUtils.getField(runs, "props");
+        assertThat(p.hiddenChats()).containsExactlyElementsOf(AiProperties.HIDDEN.stream().filter(c -> !c.equals(AGENT)).toList());
+        assertThat(AiRunService.stops(p, engine.definitions().get(AGENT))).isEmpty();
+        assertThat(p.openToCustomers()).isFalse();
+        assertThat(p.photoExternalEnabled()).isFalse();
         as(new AiSubject.Admin(1, 1), () -> { for (AiRows.Version v : versions.list(1)) if (v.agentVersionStatusCd.equals("REGISTERED")) versions.start(1, "127.0.0.1", v.aiAgentVersionId, engine.definitions()); return null; });
         List<Long> d = jdbc.queryForList("SELECT PARENT_DEVICE_SESSION_ID FROM MBR_DEVICE_SESSION WHERE MEMBER_ID=1 AND PARENT_DEVICE_SESSION_ID IS NOT NULL AND REFRESH_TOKEN_REVOKED_AT IS NULL ORDER BY 1 DESC LIMIT 1", Long.class);
         me = new AiSubject.Member(1, d.getFirst());

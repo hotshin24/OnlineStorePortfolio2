@@ -1219,6 +1219,23 @@ class AiRunDbTest {
     @Test
     @DisplayName("회의실: 매출만 물으면 잘 팔린 상품의 재고를 찾아 견주지 않고, 기간과 순매출이 결론의 첫 줄이다. 재고까지 물으면 견준다 (13번이 찾음)")
     void meetingAboutSales() {
+        // 근거: ST-9 A·ST-21 A, C34-044 — 0원 집계와 집계 누락은 다르므로 11월 30일×3채널의 0원 자료를 명시한다.
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STAT_DAILY_SALES WHERE SALES_DT BETWEEN '2026-11-01' AND '2026-11-30'", Long.class))
+                .as("기존 매출을 덮어쓰지 않는 격리 자료 전제").isZero();
+        try {
+            for (int day = 1; day <= 30; day++) for (String channel : List.of("PC", "MOBILE_WEB", "APP")) {
+                java.time.LocalDate date = java.time.LocalDate.of(2026, 11, day);
+                jdbc.update("INSERT INTO SYS_STAT_DAILY_SALES (SALES_DT, SALES_CHANNEL_CD, AGGREGATED_AT, BATCH_RUN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (?, ?, ?, 0, 'SYSTEM', 'C34-044-zero-sales', ?)",
+                        date, channel, date.plusDays(1).atStartOfDay(), date.plusDays(1).atStartOfDay());
+            }
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_STAT_DAILY_SALES WHERE CREATED_BY = 'C34-044-zero-sales' AND NET_SALES_AMT = 0", Long.class)).isEqualTo(90);
+            meetingAboutZeroSales();
+        } finally {
+            jdbc.update("DELETE FROM SYS_STAT_DAILY_SALES WHERE CREATED_BY = 'C34-044-zero-sales'");
+        }
+    }
+
+    private void meetingAboutZeroSales() {
         for (boolean stock : List.of(false, true)) {
             model.clear();
             model.thenText(OPS, said("빈 실행")).thenText(MEETING, stock ? plan(SALES, OPS) : plan(SALES));
@@ -1233,7 +1250,7 @@ class AiRunDbTest {
                 assertThat(read).isZero();
                 assertThat(m.get("conflicts")).isEqualTo(List.of());
                 assertThat(m.get("products")).isNull();
-                assertThat(((Map<?, ?>) ((List<?>) m.get("keyLines")).getFirst()).get("text").toString()).as("물은 기간의 매출. 시험 자료에는 이 달의 매출 집계가 없다").isEqualTo("11월 1일~30일에는 집계된 매출이 없습니다.");
+                assertThat(((Map<?, ?>) ((List<?>) m.get("keyLines")).getFirst()).get("text").toString()).as("물은 기간은 매일 집계되었고 매출액은 0원이다").isEqualTo("11월 1일~30일에는 집계된 매출이 없습니다.");
             }
         }
     }
