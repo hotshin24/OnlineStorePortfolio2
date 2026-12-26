@@ -371,11 +371,13 @@ async function product(page: Page, path = "BAG/SHOULDER") {
   await page.route("**/media/*", (r) => r.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><rect width="96" height="96" fill="#ddd"/><text x="12" y="52" font-size="14">TEST</text></svg>' }));
 }
 const RANKS = [{ from: "2026-12-18", to: "2026-12-24", readAt: "2026-12-25T10:00:00", rows: [["Messenger Loafer Bag", SB, 32_400_000], ["Loafer Bag", "MW26FWSB101", 27_550_000], ["Padded Trench Coat", "MW26FWCT104", 21_800_000], ["Loafer Cabas Bag", "MW26FWSB105", 17_490_000], ["Small Twister Bag", "MW26FWSB106", 14_900_000]].map(([name, styleNo, salesAmt], i) => ({ rank: i + 1, styleNo, name, soldQty: 7, salesAmt })) }];
+/** 요청 상세가 주는 상품 하나의 가격 행과 결재 근거. revoked: 그 행만 철회됨 */
+const asked60 = (rate: number | null = 60, revoked = false) => ({ endChanges: [], rows: [{ priceHistId: 1, styleId: 103, styleNo: SB, priceRowTypeCd: "SALE_PRICE", revokedAt: revoked ? "2026-12-26T10:06:00" : null }], approvalBasis: rate === null ? [] : [{ "스타일 ID": 103, "최대 할인율": rate, "적용 한도": 50, "한도 초과": rate > 50 ? "Y" : "N" }] });
 async function hacds(page: Page, second: { status: string }[] = [], more: string[] = []) {
   await adminSession(page, ["SYS_STAT_PRODUCT:READ", "PRD_PRICE_CHANGE:READ", "PRD_STYLE:READ", ...more], ROOM);
   await product(page);
   let status = "PENDING";
-  await page.route(`**${PCR}`, (r) => json(r, { requestNo: "PCR-20261225-001", title: "연말", approvalStatusCd: status, revokedAt: null, approvalDecidedAt: status === "PENDING" ? null : "2026-12-26T10:05:00", requestedByAdminUserId: 9, rows: [], endChanges: [], approvalBasis: [] }));
+  await page.route(`**${PCR}`, (r) => json(r, { requestNo: "PCR-20261225-001", title: "연말", approvalStatusCd: status, revokedAt: null, approvalDecidedAt: status === "PENDING" ? null : "2026-12-26T10:05:00", requestedByAdminUserId: 9, ...asked60() }));
   await page.route(`**/api/admin/stats/products/${SB}/simulation?*`, (r) => json(r, sim(new URL(r.request().url()).searchParams.get("scenarios")!.split(",").map((x) => Number(x.split(":")[0])))));
   const kids = (l: number[], st: string) => l.map((i) => part(FOUR[i][0], FOUR[i][1], st, st === "SUCCEEDED" ? done("", "조회했습니다.") : undefined));
   const say = (l: string) => `${l}의 답을 모았습니다. 판단이 갈린 상품이 1개 있습니다.\n최종 판단과 승인은 사람이 합니다.`;
@@ -469,14 +471,24 @@ test("HACDS: 판단이 갈린 상품이 없는 회차에서도, 앞에서 찾은
   await expect(box).toBeVisible();
   await expect(box.getByRole("listitem")).toHaveCount(3);
   await expect(box.getByRole("listitem").first()).toContainText("요청대로 60%");
-  await expect(box, "앞 회차의 할인율은 그렇게 적는다 (HX-53)").toContainText("할인율은 앞 회차(10:00:00)에 조회한 값");
+  await expect(box, "요청과 재고를 각각 언제 다시 읽었는지 (HX-53)").toContainText(/할인 요청은 \d\d:\d\d:\d\d, 재고와 가격은 10:00:00에 다시 조회했습니다\./);
+  await expect(box).not.toContainText("회의에서 본 할인율은");
   await box.getByRole("button", { name: "대안 비교 접기" }).click();
   await expect(box.getByRole("listitem")).toHaveCount(0);
-  // 그 사이 요청이 철회되거나, 승인되거나, 읽지 못하면 앞 회차의 할인율로 견주지 않는다
-  for (const [say, body, status] of [["철회", { approvalStatusCd: "PENDING", revokedAt: "2026-12-26T10:06:00" }, 200], ["승인", { approvalStatusCd: "APPROVED", revokedAt: null }, 200], ["요청한 정보를 찾지 못했습니다", { code: "PRICE_REQUEST_NOT_FOUND" }, 404]] as [string, object, number][]) {
+  const now = async (body: object, status = 200) => {
     await page.unroute(`**${PCR}`);
-    await page.route(`**${PCR}`, (r) => json(r, { requestNo: "PCR-20261225-001", title: "연말", rows: [], endChanges: [], approvalBasis: [], ...body }, status));
+    await page.route(`**${PCR}`, (r) => json(r, { requestNo: "PCR-20261225-001", title: "연말", approvalStatusCd: "PENDING", revokedAt: null, ...asked60(), ...body }, status));
     await page.reload();
+  };
+  // 결재 대기인 채 할인율이 다르면 다시 읽은 값으로 셈하고 그렇다고 적는다
+  await now(asked60(30));
+  await expect(box.getByRole("listitem").first()).toContainText("요청대로 30%");
+  await expect(box.getByRole("note")).toHaveText("회의에서 본 할인율은 60%인데, 다시 조회한 이 상품의 할인율은 30%입니다. 다시 조회한 값으로 비교합니다.");
+  await expect(box).not.toContainText("요청대로 60%");
+  // 끝난 요청, 읽지 못한 요청, 지금의 할인율을 알 수 없는 요청은 견주지 않는다
+  for (const [say, body, status] of [["철회", { revokedAt: "2026-12-26T10:06:00" }, 200], ["승인", { approvalStatusCd: "APPROVED" }, 200], ["반려", { approvalStatusCd: "REJECTED" }, 200], ["결재 기한 경과", { approvalStatusCd: "EXPIRED" }, 200],
+    ["요청한 정보를 찾지 못했습니다", { code: "PRICE_REQUEST_NOT_FOUND" }, 404], ["결재 대기", asked60(null), 200], ["결재 대기", asked60(60, true), 200]] as [string, object, number][]) {
+    await now(body, status);
     await expect(box.getByRole("status")).toContainText(`요청의 지금 상태: ${say}`);
     await expect(box.getByRole("listitem")).toHaveCount(0);
     await expect(box.getByRole("button")).toHaveCount(0);
