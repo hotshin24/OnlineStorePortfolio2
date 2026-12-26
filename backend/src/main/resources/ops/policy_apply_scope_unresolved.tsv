@@ -28,10 +28,7 @@ SETTLEMENT_POLICY	LEDGER_RETENTION_PERIOD	현재 서버·매퍼·DB 실행문에
 SETTLEMENT_POLICY	LOCAL_INCOME_TAX_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:52
 SETTLEMENT_POLICY	NOTIFICATION_COUNT_DIFF_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:46
 SETTLEMENT_POLICY	OTHER_POINT_TAXABLE_YN	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:48
-SETTLEMENT_POLICY	PG_FEE_ON_PAYOUT_MONTH_YN	SettlementRules.java:20~25에서 기동 때 JournalPolicy 기준 파일을 읽음; DB 정책값을 읽는 경로가 아님	db/migration/V314__scm_settlement_account_seed.sql:12
 SETTLEMENT_POLICY	RECONCILIATION_RETENTION_PERIOD	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:54
-SETTLEMENT_POLICY	RETURN_REVENUE_ON_REFUND_YN	SettlementRules.java:20~25에서 기동 때 JournalPolicy 기준 파일을 읽음; DB 정책값을 읽는 경로가 아님	db/migration/V325__scm_settlement_refund_policy_seed.sql:8
-SETTLEMENT_POLICY	VAT_ROUND_HALF_UP_YN	SettlementRules.java:20~25에서 기동 때 JournalPolicy 기준 파일을 읽음; DB 정책값을 읽는 경로가 아님	db/migration/V314__scm_settlement_account_seed.sql:11
 SETTLEMENT_POLICY	WITHHOLDING_INCOME_TAX_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:51
 SOURCING_POLICY	LEADTIME_DIFF_ALERT_DAYS	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:57
 SOURCING_POLICY	STANDARD_CUSTOMS_DUTY_RT	현재 서버·매퍼·DB 실행문에서 값을 읽는 곳을 찾지 못함; 시드·설명만으로 적용 시점 확정 불가	db/migration/V159__scm_settlement_seed.sql:56

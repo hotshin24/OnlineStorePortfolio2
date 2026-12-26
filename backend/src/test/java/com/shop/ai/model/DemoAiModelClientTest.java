@@ -25,13 +25,20 @@ class DemoAiModelClientTest {
 
     @Test
     void voicePendingColorReplies() {
-        for (String text : List.of("인디고", "네", "미드 블루")) {
+        for (String text : List.of("인디고", "스몰", "네", "미드 블루")) {
             Reply r = DemoVoiceShopping.call(voice("[담기 대기 상품] ABCD1234\n[앞선 질문] 28 사이즈로 한 벌 담아 줘\n[앞선 답] \n[지금 오늘, 화면 VOICE_PRODUCT ABCD1234]\n" + text), FakeAiModelClient.USAGE);
             assertThat(r.calls()).as(text).singleElement().satisfies(c -> assertThat(c.name()).isEqualTo("choose_item"));
         }
         Reply more = DemoVoiceShopping.call(voice("[고른 담기 상품] ABCD1234\n[지금 오늘, 화면 VOICE_LIST]\n하나 더"), FakeAiModelClient.USAGE);
         assertThat(more.calls()).singleElement().satisfies(c -> assertThat(c.args()).containsEntry("styleNo", "ABCD1234").containsEntry("qty", 1));
         assertThat(new com.shop.ai.search.SpokenBag("하나 더").asks()).isTrue();
+    }
+
+    @Test
+    void voiceRepeatSelectionRequest() {
+        Reply more = DemoVoiceShopping.call(voice("[고른 담기 상품] ABCD1234\n[지금 오늘, 화면 VOICE_LIST]\n하나 더 추가해 줘"), FakeAiModelClient.USAGE);
+        assertThat(more.calls()).singleElement().satisfies(c -> assertThat(c.args())
+                .containsEntry("styleNo", "ABCD1234").containsEntry("qty", 1));
     }
 
     @Test

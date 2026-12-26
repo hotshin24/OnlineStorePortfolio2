@@ -36,6 +36,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static com.shop.courier.domain.AccidentKind.PICKUP;
 import static com.shop.courier.domain.AccidentKind.SHIPMENT;
@@ -48,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @SpringBootTest
 @ActiveProfiles("testdata")
-@Import({TestcontainersConfiguration.class, PickupFlowTest.Clocks.class})
+@Import({TestcontainersConfiguration.class, PickupFlowTest.Clocks.class, com.shop.fixtures.DomainEvidenceConfiguration.class})
 class AccidentAndBasisTest {
 
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
@@ -95,6 +96,7 @@ class AccidentAndBasisTest {
 
     /** 둘을 함께 시작해 성공한 수를 센다. 진 쪽은 우리 오류여야 한다 */
     private int race(Callable<?> a, Callable<?> b) throws Exception {
+        List<Throwable> failures = new java.util.concurrent.CopyOnWriteArrayList<>();
         CountDownLatch go = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
@@ -105,11 +107,14 @@ class AccidentAndBasisTest {
                     admin(c);
                     return true;
                 } catch (BusinessException | RowVersionConflictException e) {
+                    failures.add(e);
                     return false;
                 }
             }));
             go.countDown();
-            return (f.get(0).get() ? 1 : 0) + (f.get(1).get() ? 1 : 0);
+            int successes = (f.get(0).get(20, TimeUnit.SECONDS) ? 1 : 0) + (f.get(1).get(20, TimeUnit.SECONDS) ? 1 : 0);
+            assertThat(successes).withFailMessage("경합 작업 모두 실패: %s", failures).isGreaterThan(0);
+            return successes;
         } finally {
             pool.shutdownNow();
         }
@@ -224,7 +229,7 @@ class AccidentAndBasisTest {
     @Autowired com.shop.courier.service.AccidentApprovalService approvals;
     @Autowired com.shop.courier.service.AccidentApprovalQueryService approvalQueries;
     @Autowired com.shop.pickup.mapper.PickupCheckMapper checks;
-    private static final byte[] PDF = "%PDF-1.4 합의서".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    private static final byte[] PDF = com.shop.fixtures.DomainEvidenceConfiguration.document();
 
     private static com.shop.courier.service.AccidentApprovalService.Ask ask(String type, long amt, String close) { return ask(type, amt, close, java.util.UUID.randomUUID().toString()); }
     private static com.shop.courier.service.AccidentApprovalService.Ask ask(String type, long amt, String close, String key) {

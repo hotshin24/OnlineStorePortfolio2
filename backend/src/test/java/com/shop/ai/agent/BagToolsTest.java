@@ -86,6 +86,29 @@ class BagToolsTest {
     private static final String ADD = "{\"text\":\"담을게요.\",\"actions\":[{\"type\":\"ADD_TO_BAG\",\"styleNo\":null}]}";
 
     @Test
+    void colorThenSizeThenRepeatSelection() {
+        ProductDetail d = ALL.get(COAT);
+        var saved = List.copyOf(d.colors);
+        try {
+            d.colors.clear();
+            d.colors.addAll(List.of(color(101, "I", "Indigo", "S", true, "M", true),
+                    color(111, "W", "Off White", "S", true, "M", true)));
+            BagPick first = pick("한 벌 담아 줘", SearchState.EMPTY, on(COAT), COAT);
+            assertThat(first.needs()).containsExactly("COLOR", "SIZE");
+            BagPick colored = pick("인디고", SearchState.EMPTY, new Screen(COAT, null, first.pending()), COAT);
+            assertThat(colored.needs()).containsExactly("SIZE");
+            BagPick sized = pick("스몰", SearchState.EMPTY, new Screen(COAT, null, colored.pending()), COAT);
+            assertThat(sized.ready()).isTrue();
+            assertThat(sized.skuId()).isEqualTo(101);
+            BagPick repeated = pick("하나 더 추가해 줘", SearchState.EMPTY,
+                    new Screen(null, new Screen.Sku(COAT, sized.colorCd(), sized.size()), null), COAT);
+            assertThat(repeated.ready()).isTrue();
+            assertThat(repeated.skuId()).isEqualTo(sized.skuId());
+            assertThat(repeated.qty()).isEqualTo(1);
+        } finally { d.colors.clear(); d.colors.addAll(saved); }
+    }
+
+    @Test
     void spokenProductColorsAndPending() {
         ProductDetail d = ALL.get(COAT);
         var saved = List.copyOf(d.colors);

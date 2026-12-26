@@ -301,7 +301,7 @@ public class CargoLossClaimService {
         Object e = found.getFirst().get("EVIDENCE_JSON");
         ArrayNode all = evidence(e == null ? null : e.toString());
         if (sn < 1 || sn > all.size()) throw invalid("없는 증빙입니다.");
-        return SupplierRefundService.checked(files.read(all.get(sn - 1).get("fileRef").asString()), all.get(sn - 1).get("sha256").asString());
+        return files.read(all.get(sn - 1).get("fileRef").asString(), all.get(sn - 1).get("sha256").asString());
     }
 
     /** 작성 화면에서 고를 것: 청구 상대, 담당자 */

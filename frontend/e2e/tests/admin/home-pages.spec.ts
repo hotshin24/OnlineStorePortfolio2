@@ -1,5 +1,5 @@
 import { choose, dialog, expect, assertDisplayActors, test } from "../../lib/adminFixtures";
-import { SECOND_STATE } from "../../lib/env";
+import { CUSTOMER, SECOND_STATE } from "../../lib/env";
 import { H } from "../../lib/member";
 import type { Page } from "@playwright/test";
 
@@ -16,6 +16,7 @@ async function handle(page: Page, action: string, fill?: (d: ReturnType<typeof d
   await expect(d).toHaveCount(0);
 }
 
+// 근거: dsp_content.py PM-63 A·PM-65 B·PM-68 A — 승인한 편성 순서가 고객 메인에 보이고 숨기면 이전 판으로 돌아간다.
 test("메인: 쓴 판은 승인하기 전까지 새지 않고, 승인하면 정한 순서로 보이며, 단종한 상품은 빠지고, 숨기면 앞 판으로 돌아간다", async ({ page, browser, shop, admin, baseURL }) => {
   test.setTimeout(240_000);
   const c = shop.customer, title = `Home ${tag()}`, note = `Note ${tag()}`;
@@ -53,6 +54,15 @@ test("메인: 쓴 판은 승인하기 전까지 새지 않고, 승인하면 정�
   await page.goto(`/home-pages/${id}`);
   await handle(page, "승인");
   await expect.poll(async () => (await home()).sections.map((s) => s.text ?? s.title)).toEqual([note, title]);
+  const customer = await browser.newContext({ baseURL: CUSTOMER });
+  try {
+    const shown = await customer.newPage();
+    await shown.goto("/");
+    await expect(shown.getByText(note, { exact: true })).toBeVisible();
+    await expect(shown.getByText(title, { exact: true })).toBeVisible();
+    await shown.reload();
+    await expect(shown.getByText(note, { exact: true })).toBeVisible();
+  } finally { await customer.close(); }
   const now = await home();
   expect(now.sections[1].products!.map((p) => p.styleNo)).toEqual([styleNo]);
   await page.reload();
@@ -72,6 +82,13 @@ test("메인: 쓴 판은 승인하기 전까지 새지 않고, 승인하면 정�
   }
   await handle(page, "긴급 숨김", async (d) => d.getByRole("textbox").fill("화면 시험"));
   await expect.poll(async () => (await home()).version).toBe(before);
+  const restored = await browser.newContext({ baseURL: CUSTOMER });
+  try {
+    const shown = await restored.newPage();
+    await shown.goto("/");
+    await expect(shown.getByText(note, { exact: true })).toHaveCount(0);
+    await expect(shown.getByText(title, { exact: true })).toHaveCount(0);
+  } finally { await restored.close(); }
   await other.close();
 });
 
@@ -113,6 +130,7 @@ test("메인: 자기가 쓴 판은 승인할 수 없고, 예약한 판은 때가
   await other.close();
 });
 
+// 근거: dsp_content.py PM-50 A·PM-61 A — 저장 조건으로 상품을 편입하고 중지 메뉴는 고객 조회에서 제외한다.
 test("고객 메뉴: 만들고 조건을 정하면 미리 본 수만큼 바로 보이고, 중지하면 사라지며, 두 사람이 고치면 뒤의 것이 덮지 않는다", async ({ page, shop, admin }) => {
   test.setTimeout(120_000);
   const code = `e2e-${tag()}`, name = `E2E ${code}`;

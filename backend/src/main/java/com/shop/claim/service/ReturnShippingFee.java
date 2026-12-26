@@ -143,7 +143,9 @@ public class ReturnShippingFee {
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordPointShortage(long orderItemId, long amt, String refundKey, LocalDateTime now) {
         Actor a = ActorContext.current();
-        ClaimRows.Claim c = claims.lockClaimById(mapper.findLastClaim(orderItemId));
+        Long claimId = mapper.findLastClaim(orderItemId);
+        if (claimId == null) throw new BusinessException(ErrorCode.INVALID_REQUEST, "적립 부족분을 기록할 반품 신청을 찾을 수 없습니다.");
+        ClaimRows.Claim c = claims.lockClaimById(claimId);
         if (mapper.touch(c.claimId, c.rowVer, now, a.type().name(), a.id()) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "반품 신청이 다른 처리에서 바뀌었습니다.");
         ClaimRows.Hist h = new ClaimRows.Hist();
         h.claimId = c.claimId;

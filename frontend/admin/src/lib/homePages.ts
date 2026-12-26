@@ -73,6 +73,11 @@ export function wrongOfHome(f: HomeForm): string[] {
   const period = (x: { startAt: string; endAt: string }, name: string) => need(!x.endAt || (x.startAt !== "" && x.startAt < x.endAt), `${name} 기간(시작보다 늦은 종료)`);
   need(f.name.trim() !== "", "이름");
   period(f, "판의");
+  // HomePageService는 ContentService.image와 같은 업로드 경로만 저장한다.
+  const image = (path: string, name: string, required = false) => {
+    need(path === "" ? !required : /^contents\/[0-9a-f]{2}\/[0-9a-f]{32}-[0-9]{1,5}x[0-9]{1,5}\.jpg$/.test(path), `${name}(올린 사진을 골라 주세요)`);
+  };
+  image(f.shareImage, "공유 사진");
   f.sections.forEach((s, n) => {
     const at = sectionName(n, s.type);
     need(s.type !== "TEXT" || s.text.trim() !== "", `${at}의 글`);
@@ -83,7 +88,8 @@ export function wrongOfHome(f: HomeForm): string[] {
     s.items.forEach((i, k) => {
       const cell = `${at}의 칸 ${k + 1}`;
       need(i.target === "URL" ? /^(\/([A-Za-z0-9?#_-]\S*)?|https:\/\/\S+)$/.test(i.url.trim()) : i.target === "PRODUCT" ? i.styleId !== null : i.refId !== null, `${cell}이 여는 곳`);
-      need(s.type !== "BANNER" || (i.pcImage !== "" && i.mobileImage !== ""), `${cell}의 PC와 모바일 사진`);
+      image(i.pcImage, `${cell}의 PC 사진`, s.type === "BANNER");
+      image(i.mobileImage, `${cell}의 모바일 사진`, s.type === "BANNER");
       need(!(i.pcImage || i.mobileImage) || i.alt.trim() !== "", `${cell}의 사진 설명`);
       period(i, cell);
     });

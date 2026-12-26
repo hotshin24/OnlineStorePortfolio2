@@ -54,15 +54,28 @@ test("환불 요청: 고객이 출고 전 취소하면 목록에 생기고 상�
 // 예외 처리함: 데모 데이터의 예외 행 3건(결과 불명 결제, 결과 불명 취소, 재시도 한도 넘은 실패 취소)을 브라우저마다 하나씩 처리한다.
 // (가짜 PG의 응답 없음·실패는 백엔드 안에서만 준비할 수 있어 화면 테스트가 새로 만들 수 없음, IM-564 A 데모 사례)
 // 근거: pay_content.py 3-7 A·PYC-48 A·PYC-169 A·PYC-171 A — 결과 불명은 PG 확인, 실패 취소만 재전송한다.
-test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으로 끝냄", async ({ page, browserName }) => {
+test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으로 끝냄", async ({ page, browserName, admin }) => {
+  type PaymentException = { PAYMENT_NO: string; PAYMENT_STATUS_CD: string; MANUAL_CHECK_REASON_CD: string; MANUAL_CHECK_RESOLVED_AT: string | null; PG_RESULT_CODE_RAW_VAL: string | null };
+  const readPayments = async (includeResolved = false) => (await admin.call<{ payments: PaymentException[] }>("GET", `/api/admin/payment-exceptions?includeResolved=${includeResolved}`)).payments;
+  let processedPaymentNo: string | undefined;
   await page.goto("/payment-exceptions");
   await expect(page.getByRole("navigation", { name: "결제 메뉴" }).getByRole("link", { name: /예외 처리함/ })).toBeVisible();
   // 표가 채워진 뒤(행 또는 "없습니다" 줄) 센다: 읽기 전에 세면 0이라 "이미 처리됨"으로 조용히 건너뜀 (CI 50836622500 WebKit)
   await expect(page.getByRole("region", { name: "취소 행" }).locator("tbody tr").first()).toBeVisible();
   const memo = "화면 테스트 처리";
   if (browserName === "chromium") {
-    const row = page.getByRole("region", { name: "결제 행" }).getByRole("row", { name: /조회 한도 초과/ }).first();
-    expect(await row.count(), "자료의 잘못: 데모 결과 불명 결제가 이미 처리됨 (재시도) — 전용 미처리 데모 필요").toBeGreaterThan(0);
+    // 근거: pay_content.py 대기-27 A·PYC-48 A — 사유가 같아도 결과 확정 행은 닫을 수 있으므로 상태·결제번호로 고른다.
+    const candidates = (await readPayments()).filter(p => p.MANUAL_CHECK_REASON_CD === "INQUIRY_LIMIT_EXCEEDED");
+    await test.info().attach("결제 예외 후보 상태", { body: JSON.stringify(candidates.map(p => ({
+      paymentNo: p.PAYMENT_NO, status: p.PAYMENT_STATUS_CD, resolvedAt: p.MANUAL_CHECK_RESOLVED_AT, pgCode: p.PG_RESULT_CODE_RAW_VAL,
+    })), null, 2), contentType: "application/json" });
+    const target = candidates.find(p => p.PAYMENT_STATUS_CD === "UNKNOWN" && !p.MANUAL_CHECK_RESOLVED_AT && p.PG_RESULT_CODE_RAW_VAL !== "CANCELED_NO_BALANCE");
+    expect(target, "자료의 잘못: PG 조회만 가능한 미처리 결과 불명 결제 필요. 후보 상태 첨부 확인").toBeDefined();
+    processedPaymentNo = target!.PAYMENT_NO;
+    const row = page.getByRole("region", { name: "결제 행" }).getByRole("row").filter({
+      has: page.getByRole("link", { name: processedPaymentNo, exact: true }),
+    });
+    await expect(row).toHaveCount(1);
     // 결과를 모르는 결제는 PG 조회로만 정해진다 (STB-105). 다시 켠 가짜 PG는 앞 거래를 잊어 "거래 없음" → 실패로 확정
     await expect(row.getByRole("button", { name: "예외 완료" })).toHaveCount(0);
     await row.getByRole("button", { name: "PG에 다시 조회" }).click();
@@ -95,6 +108,19 @@ test("예외 처리함: 브라우저마다 데모 예외 하나를 처리 창으
     await expect(d).toBeHidden();
   }
   await page.getByRole("checkbox", { name: "처리 완료 포함" }).check();
+  if (processedPaymentNo) {
+    const paymentNo = processedPaymentNo;
+    // 근거: pay_content.py PYC-48 A·대기-27 A — PG 조회로 결과가 정해지면 같은 결제의 완료 일시가 저장된다.
+    await expect.poll(async () => {
+      const saved = (await readPayments(true)).find(p => p.PAYMENT_NO === paymentNo);
+      return !!saved?.MANUAL_CHECK_RESOLVED_AT && ["APPROVED", "FAILED", "EXPIRED"].includes(saved.PAYMENT_STATUS_CD);
+    }).toBe(true);
+    await page.reload();
+    await page.getByRole("checkbox", { name: "처리 완료 포함" }).check();
+    const savedRow = page.getByRole("region", { name: "결제 행" }).getByRole("row").filter({ has: page.getByRole("link", { name: paymentNo, exact: true }) });
+    await expect(savedRow).toContainText(/완료 \d{4}/);
+    return;
+  }
   // 처리한 표 안의 "완료 일시" 칸 ("완료"만 찾으면 왼쪽 메뉴 "출고·배송 완료"에 늘 맞음)
   await expect(page.getByRole("region", { name: browserName === "chromium" ? "결제 행" : "취소 행" }).getByText(/^완료 \d{4}/).first()).toBeVisible();
 });

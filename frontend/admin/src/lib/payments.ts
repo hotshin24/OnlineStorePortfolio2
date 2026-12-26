@@ -100,7 +100,8 @@ export const dismissWebhook = (id: number, memo: string) =>
 export type PaymentEnvironment = {
   pg: "FAKE" | "TOSS_TEST";
   providers: { pgCd: string; pgEnvironmentCd: string; connectionStatus: string; lastSuccessAt: string | null; lastFailureAt: string | null; approvedCount: number | null; canceledCount: number | null; failedCount: number | null; webhookCount: number | null; lastResultCode: string | null }[];
-  webhook: { limitPerMinute: number | null; rejectedLastHour: number | null };
+  keys?: { secretKeyConfigured: boolean; clientKeyConfigured: boolean; webhookSecurityKeyConfigured: boolean };
+  webhook: { limitPerMinute: number | null; rejectedLastHour: number | null; rejectedSinceStartup?: number };
 };
 export const fetchPaymentEnvironment = () => adminCall<PaymentEnvironment>("/api/admin/payments/environment");
 export const paymentEnvironmentName = (code: unknown): string => code === "FAKE" ? "가짜 PG" : code === "PG_TEST" || code === "TOSS_TEST" ? "토스 테스트" : "미확인";

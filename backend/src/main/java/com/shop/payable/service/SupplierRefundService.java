@@ -125,7 +125,7 @@ public class SupplierRefundService {
         String json = mapper.findBankEvidence(purchaseLedgerId);
         if (json == null) throw invalid("은행 증빙이 있는 줄이 아닙니다.");
         JsonNode e = JSON.readTree(json);
-        return checked(files.read(e.get("fileRef").asString()), e.get("sha256").asString());
+        return files.read(e.get("fileRef").asString(), e.get("sha256").asString());
     }
 
     public static byte[] checked(byte[] body, String sha256) {

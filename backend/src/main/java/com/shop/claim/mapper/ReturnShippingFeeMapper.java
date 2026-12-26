@@ -42,7 +42,7 @@ public interface ReturnShippingFeeMapper {
 
     int update(@Param("c") Claim c, @Param("limit") Integer limit, @Param("useSn") Integer useSn, @Param("at") LocalDateTime at, @Param("ut") String ut, @Param("ub") String ub);
 
-    long findLastClaim(@org.apache.ibatis.annotations.Param("orderItemId") long orderItemId);
+    Long findLastClaim(@org.apache.ibatis.annotations.Param("orderItemId") long orderItemId);
 
     /**
      * 회사가 부담한 반품 배송비 (CL-233 A): 같은 상자의 다른 반품이 낼 것으로 보고 면제한 뒤, 그 반품이 내지 않게 되어 아무도 내지 않은 상자.

@@ -321,7 +321,7 @@ public class ConsumerWithdrawalReturnService {
         summary.resummarize(o, items);
         int refundedBefore = loss == null ? 0 : loss.refundedLostQty;
         RefundRequestRow refund = refunds.createLostWithdrawal(orderItemId, claimItemId, reviewed, refundedBefore, q, now);
-        if (freebies != null) freebies.record(orderId, orderItemId, 0, giftPlan, "WITHDRAW_LOST:" + claimItemId + (reviewed ? ":REVIEW" : loss != null && loss.refundedLostQty > 0 ? ":" + loss.refundedLostQty : ""), now);
+        if (freebies != null) freebies.record(orderId, orderItemId, 0, giftPlan, "WITHDRAW_LOST:" + claimItemId + (reviewed ? ":REVIEW" : loss != null && loss.refundedLostQty > 0 ? ":" + loss.refundedLostQty : ""), now, claimItemId);
         // 사은품 심사 대기 행을 먼저 남겨 본품 처리만으로 신청 전체가 종료되지 않게 한다.
         claims.recordLoss(claimItemId, qty, loss == null ? null : loss.resolvedByAdminUserId, now);
         if (giftReservations != null) giftReservations.releaseIfAllEnded(orderId, now);   // 환불 금액이 앞 회차를 이 표에서도 읽으므로 환불 뒤에 적는다

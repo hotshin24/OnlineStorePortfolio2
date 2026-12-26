@@ -129,8 +129,8 @@ class BatchAdminTest {
         assertThat(jobs.codes()).hasSize(65);
         assertThat(list.stream().filter(j -> j.runnable).map(j -> j.jobCd).toList())
                 .allMatch(c -> jobs.contains(c) || BatchAdminService.PROCEDURES.containsKey(c));
-        // 작업 행이 서버 코드보다 먼저 온 것. 코드가 오면 이 목록에서 빼야 통과한다. 그 밖의 작업은 모두 코드가 있다 (구현 IM-600 A~IM-610 A)
-        assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).isEmpty();
+        // CL-234 A: 자동 환불 선행 조건이 확정되기 전에는 실행하지 않는다. V334는 표시용 작업만 등록했다.
+        assertThat(list).filteredOn(j -> !j.runnable).extracting(j -> j.jobCd).containsExactly("CLM_LOSS_REFUND");
         assertThat(BatchAdminService.PROCEDURES).hasSize(24);
         long running = runningRun();
         String runningJob = jdbc.queryForObject("SELECT j.JOB_CD FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j ON j.BATCH_JOB_ID = r.BATCH_JOB_ID"

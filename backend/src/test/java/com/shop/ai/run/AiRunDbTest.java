@@ -42,7 +42,9 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /** 접수, 저장, 정산, 취소, 서버 중단을 실제 DB로 (인계 10장 3·5·8·11번, 12-7의 15·16·17·19·20번). 모델은 가짜 */
-@SpringBootTest
+// 근거: C34-041·관리자글-1 A — 숨김 시험은 본문에서 별도로 적용하며 기본 준비는 FAKE 전용 NONE이다.
+@SpringBootTest(properties = {"shop.ai.model.mode=FAKE", "shop.ai.hidden-chats=NONE",
+        "shop.ai.customer-open=false", "shop.ai.photo-external-enabled=false", "shop.ai.photo-open=true"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, AiRunDbTest.Config.class, AiRunSaveFailureHook.class})
 class AiRunDbTest {

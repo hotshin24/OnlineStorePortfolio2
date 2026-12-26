@@ -77,7 +77,14 @@ public class FreebieReturnService {
     }
     /** 판매 상품 반품 재고 뒤에 사은품 재고를 처리한다. 주문 잠금으로 같은 최종 반품의 중복 저장을 막는다. */
     public void record(long orderId, long orderItemId, long warehouseId, Plan p, String refundKey, LocalDateTime now) {
+        record(orderId, orderItemId, warehouseId, p, refundKey, now, null);
+    }
+    /** 분실 처리 중인 신청은 승인 수량이 아직 없어도 그 신청 상품에서 직접 찾는다. */
+    public void record(long orderId, long orderItemId, long warehouseId, Plan p, String refundKey, LocalDateTime now, Long claimItemId) {
         if (p.qty == 0) return;
+        Long claimId = p.reviewClaimId != null ? p.reviewClaimId
+                : claimItemId != null ? Long.valueOf(mapper.claimIdOf(claimItemId)) : claims.findLastClaim(orderItemId);
+        if (claimId == null || claimId <= 0) throw FreebieItemService.invalid("사은품 반품을 기록할 반품 신청을 찾을 수 없습니다.");
         if (p.reviewClaimId != null) {
             var pending = new FreebieReturnMapper.Returned(); pending.orderId = orderId;
             pending.claimId = p.reviewClaimId; pending.now = now; pending.deduction = p.deduction;
@@ -102,7 +109,7 @@ public class FreebieReturnService {
             part.normal = n; part.defective = d; inbound.add(part);
             if (claimRequests != null) claimRequests.completeIfDone(source.claimId, now);
         }
-        var row = new FreebieReturnMapper.Returned(); row.orderId = orderId; row.claimId = claims.findLastClaim(orderItemId);
+        var row = new FreebieReturnMapper.Returned(); row.orderId = orderId; row.claimId = claimId;
         row.qty = p.qty - pending; row.normal = normalLeft; row.defective = defectiveLeft; row.deduction = p.deduction; row.now = now;
         if (row.qty < 0 || (long) row.normal + row.defective > row.qty)
             throw FreebieItemService.invalid("사은품 접수별 검수 수량을 다시 확인하세요.");

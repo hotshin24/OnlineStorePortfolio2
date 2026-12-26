@@ -70,6 +70,20 @@ public class SourcingFiles {
         return true;
     }
 
+    /** 저장 때 정제한 증빙은 저장 바이트의 지문을 먼저 비교하고 그대로 돌려준다. 재변환하면 지문이 달라진다. */
+    public byte[] read(String path, String sha256) {
+        byte[] body = storage.read(path);
+        if (body == null || body.length == 0 || body.length > MAX)
+            throw new BusinessException(ErrorCode.INVALID_REQUEST, "증빙 파일을 안전하게 처리할 수 없습니다.");
+        try {
+            if (java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body)).equalsIgnoreCase(sha256))
+                return body;
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+        throw new BusinessException(ErrorCode.PAYABLE_EVIDENCE_TAMPERED, "보관한 파일이 받을 때와 다릅니다. 열지 않았습니다. 보안 담당에게 알려 주세요.");
+    }
+
     public byte[] read(String path) {
         byte[] body = storage.read(path);
         if (body == null || body.length == 0 || body.length > MAX)

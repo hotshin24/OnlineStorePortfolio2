@@ -62,12 +62,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** 대금 시험의 바탕: 스타일 1의 SKU 1을 한 장 38,000원에 100장 발주해 이천(창고 1)으로 받는다. 모두 커밋되므로 끝나면 이번 행을 지우고 현재고를 되돌린다 */
 @SpringBootTest
 @ActiveProfiles("testdata")
-@Import({com.shop.EvidencePdfTestConfiguration.class, TestcontainersConfiguration.class, NotificationInsertHook.class, PayableTestSupport.FixedClock.class})
+@Import({com.shop.fixtures.DomainEvidenceConfiguration.class, TestcontainersConfiguration.class, NotificationInsertHook.class, PayableTestSupport.FixedClock.class})
 abstract class PayableTestSupport {
 
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
     static final long BUYER = 7, BOSS = 1, CLERK = 21, OTHER = 22, M = 1, ICH = 1;
-    static final byte[] PDF = com.shop.EvidencePdfTestConfiguration.document();
+    static final byte[] PDF = com.shop.fixtures.DomainEvidenceConfiguration.document();
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FixedClock {
@@ -193,7 +193,7 @@ abstract class PayableTestSupport {
         as(CLERK, () -> { inspections.save(in, iver(in), List.of(new Checked(plan(no), "202611", normal, defective, defective == 0 ? null : Map.of("STAIN", defective), 0, 0))); return null; });
         if (defective > 0) {
             long line = jdbc.queryForObject("SELECT il.RECEIPT_INSPECTION_LINE_ID FROM SCM_RECEIPT_INSPECTION_LINE il JOIN SCM_RECEIPT_INSPECTION i ON i.RECEIPT_INSPECTION_ID = il.RECEIPT_INSPECTION_ID WHERE i.INSPECTION_NO = ?", Long.class, in);
-            as(CLERK, () -> inspections.addPhoto(CLERK, in, line, "STAIN", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2, 3}));
+            as(CLERK, () -> inspections.addPhoto(CLERK, in, line, "STAIN", com.shop.fixtures.DomainEvidenceConfiguration.photo()));
         }
         as(CLERK, () -> inspections.complete(in, iver(in)));
     }

@@ -26,6 +26,10 @@ final class WebhookRateLimiter {
         this.ticker = ticker;
     }
 
+    Integer limitPerMinute() {
+        return windowNanos == 60_000_000_000L ? limit : null;
+    }
+
     synchronized long retryAfter(String address) {
         long now = ticker.getAsLong();
         Iterator<Window> it = addresses.values().iterator();
