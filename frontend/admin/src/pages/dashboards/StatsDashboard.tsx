@@ -6,6 +6,7 @@ import { num, shortWon, won } from "../../lib/format";
 import { changeRt, dayNm, daysOf, fetchSeasons, largeNm, periodOf, salesSteps, total, WEEKS, type Day, type Period } from "../../lib/management";
 import { can, useMe } from "../../lib/session";
 import { fetchProducts, fetchSales, n0, SALES_SUM_KEYS } from "../../lib/stats";
+import { HalfGauge } from "../../components/ui/HalfGauge";
 import { ChartTable } from "../../components/ui/ChartTable";
 import { ColorKpi } from "../../components/ui/ColorKpi";
 import { CompareChart } from "../../components/ui/CompareChart";
@@ -98,36 +99,52 @@ function Body({ data, weeks }: { data: Dashboard; weeks: number }) {
       <div className={s.wide}>
         <Panel title="순매출 추이" sub={`${before}의 같은 요일과 견줌`} to={`/stats/sales?from=${p.from}&to=${p.to}`} link="매출 통계" q={sales}>
           {now && prev && ([...now, ...prev].every((x) => !x.row) ? <PanelEmpty>두 기간 모두 집계된 매출이 없습니다.</PanelEmpty> : (
-            <Trend p={p} now={now} prev={prev} before={before} open={{ label: "오늘", value: n(todayBox.netSalesAmt), note: `${clock}까지, 진행 중` }} />
+            <Trend p={p} now={now} prev={prev} before={before} />
           ))}
         </Panel>
-        <Today t={todayBox} today={today} clock={clock} />
+        <Panel title="판매 채널 구성" sub="같은 기간 순매출 · 비율" q={sales}>{all && <Channels all={all} p={p} before={before} prevGone={prevGone} />}</Panel>
       </div>
 
       <div className={s.wide}>
         <Panel title="순매출이 되기까지" sub={`${dayNm(p.from)} ~ ${dayNm(p.to)}`} q={sales}>{t && <Steps t={t} />}</Panel>
-        <Panel title="판매 채널" sub="순매출" q={sales}>{all && <Channels all={all} p={p} before={before} prevGone={prevGone} />}</Panel>
+        <Today t={todayBox} today={today} clock={clock} />
       </div>
 
-      {product && <div className={s.wide}>
+      {product && <div className={s.support}>
         <Panel title="관리 분류별 판매" sub="할인 전 금액 − 취소·반품. 위의 순매출과 다른 값" to={`/stats/products?groupBy=CATEGORY&from=${p.from}&to=${p.to}`} link="상품 판매 통계" q={cats}>
           {cats.data && <Categories p={p} now={cats.data.now} prev={cats.data.prev} before={before} productAmt={t && gone === 0 ? n0(t.productSalesAmt) : undefined} />}
         </Panel>
-        {!noSeason && <Panel title="시즌 목표와 판매" sub="그 시즌의 상품이 지금까지 팔린 금액" q={seasons}>{seasons.data && <SeasonList x={seasons.data} link={can(me, "PRD_MASTER")} />}</Panel>}
+        {!noSeason && <Panel title="시즌별 판매" sub="전체 시즌 원자료 · 목표 달성률은 계산하지 않음" q={seasons}>{seasons.data && <details><summary>시즌 {seasons.data.seasons.length}개 펼치기</summary><SeasonList x={seasons.data} link={can(me, "PRD_MASTER")} /></details>}</Panel>}
       </div>}
       {product && noSeason && <Panel title="시즌 목표와 판매" sub={noSeason} className={s.line}>{null}</Panel>}
 
+      {(rows(data.sections.cumulative).length > 0 || sec<Row>(data, "annual")) && <div className={s.wide}>
+        {rows(data.sections.cumulative).length > 0 && <Panel title="이번 달 누적 순매출" sub="앞 달 같은 일자 누적과 비교 · 누락 이후는 미집계">
+          <CompareChart title="월 누적 순매출" height={300} name="이번 달 누적" prevName="앞 달 같은 일자" format={won} tick={shortWon} points={rows(data.sections.cumulative).map((r) => ({ label: String(r.dt).slice(5), name: String(r.dt), value: typeof r.netSalesAmt === "number" ? r.netSalesAmt : null, prev: typeof r.prevNetSalesAmt === "number" ? r.prevNetSalesAmt : null }))} />
+          <ChartTable label="월 누적 순매출 원자료"><thead><tr><th>날짜</th><th>이번 달 누적</th><th>앞 달 같은 일자 누적</th></tr></thead><tbody>{rows(data.sections.cumulative).map((r) => <tr key={String(r.dt)}><td>{String(r.dt)}</td><td>{typeof r.netSalesAmt === "number" ? won(r.netSalesAmt) : "미집계"}</td><td>{typeof r.prevNetSalesAmt === "number" ? won(r.prevNetSalesAmt) : "미집계"}</td></tr>)}</tbody></ChartTable>
+        </Panel>}
+        {sec<Row>(data, "annual") && <Annual annual={sec<Row>(data, "annual")!} />}
+      </div>}
       <Ranks ranks={sec<Row>(data, "ranks")} today={today} />
       <More data={data} />
     </>
   );
 }
 
-function Trend({ p, now, prev, before, open }: { p: Period; now: Day[]; prev: Day[]; before: string; open: { label: string; value: number; note: string } }) {
+function Annual({ annual }: { annual: Row }) {
+  const value = typeof annual.netSalesAmt === "number" ? annual.netSalesAmt : null;
+  const target = typeof annual.targetAmt === "number" && annual.targetAmt > 0 ? annual.targetAmt : undefined;
+  return <Panel title={`${annual.year}년 누적 순매출`} sub="1월 1일~오늘 · 서버 일 집계">
+    {value === null ? <PanelNote>연간 집계가 누락되어 누적 실적과 달성률을 표시하지 않습니다.</PanelNote> : target === undefined ? <p>{won(value)} · 연간 목표 미설정</p> : <HalfGauge label="연간 목표와 누적 실적" value={value} target={target} max={Math.max(target, value)} format={won} />}
+    {target !== undefined && <PanelNote>{target === 470000000000 ? "연간 목표 4,700억 원 (발표용 기준)" : `서버 설정 연간 목표 ${won(target)}`}</PanelNote>}
+  </Panel>;
+}
+
+function Trend({ p, now, prev, before }: { p: Period; now: Day[]; prev: Day[]; before: string }) {
   const amt = (x: Day) => (x.row ? n0(x.row.netSalesAmt) : null);
   return (
     <>
-      <CompareChart title={`날짜별 순매출, ${dayNm(p.from)}부터 ${dayNm(p.to)}까지`} name="이 기간" prevName={before} format={won} tick={shortWon} open={open}
+      <CompareChart title={`날짜별 순매출, ${dayNm(p.from)}부터 ${dayNm(p.to)}까지`} name="이 기간" prevName={before} format={won} tick={shortWon} height={300}
         points={now.map((x, i) => ({ label: md(x.date), name: dayNm(x.date), value: amt(x), prevName: dayNm(prev[i].date), prev: amt(prev[i]) }))} />
       <ChartTable label="날짜별 순매출">
         <thead><tr><th scope="col">날짜</th><th scope="col" className={table.num}>순매출</th><th scope="col">{before}</th><th scope="col" className={table.num}>{before} 순매출</th><th scope="col" className={table.num}>차이</th></tr></thead>

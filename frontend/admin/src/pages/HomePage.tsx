@@ -1,3 +1,4 @@
+import { fetchSupplyDeadlines } from "../lib/orders";
 import { PanelFailed } from "../components/ui/Panel";
 import { Link, useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -21,6 +22,8 @@ import { HomeTab } from "./home/HomeTab";
 
 function StatCards() {
   const { data, error, isLoading, refetch } = useQuery({ queryKey: ["statSummary"], queryFn: fetchSummary, staleTime: 60_000 });
+  const { data: me } = useMe();
+  const supply = useQuery({ queryKey: ["supplyDeadlines", "summary"], queryFn: () => fetchSupplyDeadlines(new URLSearchParams({ size: "1" })), enabled: can(me, "ORD_ORDER"), staleTime: 60_000 });
   const failure = error && <PanelFailed retry={refetch} />;
   if (!data) return <section aria-label="오늘 요약">{failure}{isLoading && <Loading />}</section>;
   if (!data.sales && !data.members) return <>{failure}</>;
@@ -32,6 +35,7 @@ function StatCards() {
     { key: "orders", label: "결제 완료 주문", value: data.sales.today.paidOrderCnt ?? null, unit: "건", delta: diff(data.sales.today.paidOrderCnt, data.sales.yesterday.paidOrderCnt), deltaLabel: "어제 대비", to: `/orders?paidFrom=${d}&paidTo=${d}&excludeTest=true` },
   );
   if (data.members) items.push({ key: "members", label: "신규 가입", value: data.members.today.joinCnt ?? null, unit: "명", delta: diff(data.members.today.joinCnt, data.members.yesterday.joinCnt), deltaLabel: "어제 대비", to: `/members?from=${d}&to=${d}` });
+  if (supply.data) items.push({ key: "overdue", label: "공급기한 초과", value: supply.data.overdueCnt, unit: "건", to: "/orders/supply-deadlines", sub: `${supply.data.baseDt} 기준` });
   return (
     <section aria-labelledby="today-summary">
       <h2 id="today-summary" className={styles.groupTitle}>오늘 요약 ({d}, 지금 기준)</h2>
