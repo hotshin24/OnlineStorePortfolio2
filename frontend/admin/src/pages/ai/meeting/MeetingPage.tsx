@@ -224,7 +224,13 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
 }
 
 /** 서버가 마지막 호출의 실패를 적는 말 (AiMeeting.NOT_ORDERED) */
-const NO_ORDER = "급한 차례 정하기";
+const NO_ORDER = "급한 차례 정하기", ORDER_ITEM = "급한 차례 정하기 (정해 둔 차례로 보임)";
+/** 서버의 글에도 같은 말이 "확인하지 못한 부분"으로 들어 있다. 조회하지 못한 자료가 아니므로 그 항목만 빼고 noOrder로 따로 알린다. 다른 항목은 그대로 둔다 */
+const withoutOrder = (t: string) => t.split("\n").flatMap((l) => {
+  if (!l.startsWith("확인하지 못한 부분: ") || !l.includes(ORDER_ITEM)) return [l];
+  const rest = l.replace(`, ${ORDER_ITEM}`, "").replace(`${ORDER_ITEM}, `, "");
+  return rest.includes(ORDER_ITEM) ? [] : [rest];
+}).join("\n");
 
 function Report({ run }: { run: AiRun }) {
   const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], unordered = (run.missingParts ?? []).some((x) => x.startsWith(NO_ORDER)), missing = missingWith((run.missingParts ?? []).filter((x) => !x.startsWith(NO_ORDER)), all, found);
@@ -238,7 +244,7 @@ function Report({ run }: { run: AiRun }) {
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {name(missing.join(", "))}. {TEXT.notNormal}</p>}
         {unordered && <p className={form.notice} role="note">{TEXT.noOrder}</p>}
-        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(answer.text)}</span></p>
+        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(answer.text))}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
         {found?.asked?.matched === false && <p className={form.notice} role="note"><strong>조회 기간이 질문과 다릅니다</strong> 질문한 기간은 {found.asked.label} ({found.asked.from} ~ {found.asked.to})입니다. 아래 기준의 기간으로 읽으세요.</p>}
         {!found && all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
