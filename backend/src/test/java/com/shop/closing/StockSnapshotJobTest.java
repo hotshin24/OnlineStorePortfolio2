@@ -137,8 +137,14 @@ class StockSnapshotJobTest {
     void reopened() {
         YearMonth last = YearMonth.from(today).minusMonths(1);
         jdbc.update("UPDATE INV_STOCK_LEDGER SET BUSINESS_DT = ?, CREATED_AT = GREATEST(CREATED_AT, ?) WHERE BUSINESS_DT < ?", last.atDay(1), last.atDay(2), last.atDay(1));
+        // 월 마감의 첫 달은 상품·사은품·소모품 원장 전체의 최소 업무 일자다.
+        jdbc.update("UPDATE INV_FREEBIE_LEDGER SET BUSINESS_DT = ?, CREATED_AT = GREATEST(CREATED_AT, ?) WHERE BUSINESS_DT < ?", last.atDay(1), last.atDay(2), last.atDay(1));
+        jdbc.update("UPDATE INV_SUPPLY_LEDGER SET BUSINESS_DT = ?, CREATED_AT = GREATEST(CREATED_AT, ?) WHERE BUSINESS_DT < ?", last.atDay(1), last.atDay(2), last.atDay(1));
         jdbc.update("UPDATE INV_STOCK_EXCEPTION SET STOCK_EXCEPTION_STATUS_CD = 'NO_ADJUSTMENT', PROCESSED_AT = NOW(6), PROCESSED_BY_ADMIN_USER_ID = 1, HANDLING_CN = 'test' WHERE STOCK_EXCEPTION_STATUS_CD = 'CHECKING'");
         closing.prepareMonths(today);
+        assertThat(closing.months().getFirst().closingYm)
+                .as("세 종류 원장 모두 지난달부터 시작하여 앞 달 미마감이 없어야 한다")
+                .isEqualTo(ClosingLedgerGuard.YM.format(last));
         run(last.atDay(1));               // 앞 달 말일
         run(last.plusMonths(1).atDay(1)); // 지난달 하루하루와 말일
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_STOCK_SNAPSHOT WHERE SNAPSHOT_DT = ? AND MONTH_END_YN = 'Y'", Integer.class, last.atEndOfMonth()))
