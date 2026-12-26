@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { ServiceIcon } from "../../../components/ai/ServiceIcon";
 import { Loading } from "../../../components/ui/Loading";
+import { StaleNote } from "../../../components/ui/Panel";
 import { AI_SERVICES, MEETING_AGENTS, type AiService } from "../../../config/aiCenter";
 import { label } from "../../../config/codes";
 import { AGENT, useAgents } from "../../../lib/ai";
@@ -48,6 +49,7 @@ export function ServicesPage() {
             : states.error ? "서비스 운영 상태를 불러오지 못했습니다. 중지를 뜻하지 않습니다." : "이 서버는 서비스 운영 상태를 제공하지 않아 '확인 불가'로 표시합니다."}
         </p>
       )}
+      <StaleNote q={states} /><StaleNote q={verified} />
       {["MODEL_OFF", "SPEND_LIMIT"].filter((r) => list?.length && list.every((x) => x.reasons.includes(r))).map((r) => <p key={r} className={form.notice} role="note">전체 서비스가 신규 요청을 받지 않습니다: {label(STOP_REASON, r)}</p>)}
       <dl className={styles.how}>
         <div><dt>운영 상태</dt><dd>신규 요청을 받고 있는지 여부. 서버 설정값 기준</dd></div>

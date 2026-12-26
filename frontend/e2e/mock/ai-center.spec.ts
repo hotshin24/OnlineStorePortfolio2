@@ -21,7 +21,7 @@ const usage = (on: boolean) => ({
 });
 const row = (runNo: string, agentCd: string, status: string, at: string, end: string, fake: boolean, calls: number, usd: number, failure: object | null = null) => ({ ...use, runNo, agentCd, budgetCd: "ADMIN", status, failure, fake, modelNm: "m", acceptedAt: `2026-12-26T${at}`, finishedAt: `2026-12-26T${end}`, modelCallCnt: calls, toolCallCnt: 1, reservedUsd: 0, actualUsd: usd });
 const items = [row("R1", "OPERATIONS_MEETING", "SUCCEEDED", "14:18:00.000", "14:18:13.800", false, 10, 0.0021), row("R2", "PRICE_REVIEW", "SUCCEEDED", "14:11:00.000", "14:11:03.100", true, 2, 0.0004), row("R3", "PRODUCT_FINDER", "PARTIALLY_SUCCEEDED", "14:02:00.000", "14:02:02.600", true, 2, 0.0003),
-  row("R4", "IMAGE_PRODUCT_FINDER", "SUCCEEDED", "13:57:00.000", "13:57:05.900", true, 3, 0.0006), row("R5", "SALES_ANALYST", "FAILED", "13:40:00.000", "13:40:30.000", true, 1, 0.0002, { code: "TIMEOUT" })];
+  row("R4", "IMAGE_PRODUCT_FINDER", "SUCCEEDED", "13:57:00.000", "13:57:05.900", true, 3, 0.0006), { ...row("R5", "SALES_ANALYST", "FAILED", "13:40:00.000", "13:40:30.000", true, 1, 0.0002, { code: "TIMEOUT" }), estimatedUsd: 0.0002 }];
 const T = (ms: number) => `2026-12-26T14:18:${(ms / 1000).toFixed(3).padStart(6, "0")}`;
 const run = (o: object) => ({ runNo: "R1", parentRunNo: null, childSn: 0, agentCd: "OPERATIONS_MEETING", agentVer: "3", modelNm: "claude-haiku", fake: false, budgetCd: "ADMIN", status: "SUCCEEDED", failureCd: null, stepCd: null, acceptedAt: T(0), startedAt: T(0), endedAt: T(13800), cancelRequestedAt: null, expiresAt: null, expectedUsd: 0.02, actualUsd: 0.0021, ...o });
 const call = (kind: string, sn: number, a: number, b: number, waitMs = 0) => ({ kind, sn, turn: sn, attempt: 1, status: "SUCCEEDED", failureCd: null, stopCd: "END", vendorResult: null, waitMs, startedAt: T(a), endedAt: T(b), durationMs: b - a, inputTokens: 10, outputTokens: 5, usageVerified: true, costUsd: 0.0002, askedBySn: 1, toolCd: "stock_search", menuCd: null, rejectionCd: null, resultCnt: 3, truncated: false });
@@ -84,6 +84,13 @@ test("오늘과, 진행 중인 실행이 남은 지난 날은 끝난 날과 다�
   await expect(page.getByRole("row", { name: /2026-12-24/ })).not.toContainText(/집계 중|진행 중/);
 });
 
+test("최근 실행: 추정 비용이 든 줄에만 표시한다", async ({ page }) => {
+  await open(page, "/ai");
+  const rows = card(page, "최근 실행").getByRole("row");
+  await expect(rows.filter({ hasText: "추정 포함" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "추정 포함" })).toContainText("매출 분석");
+});
+
 test("자료가 없으면 예시 숫자와 막대를 그리지 않는다", async ({ page }) => {
   await open(page, "/ai", false);
   await expect(card(page, "실행 결과")).toContainText("실행 기록이 없습니다");
@@ -98,6 +105,17 @@ test("한 조회가 실패하거나 아직 없어도 나머지는 보이고, 실
   await expect(card(page, "일별 모델 호출 추이")).toContainText("일별 집계를 제공하지 않는 서버");
   await expect(card(page, "실행 결과")).toContainText("201건");
   await expect(card(page, "최근 실행").getByRole("alert")).toContainText("0건을 뜻하지 않습니다", { timeout: 20_000 });
+});
+
+test("다시 읽기에 실패하면 앞의 값을 지우지 않고, 언제 것인지 적는다", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-26T14:20:31") });
+  await open(page, "/ai");
+  await expect(card(page, "실행 결과")).toContainText("201건");
+  await expect(page.getByText("새로 읽지 못했습니다", { exact: false })).toHaveCount(0);
+  await page.route("**/api/admin/ai/usage?*", (r) => json(r, { code: "INTERNAL" }, 500));
+  for (let i = 0; i < 12; i++) await page.clock.runFor(5000);
+  await expect(card(page, "실행 결과").getByRole("status")).toContainText(/새로 읽지 못했습니다\. 14:20:\d\d에 조회한 값입니다/);
+  await expect(card(page, "실행 결과")).toContainText("201건");
 });
 
 test("서비스: 운영, 검증, 현재 실행이 따로이고 HACDS 안에서 쓰는 것을 설명한다", async ({ page }) => {

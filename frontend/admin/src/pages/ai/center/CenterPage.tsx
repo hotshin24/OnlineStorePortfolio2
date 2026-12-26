@@ -5,7 +5,7 @@ import { BriefLanes } from "../../../components/ai/BriefLanes";
 import { ServiceIcon } from "../../../components/ai/ServiceIcon";
 import { HBarChart } from "../../../components/ui/HBarChart";
 import { ColorKpi, type ColorKpiItem } from "../../../components/ui/ColorKpi";
-import { Panel, PanelEmpty, PanelFailed, PanelNote, type PanelQuery } from "../../../components/ui/Panel";
+import { Panel, PanelEmpty, PanelFailed, PanelNote, StaleNote, type PanelQuery } from "../../../components/ui/Panel";
 import type { ServiceIconName } from "../../../config/aiCenter";
 import { label } from "../../../config/codes";
 import { AGENT, useAgents } from "../../../lib/ai";
@@ -59,8 +59,9 @@ export function CenterPage() {
           </div>
         </div>
         <ColorKpi label="최근 7일 실행 현황" items={tiles.map((t) => ({ ...t, unit: "건", icon: <ServiceIcon name={t.icon} />, sub: usage.error && !u ? "불러오지 못함" : t.sub }))} />
+        <StaleNote q={usage} />
         <p className={styles.basis}>
-          <span>집계 기간 {from} ~ {to} (오늘은 집계 중)</span>{u && <span>데이터베이스 {u.environmentNm ?? "이름 미설정"}</span>}<span>가상 고객 시험 포함</span>
+          <span>집계 기간 {from} ~ {to} (오늘은 집계 중)</span>{u && <span>데이터베이스 {u.environmentNm ?? "이름 미설정"}</span>}<span>가상 고객 시험 포함</span>{usage.dataUpdatedAt > 0 && <span>{new Date(usage.dataUpdatedAt).toTimeString().slice(0, 8)} 조회</span>}
           {services.data && <Link to="/ai/services">AI 서비스 운영 중 {num(services.data.services.filter((s) => s.running).length)} · 중지 {num(services.data.services.filter((s) => !s.running).length)} ›</Link>}
         </p>
       </section>
@@ -110,7 +111,7 @@ export function CenterPage() {
                       <td className={table.nowrap}>{shortDateTime(x.acceptedAt)}</td>
                       <td className={table.nowrap}>{ops ? <Link to={`/ops-center/ai/${encodeURIComponent(x.runNo)}`}>{label(AI_AGENT, x.agentCd)}</Link> : label(AI_AGENT, x.agentCd)}</td>
                       <td><AiRunBadge status={x.status} failure={x.failure} fake={x.fake} /></td>
-                      <td className={table.num}>{x.finishedAt ? ms(gap(x.acceptedAt, x.finishedAt)) : "진행 중"}</td><td className={table.num}>{num(x.modelCallCnt)}</td><td className={table.num}>{usd(x.actualUsd + x.estimatedUsd)}</td>
+                      <td className={table.num}>{x.finishedAt ? ms(gap(x.acceptedAt, x.finishedAt)) : "진행 중"}</td><td className={table.num}>{num(x.modelCallCnt)}</td><td className={table.num}>{usd(x.actualUsd + x.estimatedUsd)}{x.estimatedUsd > 0 && <small className={styles.guess}>추정 포함</small>}</td>
                     </tr>
                   ))}
                 </tbody>
