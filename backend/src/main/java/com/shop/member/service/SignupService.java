@@ -149,7 +149,9 @@ public class SignupService {
         ExternalIdentityLogRow idv = usableJoin(ticket, now);
         Long memberId = members.findIdByCiHash(idv.getCiHash());
         if (memberId == null) return null;
-        memberLocks.lockMember(memberId);   // 회원 행 → 로그인 계정 행 순서 (STB-49)
+        var member = memberLocks.lockMember(memberId);   // 회원 행 → 로그인 계정 행 순서 (STB-49)
+        if (member != null && "WITHDRAWAL_PENDING".equals(member.memberStatusCd))
+            throw new BusinessException(ErrorCode.MEMBER_WITHDRAWAL_PENDING, "탈퇴 유예 중에는 새 로그인 수단을 연결할 수 없습니다. 탈퇴를 철회한 뒤 다시 시도하세요.");
         try (ActorContext.Scope ignored = ActorContext.open(Actor.member(memberId))) {
             idv.setVerificationResultUsedAt(now).setMemberId(memberId);
             if (logs.consumeForJoin(idv, now.minus(props.identityResultValidity())) == 0) throw invalid();

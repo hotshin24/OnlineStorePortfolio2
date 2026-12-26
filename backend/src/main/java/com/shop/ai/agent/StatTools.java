@@ -122,7 +122,11 @@ public class StatTools {
 
     private static void note(Map<String, Object> cond, String more) { cond.merge("compareNote", more, (x, y) -> x + " " + y); }
 
-    private static long days(List<Map<String, Object>> rows) { return rows.stream().map(r -> r.get("salesDt")).distinct().count(); }
+    private static void coverage(Map<String, Object> cond, StatService.Coverage coverage) {
+        cond.put("missingDates", coverage.missingDates().stream().map(LocalDate::toString).toList());
+        cond.put("liveDate", coverage.liveDate() == null ? null : coverage.liveDate().toString());
+        if (!coverage.missingDates().isEmpty()) cond.put("coverageNote", coverage.note());
+    }
 
     private String today(Period p, String note) { return p.to().equals(LocalDate.now(clock)) ? note + " 마지막 날은 오늘이라 아직 끝나지 않은 하루다." : note; }
 
@@ -170,13 +174,14 @@ public class StatTools {
                 sum.put("bestNetSales", b.get("netSales"));
             });
             Map<String, Object> cond = conditions(p, "channel", ch == null ? "전체" : ToolKit.name(codes, "SALES_CHANNEL", ch),
-                    "note", today(p, "테스트 계정 주문은 빠져 있다." + (days.size() < p.days() ? " 집계된 자료가 없는 날이 있다." : "")));
+                    "note", today(p, "테스트 계정 주문은 빠져 있다."));
+            coverage(cond, asked(() -> stats.salesCoverage(p.from(), p.to())));
             Map<String, Sum> now = byChannel(raw), before = null;
             if ("Y".equals(c.code("compare"))) {
                 Map<Period, List<Map<String, Object>>> read = new java.util.HashMap<>(Map.of(p, raw));
                 java.util.function.Function<Period, List<Map<String, Object>>> of = q -> read.computeIfAbsent(q, x -> asked(() -> stats.sales(x.from(), x.to(), ch)));
                 // 집계 작업은 팔린 것이 없는 날에도 줄을 넣는다. 줄이 없는 날은 집계가 안 된 날이다
-                Compare q = compare(p, month(c), cond, "매출", x -> x.days() - days(of.apply(x)));
+                Compare q = compare(p, month(c), cond, "매출", x -> asked(() -> stats.salesCoverage(x.from(), x.to())).missingDates().size());
                 if (q.ok()) {   // 일부만 집계된 앞 기간의 합계는 주지 않는다: 두 값이 나란히 있으면 비교하게 된다
                     Sum a = Sum.of(of.apply(q.now())), b = Sum.of(of.apply(q.before()));
                     sum.putAll(row("previousNetSales", b.netSales(), "previousPaidAmt", b.totals().paidAmt(), "previousOrderCnt", b.orderCnt(), "previousCanceled", b.canceled(), "netSalesDiff", a.netSales() - b.netSales(),
@@ -224,11 +229,13 @@ public class StatTools {
             boolean whole = raw.size() < all;   // 다 읽었을 때만 합계를 말할 수 있다
             Map<String, Object> cond = conditions(p, "groupBy", Map.of("STYLE", "상품", "CATEGORY", "소분류", "BRAND", "브랜드").get(g),
                     "note", today(p, "판매 수량과 금액은 취소·반품을 빼지 않은 숫자이고, 금액은 할인 전이다. netQty만 취소와 반품을 뺀 수량이다. 취소와 반품은 처리된 날에 들어간다." + (whole ? "" : " 상품이 많아 전체 합계는 구하지 않았다.")));
+            StatService.Coverage covered = asked(() -> stats.productCoverage(p.from(), p.to()));
+            coverage(cond, covered);
             Map<Object, Long> before = null, now = null;
             List<Map<String, Object>> movers = null;
             if ("Y".equals(c.code("compare"))) {
-                Compare q = compare(p, month(c), cond, "상품 판매", x -> asked(() -> stats.unconfirmedProductDays(x.from(), x.to())));
-                if (q.ok()) {
+                Compare q = compare(p, month(c), cond, "상품 판매", x -> Math.max(asked(() -> stats.unconfirmedProductDays(x.from(), x.to())), asked(() -> stats.productCoverage(x.from(), x.to())).missingDates().size()));
+                if (q.ok() && covered.missingDates().isEmpty()) {
                     List<Map<String, Object>> b = asked(() -> stats.products(q.before().from(), q.before().to(), g, all)), a = q.now().equals(p) ? raw : asked(() -> stats.products(q.now().from(), q.now().to(), g, all));
                     before = amounts(b);
                     if (b.size() >= all) before.put(null, -1L);   // 앞 기간을 다 읽지 못함: 없는 상품을 0원으로 말하지 않는다
@@ -284,8 +291,9 @@ public class StatTools {
             List<Map<String, Object>> rows = new ArrayList<>();
             raw.stream().collect(Collectors.groupingBy(r -> (LocalDate) r.get("statDt"), TreeMap::new, Collectors.toList()))
                     .forEach((d, l) -> rows.add(row("date", d, "joinCnt", add(l, "joinCnt"), "withdrawnCnt", add(l, "withdrawalConfirmedCnt"))));
-            return new Found(rows, rows.size(), row("joinCnt", add(raw, "joinCnt"), "withdrawnCnt", add(raw, "withdrawalConfirmedCnt")),
-                    conditions(p, "channel", ch == null ? "전체" : ToolKit.name(codes, "SALES_CHANNEL", ch), "note", today(p, "테스트 계정은 빠져 있다." + (rows.size() < p.days() ? " 집계된 자료가 없는 날이 있다." : ""))));
+            Map<String, Object> cond = conditions(p, "channel", ch == null ? "전체" : ToolKit.name(codes, "SALES_CHANNEL", ch), "note", today(p, "테스트 계정은 빠져 있다."));
+            coverage(cond, asked(() -> stats.memberCoverage(p.from(), p.to())));
+            return new Found(rows, rows.size(), row("joinCnt", add(raw, "joinCnt"), "withdrawnCnt", add(raw, "withdrawalConfirmedCnt")), cond);
         });
     }
 

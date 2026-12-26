@@ -63,7 +63,8 @@ public final class MeetingWords {
 
     private static String line(Outcome o, Function<String, Goods> goods) {
         Map<String, Object> s = o.summary();
-        return switch (o.tool()) {
+        String warning = o.conditions().get("coverageNote") instanceof String note && !note.isBlank() ? note + ". " : "";
+        return warning + switch (o.tool()) {
             case "sales_stat" -> sales(o);
             case "product_stat" -> products(o, goods);
             case "member_stat" -> period(o) + " 새로 가입한 회원은 " + Ko.n(s.get("joinCnt")) + "명, 탈퇴가 확정된 회원은 " + Ko.n(s.get("withdrawnCnt")) + "명입니다.";
@@ -91,7 +92,7 @@ public final class MeetingWords {
     private static String sales(Outcome o) {
         Map<String, Object> s = o.summary();
         String where = o.conditions().get("channel") == null || "전체".equals(o.conditions().get("channel")) ? "" : " " + o.conditions().get("channel");
-        if (Ko.num(s.get("orderCnt")) == 0 && Ko.num(s.get("netSales")) == 0) return period(o) + where + "에는 집계된 매출이 없습니다.";
+        if (Ko.num(s.get("orderCnt")) == 0 && Ko.num(s.get("netSales")) == 0) return o.conditions().containsKey("coverageNote") ? "확인된 집계의 순매출은 0원입니다." + today(o) : period(o) + where + "에는 집계된 매출이 없습니다.";
         StringBuilder b = new StringBuilder(period(o) + where + " 순매출은 " + Ko.won(s.get("netSales")) + ", 결제된 주문은 " + Ko.n(s.get("orderCnt")) + "건입니다.");
         if (Ko.num(s.get("canceled")) > 0) b.append(" 이 기간의 취소·환불은 ").append(Ko.won(s.get("canceled"))).append("입니다.");
         if (s.get("netSalesDiff") instanceof Number d) {
@@ -115,7 +116,7 @@ public final class MeetingWords {
 
     private static String products(Outcome o, Function<String, Goods> goods) {
         String by = Objects.toString(o.conditions().get("groupBy"), "상품");
-        if (o.rows().isEmpty()) return period(o) + "에 팔린 상품이 없습니다.";
+        if (o.rows().isEmpty()) return o.conditions().containsKey("coverageNote") ? "확인된 집계에는 상품 판매 행이 없습니다." + today(o) : period(o) + "에 팔린 상품이 없습니다.";
         Map<String, Object> top = o.rows().stream().min(Comparator.comparingLong(r -> Ko.num(r.get("rank")))).orElseThrow();
         boolean style = top.get("styleNo") != null;
         String who = Objects.toString(top.get("name"), "") + (style ? "(" + top.get("styleNo") + ")" : ""), unit = style ? goods.apply(top.get("styleNo").toString()).unit() : "개";

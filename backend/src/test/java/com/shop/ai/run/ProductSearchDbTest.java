@@ -98,8 +98,12 @@ class ProductSearchDbTest {
     private int keys;
 
     private Map<String, Object> ask(String conv, String question, String token, Choice choice) {
+        return ask(SalesChannel.PC, conv, question, token, choice);
+    }
+
+    private Map<String, Object> ask(SalesChannel channel, String conv, String question, String token, Choice choice) {
         String key = "key-ps-" + System.identityHashCode(this) + "-" + keys++;
-        String no = (String) as(me, () -> runs.accept(me, SalesChannel.PC, key, new Start(AGENT, conv, question, null, null, token, choice, null))).run().get("runNo");
+        String no = (String) as(me, () -> runs.accept(me, channel, key, new Start(AGENT, conv, question, null, null, token, choice, null))).run().get("runNo");
         waitUntil(() -> runs.get(me, no).get("finishedAt") != null);
         waitUntil(() -> engine.load().runs() == 0);
         Map<String, Object> r = runs.get(me, no);
@@ -129,6 +133,34 @@ class ProductSearchDbTest {
     private ErrorCode refused(AiSubject.Member who, Request q) { return catchThrowableOfType(BusinessException.class, () -> desk.search(who, SalesChannel.PC, q)).code(); }
 
     private int rows() { return List.of("SYS_AI_CONVERSATION", "SYS_AI_RUN", "SYS_AI_MODEL_CALL", "SYS_AI_TOOL_CALL").stream().mapToInt(t -> jdbc.queryForObject("SELECT COUNT(*) FROM " + t, Integer.class)).sum(); }
+
+    @Test
+    @DisplayName("모바일만 숨긴 상품: 첫 답과 정렬 모두 요청 채널로 카드와 건수를 센다")
+    @SuppressWarnings("unchecked")
+    void channelExposureOnFirstAnswerAndSort() {
+        String styleNo = "MW26FWCT001";
+        Map<String, Object> original = jdbc.queryForMap("SELECT PC_EXPOSURE_YN, MOBILE_WEB_EXPOSURE_YN FROM PRD_STYLE WHERE STYLE_NO=?", styleNo);
+        jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN='Y', MOBILE_WEB_EXPOSURE_YN='N' WHERE STYLE_NO=?", styleNo);
+        try {
+            willFind(Map.of(), pick(styleNo));
+            Map<String, Object> pc = ask(SalesChannel.PC, null, "Show me everything", null, null);
+            assertThat((List<Map<String, Object>>) ((Map<String, Object>) pc.get("answer")).get("products"))
+                    .extracting(p -> p.get("styleNo")).contains(styleNo);
+            willFind(Map.of(), "{\"text\":\"Hi\"}");
+            Map<String, Object> mobile = ask(SalesChannel.MOBILE_WEB, null, "Show me everything", null, null);
+            List<Map<String, Object>> cards = (List<Map<String, Object>>) ((Map<String, Object>) mobile.get("answer")).get("products");
+            assertThat(cards).extracting(p -> p.get("styleNo")).doesNotContain(styleNo);
+            int total = (Integer) search(mobile).get("totalCount");
+            assertThat(total).isEqualTo((Integer) search(pc).get("totalCount") - 1);
+            assertThat(cards).hasSize(Math.min(4, total));
+            Response sorted = desk.search(me, SalesChannel.MOBILE_WEB, act(search(mobile).get("stateToken"), "SORT", null, null, "PRICE_ASC"));
+            assertThat(nos(sorted)).doesNotContain(styleNo);
+            assertThat(sorted.search()).containsEntry("totalCount", total);
+            assertThat(sorted.products()).hasSize(Math.min(4, total));
+        } finally {
+            jdbc.update("UPDATE PRD_STYLE SET PC_EXPOSURE_YN=?, MOBILE_WEB_EXPOSURE_YN=? WHERE STYLE_NO=?", original.get("PC_EXPOSURE_YN"), original.get("MOBILE_WEB_EXPOSURE_YN"), styleNo);
+        }
+    }
 
     @Test
     @DisplayName("답 → 정렬 → 더 보기: 모델을 부르지 않고 저장하지 않으며, 본 상품은 더 보기에서만 빠지고 바뀐 판매 상태가 바로 보인다")

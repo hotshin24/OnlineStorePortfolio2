@@ -42,10 +42,10 @@ public class AdminStatController {
 
     @GetMapping("/sales")
     @AdminPermission(menu = "SYS_STAT_SALES", action = "READ")
-    public List<Map<String, Object>> sales(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+    public StatService.Report sales(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                            @RequestParam(required = false) String channel) {
-        return stats.sales(from, to, channel);
+        return stats.salesReport(from, to, channel);
     }
 
     @GetMapping("/sales/export")
@@ -59,10 +59,10 @@ public class AdminStatController {
 
     @GetMapping("/products")
     @AdminPermission(menu = "SYS_STAT_PRODUCT", action = "READ")
-    public List<Map<String, Object>> products(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+    public StatService.Report products(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                               @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                               @RequestParam(required = false) String groupBy, @RequestParam(required = false) Integer limit) {
-        return stats.products(from, to, groupBy, limit);
+        return stats.productsReport(from, to, groupBy, limit);
     }
 
     @GetMapping("/products/export")
@@ -77,10 +77,10 @@ public class AdminStatController {
 
     @GetMapping("/members")
     @AdminPermission(menu = "SYS_STAT_MEMBER", action = "READ")
-    public List<Map<String, Object>> members(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+    public StatService.Report members(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                              @RequestParam(required = false) String channel) {
-        return stats.members(from, to, channel);
+        return stats.membersReport(from, to, channel);
     }
 
     @GetMapping("/members/export")
