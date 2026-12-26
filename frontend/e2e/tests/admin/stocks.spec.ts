@@ -69,6 +69,7 @@ test("창고 이동: 재고 상세에서 등록 → 출발 → 도착 검수 →
   await page.goto(`/stock-transfers?skuNo=${st.SKU_NO}`);
   await page.locator("main table tbody a").first().click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("출발 전");
+  const transferId = new URL(page.url()).pathname.split("/").at(-1)!;
   await page.getByRole("button", { name: "출발", exact: true }).click();
   await ok(page, "출발", "출발 확정");
   await page.getByRole("button", { name: "도착 검수" }).click();
@@ -81,6 +82,13 @@ test("창고 이동: 재고 상세에서 등록 → 출발 → 도착 검수 →
   await c.getByRole("textbox").last().fill("예정 수량 모두 받음").catch(() => undefined);
   await ok(page, "접수 종료", "접수 종료");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("완료");
+  // 근거: inv_content.py 창고 이동(IC-438 B), C34-003 1항 — 이동 1개 출발·양품 입고는 이동별 수량과 원장에 남는다.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("완료");
+  const read = await admin.call<{ transfer: { TRANSFER_SHIPPED_QTY: number; RECEIVED_QTY: number; INSPECTED_NORMAL_QTY: number }; ledgers: { NORMAL_DELTA_QTY: number }[] }>("GET", `/api/admin/stock-transfers/${transferId}`);
+  expect(read.transfer).toMatchObject({ TRANSFER_SHIPPED_QTY: 1, RECEIVED_QTY: 1, INSPECTED_NORMAL_QTY: 1 });
+  expect(read.ledgers.some(x => Number(x.NORMAL_DELTA_QTY) === -1)).toBe(true);
+  expect(read.ledgers.some(x => Number(x.NORMAL_DELTA_QTY) === 1)).toBe(true);
 });
 
 test("세트 풀기 → 되묶기: 처리 목록에 두 줄", async ({ page }) => {
