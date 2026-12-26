@@ -1,4 +1,6 @@
 import copy
+import contextlib
+import io
 import unittest
 from unittest.mock import patch
 import toss_audit as a
@@ -16,6 +18,48 @@ class TossAuditTest(unittest.TestCase):
                        refunds=[dict(REFUND_METHOD_CD='PG_CANCEL', PAYMENT_REFUND_PROCESS_STATUS_CD='COMPLETED',
                                      REFUND_AMT=3000, PG_CANCEL_TRANSACTION_NO='cancel-1')],
                        requests=[], stock=[], revenue=[], webhooks=[])
+
+    def test_order_number_resolves_one_approved_payment(self):
+        with patch.object(a, 'mysql', return_value=self.pg['orderId'] + '\n') as run:
+            self.assertEqual(self.pg['orderId'], a.resolve_order('20261226-ABCDEF'))
+        self.assertIn('READ ONLY', run.call_args.args[0])
+        self.assertIn('APPROVED_AMT>0', run.call_args.args[0])
+        for value in ['', self.pg['orderId'] + '\n' + self.pg['orderId']]:
+            with patch.object(a, 'mysql', return_value=value):
+                with self.assertRaises(ValueError):
+                    a.resolve_order('20261226-ABCDEF')
+
+    def test_public_report_does_not_export_transaction_keys(self):
+        report = a.public_report(a.compare(self.pg, self.db))
+        serialized = a.json.dumps(report, default=str)
+        self.assertNotIn('fixture-key', serialized)
+        self.assertNotIn('cancel-1', serialized)
+        self.assertTrue(report['matches'])
+
+    def test_approved_and_full_cancel_comparison(self):
+        for status, canceled, balance in [('DONE', 0, 10000), ('CANCELED', 10000, 0)]:
+            pg, db = copy.deepcopy(self.pg), copy.deepcopy(self.db)
+            pg.update(status=status, balanceAmount=balance)
+            pg['cancels'] = [] if not canceled else [dict(cancelAmount=canceled, cancelStatus='DONE', transactionKey='cancel-1')]
+            db['payment'][0].update(PG_CANCELED_AMT=canceled, PG_BALANCE_AMT=balance)
+            db['refunds'] = [] if not canceled else db['refunds']
+            if canceled:
+                db['refunds'][0]['REFUND_AMT'] = canceled
+            self.assertTrue(a.compare(pg, db)['matches'])
+
+    def test_order_cli_prints_safe_report_without_mutation(self):
+        output = io.StringIO()
+        with patch.object(a.sys, 'argv', ['audit', '20261226-ABCDEF', '--order-no']), \
+                patch.object(a, 'resolve_order', return_value=self.pg['orderId']) as resolve, \
+                patch.object(a, 'database', return_value=self.db), \
+                patch.object(a, 'toss', return_value=self.pg), \
+                patch.object(a, 'simulate') as mutate, contextlib.redirect_stdout(output):
+            self.assertEqual(0, a.main())
+        resolve.assert_called_once_with('20261226-ABCDEF')
+        mutate.assert_not_called()
+        self.assertTrue(a.json.loads(output.getvalue())['matches'])
+        self.assertNotIn('fixture-key', output.getvalue())
+        self.assertNotIn('cancel-1', output.getvalue())
 
     def test_partial_cancel_comparison(self):
         self.assertTrue(a.compare(self.pg, self.db)['matches'])

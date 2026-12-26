@@ -73,7 +73,7 @@ def query(number):
     return '\n'.join(parts + ['ROLLBACK;'])
 
 
-def database(number):
+def mysql(sql):
     # mysql reads host/user/password from MYSQL_* / MYSQL_PWD, never argv.
     env = dict(os.environ, MYSQL_HISTFILE='/dev/null')
     args = ['mysql', '--no-defaults', '--batch', '--raw', '--skip-column-names', '--connect-timeout=10']
@@ -82,10 +82,31 @@ def database(number):
         if not env.get(var):
             raise ValueError('MYSQL_HOST/PORT/USER/DATABASE 환경 변수 필요')
         args += [flag, env[var]]
-    result = subprocess.run(args, input=query(number), text=True, capture_output=True,
+    result = subprocess.run(args, input=sql, text=True, capture_output=True,
                             timeout=30, check=True, env=env)
+    return result.stdout
+
+
+def resolve_order(number):
+    if not re.fullmatch(r'[0-9]{8}-[2-9A-HJKMNP-Z]{6}', number):
+        raise ValueError('주문번호 형식 확인 필요')
+    sql = ("SET SESSION MAX_EXECUTION_TIME=10000; "
+           "START TRANSACTION READ ONLY; "
+           "SELECT p.PAYMENT_NO FROM PAY_PAYMENT p JOIN ORD_ORDER o ON o.ORDER_ID=p.ORDER_ID "
+           "WHERE o.ORDER_NO='%s' AND p.APPROVED_AMT>0; ROLLBACK;" % number)
+    rows = mysql(sql).splitlines()
+    if len(rows) != 1:
+        raise ValueError('주문의 승인 결제 단일 행 필요')
+    query(rows[0])
+    if rows[0][:-3] != number:
+        raise ValueError('주문 결제번호 불일치')
+    return rows[0]
+
+
+def database(number):
+    output = mysql(query(number))
     data = {name: [] for name in SECTIONS}
-    for line in result.stdout.splitlines():
+    for line in output.splitlines():
         item = json.loads(line)
         data[item['section']].append(item['row'])
     validate_db(data)
@@ -130,6 +151,18 @@ def compare(pg, db):
     return dict(matches=all(c['equal'] for c in checks), checks=checks,
                 scope='금액·상태·취소 대조. 주문·재고·환불요청·매출은 아래 행을 운영자가 판독',
                 db=db, toss={k: pg.get(k) for k in ('orderId', 'status', 'totalAmount', 'balanceAmount')})
+
+
+def public_report(report):
+    # Keep equality evidence while omitting provider transaction credentials.
+    hidden = {'PG_TRANSACTION_NO', 'PG_CANCEL_TRANSACTION_NO'}
+    out = dict(report)
+    out['db'] = {name: [{k: v for k, v in row.items() if k not in hidden}
+                        for row in rows] for name, rows in report['db'].items()}
+    out['checks'] = [{k: v for k, v in check.items()
+                      if check['field'] not in ('거래번호', '완료취소거래') or k not in ('toss', 'db')}
+                     for check in report['checks']]
+    return out
 
 
 def webhook(pg):
@@ -179,12 +212,15 @@ def simulate(number, pg, base, wait):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('payment_no')
+    parser.add_argument('--order-no', action='store_true', help='인자를 우리 주문번호로 해석')
     parser.add_argument('--send-webhook', action='store_true', help='테스트 서버 수신함과 후속 업무 상태가 바뀔 수 있음')
     parser.add_argument('--wait-seconds', type=int, default=90)
     args = parser.parse_args()
     try:
         if not 0 <= args.wait_seconds <= 300:
             raise ValueError('대기 시간은 0~300초')
+        if args.order_no:
+            args.payment_no = resolve_order(args.payment_no)
         query(args.payment_no)
         db = database(args.payment_no)
         pg = toss(args.payment_no)
@@ -193,7 +229,7 @@ def main():
             if not report['matches']:
                 raise ValueError('대조 불일치: 모의 전송 전에 확인 필요')
             report = simulate(args.payment_no, pg, os.environ.get('SHOP_TOSS_AUDIT_BASE_URL', ''), args.wait_seconds)
-        print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
+        print(json.dumps(public_report(report), ensure_ascii=False, indent=2, default=str))
         return 0 if report['matches'] else 1
     except Exception:
         # Exceptions can contain connection strings, keys or provider response bodies.
