@@ -7,7 +7,13 @@ const shot = (n: string) => ({ path: `test-results/review-${n}.png`, fullPage: t
 test("일곱 화면이 실제 결과 파일로 열리고, 기준 커밋과 환경과 범위를 보인다", async ({ page, admin }) => {
   test.setTimeout(120_000);
   const on = await admin.call<{ screens: Record<string, string> }>("GET", "/api/admin/design-review/screens").catch((e: Error) => { if (e.message.includes(" 404 ") || /: 404/.test(e.message)) return null; throw e; });
-  test.skip(on === null, "설계 검토를 켜지 않은 서버");
+  if (on === null) {
+    await page.goto("/design-review");
+    await expect(page.getByRole("list", { name: "검토 요약" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "실제 DB와 지금 견주기" })).toHaveCount(0);
+    await expect(page.locator("main")).toContainText(/꺼|제공하지|사용할 수 없|찾을 수 없|404/);
+    return;
+  }
   type S = { run: { commit: string; environment: string }; counts: Record<string, number>; domains: { domain: string; counts: Record<string, number | null> }[] };
   const sum = await admin.call<S>("GET", "/api/admin/design-review/summary");
   const base = page.locator("dl[aria-label='검토의 기준']");
