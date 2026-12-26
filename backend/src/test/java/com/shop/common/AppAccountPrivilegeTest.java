@@ -85,6 +85,17 @@ class AppAccountPrivilegeTest {
     }
 
     @Test
+    @DisplayName("판매 후 환불 상세는 추가와 조회만 되고 고치거나 지울 수 없다 (WC-466 A)")
+    void returnAmountDetailIsAppendOnly() throws SQLException {
+        app("SELECT COUNT(*) FROM CLM_POST_SALE_REFUND_DETAIL", "SELECT MIN(installed_on) FROM flyway_schema_history WHERE version = '322'");   // 빠진 상세를 찾는 매일 확인이 읽는다
+        denied("UPDATE CLM_POST_SALE_REFUND_DETAIL SET PAYMENT_REFUND_AMT = 0 WHERE 1 = 0");
+        denied("DELETE FROM CLM_POST_SALE_REFUND_DETAIL WHERE 1 = 0");
+        // 추가 권한은 있다. 필수 칸이 빠져 거절되는 것이다
+        assertThatThrownBy(() -> app("INSERT INTO CLM_POST_SALE_REFUND_DETAIL (REFUND_PROCESS_KEY_VAL) VALUES ('x')"))
+                .isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getErrorCode()).as(e.getMessage()).isEqualTo(1364));
+    }
+
+    @Test
     @DisplayName("업무 테이블은 추가·수정·삭제가 되고 로그에는 추가 권한이 있다")
     void businessTables() throws SQLException {
         app("UPDATE ORD_ORDER SET ROW_VER = ROW_VER WHERE 1 = 0", "DELETE FROM ORD_ORDER WHERE 1 = 0",
@@ -99,6 +110,23 @@ class AppAccountPrivilegeTest {
     }
 
     @Test
+    @DisplayName("결제의 PG 연결 구분은 앱이 고칠 수 없고 같은 표의 다른 칸은 고칠 수 있다 (WC-462 A)")
+    void paymentEnvironmentIsWriteOnce() throws SQLException {
+        app("UPDATE PAY_PAYMENT_PROCESSING SET UPDATED_BY = UPDATED_BY WHERE 1 = 0", "SELECT PAYMENT_ID FROM PAY_PAYMENT_PROCESSING WHERE 1 = 0 FOR UPDATE");   // 표 전체의 UPDATE와 DELETE가 없어도 칸 권한으로 잠금 조회가 된다
+        denied("DELETE FROM PAY_PAYMENT_PROCESSING WHERE 1 = 0");   // 지우고 다른 값으로 다시 넣지 못한다
+        denied("UPDATE PAY_PAYMENT_PROCESSING SET PG_ENVIRONMENT_CD = 'LIVE' WHERE 1 = 0");
+        denied("UPDATE PAY_PAYMENT_PROCESSING SET UPDATED_BY = 'x', PG_ENVIRONMENT_CD = 'LIVE' WHERE 1 = 0");
+        // 프로시저는 만든 사람의 권한으로 돌아 이 막음을 받지 않는다. 이 칸을 다루는 프로시저가 없어야 한다
+        try (Connection c = DriverManager.getConnection(mysql.getJdbcUrl(), "root", mysql.getPassword()); Statement st = c.createStatement();
+             var r = st.executeQuery("SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = 'shop' AND ROUTINE_DEFINITION LIKE '%PG_ENVIRONMENT_CD%'")) {
+            r.next(); assertThat(r.getInt(1)).isZero();
+        }
+        // 추가할 때는 적는다. 값 자체가 틀려 거절되는 것이지 권한 때문이 아니다
+        assertThatThrownBy(() -> app("INSERT INTO PAY_PAYMENT_PROCESSING (PAYMENT_ID, PG_ENVIRONMENT_CD) VALUES (-1, 'FAKE')"))
+                .isInstanceOfSatisfying(SQLException.class, e -> assertThat(e.getErrorCode()).as(e.getMessage()).isNotIn(1142, 1143));
+    }
+
+    @Test
     @DisplayName("테이블 구조, Flyway 이력, 계정 정보는 건드릴 수 없다")
     void noSchemaChange() throws SQLException {
         denied("DROP TABLE ORD_ORDER");
@@ -110,9 +138,9 @@ class AppAccountPrivilegeTest {
     }
 
     private void denied(String sql) {
-        // 1142 테이블 권한 없음, 1044·1370·1227 DB·프로시저·전역 권한 없음
+        // 1142 테이블 권한 없음, 1143 칸 권한 없음, 1044·1370·1227 DB·프로시저·전역 권한 없음
         assertThatThrownBy(() -> app(sql)).as(sql).isInstanceOfSatisfying(SQLException.class,
-                e -> assertThat(e.getErrorCode()).as(sql + " → " + e.getMessage()).isIn(1142, 1044, 1370, 1227));
+                e -> assertThat(e.getErrorCode()).as(sql + " → " + e.getMessage()).isIn(1142, 1143, 1044, 1370, 1227));
     }
 
     private Connection connect() throws SQLException {

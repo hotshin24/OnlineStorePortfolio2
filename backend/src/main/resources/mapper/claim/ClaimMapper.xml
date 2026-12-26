@@ -32,7 +32,7 @@
     </select>
 
     <select id="findTarget" resultType="com.shop.claim.domain.ClaimRows$Target">
-        SELECT i.ORDER_ID, i.ORDER_ITEM_ID, i.SKU_ID, d.DELIVERED_AT, i.TAXATION_TYPE_CD
+        SELECT i.ORDER_ID, i.ORDER_ITEM_ID, i.SKU_ID, d.DELIVERED_AT, i.TAXATION_TYPE_CD, i.CONSUMER_WITHDRAWAL_RESTRICTION_CD
           FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ITEM_ID = #{orderItemId}
     </select>
 
@@ -62,9 +62,9 @@
 
     <insert id="insertHist">
         INSERT INTO CLM_CLAIM_STATUS_HIST (CLAIM_ID, BEFORE_STATUS_CD, AFTER_STATUS_CD, STATUS_CHANGE_REASON_CD, STATUS_CHANGE_DETAIL_DESC, OCCURRED_AT,
-                                           CLAIM_ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                           CLAIM_ROW_VER, CLAIM_ITEM_ID, ITEM_APPROVED_QTY, ITEM_REJECTED_QTY, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{claimId}, #{beforeStatusCd}, #{afterStatusCd}, #{statusChangeReasonCd}, #{statusChangeDetailDesc}, #{occurredAt},
-                #{claimRowVer}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{claimRowVer}, #{claimItemId}, #{itemApprovedQty}, #{itemRejectedQty}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <select id="lockClaim" resultType="com.shop.claim.domain.ClaimRows$Claim">
@@ -79,24 +79,67 @@
     <update id="withdraw">
         UPDATE CLM_CLAIM
            SET CLAIM_STATUS_CD = 'WITHDRAWN', STATUS_CHANGED_AT = #{at}, COMPLETED_AT = #{at}, WITHDRAWN_AT = #{at},
-               WITHDRAWAL_REASON_CD = 'CUSTOMER_REQUEST', WITHDRAWAL_ACTOR_TYPE_CD = #{actorTypeCd}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
+               WITHDRAWAL_REASON_CD = #{reasonCd}, WITHDRAWAL_ACTOR_TYPE_CD = #{actorTypeCd}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
          WHERE CLAIM_ID = #{claimId} AND ROW_VER = #{rowVer} AND CLAIM_STATUS_CD = 'APPROVED'
     </update>
 
     <select id="lockOpenItems" resultType="com.shop.claim.domain.ClaimRows$Item">
-        SELECT ci.CLAIM_ITEM_ID, ci.CLAIM_ID, ci.ORDER_ITEM_ID, ci.REQUESTED_QTY, ci.APPROVED_QTY, ci.ITEM_RESULT_CD, ci.CUSTOMER_REASON_CD
+        SELECT ci.CLAIM_ITEM_ID, ci.CLAIM_ID, ci.ORDER_ITEM_ID, ci.REQUESTED_QTY, ci.APPROVED_QTY, ci.ITEM_RESULT_CD, ci.CUSTOMER_REASON_CD, ci.CONFIRMED_REASON_CD
           FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
          WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND c.CLAIM_STATUS_CD = 'APPROVED' AND ci.APPROVED_QTY &lt; ci.REQUESTED_QTY
          ORDER BY ci.CLAIM_ID, ci.CLAIM_ITEM_ID
            FOR UPDATE OF ci
     </select>
 
+    <!-- 결과를 정했지만 오지 않은 수량이 남아, 나중에 택배사가 분실을 인정하면 이어서 환불할 상품: 일부만 인정받아 환불했거나 심사에서 거절했다 (CL-219 A, CL-220 A) -->
+    <select id="lockUnsettledLosses" resultType="long">
+        SELECT ci.CLAIM_ITEM_ID FROM CLM_CLAIM_ITEM ci
+         WHERE ci.ORDER_ITEM_ID = #{orderItemId} AND ci.INSPECTED_AT IS NOT NULL AND ci.INSPECTED_NOT_ARRIVED_QTY &gt; 0
+           AND (ci.CONFIRMED_COURIER_LOST_QTY &gt; 0 OR EXISTS (SELECT 1 FROM CLM_CLAIM_STATUS_HIST h WHERE h.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID AND h.STATUS_CHANGE_REASON_CD = 'LOST_CLAIM_REJECTED'))
+         ORDER BY ci.CLAIM_ITEM_ID
+           FOR UPDATE OF ci
+    </select>
+
     <update id="approveItem">
         UPDATE CLM_CLAIM_ITEM
            SET APPROVED_QTY = APPROVED_QTY + #{qty},
-               CONFIRMED_REASON_CD = CASE WHEN APPROVED_QTY = REQUESTED_QTY THEN CUSTOMER_REASON_CD ELSE CONFIRMED_REASON_CD END,
+               CONFIRMED_REASON_CD = COALESCE(#{confirmedReasonCd}, CONFIRMED_REASON_CD, CASE WHEN APPROVED_QTY = REQUESTED_QTY THEN CUSTOMER_REASON_CD END),
                ITEM_RESULT_CD = CASE WHEN APPROVED_QTY = REQUESTED_QTY THEN 'APPROVED' ELSE ITEM_RESULT_CD END, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
          WHERE CLAIM_ITEM_ID = #{claimItemId} AND APPROVED_QTY + #{qty} &lt;= REQUESTED_QTY
+    </update>
+
+    <update id="confirmFault">
+        UPDATE CLM_CLAIM c JOIN (SELECT MAX(COALESCE(x.CONFIRMED_REASON_CD, x.CUSTOMER_REASON_CD) IN ('DEFECTIVE', 'WRONG_DELIVERY', 'MISREPRESENTATION')) AS SELLER
+                                   FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ID = #{claimId}) t
+           SET c.FAULT_PARTY_CD = IF(t.SELLER, 'SELLER', 'CUSTOMER'), c.FAULT_CONFIRMED_BY_ADMIN_USER_ID = #{adminId}, c.FAULT_CONFIRMED_AT = #{at},
+               c.SHIPPING_FEE_WAIVER_REASON_CD = CASE WHEN t.SELLER THEN 'SELLER_FAULT' WHEN c.SHIPPING_FEE_WAIVER_REASON_CD = 'SELLER_FAULT' THEN NULL ELSE c.SHIPPING_FEE_WAIVER_REASON_CD END,
+               c.ROW_VER = c.ROW_VER + 1, c.UPDATED_BY_TYPE_CD = #{ut}, c.UPDATED_BY = #{ub}, c.UPDATED_AT = #{at}
+         WHERE c.CLAIM_ID = #{claimId} AND c.ROW_VER = #{rowVer}
+    </update>
+
+    <select id="findOrderItemId" resultType="long">SELECT ORDER_ITEM_ID FROM CLM_CLAIM_ITEM WHERE CLAIM_ITEM_ID = #{claimItemId}</select>
+    <select id="countSellerFaultItems" resultType="int">
+        SELECT COUNT(*) FROM CLM_CLAIM_ITEM WHERE CLAIM_ID = #{claimId} AND CLAIM_ITEM_ID &lt;&gt; #{exceptClaimItemId}
+           AND COALESCE(CONFIRMED_REASON_CD, CUSTOMER_REASON_CD) IN ('DEFECTIVE', 'WRONG_DELIVERY', 'MISREPRESENTATION')
+    </select>
+    <select id="sumLostRefunded" resultType="int">SELECT COALESCE(SUM(CONFIRMED_COURIER_LOST_QTY), 0) FROM CLM_CLAIM_ITEM WHERE ORDER_ITEM_ID = #{orderItemId}</select>
+    <select id="findReason" resultType="string">SELECT COALESCE(CONFIRMED_REASON_CD, CUSTOMER_REASON_CD) FROM CLM_CLAIM_ITEM WHERE CLAIM_ITEM_ID = #{claimItemId}</select>
+    <select id="findClaimId" resultType="long">SELECT CLAIM_ID FROM CLM_CLAIM_ITEM WHERE CLAIM_ITEM_ID = #{claimItemId}</select>
+
+    <!-- 창고에 온 수량의 정상·불량은 재고 원장에만 있다. 같은 주문 상품의 불량 가운데 다른 신청 상품에 적지 않은 만큼을 이 신청 상품의 불량으로 적는다. 합계는 늘 원장과 같다 -->
+    <update id="recordLoss">
+        UPDATE CLM_CLAIM_ITEM ci
+          JOIN (SELECT x.CLAIM_ITEM_ID, x.APPROVED_QTY AS ARRIVED,
+                       LEAST(x.APPROVED_QTY, GREATEST(0,
+                         COALESCE((SELECT SUM(l.DEFECTIVE_DELTA_QTY) FROM INV_STOCK_LEDGER l WHERE l.STOCK_LEDGER_REASON_CD = 'CONSUMER_WITHDRAWAL_RETURN' AND l.REVERSED_STOCK_LEDGER_ID IS NULL
+                                     AND l.LEDGER_KEY_VAL LIKE CONCAT('WITHDRAW_RETURN:', x.ORDER_ITEM_ID, ':%')), 0)
+                         - COALESCE((SELECT SUM(y.INSPECTED_SELLER_DEFECT_QTY) FROM CLM_CLAIM_ITEM y WHERE y.ORDER_ITEM_ID = x.ORDER_ITEM_ID), 0))) AS DEFECT
+                  FROM CLM_CLAIM_ITEM x WHERE x.CLAIM_ITEM_ID = #{claimItemId}) t ON t.CLAIM_ITEM_ID = ci.CLAIM_ITEM_ID
+           SET ci.INSPECTED_NORMAL_QTY = t.ARRIVED - t.DEFECT, ci.INSPECTED_SELLER_DEFECT_QTY = t.DEFECT, ci.CONFIRMED_COURIER_LOST_QTY = #{qty},
+               ci.INSPECTED_NOT_ARRIVED_QTY = ci.REQUESTED_QTY - t.ARRIVED - #{qty}, ci.REJECTED_QTY = ci.REQUESTED_QTY - t.ARRIVED - #{qty}, ci.APPROVED_QTY = t.ARRIVED + #{qty},
+               ci.ITEM_RESULT_CD = CASE WHEN ci.REQUESTED_QTY = t.ARRIVED + #{qty} THEN 'APPROVED' WHEN t.ARRIVED + #{qty} = 0 THEN 'REJECTED' ELSE 'PARTIALLY_APPROVED' END, ci.CONFIRMED_REASON_CD = COALESCE(ci.CONFIRMED_REASON_CD, ci.CUSTOMER_REASON_CD),
+               ci.INSPECTED_AT = #{at}, ci.INSPECTED_BY_ADMIN_USER_ID = #{adminId}, ci.UPDATED_BY_TYPE_CD = #{ut}, ci.UPDATED_BY = #{ub}, ci.UPDATED_AT = #{at}
+         WHERE ci.CLAIM_ITEM_ID = #{claimItemId} AND ci.INSPECTED_AT IS NULL AND ci.ITEM_RESULT_CD = 'PENDING' AND ci.APPROVED_QTY + #{qty} &lt;= ci.REQUESTED_QTY
     </update>
 
     <!-- 판매자 잘못(불량·오배송·설명과 다름)으로 도착까지 확인한 수량 (STB-73) -->
@@ -106,6 +149,11 @@
                <foreach collection="reasons" item="r" open="(" separator="," close=")">#{r}</foreach>
     </select>
 
+    <select id="sumSellerFaultReturned" resultType="int">
+        SELECT COALESCE(SUM(ci.APPROVED_QTY), 0) FROM CLM_CLAIM c JOIN CLM_CLAIM_ITEM ci ON ci.CLAIM_ID = c.CLAIM_ID
+         WHERE c.ORDER_ID = #{orderId} AND c.CLAIM_TYPE_CD = 'RETURN' AND COALESCE(ci.CONFIRMED_REASON_CD, ci.CUSTOMER_REASON_CD) IN ('DEFECTIVE', 'WRONG_DELIVERY', 'MISREPRESENTATION')
+    </select>
+
     <select id="sumApproved" resultType="int">
         SELECT COALESCE(SUM(APPROVED_QTY), 0) FROM CLM_CLAIM_ITEM WHERE CLAIM_ID = #{claimId}
     </select>
@@ -113,6 +161,15 @@
     <select id="findOrder" resultType="map">
         SELECT ORDER_ID, ORDER_NO, MEMBER_ID FROM ORD_ORDER WHERE ORDER_NO = #{orderNo}
     </select>
+
+    <!-- SET은 왼쪽부터 바뀐 값으로 계산되므로 결과 코드를 먼저 정한다 -->
+    <update id="recordLossAfterRejection">
+        UPDATE CLM_CLAIM_ITEM
+           SET ITEM_RESULT_CD = CASE WHEN REJECTED_QTY = #{qty} THEN 'APPROVED' ELSE 'PARTIALLY_APPROVED' END, CONFIRMED_COURIER_LOST_QTY = CONFIRMED_COURIER_LOST_QTY + #{qty},
+               INSPECTED_NOT_ARRIVED_QTY = INSPECTED_NOT_ARRIVED_QTY - #{qty}, REJECTED_QTY = REJECTED_QTY - #{qty}, APPROVED_QTY = APPROVED_QTY + #{qty},
+               INSPECTED_AT = #{at}, INSPECTED_BY_ADMIN_USER_ID = #{adminId}, UPDATED_BY_TYPE_CD = #{ut}, UPDATED_BY = #{ub}, UPDATED_AT = #{at}
+         WHERE CLAIM_ITEM_ID = #{claimItemId} AND INSPECTED_AT IS NOT NULL AND REJECTED_QTY &gt;= #{qty} AND INSPECTED_NOT_ARRIVED_QTY &gt;= #{qty}
+    </update>
 
     <select id="countPendingItems" resultType="int">
         SELECT COUNT(*) FROM CLM_CLAIM_ITEM WHERE CLAIM_ID = #{claimId} AND ITEM_RESULT_CD = 'PENDING'
@@ -164,7 +221,7 @@
 
     <select id="listItems" resultType="map">
         SELECT ci.CLAIM_ID, ci.ORDER_ITEM_ID, i.ORDER_ITEM_NO, i.STYLE_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM,
-               ci.REQUESTED_QTY, ci.APPROVED_QTY, ci.ITEM_RESULT_CD, ci.CUSTOMER_REASON_CD, ci.REASON_DETAIL_DESC
+               ci.REQUESTED_QTY, ci.APPROVED_QTY, ci.ITEM_RESULT_CD, ci.CUSTOMER_REASON_CD, ci.CONFIRMED_REASON_CD, ci.REASON_DETAIL_DESC, ci.CONFIRMED_COURIER_LOST_QTY
           FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = ci.ORDER_ITEM_ID
          WHERE c.ORDER_ID = #{orderId} AND c.CLAIM_TYPE_CD = 'RETURN'
          ORDER BY ci.CLAIM_ID DESC, ci.CLAIM_ITEM_ID
@@ -190,7 +247,8 @@
             <if test="f.from != null">AND c.REQUESTED_AT &gt;= #{f.from}</if>
             <if test="f.to != null">AND c.REQUESTED_AT &lt; #{f.to}</if></if>
         <if test="f.reason != null">AND ci.CUSTOMER_REASON_CD = #{f.reason}</if>
-        <if test="f.fault != null">AND c.FAULT_PARTY_CD = #{f.fault}</if>
+        <if test="f.fault == 'UNDECIDED'">AND c.FAULT_CONFIRMED_BY_ADMIN_USER_ID IS NULL AND c.CLAIM_STATUS_CD = 'APPROVED'</if>
+        <if test="f.fault != null and f.fault != 'UNDECIDED'">AND c.FAULT_PARTY_CD = #{f.fault}</if>
         <if test="f.orderNo != null">AND o.ORDER_NO = #{f.orderNo}</if>
         <if test="f.claimNo != null">AND c.CLAIM_NO = #{f.claimNo}</if>
         <if test="f.lateBefore != null">AND c.REQUESTED_AT &lt; #{f.lateBefore}</if>
@@ -209,7 +267,7 @@
                (SELECT s.WAREHOUSE_ID FROM DLV_SHIPMENT s WHERE s.SHIPMENT_ID = r.shipmentId) AS warehouseId
           FROM (SELECT ci.CLAIM_ITEM_ID AS claimItemId, c.CLAIM_NO AS claimNo, o.ORDER_NO AS orderNo, ci.ORDER_ITEM_ID AS orderItemId,
                        c.REQUESTED_AT AS requestedAt, c.APPLICANT_TYPE_CD AS applicantTypeCd, c.FAULT_PARTY_CD AS faultPartyCd,
-                       ci.CUSTOMER_REASON_CD AS reasonCd, ci.REQUESTED_QTY AS requestedQty, ci.APPROVED_QTY AS receivedQty,
+                       ci.CUSTOMER_REASON_CD AS reasonCd, ci.CONFIRMED_REASON_CD AS confirmedReasonCd, c.FAULT_CONFIRMED_BY_ADMIN_USER_ID IS NOT NULL AS faultDecided, ci.REQUESTED_QTY AS requestedQty, ci.APPROVED_QTY AS receivedQty,
                        CASE WHEN ci.ITEM_RESULT_CD = 'APPROVED' THEN 'COMPLETED' WHEN c.CLAIM_STATUS_CD = 'WITHDRAWN' THEN 'WITHDRAWN'
                             WHEN ci.ITEM_RESULT_CD IN ('REJECTED', 'PARTIALLY_APPROVED') THEN 'NOT_ARRIVED' ELSE 'WAITING' END AS statusCd,
                        CASE WHEN ci.ITEM_RESULT_CD &lt;&gt; 'PENDING' THEN ci.UPDATED_AT ELSE c.WITHDRAWN_AT END AS closedAt,

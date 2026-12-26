@@ -12,8 +12,10 @@ import java.util.List;
 public class RefundQueryService {
 
     private final RefundMapper mapper;
+    private final com.shop.payment.mapper.PaymentMapper payments;
 
-    public RefundQueryService(RefundMapper mapper) {
+    public RefundQueryService(RefundMapper mapper, com.shop.payment.mapper.PaymentMapper payments) {
+        this.payments = payments;
         this.mapper = mapper;
     }
 
@@ -31,6 +33,9 @@ public class RefundQueryService {
     public boolean canceledWithoutCharge(long orderId) {
         return mapper.countCanceledNoCharge(orderId) > 0;
     }
+
+    /** 할인 조건과 다른 수단으로 내서 취소하고 있는 결제번호 (PYC-254 A) */
+    public String cancelingPaymentNo(long orderId) { return payments.findCancelingMismatch(orderId); }
 
     public List<RefundView> ofOrder(long orderId, LocalDate today) {
         return mapper.findOrderRefunds(orderId, today);

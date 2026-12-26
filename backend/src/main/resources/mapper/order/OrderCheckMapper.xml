@@ -72,6 +72,24 @@
                  GROUP BY o.ORDER_ID, o.GRADE_DISCOUNT_AMT
                 HAVING o.GRADE_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_GRADE_DISCOUNT_AMT)
             </when>
+            <!-- 주문 임직원 할인 = 주문 상품 임직원 할인 합 (OC-156 A) -->
+            <when test="rule == 'EMPLOYEE_DISCOUNT_SUM'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                  JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                 GROUP BY o.ORDER_ID, o.EMPLOYEE_DISCOUNT_AMT
+                HAVING o.EMPLOYEE_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_EMPLOYEE_DISCOUNT_AMT)
+            </when>
+            <!-- 임직원 한도의 예약·사용 = 그 한도로 산 주문 상품의 합. 끝난 수량의 몫은 돌려준 것이다 (회원 C-313 A) -->
+            <when test="rule == 'EMPLOYEE_LIMIT_BALANCE'">
+                SELECT CONCAT('MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT:', l.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID) AS K FROM MBR_EMPLOYEE_ANNUAL_DISCOUNT_LIMIT l
+                  LEFT JOIN (SELECT d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID,
+                                    SUM(IF(o.ORDER_STATUS_CD = 'PAYMENT_PENDING', d.ITEM_EMPLOYEE_DISCOUNT_AMT, 0)) AS RESERVED,
+                                    SUM(IF(o.ORDER_STATUS_CD IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED'), 0,
+                                           d.ITEM_EMPLOYEE_DISCOUNT_AMT - FLOOR(d.ITEM_EMPLOYEE_DISCOUNT_AMT * (d.CANCELED_QTY + d.RETURNED_QTY) / d.ORDER_QTY))) AS USED
+                               FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+                              WHERE d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID IS NOT NULL GROUP BY d.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID) x ON x.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID = l.EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID
+                 WHERE l.RESERVED_DISCOUNT_AMT &lt;&gt; COALESCE(x.RESERVED, 0) OR l.USED_DISCOUNT_AMT &lt;&gt; COALESCE(x.USED, 0)
+            </when>
             <!-- 주문 상품 결제 분담액 = 상품 금액 − (할인 + 구매 적립금 + 기타 적립금 + 예치금) (6-1 A, OC-157 A, OC-231 A) -->
             <when test="rule == 'ITEM_PAYMENT_AMT'">
                 SELECT CONCAT('ORD_ORDER_ITEM:', i.ORDER_ITEM_ID) AS K FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
@@ -86,6 +104,43 @@
             <when test="rule == 'CART_COUPON_SAME'">
                 SELECT CONCAT('ORD_ORDER:', i.ORDER_ID) AS K FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
                  GROUP BY i.ORDER_ID HAVING COUNT(DISTINCT d.CART_MEMBER_COUPON_ID) &gt; 1
+            </when>
+            <!-- 주문의 프로모션·쿠폰 할인 = 주문 상품 할인의 합 (OC-156 A, 6-10 A). 할인이 있는 주문만 본다 -->
+            <when test="rule == 'DISCOUNT_SUM'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                  JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                 WHERE o.PROMOTION_DISCOUNT_AMT &gt; 0 OR o.COUPON_DISCOUNT_AMT &gt; 0 OR d.ITEM_PROMOTION_DISCOUNT_AMT &gt; 0 OR d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT &gt; 0 OR d.ITEM_CART_COUPON_DISCOUNT_AMT &gt; 0 OR d.ITEM_PAYMENT_METHOD_DISCOUNT_AMT &gt; 0
+                 GROUP BY o.ORDER_ID, o.PROMOTION_DISCOUNT_AMT, o.COUPON_DISCOUNT_AMT
+                HAVING o.PROMOTION_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_PROMOTION_DISCOUNT_AMT + d.ITEM_PAYMENT_METHOD_DISCOUNT_AMT) OR o.COUPON_DISCOUNT_AMT &lt;&gt; SUM(d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT + d.ITEM_CART_COUPON_DISCOUNT_AMT)
+            </when>
+            <!-- 결제 수단 할인: 할인을 준 주문에만 조건이 있고, 결제됐으면 실제로 낸 수단과 카드사가 조건에 맞다 (PYC-254 A) -->
+            <when test="rule == 'PAYMENT_CONDITION'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K
+                  FROM (SELECT ORDER_ID FROM ORD_ORDER_SUPPLEMENT WHERE CONDITION_PAYMENT_METHOD_CD IS NOT NULL
+                        UNION SELECT i.ORDER_ID FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE d.PAYMENT_METHOD_DISCOUNT_POLICY_ID IS NOT NULL) o
+                  LEFT JOIN ORD_ORDER_SUPPLEMENT s ON s.ORDER_ID = o.ORDER_ID
+                 WHERE s.CONDITION_PAYMENT_METHOD_CD IS NULL
+                    OR NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = o.ORDER_ID AND d.PAYMENT_METHOD_DISCOUNT_POLICY_ID IS NOT NULL)
+                    OR EXISTS (SELECT 1 FROM PAY_PAYMENT p JOIN PAY_PAYMENT_PROCESSING pr ON pr.PAYMENT_ID = p.PAYMENT_ID LEFT JOIN PAY_PAYMENT_METHOD_DETAIL m ON m.PAYMENT_ID = p.PAYMENT_ID
+                                WHERE p.ORDER_ID = o.ORDER_ID AND p.PAYMENT_PURPOSE_CD = 'ORDER' AND p.PAYMENT_STATUS_CD = 'APPROVED' AND p.ABNORMAL_APPROVAL_YN = 'N'
+                                  AND (p.PAYMENT_METHOD_CD &lt;&gt; s.CONDITION_PAYMENT_METHOD_CD
+                                       OR s.CONDITION_CARD_COMPANY_CD IS NOT NULL AND NOT (m.CARD_COMPANY_CD &lt;=&gt; s.CONDITION_CARD_COMPANY_CD)
+                                       OR s.CONDITION_EASY_PAY_PROVIDER_CD IS NOT NULL AND NOT (pr.EASY_PAY_PROVIDER_CD &lt;=&gt; s.CONDITION_EASY_PAY_PROVIDER_CD)))
+            </when>
+            <!-- 쿠폰 상태가 주문을 따라왔는가 (OC-10, PM-13 A): 결제 대기면 예약, 결제했고 쿠폰이 걸린 상품이 남았으면 사용. 끝난 주문이 쿠폰을 예약한 채 두지 않는다 -->
+            <when test="rule == 'COUPON_STATE'">
+                SELECT DISTINCT CONCAT('PRM_MEMBER_COUPON:', c.MEMBER_COUPON_ID) AS K
+                  FROM (SELECT i.ORDER_ID, d.PRODUCT_MEMBER_COUPON_ID AS ID, i.ORDER_QTY &gt; d.CANCELED_QTY + d.RETURNED_QTY AS LIVE
+                          FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE d.PRODUCT_MEMBER_COUPON_ID IS NOT NULL
+                        UNION ALL
+                        SELECT i.ORDER_ID, d.CART_MEMBER_COUPON_ID, i.ORDER_QTY &gt; d.CANCELED_QTY + d.RETURNED_QTY
+                          FROM ORD_ORDER_ITEM_DETAIL d JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = d.ORDER_ITEM_ID WHERE d.CART_MEMBER_COUPON_ID IS NOT NULL
+                        UNION ALL
+                        SELECT o.ORDER_ID, o.DELIVERY_FEE_MEMBER_COUPON_ID, o.ORDER_STATUS_CD &lt;&gt; 'ALL_CANCELED' FROM ORD_ORDER o WHERE o.DELIVERY_FEE_MEMBER_COUPON_ID IS NOT NULL) u
+                  JOIN ORD_ORDER o ON o.ORDER_ID = u.ORDER_ID JOIN PRM_MEMBER_COUPON c ON c.MEMBER_COUPON_ID = u.ID
+                 WHERE (o.ORDER_STATUS_CD = 'PAYMENT_PENDING' AND NOT (c.COUPON_STATUS_CD = 'RESERVED' AND c.RESERVED_ORDER_ID = o.ORDER_ID))
+                    OR (o.ORDER_STATUS_CD &lt;&gt; 'PAYMENT_PENDING' AND c.COUPON_STATUS_CD = 'RESERVED' AND c.RESERVED_ORDER_ID = o.ORDER_ID)
+                    OR (o.ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED') AND u.LIVE AND NOT (c.COUPON_STATUS_CD = 'USED' AND c.USED_ORDER_ID = o.ORDER_ID))
             </when>
             <!-- 끝나지 않은 클레임이 있는데 배치가 확정함 (STB-59). 대신 접수는 신청 일시를 앞당겨 적을 수 있어 행을 만든 시각으로 본다 -->
             <when test="rule == 'CONFIRMED_WITH_OPEN_CLAIM'">
@@ -103,6 +158,31 @@
                    AND NOT EXISTS (SELECT 1 FROM ORD_ORDER_ITEM i JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID WHERE i.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL)
                    AND NOT EXISTS (SELECT 1 FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID
                                     WHERE ci.ORDER_ITEM_ID = d.ORDER_ITEM_ID AND c.CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED'))
+            </when>
+            <!-- 쓴 적립금: 주문 = 주문 상품의 합 = 원장의 사용 행이고, 결제 전이면 예정, 만료면 취소, 그 밖은 확정이다. 원장에만 있는 사용도 찾는다 (OC-26 A, PYC-231) -->
+            <when test="rule == 'ORDER_POINT_USE'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o LEFT JOIN PAY_POINT_LEDGER u ON u.LEDGER_KEY_VAL = CONCAT('USE:', o.ORDER_ID)
+                 WHERE (o.POINT_USED_AMT &gt; 0 OR u.POINT_LEDGER_ID IS NOT NULL)
+                   AND (u.POINT_LEDGER_ID IS NULL OR -u.POINT_AMT &lt;&gt; o.POINT_USED_AMT
+                        OR u.POINT_LEDGER_STATUS_CD &lt;&gt; CASE o.ORDER_STATUS_CD WHEN 'PAYMENT_PENDING' THEN 'SCHEDULED' WHEN 'PAYMENT_EXPIRED' THEN 'CANCELED' ELSE 'CONFIRMED' END
+                        OR o.POINT_USED_AMT &lt;&gt; (SELECT COALESCE(SUM(d.ITEM_PURCHASE_POINT_USED_AMT + d.ITEM_OTHER_POINT_USED_AMT), 0) FROM ORD_ORDER_ITEM i
+                                                   JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = o.ORDER_ID))
+            </when>
+            <!-- 되돌린 적립금: 끝난 수량(취소 + 반품)의 몫 = 환불 요청이 되돌린 합. 주문 상품마다 누계를 원 미만 버림 (6-4 A) -->
+            <when test="rule == 'ORDER_POINT_RESTORE'">
+                SELECT CONCAT('ORD_ORDER:', o.ORDER_ID) AS K FROM ORD_ORDER o
+                 WHERE o.ORDER_STATUS_CD NOT IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED')
+                   AND (o.POINT_USED_AMT &gt; 0 OR EXISTS (SELECT 1 FROM PAY_REFUND_REQUEST x WHERE x.ORDER_ID = o.ORDER_ID AND x.POINT_RESTORE_AMT &gt; 0))
+                   AND (SELECT COALESCE(SUM(FLOOR(d.ITEM_PURCHASE_POINT_USED_AMT * (d.CANCELED_QTY + d.RETURNED_QTY) / d.ORDER_QTY) + FLOOR(d.ITEM_OTHER_POINT_USED_AMT * (d.CANCELED_QTY + d.RETURNED_QTY) / d.ORDER_QTY)), 0)
+                          FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = o.ORDER_ID)
+                       &lt;&gt; (SELECT COALESCE(SUM(r.POINT_RESTORE_COMPLETED_AMT), 0) FROM PAY_REFUND_REQUEST r WHERE r.ORDER_ID = o.ORDER_ID)
+            </when>
+            <!-- 구매 적립: 구매가 확정됐거나 모두 끝난 주문 상품에 예정이 남아 있지 않다. 주문 상품 하나에 살아 있는 적립은 하나다 -->
+            <when test="rule == 'ORDER_POINT_EARN'">
+                SELECT CONCAT('PAY_POINT_LEDGER:', MIN(l.POINT_LEDGER_ID)) AS K FROM PAY_POINT_LEDGER l JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = l.ORDER_ITEM_ID
+                 WHERE l.POINT_TRANSACTION_TYPE_CD = 'ACCRUAL' AND l.POINT_ACCRUAL_REASON_CD = 'PURCHASE' AND l.POINT_LEDGER_STATUS_CD IN ('SCHEDULED', 'CONFIRMED')
+                 GROUP BY l.ORDER_ITEM_ID, d.ORDER_ITEM_STATUS_CD
+                HAVING COUNT(*) &gt; 1 OR (SUM(l.POINT_LEDGER_STATUS_CD = 'SCHEDULED') &gt; 0 AND d.ORDER_ITEM_STATUS_CD IN ('PURCHASE_CONFIRMED', 'CANCELED', 'RETURNED'))
             </when>
             <!-- 현재 상태: 첫 행 ORDER_CREATED가 있고 상세 상태 = 행 버전이 가장 큰 이력 행의 다음 상태 (OC-245 A) -->
             <otherwise>

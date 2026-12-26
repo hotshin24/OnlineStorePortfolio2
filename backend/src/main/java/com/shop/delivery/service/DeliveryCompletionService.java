@@ -8,7 +8,11 @@ import com.shop.common.web.ErrorCode;
 import com.shop.delivery.domain.ShipmentLine;
 import com.shop.delivery.domain.ShipmentRow;
 import com.shop.delivery.domain.ShipmentWaybillRow;
+import com.shop.delivery.domain.ShipmentTrackingEventRow;
 import com.shop.delivery.mapper.DeliveryMapper;
+import com.shop.delivery.mapper.ShipmentTrackingMapper;
+import com.shop.delivery.tracking.ShipmentReplay;
+import com.shop.delivery.tracking.WaybillStep;
 import com.shop.order.domain.OrderShipmentItem;
 import com.shop.order.domain.OrderShipmentOrder;
 import com.shop.order.service.OrderShipmentSupport;
@@ -48,14 +52,16 @@ public class DeliveryCompletionService {
 
     private final DeliveryNotices notices;
     private final DeliveryMapper mapper;
+    private final ShipmentTrackingMapper tracking;
     private final DeliveryHistory history;
     private final DeliveryJudge judge;
     private final OrderShipmentSupport orders;
     private final Clock clock;
 
-    public DeliveryCompletionService(DeliveryMapper mapper, DeliveryHistory history, DeliveryJudge judge, OrderShipmentSupport orders, Clock clock, DeliveryNotices notices) {
+    public DeliveryCompletionService(DeliveryMapper mapper, ShipmentTrackingMapper tracking, DeliveryHistory history, DeliveryJudge judge, OrderShipmentSupport orders, Clock clock, DeliveryNotices notices) {
         this.notices = notices;
         this.mapper = mapper;
+        this.tracking = tracking;
         this.history = history;
         this.judge = judge;
         this.orders = orders;
@@ -77,10 +83,11 @@ public class DeliveryCompletionService {
     }
 
     /** 운송장에 담긴 주문들과 그 주문 상품을 잠근다. 결과는 주문 ID 순 */
-    private record Locked(TreeMap<Long, OrderShipmentOrder> orders, Map<Long, List<OrderShipmentItem>> items, ShipmentRow shipment,
+    record Locked(TreeMap<Long, OrderShipmentOrder> orders, Map<Long, List<OrderShipmentItem>> items, ShipmentRow shipment,
                           ShipmentWaybillRow waybill, List<ShipmentLine> lines) {}
 
-    private Locked lock(long waybillId) {
+    /** 출고 추적도 같은 순서로 잠근다 */
+    Locked lock(long waybillId) {
         ShipmentWaybillRow w0 = mapper.findWaybill(waybillId);
         if (w0 == null) throw new BusinessException(ErrorCode.WAYBILL_NOT_FOUND, "운송장이 없습니다. " + waybillId);
         List<ShipmentLine> lines = mapper.findWaybillOrderLines(waybillId);
@@ -109,9 +116,9 @@ public class DeliveryCompletionService {
         Locked k = lock(waybillId);
         ShipmentRow s = k.shipment();
         ShipmentWaybillRow w = k.waybill();
-        if (!"WAYBILL_ISSUED".equals(w.shipmentWaybillStatusCd))
-            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "송장 발번 상태인 운송장만 배송 완료로 넣을 수 있습니다. 지금 " + w.shipmentWaybillStatusCd);
-        if (!Set.of("SHIPPED", "PARTIALLY_DELIVERED").contains(s.shipmentStatusCd))
+        if (!WaybillStep.valueOf(w.shipmentWaybillStatusCd).isOnTheWay())   // 추적이 집화·이동까지 반영한 박스도 받는다. 반송·분실·취소는 받지 않는다
+            throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "배달 중인 운송장만 배송 완료로 넣을 수 있습니다. 지금 " + w.shipmentWaybillStatusCd);
+        if (!Set.of("SHIPPED", "IN_TRANSIT", "PARTIALLY_DELIVERED").contains(s.shipmentStatusCd))
             throw new BusinessException(ErrorCode.SHIPMENT_STATE_CONFLICT, "출발한 출고의 운송장만 배송 완료로 넣을 수 있습니다. 출고 상태 " + s.shipmentStatusCd);
         if (at.isBefore(s.shippedAt) || at.isAfter(now))
             throw new BusinessException(ErrorCode.DELIVERY_INPUT_INVALID, "배송 완료 일시는 출고 일시 " + s.shippedAt + " 이후, 지금 이전이어야 합니다.");
@@ -136,22 +143,34 @@ public class DeliveryCompletionService {
         if (!before.equals(s.shipmentStatusCd)) history.shipmentByAdmin(s, before, basis, waybillId, now);
 
         // 주문 상품 (IM-105 A)
+        List<Long> changed = judgeOrders(k, "ADMIN_ENTRY", "관리자 배송 완료 입력 (운송장 ID " + waybillId + ")", now);
+        // 배송 완료 안내 (구현 IM-260 A): 운송장마다 1건, 되돌린 뒤 다시 넣어도 같은 키라 다시 보내지 않음
+        notices.delivered(waybillId, k.orders().values(), w.trackingNo, at);
+        receivedChanged(k, now);
+        return new CompletionResult(true, null, w.shipmentWaybillStatusCd, s.shipmentStatusCd, changed);
+    }
+
+    /** 받은 수량이 바뀌었음을 상품평 등에 알린다. 배송 완료 입력, 되돌림, 택배사 기록의 처리 맨 끝에서 한 번 부른다 (PM-427 A) */
+    void receivedChanged(Locked k, LocalDateTime now) {
+        orders.itemsChanged(k.lines().stream().map(l -> l.orderItemId).filter(java.util.Objects::nonNull).toList(), now);
+    }
+
+    /** 배송 완료가 된 박스에 담긴 주문 상품을 판정해 다 받은 것을 배송 완료로 바꾼다. 관리자 입력과 택배사 기록이 함께 쓴다 */
+    List<Long> judgeOrders(Locked k, String triggerCd, String reasonCn, LocalDateTime now) {
         List<Long> changed = new ArrayList<>();
         for (Map.Entry<Long, OrderShipmentOrder> e : k.orders().entrySet()) {
             List<OrderShipmentItem> items = k.items().get(e.getKey());
             for (Long orderItemId : orderItemIds(k.lines(), e.getKey())) {
                 OrderShipmentItem it = items.stream().filter(i -> i.orderItemId == orderItemId).findFirst().orElseThrow();
                 if (!"SHIPPED".equals(it.orderItemStatusCd)) continue;   // 이미 배송 완료(다른 박스로 다 받음)·취소 등
-                Optional<DeliveryJudgment> j = judge.judge(orderItemId, OrderShipmentSupport.requiredQty(it), "ADMIN_ENTRY");
+                Optional<DeliveryJudgment> j = judge.judge(orderItemId, OrderShipmentSupport.requiredQty(it), triggerCd);
                 if (j.isEmpty()) continue;   // 다른 박스가 아직 남음
                 orders.markDelivered(e.getValue(), items, orderItemId, j.get(), null, null, null,
-                        "관리자 배송 완료 입력 (운송장 ID " + waybillId + ")", now);
+                        reasonCn, now);
                 changed.add(orderItemId);
             }
         }
-        // 배송 완료 안내 (구현 IM-260 A): 운송장마다 1건, 되돌린 뒤 다시 넣어도 같은 키라 다시 보내지 않음
-        notices.delivered(waybillId, k.orders().values(), w.trackingNo, at);
-        return new CompletionResult(true, null, w.shipmentWaybillStatusCd, s.shipmentStatusCd, changed);
+        return changed;
     }
 
     // ---------------------------------------------------------------- 배송 완료 되돌림 (IM-109 A)
@@ -184,15 +203,19 @@ public class DeliveryCompletionService {
             return new CompletionResult(false, "PURCHASE_CONFIRMED", w.shipmentWaybillStatusCd, s.shipmentStatusCd, List.of());
         }
 
-        // ② 운송장: 직전 상태(1차 송장 발번), 배송 완료 일시·수기 3칸 비움
+        // ② 운송장: 배송 완료 기록을 빼고 남은 마지막 상태(기록이 없으면 송장 발번), 배송 완료 일시·근거·수기 3칸 비움 (DC-188 A)
         w.expectStatusCd = w.shipmentWaybillStatusCd;
         w.expectRowVer = w.rowVer;
-        w.shipmentWaybillStatusCd = "WAYBILL_ISSUED";
+        stepBack(w, reason, now);
         w.deliveredAt = null;
+        w.deliveryHandoverMethodCd = null;
+        w.deliveryEvidenceCourierEventRawVal = null;
+        w.deliveryEvidenceLocationNm = null;
+        w.deliveryEvidenceProofRefVal = null;
         w.manualDeliveryBasisCn = null;
         w.manualDeliveryInputAt = null;
         w.manualDeliveryInputByAdminUserId = null;
-        if (mapper.updateWaybillDelivery(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
+        if (tracking.updateWaybill(w) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "운송장이 다른 처리에서 바뀌었습니다.");
 
         // ③ 출고: 수·상태 다시 계산, 정정 행
         String before = s.shipmentStatusCd;
@@ -214,27 +237,84 @@ public class DeliveryCompletionService {
                 changed.add(orderItemId);
             }
         }
+        receivedChanged(k, now);
         return new CompletionResult(true, null, w.shipmentWaybillStatusCd, s.shipmentStatusCd, changed);
+    }
+
+    /**
+     * 되돌린 뒤의 운송장 상태. 배송 완료 기록은 무효로 표시하고 정정 행을 남긴다 (DC-135 A, DC-136 A). 무효로 한 기록은 다시 와도 무효라 되살아나지 않는다.
+     * 추적 기록이 없는 박스는 1차와 같이 송장 발번으로 돌아가고 정정 행도 없다.
+     */
+    private void stepBack(ShipmentWaybillRow w, String reason, LocalDateTime now) {
+        List<ShipmentTrackingEventRow> events = tracking.findEvents(w.shipmentWaybillId);
+        List<ShipmentTrackingEventRow> delivered = events.stream().filter(e -> e.counts() && "DELIVERED".equals(e.waybillStatusCd)).toList();
+        for (ShipmentTrackingEventRow e : delivered) {
+            e.invalidatedAt = now;
+            if (tracking.invalidate(e) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "추적 기록이 다른 처리에서 바뀌었습니다.");
+        }
+        ShipmentReplay.Outcome o = ShipmentTrackingService.replay(events, false);
+        ShipmentTrackingEventRow basis = events.stream().filter(e -> e.counts() && e.key().equals(o.basisKey())).findFirst().orElse(null);
+        w.shipmentWaybillStatusCd = o.step().name();
+        w.statusEventOccurredAt = basis == null ? null : basis.eventOccurredAt;
+        if (events.stream().noneMatch(e -> "COURIER".equals(e.eventSourceCd))) return;
+        boolean first = true;
+        for (ShipmentTrackingEventRow e : delivered) {
+            tracking.insertEvent(correction(w, e, reason, first, now));
+            first = false;
+        }
+        if (first) tracking.insertEvent(correction(w, null, reason, true, now));   // 수기로 넣은 배송 완료라 가리킬 기록이 없음
+    }
+
+    private static ShipmentTrackingEventRow correction(ShipmentWaybillRow w, ShipmentTrackingEventRow target, String reason, boolean applied, LocalDateTime now) {
+        ShipmentTrackingEventRow c = new ShipmentTrackingEventRow();
+        c.shipmentWaybillId = w.shipmentWaybillId;
+        c.eventSourceCd = "ADMIN_CORRECTION";
+        c.eventDedupKeyVal = target == null ? "REVERT:W" + w.shipmentWaybillId + ":" + w.rowVer : "REVERT:" + target.trackingEventId;
+        c.waybillStatusCd = w.shipmentWaybillStatusCd;
+        c.eventOccurredAt = target == null ? w.deliveredAt : target.eventOccurredAt;
+        c.receivedAt = now;
+        c.statusDecisionCd = applied ? "APPLIED" : "STATUS_UNCHANGED";
+        c.statusDecidedAt = now;
+        c.previousWaybillStatusCd = "DELIVERED";
+        c.correctionTargetTypeCd = target == null ? "WAYBILL_RECORD" : "STORED_EVENT";
+        c.correctedEventId = target == null ? null : target.trackingEventId;
+        c.correctedEventOccurredAt = target == null ? null : target.eventOccurredAt;
+        c.correctionActionCd = target == null ? "REPLACE_STATUS" : "INVALIDATE_EVENT";
+        c.correctionReasonCn = reason;
+        return c;
     }
 
     // ----------------------------------------------------------------
 
-    /** 1차 출고 상태: 유효 운송장이 모두 배송 완료 → 배송 완료(종결), 일부 → 일부 배송 완료, 없으면 출고 (DC-116 A) */
+    /**
+     * 출고 상태를 운송장으로 다시 정한다 (DC-116 A). 끝난 수 3개는 호출자가 고친 뒤이고, 운송장 행도 이미 고친 뒤여야 한다.
+     * 모두 끝남 → 배송 완료 / 반송 완료 / 분실 / 섞임, 일부 배송 완료, 남은 박스가 모두 반송 중 → 반송 중 (DC-187 A), 하나라도 집화 이상 → 배송 중 (DC-186 A), 아니면 출고.
+     * 택배사 기록이 없는 출고는 1차와 같이 출고 / 일부 배송 완료 / 배송 완료만 나온다.
+     */
     void recompute(ShipmentRow s, LocalDateTime now) {
-        String next = s.deliveredWaybillCnt == s.validWaybillCnt && s.validWaybillCnt > 0 ? "DELIVERED"
-                : s.deliveredWaybillCnt > 0 ? "PARTIALLY_DELIVERED" : "SHIPPED";
+        int valid = s.validWaybillCnt, delivered = s.deliveredWaybillCnt, returned = s.courierReturnedWaybillCnt, lost = s.lostWaybillCnt;
+        String next;
+        if (valid > 0 && delivered + returned + lost == valid)
+            next = delivered == valid ? "DELIVERED" : returned == valid ? "COURIER_RETURNED" : lost == valid ? "LOST" : "CLOSED_MIXED";
+        else if (delivered > 0) next = "PARTIALLY_DELIVERED";
+        else {
+            List<String> open = mapper.findValidWaybills(s.shipmentId).stream().map(w -> w.shipmentWaybillStatusCd).filter(c -> !WaybillStep.valueOf(c).isFinal()).toList();
+            next = !open.isEmpty() && open.stream().allMatch("COURIER_RETURNING"::equals) ? "COURIER_RETURNING"
+                    : returned + lost > 0 || open.stream().anyMatch(c -> !"WAYBILL_ISSUED".equals(c)) ? "IN_TRANSIT" : "SHIPPED";
+        }
         if (!next.equals(s.shipmentStatusCd)) s.statusChangedAt = now;
         s.shipmentStatusCd = next;
         if ("DELIVERED".equals(next)) {
             s.deliveredAt = mapper.findMaxDeliveredAt(s.shipmentId);   // 마지막 운송장의 배송 완료 일시 (같은 트랜잭션에서 고친 운송장 포함)
             if (s.closedAt == null) s.closedAt = now;
         } else {
-            s.deliveredAt = null;
-            s.closedAt = null;
+            s.deliveredAt = null;   // 섞여 끝나면 출고의 배송 완료 일시는 비운다 (DC-117 A)
+            if (!Set.of("COURIER_RETURNED", "LOST", "CLOSED_MIXED").contains(next)) s.closedAt = null;
+            else if (s.closedAt == null) s.closedAt = now;
         }
     }
 
-    private void writeShipment(ShipmentRow s, String before) {
+    void writeShipment(ShipmentRow s, String before) {
         s.expectStatusCd = before;
         s.expectRowVer = s.rowVer;
         if (mapper.updateShipment(s) == 0) throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "출고가 다른 처리에서 바뀌었습니다.");

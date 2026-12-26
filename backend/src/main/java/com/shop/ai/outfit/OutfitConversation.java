@@ -69,6 +69,7 @@ public class OutfitConversation implements AiConversationState {
     @Override
     public void present(AiSubject.Member member, String conversationNo, String runNo, LocalDateTime expiresAt, Map<String, Object> answer) {
         OutfitState s = saved(Outfits.JSON.valueToTree(answer));
+        answer.put("notApplied", s.notApplied());
         boolean current = answer.remove("outfit") instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("current"));
         if (current && !s.now().isEmpty()) answer.put("outfit", outfits.view(s));
     }

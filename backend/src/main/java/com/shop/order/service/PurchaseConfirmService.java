@@ -23,7 +23,7 @@ import java.util.List;
 
 /**
  * 구매 확정 (7-5 A). 고객 확정(IM-112 A)과 자동 구매 확정 배치(IM-110 A, IM-111 A). 둘 다 주문 행 → 주문 상품 상세 행 순으로 잠그고
- * 상태가 배송 완료일 때만 확정한다 (OC-301 A). 적립금 확정은 2차라 하지 않는다.
+ * 상태가 배송 완료일 때만 확정한다 (OC-301 A). 구매 적립의 예정도 같은 트랜잭션에서 확정한다 (2차, 기본 꺼짐).
  * <ul>
  *   <li>자동 확정: 저장된 예정일이 오늘이거나 지난 주문 상품. 예정일은 배송 완료 때 그때의 일수로 정해져 정책값이 바뀌어도 그대로다 (OC-396 A, STB-126). 그때의 기준을 알 수 없는 옛 상품은 V47이 배송 완료 + 31일을 저장했고(근거 MAX_PERIOD_EXCEPTION), 확정할 때 이력 사유로도 구분한다 (OC-398 A). 주문 1개 = 트랜잭션 1개 (IM-111 A). 이력에 기준 배송 완료 일시와
  *       기준 이력 행(바로 앞 배송 완료 행, OC-293 A·OC-302 A)과 배치 실행 ID. 시각 정정 처리 기록은 2차라 1차 기준은 늘 이력 행이다.</li>
@@ -44,14 +44,18 @@ public class PurchaseConfirmService {
 
     private final OrderMapper mapper;
     private final OrderSummaryWriter summary;
+    private final OrderShipmentSupport shipments;
     private final BatchRunner runner;
+    private final com.shop.payment.point.PurchasePoints earn;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    public PurchaseConfirmService(OrderMapper mapper, OrderSummaryWriter summary, BatchRunner runner,
-                                  PlatformTransactionManager tm, Clock clock) {
+    public PurchaseConfirmService(OrderMapper mapper, OrderSummaryWriter summary, OrderShipmentSupport shipments, BatchRunner runner,
+                                  PlatformTransactionManager tm, Clock clock, com.shop.payment.point.PurchasePoints earn) {
+        this.earn = earn;
         this.mapper = mapper;
         this.summary = summary;
+        this.shipments = shipments;
         this.runner = runner;
         this.tx = new TransactionTemplate(tm);
         this.clock = clock;
@@ -76,7 +80,9 @@ public class PurchaseConfirmService {
         OrderItemStatusHistRow h = hist(it, "CUSTOMER_ACTION", now);
         mapper.insertStatusHist(h);
         it.orderItemStatusCd = "PURCHASE_CONFIRMED";
+        earn.confirmed(List.of(it.orderItemId));
         summary.resummarize(o, items);
+        shipments.itemsChanged(List.of(it.orderItemId), now);   // 예정이던 상품평 적립을 쓸 수 있게 한다 (PM-408 A)
     }
 
     // ---------------------------------------------------------------- 자동 구매 확정 배치 (IM-110 A, IM-111 A)
@@ -140,7 +146,9 @@ public class PurchaseConfirmService {
             ctx.count("confirmed_items");
         }
         if (confirmed == 0) return Outcome.SKIPPED;
+        earn.confirmed(targets.stream().map(i -> i.orderItemId).toList());
         summary.resummarize(o, items);
+        shipments.itemsChanged(targets.stream().map(i -> i.orderItemId).toList(), now);
         return Outcome.SUCCESS;
     }
 

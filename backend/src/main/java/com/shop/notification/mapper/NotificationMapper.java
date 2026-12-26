@@ -13,6 +13,11 @@ import java.util.List;
 public interface NotificationMapper {
 
     Long findFirstAttemptId(@Param("sendKey") String sendKey);
+    java.util.List<com.shop.notification.domain.NotificationSendRow> findStates(@Param("sendKey") String sendKey);
+
+    boolean isAdAgreed(@Param("memberId") long memberId, @Param("item") String item);
+
+    int countLive(@Param("prefix") String prefix);
 
     int countFirstAttempts(@Param("prefix") String prefix);
 
@@ -49,6 +54,8 @@ public interface NotificationMapper {
     RecipientContact findMemberContact(@Param("memberId") long memberId);
 
     RecipientContact findAdminContact(@Param("adminUserId") long adminUserId);
+    /** 비회원 문의의 신청인. 파기한 뒤에는 연락처가 비어 있다 */
+    RecipientContact findInquirerContact(@Param("inquiryId") long inquiryId);
 
     List<Long> findActiveAdminsWithRole(@Param("roleCd") String roleCd, @Param("now") LocalDateTime now);
 

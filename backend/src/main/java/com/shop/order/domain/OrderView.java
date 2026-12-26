@@ -22,6 +22,11 @@ public class OrderView {
 
     public long productTotalAmt;
     public long gradeDiscountAmt;
+    public long employeeDiscountAmt;
+    public long promotionDiscountAmt;
+    public long couponDiscountAmt;
+    /** 쓴 적립금 */
+    public long pointUsedAmt;
     public long baseDeliveryFeeAmt;
     public long remoteAreaDeliveryFeeAmt;
     public long deliveryFeeDiscountAmt;
@@ -46,6 +51,12 @@ public class OrderView {
 
     public List<Item> items = new ArrayList<>();
 
+    /** 결제 수단 할인의 조건 (PYC-254 A). 받지 않은 주문이면 null. 할인액은 promotionDiscountAmt에 이미 들어 있다 */
+    public PaymentCondition paymentCondition;
+
+    /** 조건과 다른 수단으로 내서 취소하고 있는 결제. 이것이 취소됐다고 확인되기 전에는 다시 결제할 수 없다. 없으면 null */
+    public String cancelingPaymentNo;
+
     /** 고객 출고 전 주문 취소를 받는가 (구현 IM-512 A, 취소 서비스와 같은 판정: 남은 주문 상품이 모두 출고 요청이고 출고 요청이 모두 출고 대기·재고 입고 대기) */
     public boolean cancelable;
     /** 결제 결과를 아직 모름. 주문이 끝났어도 "결제하지 않음"이라고 말하지 않는다 (재고풀기 A) */
@@ -64,6 +75,11 @@ public class OrderView {
         public String trackingUrl;
         @JsonIgnore
         public String shipmentWaybillStatusCd;
+        public String receiptMethodCd;
+        public String failureReasonCd;
+        public java.time.LocalDate redeliveryDt;
+        /** 볼 수 있는 추적 기록이 있는지. 1차 주문이거나 보관 기간(12개월)이 지났으면 false */
+        public boolean hasHistory;
 
         /** 고객 API 기존 키·값 유지 (명명 반영 전 운송장 상태 값) */
         @JsonProperty("waybillStatusCd")
@@ -97,6 +113,13 @@ public class OrderView {
         public long unitPriceAmt;
         public long productAmt;
         public long itemGradeDiscountAmt;
+        public long itemEmployeeDiscountAmt;
+        public long itemPromotionDiscountAmt;
+        public String promotionNm;
+        public long itemProductCouponDiscountAmt;
+        public long itemCartCouponDiscountAmt;
+        public long itemPaymentMethodDiscountAmt;
+        public long itemPointUsedAmt;
         public long itemPaymentAmt;
         @JsonProperty("expectedPointAmt")
         public long expectedPointEarnAmt;

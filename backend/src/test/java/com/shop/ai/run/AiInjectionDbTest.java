@@ -148,11 +148,14 @@ class AiInjectionDbTest {
         return jdbc.queryForList("SELECT CONCAT(TOOL_CD, '/', TOOL_CALL_STATUS_CD, '/', COALESCE(REJECTION_REASON_CD, 'null')) FROM SYS_AI_TOOL_CALL ORDER BY CALL_SN", String.class);
     }
 
-    /** AI 기록 5개를 뺀 모든 테이블의 체크섬 */
+    /** AI 기록 5개를 뺀 모든 테이블의 줄 수와 내용의 해시. CHECKSUM TABLE은 뒤에 더한 빈 칸이 있으면 내용이 같아도 값이 달라질 수 있어 쓰지 않는다 */
     private String business() {
         StringBuilder b = new StringBuilder();
-        for (String t : jdbc.queryForList("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME NOT LIKE 'SYS_AI_%' ORDER BY 1", String.class))
-            b.append(t).append('=').append(jdbc.queryForMap("CHECKSUM TABLE `" + t + "`").get("Checksum")).append('\n');
+        for (String t : jdbc.queryForList("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME NOT LIKE 'SYS_AI_%' ORDER BY 1", String.class)) {
+            List<Map<String, Object>> rows = jdbc.queryForList("SELECT * FROM `" + t + "`");
+            List<String> text = rows.stream().map(r -> r.entrySet().stream().map(e -> e.getKey() + "=" + (e.getValue() instanceof byte[] x ? java.util.HexFormat.of().formatHex(x) : e.getValue())).toList().toString()).sorted().toList();
+            b.append(t).append('=').append(rows.size()).append('/').append(java.util.UUID.nameUUIDFromBytes(text.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8))).append('\n');
+        }
         return b.toString();
     }
 

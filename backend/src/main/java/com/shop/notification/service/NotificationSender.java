@@ -136,6 +136,10 @@ public class NotificationSender {
         NotificationSendRow r = mapper.findSend(c.id());
         if (!"SENDING".equals(r.notificationSendStatusCd) || !c.lockExpiresAt().equals(r.lockExpiresAt)) return false;
         if (c.exhausted()) return finishUnknown(c);
+        NotificationBusinessApplier business = applier(r);
+        if (adRefused(r)) return hold(c, new NotificationBusinessApplier.Hold(null), business, "AD_CONSENT_MISSING");
+        NotificationBusinessApplier.Hold hold = business == null ? null : business.beforeSend(r);
+        if (hold != null) return hold(c, hold, business, "BUSINESS_CONDITION_GONE");
         String recipient = recipientOf(r);
         if (recipient == null)   // 수신처가 없거나 비어 있으면 이 채널은 실패로 끝내고 다음 채널로 (구현 IM-225 반영 해석)
             return finishFailure(c, "RECIPIENT_INVALID", null, "수신처 없음", true);
@@ -209,6 +213,42 @@ public class NotificationSender {
             write(cur, now);
             return true;
         }));
+    }
+
+    /** 광고인데 그 채널의 광고 수신 동의가 지금 없음. 만든 뒤에 거부한 회원에게 이미 예약된 광고가 나가지 않게 종류와 상관없이 본다 (IM-1579 A) */
+    private boolean adRefused(NotificationSendRow r) {
+        if (!"Y".equals(r.advertisingYn)) return false;
+        String item = switch (r.notificationChannelCd) {
+            case "EMAIL" -> "ADVERTISING_EMAIL";
+            case "APP_PUSH" -> "ADVERTISING_PUSH";
+            default -> "ADVERTISING_SMS";
+        };
+        return r.memberId == null || !mapper.isAdAgreed(r.memberId, item);
+    }
+
+    /** 업무 조건 때문에 지금 보내지 않음: 그때까지 대기로 돌리거나, 조건이 사라졌으면 발송 안 함으로 끝낸다. 재시도 횟수는 세지 않는다 */
+    private boolean hold(Claim c, NotificationBusinessApplier.Hold hold, NotificationBusinessApplier business, String suppressReason) {
+        tx.executeWithoutResult(s -> {
+            NotificationSendRow cur = lockClaimed(c);
+            if (cur == null) return;
+            LocalDateTime now = now();
+            cur.previousStatusCd = "SENDING";
+            cur.statusChangedAt = now;
+            cur.lockExpiresAt = null;
+            cur.lockOwnerInstanceNm = null;
+            if (hold.until() != null) {
+                cur.notificationSendStatusCd = "PENDING";
+                cur.scheduledSendAt = hold.until();
+            } else {
+                cur.notificationSendStatusCd = "SUPPRESSED";
+                cur.suppressReasonCd = suppressReason;
+                cur.resultConfirmedAt = now;
+                cur.retainUntilAt = retainUntil(cur);
+            }
+            write(cur, now);
+            if (hold.until() == null && business != null) business.onSuppressed(cur);
+        });
+        return false;
     }
 
     /** 업체를 부르기 전에 난 오류: 보낸 것이 없으므로 업체 오류와 같게 재시도하고, 한도 뒤 다음 채널로 (STB-71) */
@@ -436,6 +476,7 @@ public class NotificationSender {
         RecipientContact c = switch (r.recipientTypeCd) {
             case "MEMBER" -> mapper.findMemberContact(r.memberId);
             case "ADMIN" -> mapper.findAdminContact(r.adminUserId);
+            case "GUEST_INQUIRER" -> "CLM_INQUIRY".equals(r.businessRefTypeCd) ? mapper.findInquirerContact(r.businessRefId) : null;
             default -> null;
         };
         if (c == null) return null;

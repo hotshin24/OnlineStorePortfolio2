@@ -373,7 +373,7 @@ public class AiRunService {
             mapper.startRun(r);
             r.aiRunStatusCd = "RUNNING";
             r.toolCallCnt = 0;
-        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending())), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
+        } else engine.submit(r.aiRunId, def, subject, prompt(now, c, before, turn, def), c.targetNo(), photo, new AiTool.Talk(turn.asked().choice() == null ? question : "", def.meeting() ? previousMeeting(before) : turn.state(), req.conversationNo() == null ? "" : earlier(conv.aiConversationId), new AiTool.Screen(PRODUCT_SCREENS.contains(text(c.screenCd())) ? c.targetNo() : null, turn.sku(), turn.pending(), channel)), turn.state() == null ? a -> a : a -> states(def).keep(turn.state(), a));
         r.conversationNo = conv.conversationNo;
         return new Accepted(view(subject, r, def), true);
     }
@@ -572,7 +572,7 @@ public class AiRunService {
             m.put("missingParts", a.remove("missingParts"));
             a.remove("pending");   // 서버가 다음 말에 이어 쓰는 것
             a.put("fake", "FAKE".equals(r.modelVendorCd));
-            if (!def.forAdmin()) a.put("products", cards(a.get("products")));
+            if (!def.forAdmin()) a.put("products", cards(r.salesChannelCd == null ? SalesChannel.PC : SalesChannel.valueOf(r.salesChannelCd), a.get("products")));
             AiConversationState states = states(def);
             if (states != null && subject instanceof AiSubject.Member me) states.present(me, r.conversationNo, r.runNo, r.acceptedAt.plus(CONVERSATION), a);
             m.put("answer", a);
@@ -670,10 +670,10 @@ public class AiRunService {
     }
 
     /** 저장한 것은 품번과 까닭뿐이다. 가격과 품절은 볼 때마다 지금의 상품 카드로 준다. 이제 보이지 않는 상품은 뺀다 */
-    private List<Map<String, Object>> cards(Object saved) {
+    private List<Map<String, Object>> cards(SalesChannel channel, Object saved) {
         Map<String, Map<?, ?>> why = new LinkedHashMap<>();
         for (Object o : (List<?>) saved) why.put((String) ((Map<?, ?>) o).get("styleNo"), (Map<?, ?>) o);
-        return products.cards(SalesChannel.PC, List.copyOf(why.keySet())).stream().map(c -> {
+        return products.cards(channel, List.copyOf(why.keySet())).stream().map(c -> {
             @SuppressWarnings("unchecked")
             Map<String, Object> m = AiRunStore.JSON.convertValue(c, LinkedHashMap.class);
             m.put("why", why.get(c.styleNo).get("why"));

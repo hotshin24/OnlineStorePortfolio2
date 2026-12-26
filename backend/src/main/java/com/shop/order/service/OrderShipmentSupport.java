@@ -39,12 +39,21 @@ public class OrderShipmentSupport {
     private final OrderNotices notices;
     private final OrderRecords records;
     private final com.shop.member.service.MemberLockSupport memberLocks;
+    private final org.springframework.beans.factory.ObjectProvider<OrderItemChangeListener> listeners;
+
+    private final com.shop.order.discount.OrderCoupons coupons;
+    private final com.shop.order.discount.OrderPoints points;
 
     private final com.shop.order.OrderPolicy policy;
     private final DeliveryFeeRefundRule feeRule;
 
     public OrderShipmentSupport(OrderMapper mapper, OrderSummaryWriter summary, OrderNotices notices, OrderRecords records,
-                                com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy, DeliveryFeeRefundRule feeRule) {
+                                com.shop.member.service.MemberLockSupport memberLocks,
+                                org.springframework.beans.factory.ObjectProvider<OrderItemChangeListener> listeners,
+                                com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points, com.shop.order.OrderPolicy policy, DeliveryFeeRefundRule feeRule) {
+        this.points = points;
+        this.listeners = listeners;
+        this.coupons = coupons;
         this.feeRule = feeRule;
         this.policy = policy;
         this.memberLocks = memberLocks;
@@ -54,6 +63,12 @@ public class OrderShipmentSupport {
         this.notices = notices;
     }
 
+    /** 받은 수량이나 반품 수량이 바뀌었음을 알린다. 처리의 맨 끝에서 한 번 부른다 (PM-427 A) */
+    public void itemsChanged(java.util.Collection<Long> orderItemIds, LocalDateTime now) {
+        List<Long> ids = orderItemIds.stream().distinct().sorted().toList();
+        if (!ids.isEmpty()) listeners.forEach(l -> l.onOrderItemsChanged(ids, now));
+    }
+
     /** 주문 행을 잠그고 출고에 필요한 값을 읽는다 */
     /**
      * 잠근 주문들의 회원 행을 공유 잠금한다. 재고 행을 잡고 그 뒤에 알림(회원 FK 행)을 넣는 트랜잭션이 재고 잠금 <b>전에</b> 부른다:
@@ -61,6 +76,15 @@ public class OrderShipmentSupport {
      */
     public void lockMembersBeforeStock(java.util.Collection<OrderShipmentOrder> orders) {
         memberLocks.lockSharedBeforeStock(orders.stream().map(o -> o.memberId).toList());
+    }
+
+    /** 적립금을 되돌릴 수 있는 처리가 회원을 공유로 잡는 어떤 자리보다도 앞에서 부른다. 배타 */
+    public void lockMemberForPoints(OrderShipmentOrder o) { points.lockMember(o.memberId); }
+
+    /** 결품이 재고 앞에서 부른다: 회원에 이어 되돌릴 쿠폰의 정책과 예산. 정책은 여러 주문이 함께 쓰므로 주문이 여럿이면 번호 순으로 한 번에 잠근다 */
+    public void lockDiscountsBeforeStock(java.util.Collection<OrderShipmentOrder> orders) {
+        points.lockMembers(orders.stream().map(o -> o.memberId).toList());   // 결품은 적립금을 되돌리므로 공유가 아니라 배타
+        coupons.lockBeforeStock(orders.stream().map(o -> o.orderId).toList());
     }
 
     /** 택배사에 알릴 공동현관 출입 방법 (DC-7 A). 여러 주문이면 가장 나중 주문의 것, 주문이 없거나 고객이 적지 않았으면 null */
@@ -166,6 +190,7 @@ public class OrderShipmentSupport {
             mapper.insertStatusHist(h);
             it.orderItemStatusCd = "CANCELED";
         }
+        coupons.ended(o.orderId, o.memberId, items, false, now);   // 쿠폰이 걸린 상품이 모두 취소됐으면 돌려준다. 회원 공유 잠금은 재고 앞에서 이미 잡았다
         summary.resummarize(o, items);
         notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);   // 공급 곤란 통지 (OC-324 A, IM-225 A)
         return new ShortageApplied(all, feeRule.refundable(o.orderId, items));
@@ -209,6 +234,7 @@ public class OrderShipmentSupport {
             mapper.insertStatusHist(h);
             it.orderItemStatusCd = c.afterStatusCd;
         }
+        coupons.ended(o.orderId, o.memberId, items, it.returnedQty > 0, now);   // 결품과 같다: 쿠폰이 걸린 상품이 모두 끝났으면 쿠폰을, 끝난 수량만큼 할인 예산을 돌려놓는다. 회원은 부르는 쪽이 이미 잠갔다
         summary.resummarize(o, items);
         if (supplyDifficulty) notices.requestSupplyDifficulty(orderItemId, o.orderNo, o.memberId, qty);
     }

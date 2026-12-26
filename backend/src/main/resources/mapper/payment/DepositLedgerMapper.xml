@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 예치금 원장 (2차). 원장 행은 회원 행을 배타로 잠근 뒤에만 읽고 써서 따로 잠그지 않는다 -->
+<mapper namespace="com.shop.payment.deposit.DepositLedgerMapper">
+
+    <sql id="cols">DEPOSIT_LEDGER_ID, MEMBER_ID, LEDGER_KEY_VAL, DEPOSIT_TRANSACTION_TYPE_CD, DEPOSIT_AMT, DEPOSIT_CREDIT_REASON_CD, TRANSACTION_DESC,
+               ADJUSTMENT_REASON_CN, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, DEPOSIT_SOURCE_TYPE_CD, REMAINING_AMT, ORIGINAL_DEPOSIT_LEDGER_ID,
+               DEPOSIT_DEDUCTION_JSON, PAYMENT_ID, PAYMENT_REFUND_ID, ORDER_ID, ORDER_ITEM_ID, CLAIM_ID, REFUND_REQUEST_ID, DEPOSIT_PAYOUT_REQUEST_ID</sql>
+
+    <select id="findByKey" resultType="com.shop.payment.deposit.DepositLedgerRow">SELECT <include refid="cols"/> FROM PAY_DEPOSIT_LEDGER WHERE LEDGER_KEY_VAL = #{key}</select>
+    <select id="find" resultType="com.shop.payment.deposit.DepositLedgerRow">SELECT <include refid="cols"/> FROM PAY_DEPOSIT_LEDGER WHERE DEPOSIT_LEDGER_ID = #{id}</select>
+    <select id="findPayout" resultType="com.shop.payment.deposit.DepositLedgerRow">
+        SELECT <include refid="cols"/> FROM PAY_DEPOSIT_LEDGER WHERE DEPOSIT_PAYOUT_REQUEST_ID = #{payoutRequestId} AND DEPOSIT_TRANSACTION_TYPE_CD = 'PAYOUT'
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="depositLedgerId">
+        INSERT INTO PAY_DEPOSIT_LEDGER (MEMBER_ID, LEDGER_KEY_VAL, DEPOSIT_TRANSACTION_TYPE_CD, DEPOSIT_AMT, DEPOSIT_CREDIT_REASON_CD, TRANSACTION_DESC,
+               ADJUSTMENT_REASON_CN, REQUESTED_BY_ADMIN_USER_ID, APPROVED_BY_ADMIN_USER_ID, DEPOSIT_SOURCE_TYPE_CD, REMAINING_AMT, ORIGINAL_DEPOSIT_LEDGER_ID,
+               DEPOSIT_DEDUCTION_JSON, PAYMENT_ID, PAYMENT_REFUND_ID, ORDER_ID, ORDER_ITEM_ID, CLAIM_ID, REFUND_REQUEST_ID, DEPOSIT_PAYOUT_REQUEST_ID,
+               CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{ledgerKeyVal}, #{depositTransactionTypeCd}, #{depositAmt}, #{depositCreditReasonCd}, #{transactionDesc},
+               #{adjustmentReasonCn}, #{requestedByAdminUserId}, #{approvedByAdminUserId}, #{depositSourceTypeCd}, #{remainingAmt}, #{originalDepositLedgerId},
+               #{depositDeductionJson}, #{paymentId}, #{paymentRefundId}, #{orderId}, #{orderItemId}, #{claimId}, #{refundRequestId}, #{depositPayoutRequestId},
+               #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="update">
+        UPDATE PAY_DEPOSIT_LEDGER
+           SET REMAINING_AMT = #{remainingAmt}, DEPOSIT_DEDUCTION_JSON = #{depositDeductionJson}, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE DEPOSIT_LEDGER_ID = #{depositLedgerId}
+    </update>
+
+    <!-- 인덱스 IX_PAY_DEPOSIT_LEDGER_MEMBER_ID_SOURCE와 같은 식으로 찾는다 -->
+    <sql id="liveMember">(CASE WHEN REMAINING_AMT &gt; 0 THEN MEMBER_ID END) = #{memberId}</sql>
+
+    <select id="findLots" resultType="com.shop.payment.deposit.DepositLedgerRow">
+        SELECT <include refid="cols"/> FROM PAY_DEPOSIT_LEDGER WHERE <include refid="liveMember"/>
+         ORDER BY CASE DEPOSIT_SOURCE_TYPE_CD WHEN 'CARD_LIKE' THEN 0 WHEN 'OTHER' THEN 1 ELSE 2 END, DEPOSIT_LEDGER_ID
+    </select>
+    <select id="sumRemaining" resultType="long">
+        SELECT COALESCE(SUM(REMAINING_AMT), 0) FROM PAY_DEPOSIT_LEDGER WHERE <include refid="liveMember"/><if test="cashOnly"> AND DEPOSIT_SOURCE_TYPE_CD = 'CASH_LIKE'</if>
+    </select>
+
+    <select id="findHistory" resultType="com.shop.payment.deposit.DepositLedgerMapper$HistoryLine">
+        SELECT l.DEPOSIT_LEDGER_ID, l.DEPOSIT_TRANSACTION_TYPE_CD, l.DEPOSIT_CREDIT_REASON_CD, l.DEPOSIT_AMT, l.TRANSACTION_DESC, o.ORDER_NO, l.CREATED_AT
+          FROM PAY_DEPOSIT_LEDGER l LEFT JOIN ORD_ORDER o ON o.ORDER_ID = l.ORDER_ID
+         WHERE l.MEMBER_ID = #{memberId}<if test="before != null"> AND l.DEPOSIT_LEDGER_ID &lt; #{before}</if>
+         ORDER BY l.DEPOSIT_LEDGER_ID DESC LIMIT #{limit}
+    </select>
+</mapper>

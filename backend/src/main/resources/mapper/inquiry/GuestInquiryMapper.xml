@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.inquiry.mapper.GuestInquiryMapper">
+
+    <sql id="in">IN <foreach collection="hashes" item="h" open="(" separator=", " close=")">#{h}</foreach></sql>
+    <sql id="upd">UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}</sql>
+    <sql id="applicantCols">a.INQUIRY_ID, a.APPLICANT_TYPE_CD, a.APPLICANT_NM, a.RELATIONSHIP_CN, a.MOBILE_PHONE_NUMBER_ENC, a.MOBILE_PHONE_NUMBER_HASH, a.EMAIL_ENC, a.HASH_KEY_VER,
+        a.RESULT_NOTIFICATION_CHANNEL_CD, a.MOBILE_PHONE_VERIFIED_AT, a.PRIVACY_CONSENTED_AT, a.PRIVACY_NOTICE_VER, a.LOOKUP_FAILURE_CNT, a.LOOKUP_LOCKED_AT, a.PII_PURGED_AT</sql>
+    <!-- 비회원이 다시 볼 수 있는 문의: 회원이 없고, 보관이나 파기를 하지 않았다 -->
+    <sql id="guestFrom">FROM CLM_INQUIRY q JOIN CLM_INQUIRY_APPLICANT a ON a.INQUIRY_ID = q.INQUIRY_ID
+         WHERE q.INQUIRY_NO = #{inquiryNo} AND q.MEMBER_ID IS NULL AND q.PII_ARCHIVED_AT IS NULL AND a.PII_PURGED_AT IS NULL AND a.APPLICANT_TYPE_CD != 'MEMBER_SELF'</sql>
+
+    <insert id="insertApplicant">
+        INSERT INTO CLM_INQUIRY_APPLICANT (INQUIRY_ID, APPLICANT_TYPE_CD, APPLICANT_NM, RELATIONSHIP_CN, MOBILE_PHONE_NUMBER_ENC, MOBILE_PHONE_NUMBER_HASH, HASH_KEY_VER,
+               RESULT_NOTIFICATION_CHANNEL_CD, MOBILE_PHONE_VERIFIED_AT, PRIVACY_CONSENTED_AT, PRIVACY_NOTICE_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inquiryId}, #{applicantTypeCd}, #{applicantNm}, #{relationshipCn}, #{mobilePhoneNumberEnc}, #{mobilePhoneNumberHash}, #{hashKeyVer},
+                #{resultNotificationChannelCd}, #{mobilePhoneVerifiedAt}, #{privacyConsentedAt}, #{privacyNoticeVer}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="findApplicant" resultType="com.shop.inquiry.domain.GuestRows$Applicant">SELECT <include refid="applicantCols"/> FROM CLM_INQUIRY_APPLICANT a WHERE a.INQUIRY_ID = #{inquiryId}</select>
+    <select id="lockApplicant" resultType="com.shop.inquiry.domain.GuestRows$Applicant">SELECT <include refid="applicantCols"/> FROM CLM_INQUIRY_APPLICANT a WHERE a.INQUIRY_ID = #{inquiryId} FOR UPDATE</select>
+    <select id="findForLookup" resultType="com.shop.inquiry.domain.GuestRows$Applicant">
+        SELECT <include refid="applicantCols"/> <include refid="guestFrom"/> AND a.MOBILE_PHONE_NUMBER_HASH <include refid="in"/>
+    </select>
+    <select id="findGuestByNo" resultType="com.shop.inquiry.domain.GuestRows$Applicant">SELECT <include refid="applicantCols"/> <include refid="guestFrom"/></select>
+
+    <!-- 이 두 칸만 고칠 때는 수정 일시를 바꾸지 않는다 (확정표 1장) -->
+    <update id="saveLookup">UPDATE CLM_INQUIRY_APPLICANT SET LOOKUP_FAILURE_CNT = #{failureCnt}, LOOKUP_LOCKED_AT = #{lockedAt} WHERE INQUIRY_ID = #{inquiryId}</update>
+    <update id="lockLookupOfPhone">
+        UPDATE CLM_INQUIRY_APPLICANT SET LOOKUP_LOCKED_AT = #{now} WHERE MOBILE_PHONE_NUMBER_HASH <include refid="in"/> AND APPLICANT_TYPE_CD != 'MEMBER_SELF' ORDER BY INQUIRY_ID
+    </update>
+    <!-- 회원이 대리인으로 낸 것은 세지 않는다 -->
+    <select id="countReceivedSince" resultType="int">
+        SELECT COUNT(*) FROM CLM_INQUIRY_APPLICANT a JOIN CLM_INQUIRY q ON q.INQUIRY_ID = a.INQUIRY_ID
+         WHERE a.MOBILE_PHONE_NUMBER_HASH <include refid="in"/> AND a.CREATED_AT >= #{since} AND q.MEMBER_ID IS NULL
+    </select>
+    <select id="findRecentOfPhone" resultType="com.shop.inquiry.domain.InquiryRows$Inquiry">
+        SELECT q.INQUIRY_ID, q.INQUIRY_NO, q.INQUIRY_TITLE_NM, q.RECEIVED_AT FROM CLM_INQUIRY_APPLICANT a JOIN CLM_INQUIRY q ON q.INQUIRY_ID = a.INQUIRY_ID
+         WHERE a.MOBILE_PHONE_NUMBER_HASH <include refid="in"/> AND a.CREATED_AT >= #{since} AND q.MEMBER_ID IS NULL AND q.INQUIRY_TYPE_CD = #{typeCd} ORDER BY q.INQUIRY_ID DESC LIMIT 50
+    </select>
+    <update id="saveRetention">
+        UPDATE CLM_INQUIRY_APPLICANT SET PII_RETENTION_REASON_CD = #{reasonCd}, PII_RETENTION_BASE_DT = #{baseDt}, PII_RETENTION_END_DT = #{endDt} WHERE INQUIRY_ID = #{inquiryId}
+    </update>
+    <update id="purgeApplicant">
+        UPDATE CLM_INQUIRY_APPLICANT SET APPLICANT_NM = NULL, RELATIONSHIP_CN = NULL, MOBILE_PHONE_NUMBER_ENC = NULL, MOBILE_PHONE_NUMBER_HASH = NULL, EMAIL_ENC = NULL, EMAIL_HASH = NULL,
+               HASH_KEY_VER = NULL, PII_PURGED_AT = #{now} WHERE INQUIRY_ID = #{inquiryId} AND PII_PURGED_AT IS NULL
+    </update>
+    <delete id="deleteApplicant">DELETE FROM CLM_INQUIRY_APPLICANT WHERE INQUIRY_ID = #{inquiryId}</delete>
+
+    <insert id="insertLegal">
+        INSERT INTO CLM_INQUIRY_LEGAL_REQUEST (INQUIRY_ID, INQUIRY_KIND_CD, PRIVACY_REQUEST_TYPE_CD, OBJECTION_YN, REQUEST_SCOPE_CN, LEGAL_DUE_AT, IDENTITY_VERIFICATION_METHOD_CD,
+               IDENTITY_VERIFIED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{inquiryId}, #{inquiryKindCd}, #{privacyRequestTypeCd}, 'N', #{requestScopeCn}, #{legalDueAt}, #{identityVerificationMethodCd},
+                #{identityVerifiedAt}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="findLegal" resultType="com.shop.inquiry.domain.GuestRows$LegalRequest">SELECT * FROM CLM_INQUIRY_LEGAL_REQUEST WHERE INQUIRY_ID = #{inquiryId}</select>
+    <select id="lockLegal" resultType="com.shop.inquiry.domain.GuestRows$LegalRequest">SELECT * FROM CLM_INQUIRY_LEGAL_REQUEST WHERE INQUIRY_ID = #{inquiryId} FOR UPDATE</select>
+    <update id="saveLegal">
+        UPDATE CLM_INQUIRY_LEGAL_REQUEST
+           SET IDENTITY_VERIFICATION_METHOD_CD = #{identityVerificationMethodCd}, IDENTITY_VERIFIED_AT = #{identityVerifiedAt}, IDENTITY_VERIFIED_BY_ADMIN_USER_ID = #{identityVerifiedByAdminUserId},
+               REPRESENTATION_BASIS_CN = #{representationBasisCn}, PRIVACY_RESULT_CD = #{privacyResultCd}, RIGHTS_ACTION_CD = #{rightsActionCd}, RESULT_DECIDED_AT = #{resultDecidedAt},
+               RESULT_REASON_CN = #{resultReasonCn}, RESULT_NOTIFIED_AT = #{resultNotifiedAt}, PROCESSED_BY_ADMIN_USER_ID = #{processedByAdminUserId}, DEFERRAL_REASON_CN = #{deferralReasonCn},
+               DEFERRED_UNTIL_DT = #{deferredUntilDt}, DEFERRAL_NOTIFIED_AT = #{deferralNotifiedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE INQUIRY_ID = #{inquiryId} AND ROW_VER = #{rowVer}
+    </update>
+    <!-- 그 알림을 낸 결정이 아직 마지막 결정일 때만 결과 통지로 적는다. 연기 통지는 뒤에 결과가 바뀌어도 남긴다. 이미 적은 때는 덮지 않는다.
+         MySQL은 SET을 왼쪽부터 바뀐 값으로 계산하지만 여기서는 서로의 값을 읽지 않는다 -->
+    <update id="markNotified">
+        UPDATE CLM_INQUIRY_LEGAL_REQUEST
+           SET DEFERRAL_NOTIFIED_AT = IF(PRIVACY_RESULT_CD = 'DEFERRED', COALESCE(DEFERRAL_NOTIFIED_AT, GREATEST(#{at}, RESULT_DECIDED_AT)), DEFERRAL_NOTIFIED_AT),
+               RESULT_NOTIFIED_AT = COALESCE(RESULT_NOTIFIED_AT, GREATEST(#{at}, RESULT_DECIDED_AT))
+         WHERE INQUIRY_ID = #{inquiryId} AND ROW_VER = #{rowVer} AND RESULT_DECIDED_AT IS NOT NULL
+    </update>
+    <update id="archiveLegal">
+        UPDATE CLM_INQUIRY_LEGAL_REQUEST SET REQUEST_SCOPE_CN = #{text}, REPRESENTATION_BASIS_CN = IF(REPRESENTATION_BASIS_CN IS NULL, NULL, #{text}),
+               RESULT_REASON_CN = IF(RESULT_REASON_CN IS NULL, NULL, #{text}), DEFERRAL_REASON_CN = IF(DEFERRAL_REASON_CN IS NULL, NULL, #{text}) WHERE INQUIRY_ID = #{inquiryId}
+    </update>
+    <delete id="deleteLegal">DELETE FROM CLM_INQUIRY_LEGAL_REQUEST WHERE INQUIRY_ID = #{inquiryId}</delete>
+
+    <select id="findLastSentAt" resultType="java.time.LocalDateTime">SELECT MAX(CREATED_AT) FROM SYS_VERIFICATION_CODE WHERE RECIPIENT_HASH <include refid="in"/></select>
+    <select id="countSentSince" resultType="int">SELECT COUNT(*) FROM SYS_VERIFICATION_CODE WHERE RECIPIENT_HASH <include refid="in"/> AND CREATED_AT > #{since}</select>
+    <select id="sumFailuresSince" resultType="int">
+        SELECT COALESCE(SUM(FAILED_ATTEMPT_CNT), 0) FROM SYS_VERIFICATION_CODE WHERE RECIPIENT_HASH <include refid="in"/> AND VERIFICATION_PURPOSE_CD = #{purposeCd} AND CREATED_AT > #{since}
+    </select>
+    <!-- 접수 번호는 대상이 없어 휴대폰으로, 다시 보기 번호는 문의로 찾는다 -->
+    <update id="invalidateOpen">
+        UPDATE SYS_VERIFICATION_CODE SET INVALIDATED_AT = #{now}, INVALIDATION_REASON_CD = 'RESENT', <include refid="upd"/>
+         WHERE VERIFICATION_PURPOSE_CD = #{purposeCd} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL
+        <choose><when test="targetId != null">AND VERIFICATION_TARGET_TYPE_CD = 'INQUIRY' AND TARGET_ID = #{targetId}</when><otherwise>AND RECIPIENT_HASH <include refid="in"/></otherwise></choose>
+    </update>
+    <insert id="insertCode" useGeneratedKeys="true" keyProperty="verificationCodeId" keyColumn="VERIFICATION_CODE_ID">
+        INSERT INTO SYS_VERIFICATION_CODE (VERIFICATION_PURPOSE_CD, VERIFICATION_CHANNEL_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID, RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER,
+               VERIFICATION_CODE_HASH, EXPIRES_AT, ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{verificationPurposeCd}, 'SMS', #{verificationTargetTypeCd}, #{targetId}, #{recipientHash}, #{recipientEnc}, #{hashKeyVer},
+                #{verificationCodeHash}, #{expiresAt}, #{attemptLimitCnt}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <select id="lockCode" resultType="com.shop.inquiry.domain.GuestRows$Code">
+        SELECT VERIFICATION_CODE_ID, VERIFICATION_PURPOSE_CD, VERIFICATION_TARGET_TYPE_CD, TARGET_ID, RECIPIENT_HASH, RECIPIENT_ENC, HASH_KEY_VER, VERIFICATION_CODE_HASH, EXPIRES_AT,
+               ATTEMPT_LIMIT_CNT, FAILED_ATTEMPT_CNT, VERIFIED_AT, INVALIDATED_AT FROM SYS_VERIFICATION_CODE WHERE VERIFICATION_CODE_ID = #{id} FOR UPDATE
+    </select>
+    <update id="verify">
+        UPDATE SYS_VERIFICATION_CODE SET VERIFIED_AT = #{now}, <include refid="upd"/>
+         WHERE VERIFICATION_CODE_ID = #{id} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL AND EXPIRES_AT > #{now} AND FAILED_ATTEMPT_CNT &lt; ATTEMPT_LIMIT_CNT
+    </update>
+    <!-- MySQL은 SET을 왼쪽부터 바뀐 값으로 계산하므로 횟수 증가를 뒤에 둔다 -->
+    <update id="recordFailure">
+        UPDATE SYS_VERIFICATION_CODE
+           SET INVALIDATION_REASON_CD = IF(FAILED_ATTEMPT_CNT + 1 >= ATTEMPT_LIMIT_CNT, 'ATTEMPT_EXCEEDED', NULL),
+               INVALIDATED_AT = IF(FAILED_ATTEMPT_CNT + 1 >= ATTEMPT_LIMIT_CNT, #{now}, NULL), FAILED_ATTEMPT_CNT = FAILED_ATTEMPT_CNT + 1, <include refid="upd"/>
+         WHERE VERIFICATION_CODE_ID = #{id} AND VERIFIED_AT IS NULL AND INVALIDATED_AT IS NULL AND FAILED_ATTEMPT_CNT &lt; ATTEMPT_LIMIT_CNT
+    </update>
+</mapper>

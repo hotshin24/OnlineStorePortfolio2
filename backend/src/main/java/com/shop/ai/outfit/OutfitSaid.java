@@ -58,6 +58,20 @@ final class OutfitSaid {
 
     Said said() { return said; }
 
+    /** 찾기의 미적용 조건 판정을 재사용하되, 코디가 실제로 지킨 색·소재·사이즈와 거절 조건은 안내에서 뺀다. */
+    List<String> notApplied(OutfitState state) {
+        Set<String> applied = new LinkedHashSet<>();
+        for (OutfitState.Want want : state.wants()) applied.add(com.shop.ai.search.SearchAnswer.label(want.kind(), want.value(), Map.of()));
+        for (Kind kind : List.of(Kind.COLOR, Kind.MATERIAL)) for (String value : stated.refused(kind)) {
+            if (state.parts().stream().anyMatch(part -> state.refuses(part, kind, value))) applied.add("Not " + com.shop.ai.search.SearchAnswer.label(kind, value, Map.of()));
+        }
+        List<String> out = new ArrayList<>(stated.notes(com.shop.ai.search.SearchState.EMPTY, Map.of()).stream().filter(n -> !applied.contains(n)).toList());
+        if (onePiece(state.parts())) out.add("Price per item");
+        if (!stated.values(Kind.MIN_PRICE).isEmpty()) out.add("Minimum price");
+        if (!stated.values(Kind.ON_SALE).isEmpty()) out.add(com.shop.ai.search.SearchAnswer.label(Kind.ON_SALE, "Y", Map.of()));
+        return out.stream().distinct().toList();
+    }
+
     /** 또렷이 말한 총액. 없거나 한 부위의 값이면 null */
     Budget budget(List<String> parts) {
         List<String> max = stated.values(Kind.MAX_PRICE), below = stated.values(Kind.PRICE_BELOW);

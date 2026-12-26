@@ -80,4 +80,7 @@ public interface PaymentMapper {
 
     /** 재처리(RECEIVED)·종결(IGNORED). 운영 검토 필요인 행만 */
     int resolveWebhookReview(WebhookInboxRow row);
+
+    /** 할인 조건과 다른 수단으로 승인됐고 취소가 확인되지 않은 결제번호. 없으면 null (PYC-254 A) */
+    String findCancelingMismatch(@org.apache.ibatis.annotations.Param("orderId") long orderId);
 }

@@ -170,6 +170,29 @@ class SocialLoginTest {
     }
 
     @Test
+    @DisplayName("탈퇴 유예 회원은 같은 CI의 소셜 가입으로도 새 로그인 수단을 연결하지 못한다")
+    void pendingWithdrawalCannotLinkByIdentity() throws Exception {
+        String ci = "CI-" + UUID.randomUUID(), original = "pending-" + UUID.randomUUID();
+        Callback first = login("GOOGLE", original);
+        MvcResult joined = socialSignup(first.result().getResponse().getCookie("SHOP_SOCIAL_JOIN"), joinIdentity(ci), null);
+        assertThat(joined.getResponse().getStatus()).isEqualTo(200);
+        long id = memberOf("GOOGLE", original);
+        String token = json(joined, "$.accessToken");
+        Callback reauth = socialFlow("GOOGLE", original, "/api/members/me/social/google/start", "{\"intent\":\"REAUTH\"}", token);
+        MvcResult withdrawn = mvc.perform(post("/api/members/me/withdrawal").header(CH, "PC").header("Authorization", "Bearer " + token)
+                .cookie(reauth.result().getResponse().getCookie("SHOP_REAUTH")).contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn();
+        assertThat(withdrawn.getResponse().getStatus()).isEqualTo(200);
+        String another = "pending-new-" + UUID.randomUUID();
+        Callback next = login("KAKAO", another);
+        MvcResult denied = socialSignup(next.result().getResponse().getCookie("SHOP_SOCIAL_JOIN"), joinIdentity(ci), null);
+        assertThat(denied.getResponse().getStatus()).isEqualTo(403);
+        assertThat(json(denied, "$.code")).isEqualTo("MEMBER_WITHDRAWAL_PENDING");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID=?", Integer.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID=?", String.class, id)).isEqualTo("WITHDRAWAL_PENDING");
+        assertThat(login("GOOGLE", original).outcome()).isEqualTo("SIGNED_IN");
+    }
+
+    @Test
     @DisplayName("state·nonce가 맞지 않거나 가입 정보 쿠키가 없으면 거부")
     void stateChecks() throws Exception {
         MvcResult bad = mvc.perform(post("/api/members/social/kakao/callback").header(CH, "PC").cookie(new Cookie("SHOP_SOCIAL", "x"))

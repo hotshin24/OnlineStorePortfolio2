@@ -16,6 +16,18 @@
         SELECT NOTIFICATION_SEND_ID FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = #{sendKey} AND SEND_ATTEMPT_SN = 1
     </select>
 
+    <select id="findStates" resultType="com.shop.notification.domain.NotificationSendRow">
+        SELECT NOTIFICATION_SEND_STATUS_CD, RESULT_CONFIRMED_AT FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = #{sendKey} ORDER BY SEND_ATTEMPT_SN
+    </select>
+
+    <select id="isAdAgreed" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM MBR_CONSENT WHERE MEMBER_ID = #{memberId} AND CONSENT_ITEM_CD = #{item} AND CURRENT_YN = 'Y' AND AGREED_YN = 'Y')
+    </select>
+
+    <select id="countLive" resultType="int">
+        SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND NOTIFICATION_SEND_STATUS_CD NOT IN ('CANCELED', 'SUPPRESSED', 'FAILED')
+    </select>
+
     <select id="countFirstAttempts" resultType="int">
         SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL LIKE CONCAT(#{prefix}, '%') AND SEND_ATTEMPT_SN = 1
     </select>
@@ -131,6 +143,10 @@
 
     <select id="findAdminContact" resultType="com.shop.notification.domain.RecipientContact">
         SELECT MOBILE_PHONE_NUMBER_ENC, EMAIL_ENC FROM SYS_ADMIN_USER WHERE ADMIN_USER_ID = #{adminUserId}
+    </select>
+
+    <select id="findInquirerContact" resultType="com.shop.notification.domain.RecipientContact">
+        SELECT MOBILE_PHONE_NUMBER_ENC, EMAIL_ENC FROM CLM_INQUIRY_APPLICANT WHERE INQUIRY_ID = #{inquiryId}
     </select>
 
     <!-- 효력 있는 이 역할을 가진 사용 중 관리자 (대기-59 A) -->

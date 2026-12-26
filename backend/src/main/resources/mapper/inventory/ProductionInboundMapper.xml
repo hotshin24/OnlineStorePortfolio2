@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 생산 입고 (4차 핵심 11표, 재고 IC-531 A, 창고 WC-139 A·WC-145 A) -->
+<mapper namespace="com.shop.inventory.mapper.ProductionInboundMapper">
+
+    <select id="maxRoundNo" resultType="int">SELECT COALESCE(MAX(INBOUND_ROUND_SN), 0) FROM INV_INBOUND_PLAN WHERE STOCK_ID = #{stockId}</select>
+
+    <insert id="insertPlan" useGeneratedKeys="true" keyProperty="inboundPlanId">
+        INSERT INTO INV_INBOUND_PLAN (INBOUND_PLAN_TYPE_CD, STOCK_ID, SKU_ID, INBOUND_ROUND_SN, PURCHASE_ORDER_LINE_ID, INBOUND_PLAN_STATUS_CD, PLANNED_DT, INITIAL_PLANNED_DT,
+                                      PLANNED_QTY, INITIAL_PLANNED_QTY, OWNER_ADMIN_USER_ID, OWNER_ASSIGNED_AT, ROW_VER, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES ('PRODUCTION', #{stockId}, #{skuId}, #{inboundRoundSn}, #{purchaseOrderLineId}, 'PLANNED', #{plannedDt}, #{plannedDt},
+                #{plannedQty}, #{plannedQty}, #{ownerAdminUserId}, #{ownerAssignedAt}, 0, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="lockPlans" resultType="com.shop.inventory.domain.ProductionPlanRow">
+        SELECT p.INBOUND_PLAN_ID, p.STOCK_ID, p.SKU_ID, st.WAREHOUSE_ID, p.INBOUND_ROUND_SN, p.PURCHASE_ORDER_LINE_ID, p.INBOUND_PLAN_STATUS_CD, p.INBOUND_PLAN_CLOSE_REASON_CD,
+               p.PLANNED_DT, p.INITIAL_PLANNED_DT, p.DELAY_REASON_CD, p.LAST_PLANNED_DT_CHANGED_AT, p.PLANNED_QTY, p.RECEIVED_QTY, p.COMMITTED_QTY, p.INSPECTED_NORMAL_QTY,
+               p.INSPECTED_DEFECTIVE_QTY, p.CLOSED_AT, p.UNRECEIVED_CANCELED_QTY, p.ROLLED_OVER_QTY, p.TRANSFER_LOST_QTY, p.QTY_SETTLED_AT, p.FIRST_RECEIVED_AT,
+               p.LAST_RECEIVED_AT, p.INSPECTION_COMPLETED_AT, p.OWNER_ADMIN_USER_ID, p.OWNER_ASSIGNED_AT
+          FROM INV_INBOUND_PLAN p JOIN INV_STOCK st ON st.STOCK_ID = p.STOCK_ID
+         WHERE p.INBOUND_PLAN_TYPE_CD = 'PRODUCTION' AND p.INBOUND_PLAN_ID IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+         ORDER BY p.INBOUND_PLAN_ID FOR UPDATE OF p
+    </select>
+
+    <select id="findPlanIdsOfLines" resultType="long">
+        SELECT INBOUND_PLAN_ID FROM INV_INBOUND_PLAN
+         WHERE PURCHASE_ORDER_LINE_ID IN <foreach collection="lineIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND NOT EXISTS (SELECT 1 FROM SCM_VENDOR_RETURN vr WHERE vr.REPLACEMENT_INBOUND_PLAN_ID = INV_INBOUND_PLAN.INBOUND_PLAN_ID)   <!-- 대체 납품은 발주 수량에 넣지 않는다 -->
+         ORDER BY INBOUND_PLAN_ID
+    </select>
+
+    <update id="updatePlan">
+        UPDATE INV_INBOUND_PLAN
+           SET INBOUND_PLAN_STATUS_CD = #{inboundPlanStatusCd}, INBOUND_PLAN_CLOSE_REASON_CD = #{inboundPlanCloseReasonCd}, PLANNED_DT = #{plannedDt},
+               DELAY_REASON_CD = #{delayReasonCd}, LAST_PLANNED_DT_CHANGED_AT = #{lastPlannedDtChangedAt}, PLANNED_QTY = #{plannedQty}, RECEIVED_QTY = #{receivedQty},
+               INSPECTED_NORMAL_QTY = #{inspectedNormalQty}, INSPECTED_DEFECTIVE_QTY = #{inspectedDefectiveQty}, CLOSED_AT = #{closedAt},
+               UNRECEIVED_CANCELED_QTY = #{unreceivedCanceledQty}, ROLLED_OVER_QTY = #{rolledOverQty}, TRANSFER_LOST_QTY = #{transferLostQty}, QTY_SETTLED_AT = #{qtySettledAt},
+               FIRST_RECEIVED_AT = #{firstReceivedAt}, LAST_RECEIVED_AT = #{lastReceivedAt}, INSPECTION_COMPLETED_AT = #{inspectionCompletedAt}, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE INBOUND_PLAN_ID = #{inboundPlanId}
+    </update>
+
+    <insert id="insertLedger" useGeneratedKeys="true" keyProperty="stockLedgerId">
+        INSERT INTO INV_STOCK_LEDGER (STOCK_ID, STOCK_LEDGER_REASON_CD, LEDGER_KEY_VAL, BUSINESS_DT, NORMAL_DELTA_QTY, INSPECTION_PENDING_DELTA_QTY, DEFECTIVE_DELTA_QTY,
+                                      RECEIPT_ID, RECEIPT_INSPECTION_ID, DISPOSAL_WORK_ID, INBOUND_PLAN_ID, REVERSED_STOCK_LEDGER_ID, REPOSTED_FROM_STOCK_LEDGER_ID, REASON_NOTE_CN,
+                                      CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{stockId}, #{stockLedgerReasonCd}, #{ledgerKeyVal}, #{businessDt}, #{normalDeltaQty}, #{inspectionPendingDeltaQty}, #{defectiveDeltaQty},
+                #{receiptId}, #{receiptInspectionId}, #{disposalWorkId}, #{inboundPlanId}, #{reversedStockLedgerId}, #{repostedFromStockLedgerId}, #{reasonNoteCn},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 되돌리지 않은 마지막 행 (처음 행이거나 다시 기록한 행) -->
+    <select id="findLiveLedger" resultType="com.shop.inventory.domain.ReceiptLedgerRow">
+        SELECT l.STOCK_LEDGER_ID, l.STOCK_ID, l.STOCK_LEDGER_REASON_CD, l.LEDGER_KEY_VAL, l.NORMAL_DELTA_QTY, l.INSPECTION_PENDING_DELTA_QTY, l.DEFECTIVE_DELTA_QTY,
+               l.RECEIPT_ID, l.RECEIPT_INSPECTION_ID, l.INBOUND_PLAN_ID
+          FROM INV_STOCK_LEDGER l
+         WHERE l.INBOUND_PLAN_ID = #{inboundPlanId} AND l.STOCK_LEDGER_REASON_CD = #{reasonCd} AND l.REVERSED_STOCK_LEDGER_ID IS NULL
+        <if test="receiptId != null">AND l.RECEIPT_ID = #{receiptId}</if>
+        <if test="receiptInspectionId != null">AND l.RECEIPT_INSPECTION_ID = #{receiptInspectionId}</if>
+           AND NOT EXISTS (SELECT 1 FROM INV_STOCK_LEDGER r WHERE r.REVERSED_STOCK_LEDGER_ID = l.STOCK_LEDGER_ID)
+    </select>
+
+    <!-- SET은 왼쪽부터 바뀐 값으로 계산되므로 수량을 먼저 바꾼다 (1차 StockMapper와 같음) -->
+    <update id="updateStock">
+        UPDATE INV_STOCK
+           SET NORMAL_QTY = NORMAL_QTY + #{normal}, INSPECTION_PENDING_QTY = INSPECTION_PENDING_QTY + #{pending}, DEFECTIVE_QTY = DEFECTIVE_QTY + #{defective},
+               FIRST_GENERAL_ORDERABLE_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NULL AND NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY - SAFETY_STOCK_QTY &gt; 0 THEN #{now} ELSE FIRST_GENERAL_ORDERABLE_AT END,
+               SOLD_OUT_AT = CASE WHEN FIRST_GENERAL_ORDERABLE_AT IS NOT NULL AND NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY - SAFETY_STOCK_QTY &lt;= 0 THEN COALESCE(SOLD_OUT_AT, #{now}) END,
+        <if test="received">
+               LAST_PRODUCTION_INBOUND_AT = #{now},
+        </if>
+               STOCK_QUANTITY_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{audit.updatedByTypeCd}, UPDATED_BY = #{audit.updatedBy}, UPDATED_AT = #{audit.updatedAt}
+         WHERE STOCK_ID = #{stockId} AND INSPECTION_PENDING_QTY + #{pending} &gt;= 0 AND DEFECTIVE_QTY + #{defective} &gt;= 0
+        <if test="normal &lt; 0">
+           AND NORMAL_QTY - RESERVED_QTY - ALLOCATED_QTY + #{normal} &gt;= 0
+        </if>
+    </update>
+</mapper>

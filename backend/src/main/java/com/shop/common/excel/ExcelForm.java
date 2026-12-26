@@ -40,7 +40,10 @@ public final class ExcelForm {
 
     private ExcelForm() {}
 
-    public static byte[] template(String sheetName, List<String> headers) {
+    public static byte[] template(String sheetName, List<String> headers) { return write(sheetName, headers, List.of()); }
+
+    /** 양식에 줄을 채운 파일. 모든 칸이 글자라 다시 읽으면 같은 값이다 */
+    public static byte[] write(String sheetName, List<String> headers, List<List<String>> rows) {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sh = wb.createSheet(sheetName);
             CellStyle text = wb.createCellStyle();
@@ -56,6 +59,14 @@ public final class ExcelForm {
                 Cell c = h.createCell(i);
                 c.setCellValue(headers.get(i));
                 c.setCellStyle(head);
+            }
+            for (int r = 0; r < rows.size(); r++) {
+                Row row = sh.createRow(r + 1);
+                for (int i = 0; i < headers.size(); i++) if (rows.get(r).get(i) != null) {
+                    Cell c = row.createCell(i);
+                    c.setCellStyle(text);
+                    c.setCellValue(rows.get(r).get(i));
+                }
             }
             wb.write(out);
             return out.toByteArray();

@@ -31,7 +31,10 @@
          WHERE STYLE_MEDIA_ID = #{id} AND DELETED_AT IS NOT NULL AND FILE_RETAIN_UNTIL_AT &lt; #{now} FOR UPDATE
     </select>
 
-    <select id="countDerivatives" resultType="int">SELECT COUNT(*) FROM PRD_STYLE_MEDIA WHERE SOURCE_STYLE_MEDIA_ID = #{id}</select>
+    <!-- 이 사진에서 만든 편집본과, 쇼핑몰 밖에 쓴 기록. 기록은 내린 뒤 6개월 둔다 (PC-405 A) -->
+    <select id="countDerivatives" resultType="int">
+        SELECT (SELECT COUNT(*) FROM PRD_STYLE_MEDIA WHERE SOURCE_STYLE_MEDIA_ID = #{id}) + (SELECT COUNT(*) FROM PRD_STYLE_MEDIA_USAGE WHERE STYLE_MEDIA_ID = #{id})
+    </select>
 
     <select id="countOtherFileUsers" resultType="int">
         SELECT COUNT(*) FROM PRD_STYLE_MEDIA WHERE STYLE_MEDIA_ID &lt;&gt; #{id} AND #{path} IN (MEDIA_URL, VIDEO_THUMBNAIL_URL, VIDEO_CAPTION_URL)

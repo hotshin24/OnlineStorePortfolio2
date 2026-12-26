@@ -49,6 +49,9 @@
         <if test="gender != null">
            AND s.TARGET_GENDER_CD = #{gender}
         </if>
+        <if test="styleIds != null">
+           AND s.STYLE_ID IN <foreach collection="styleIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+        </if>
     </sql>
 
     <!-- 목록 개수: 첫 쪽 요청만 (IM-396 A) -->
@@ -253,6 +256,31 @@
     </select>
 
     <!-- 장바구니 줄 (구현 IM-383 A): 고객에게 보이는 스타일·컬러의 숨기지 않은 SKU만. 보이지 않는 SKU는 돌려주지 않고 화면이 구매 불가로 본다 -->
+    <select id="findStyleColorIdOfSku" resultType="long">
+        SELECT STYLE_COLOR_ID FROM PRD_SKU WHERE SKU_ID = #{skuId} AND DISPLAY_YN = 'Y'
+    </select>
+
+    <!-- 스타일 컬러의 지금 모습 (찜, 상품 알림). 보이지 않는 컬러도 읽고 VISIBLE로 나눈다 -->
+    <select id="findColorItems" resultType="com.shop.product.domain.ColorItem">
+        SELECT c.STYLE_COLOR_ID, c.STYLE_ID, s.STYLE_NO, s.STYLE_NM, col.COLOR_CD, c.COLOR_DISPLAY_NM,
+               COALESCE((<include refid="visibleStyle"/>) AND (<include refid="visibleColor"/>), 0) AS VISIBLE,
+               (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
+                 WHERE m.STYLE_ID = c.STYLE_ID AND m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'THUMBNAIL' AND <include refid="visibleMedia"/>
+                   AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
+                 ORDER BY m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS THUMBNAIL_URL,
+               (SELECT m.MEDIA_URL FROM PRD_STYLE_MEDIA m
+                 WHERE m.STYLE_ID = c.STYLE_ID AND m.STYLE_COLOR_ID = c.STYLE_COLOR_ID AND m.MEDIA_TYPE_CD = 'MAIN' AND <include refid="visibleMedia"/>
+                   AND (m.MALL_DISPLAY_CHANNEL_CD IS NULL OR m.MALL_DISPLAY_CHANNEL_CD = #{channel})
+                 ORDER BY m.SORT_SN, m.STYLE_MEDIA_ID LIMIT 1) AS HOVER_IMAGE_URL,
+               c.CURRENT_SALE_PRICE_AMT AS SALE_PRICE_AMT, c.CURRENT_PRICE_HIST_ID AS PRICE_HIST_ID, c.COMPARISON_BASE_PRICE_AMT,
+               s.SALE_STATUS_CD AS STYLE_SALE_STATUS_CD, s.SALE_START_AT AS STYLE_SALE_START_AT, s.SALE_END_AT AS STYLE_SALE_END_AT,
+               c.SALE_STATUS_CD AS COLOR_SALE_STATUS_CD, c.SALE_START_AT AS COLOR_SALE_START_AT, c.SALE_END_AT AS COLOR_SALE_END_AT
+          FROM PRD_STYLE_COLOR c
+          JOIN PRD_STYLE s ON s.STYLE_ID = c.STYLE_ID
+          JOIN PRD_COLOR col ON col.COLOR_ID = c.COLOR_ID
+         WHERE c.STYLE_COLOR_ID IN <foreach collection="styleColorIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
     <select id="findBagSkus" resultType="com.shop.product.domain.BagSku">
         SELECT k.SKU_ID, s.STYLE_NO, s.STYLE_NM, col.COLOR_CD, c.COLOR_DISPLAY_NM, k.SIZE_CD, k.PER_ORDER_LIMIT_QTY,
                COALESCE(
@@ -313,7 +341,7 @@
                s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, b.BRAND_NM, s.SALE_STATUS_CD AS STYLE_SALE_STATUS_CD,
                s.SALE_START_AT AS STYLE_SALE_START_AT, s.SALE_END_AT AS STYLE_SALE_END_AT, s.TAXATION_TYPE_CD,
                d.PURCHASE_TARGET_CD, d.MIN_PURCHASE_GRADE_CD, d.PER_ORDER_LIMIT_QTY, d.DAILY_LIMIT_QTY, d.PER_MEMBER_TOTAL_LIMIT_QTY,
-               d.GRADE_DISCOUNT_EXCLUDED_YN, d.POINT_EARN_EXCLUDED_YN, d.CONSUMER_WITHDRAWAL_RESTRICTION_CD, d.CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN,
+               d.GRADE_DISCOUNT_EXCLUDED_YN, d.EMPLOYEE_DISCOUNT_EXCLUDED_YN, d.POINT_EARN_EXCLUDED_YN, d.CONSUMER_WITHDRAWAL_RESTRICTION_CD, d.CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN,
                sp.PRICE_HIST_ID AS SALE_PRICE_HIST_ID, sp.SALE_PRICE_AMT, lp.LIST_PRICE_AMT, COALESCE(xp.EXTRA_PRICE_AMT, 0) AS EXTRA_PRICE_AMT,
                (SELECT h.STYLE_DISPLAY_CONTENT_HIST_ID FROM PRD_STYLE_DISPLAY_CONTENT_HIST h
                  WHERE h.STYLE_ID = s.STYLE_ID AND h.STYLE_DISPLAY_CONTENT_TYPE_CD = 'ITEM_NOTICE' AND h.STYLE_COLOR_ID IS NULL

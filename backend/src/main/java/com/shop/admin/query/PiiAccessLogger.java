@@ -31,9 +31,19 @@ public class PiiAccessLogger {
             return memberId == null ? NONE : new Subject("MEMBER", String.valueOf(memberId));
         }
 
+        /** 협력사 담당자 연락처 (SY-67 A) */
+        public static Subject supplier(long supplierVendorId) {
+            return new Subject("SUPPLIER", String.valueOf(supplierVendorId));
+        }
+
         /** 관리자 계정 화면의 대상 관리자 (AD-48 A) */
         public static Subject admin(long adminUserId) {
             return new Subject("ADMIN_SELF", String.valueOf(adminUserId));
+        }
+
+        /** 문의: 회원이면 그 회원, 아니면 문의에 적힌 신청인 (고객센터 V181) */
+        public static Subject inquiry(Long memberId, long inquiryId) {
+            return memberId != null ? member(memberId) : new Subject("INQUIRY_APPLICANT", String.valueOf(inquiryId));
         }
 
         public static Subject order(Long memberId, String orderNo) {

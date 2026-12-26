@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 협력사 지급 계좌 (WC-428 C) -->
+<mapper namespace="com.shop.payable.mapper.SupplierBankAccountMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="supplierBankAccountId">
+        INSERT INTO SCM_SUPPLIER_BANK_ACCOUNT (SUPPLIER_VENDOR_ID, ACCOUNT_SN, ACCOUNT_VER, CURRENCY_CD, BANK_CD,
+            BANK_IDENTIFIER_CD, ACCOUNT_NUMBER_ENC, MASKED_ACCOUNT_NO, ACCOUNT_NUMBER_HASH, HASH_KEY_VER,
+            ACCOUNT_HOLDER_NM, ACCOUNT_HOLDER_DIFFERENCE_REASON_CN, SUPPLIER_BANK_ACCOUNT_STATUS_CD, CHANGE_REQUESTED_AT, CHANGE_REASON_CN,
+            REGISTERED_BY_ADMIN_USER_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{supplierVendorId}, #{accountSn}, #{accountVer}, #{currencyCd}, #{bankCd},
+            #{bankIdentifierCd}, #{accountNumberEnc}, #{maskedAccountNo}, #{accountNumberHash}, #{hashKeyVer},
+            #{accountHolderNm}, #{accountHolderDifferenceReasonCn}, #{supplierBankAccountStatusCd}, #{changeRequestedAt}, #{changeReasonCn},
+            #{registeredByAdminUserId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <update id="purgeHistoryReasons">
+        UPDATE SYS_STATUS_HIST SET STATUS_CHANGE_REASON_CN = '(파기함)', UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER_BANK_ACCOUNT' AND TARGET_ROW_ID = #{supplierBankAccountId} AND AFTER_STATUS_CD IN ('SUSPENDED', 'ENDED', 'REJECTED')
+    </update>
+
+    <update id="update">
+        UPDATE SCM_SUPPLIER_BANK_ACCOUNT
+           SET SUPPLIER_BANK_ACCOUNT_STATUS_CD = #{supplierBankAccountStatusCd}, APPLY_START_AT = #{applyStartAt}, APPLY_END_AT = #{applyEndAt}, VERIFICATION_METHOD_CD = #{verificationMethodCd},
+               VERIFICATION_CONTACT_SOURCE_CD = #{verificationContactSourceCd}, VERIFICATION_CONTACT_CONFIRMED_AT = #{verificationContactConfirmedAt}, MASKED_VERIFICATION_CONTACT_NO = #{maskedVerificationContactNo},
+               VERIFIED_BY_ADMIN_USER_ID = #{verifiedByAdminUserId}, VERIFIED_AT = #{verifiedAt}, VERIFICATION_RESULT_CN = #{verificationResultCn},
+               APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt}, STATUS_CHANGE_REASON_CN = #{statusChangeReasonCn},
+               PII_RETENTION_END_DT = #{piiRetentionEndDt}, PII_PURGED_AT = #{piiPurgedAt},
+               <!-- 파기: 비우기만 한다. 다시 채우는 문장은 없다 -->
+               <if test="piiPurgedAt != null">ACCOUNT_NUMBER_ENC = NULL, MASKED_ACCOUNT_NO = NULL, ACCOUNT_NUMBER_HASH = NULL, HASH_KEY_VER = NULL, ACCOUNT_HOLDER_NM = NULL,
+                   <!-- 사람이 적은 글에는 이름이 들어 있을 수 있다. 비울 수 없는 칸은 덮는다 (D23-46) -->
+                   ACCOUNT_HOLDER_DIFFERENCE_REASON_CN = NULL, CHANGE_REASON_CN = '(파기함)',</if>
+               ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE SUPPLIER_BANK_ACCOUNT_ID = #{supplierBankAccountId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <sql id="cols">SUPPLIER_BANK_ACCOUNT_ID, SUPPLIER_VENDOR_ID, ACCOUNT_SN, ACCOUNT_VER, CURRENCY_CD, BANK_CD, BANK_IDENTIFIER_CD,
+            ACCOUNT_NUMBER_ENC, MASKED_ACCOUNT_NO, ACCOUNT_NUMBER_HASH, HASH_KEY_VER, ACCOUNT_HOLDER_NM, ACCOUNT_HOLDER_DIFFERENCE_REASON_CN,
+            SUPPLIER_BANK_ACCOUNT_STATUS_CD, CHANGE_REQUESTED_AT, CHANGE_REASON_CN, REGISTERED_BY_ADMIN_USER_ID, APPLY_START_AT, APPLY_END_AT,
+            VERIFICATION_METHOD_CD, VERIFICATION_CONTACT_SOURCE_CD, VERIFICATION_CONTACT_CONFIRMED_AT, MASKED_VERIFICATION_CONTACT_NO, VERIFIED_BY_ADMIN_USER_ID, VERIFIED_AT,
+            VERIFICATION_RESULT_CN, APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, STATUS_CHANGE_REASON_CN, PII_RETENTION_END_DT, PII_PURGED_AT,
+            ROW_VER</sql>
+
+    <select id="lockVersions" resultType="com.shop.payable.domain.SupplierBankAccountRow">
+        SELECT <include refid="cols"/> FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_VENDOR_ID = #{supplierId} AND ACCOUNT_SN = #{accountSn} ORDER BY SUPPLIER_BANK_ACCOUNT_ID FOR UPDATE
+    </select>
+    <select id="share" resultType="com.shop.payable.domain.SupplierBankAccountRow">
+        SELECT <include refid="cols"/> FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_ID = #{id} FOR SHARE
+    </select>
+    <select id="find" resultType="com.shop.payable.domain.SupplierBankAccountRow">
+        SELECT <include refid="cols"/> FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_ID = #{id}
+    </select>
+    <select id="findApprovedIds" resultType="long">
+        SELECT SUPPLIER_BANK_ACCOUNT_ID FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_VENDOR_ID = #{supplierId} AND CURRENCY_CD = #{currencyCd} AND SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'APPROVED' ORDER BY 1
+    </select>
+    <select id="findProofs" resultType="string">
+        SELECT JSON_EXTRACT(REFERENCE_JSON, '$.proof') FROM SYS_ADMIN_ACTION_LOG
+         WHERE TARGET_TABLE_NM = #{table} AND TARGET_ROW_ID = #{id} AND RESULT_CD = 'SUCCESS' AND JSON_CONTAINS_PATH(REFERENCE_JSON, 'one', '$.proof') ORDER BY ADMIN_ACTION_LOG_ID
+    </select>
+    <select id="countLaterApproved" resultType="int">
+        SELECT COUNT(*) FROM SCM_SUPPLIER_BANK_ACCOUNT n WHERE n.SUPPLIER_VENDOR_ID = #{supplierVendorId} AND n.ACCOUNT_SN = #{accountSn} AND n.ACCOUNT_VER &gt; #{accountVer}
+           AND (n.APPROVED_AT IS NOT NULL OR EXISTS (SELECT 1 FROM SCM_SUPPLIER_PAYMENT p WHERE p.SUPPLIER_BANK_ACCOUNT_ID = n.SUPPLIER_BANK_ACCOUNT_ID)
+                OR EXISTS (SELECT 1 FROM SYS_ADMIN_ACTION_LOG g WHERE g.TARGET_TABLE_NM = 'SCM_SUPPLIER_BANK_ACCOUNT' AND g.TARGET_ROW_ID = n.SUPPLIER_BANK_ACCOUNT_ID AND g.RESULT_CD = 'SUCCESS'
+                            AND JSON_UNQUOTE(JSON_EXTRACT(g.REFERENCE_JSON, '$.proof.kind')) = 'ACCOUNT_APPROVED'))
+    </select>
+    <select id="findAllApprovedIds" resultType="long">SELECT SUPPLIER_BANK_ACCOUNT_ID FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'APPROVED' ORDER BY 1</select>
+    <select id="findOpenPaymentIds" resultType="long">SELECT SUPPLIER_PAYMENT_ID FROM SCM_SUPPLIER_PAYMENT WHERE SUPPLIER_PAYMENT_STATUS_CD IN ('REQUESTED', 'APPROVED', 'SENDING', 'RESULT_UNKNOWN') ORDER BY 1</select>
+    <select id="nextSn" resultType="int">SELECT COALESCE(MAX(ACCOUNT_SN), 0) + 1 FROM SCM_SUPPLIER_BANK_ACCOUNT WHERE SUPPLIER_VENDOR_ID = #{supplierId}</select>
+    <!-- CONTACT_CHANGED_AT: 담당자 연락처가 마지막으로 바뀐 때. 바뀐 기록이 없으면 등록한 때 (19번의 데이터 변경 로그) -->
+    <select id="findSupplier" resultType="map">
+        SELECT v.VENDOR_NM, s.CONTACT_JSON_ENC, s.TRADE_STATUS_CD,
+               GREATEST(s.CREATED_AT, COALESCE((SELECT MAX(g.LOGGED_AT) FROM SYS_DATA_CHANGE_LOG g WHERE g.TARGET_TABLE_NM = 'SCM_SUPPLIER' AND g.TARGET_ROW_ID = s.EXTERNAL_VENDOR_ID
+                                                    AND JSON_CONTAINS(g.CHANGED_COLUMN_JSON, '"CONTACT_JSON_ENC"')), s.CREATED_AT)) AS CONTACT_CHANGED_AT
+          FROM SCM_SUPPLIER s JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = s.EXTERNAL_VENDOR_ID WHERE s.EXTERNAL_VENDOR_ID = #{supplierId}
+    </select>
+    <select id="countMismatches" resultType="int">
+        SELECT COUNT(*) FROM SYS_ADMIN_ACTION_LOG WHERE TARGET_TABLE_NM = 'SCM_SUPPLIER_BANK_ACCOUNT' AND TARGET_ROW_ID = #{id} AND RESULT_CD = 'FAILED'
+    </select>
+
+    <select id="findAccounts" resultType="map">
+        SELECT a.SUPPLIER_BANK_ACCOUNT_ID, a.SUPPLIER_VENDOR_ID, v.VENDOR_NM AS SUPPLIER_NM, a.ACCOUNT_SN, a.ACCOUNT_VER, a.CURRENCY_CD, a.BANK_CD, a.BANK_IDENTIFIER_CD, a.ACCOUNT_HOLDER_NM, a.ACCOUNT_HOLDER_DIFFERENCE_REASON_CN,
+               IF(a.SUPPLIER_BANK_ACCOUNT_STATUS_CD = 'REGISTERED', NULL, a.MASKED_ACCOUNT_NO) AS MASKED_ACCOUNT_NO, a.SUPPLIER_BANK_ACCOUNT_STATUS_CD, a.APPLY_START_AT, a.APPLY_END_AT, a.CHANGE_REQUESTED_AT, a.CHANGE_REASON_CN,
+               a.VERIFICATION_METHOD_CD, a.VERIFICATION_CONTACT_SOURCE_CD, a.VERIFICATION_CONTACT_CONFIRMED_AT, a.MASKED_VERIFICATION_CONTACT_NO, a.VERIFIED_AT, a.VERIFICATION_RESULT_CN, a.APPROVED_AT, a.STATUS_CHANGE_REASON_CN, a.PII_PURGED_AT,
+               a.REGISTERED_BY_ADMIN_USER_ID, r.ADMIN_NM AS REGISTERED_BY_ADMIN_NM, a.VERIFIED_BY_ADMIN_USER_ID, c.ADMIN_NM AS VERIFIED_BY_ADMIN_NM, p.ADMIN_NM AS APPROVED_BY_ADMIN_NM, a.CREATED_AT, a.ROW_VER,
+               IF(EXISTS (SELECT 1 FROM SCM_SUPPLIER_BANK_ACCOUNT o WHERE o.ACCOUNT_NUMBER_HASH = a.ACCOUNT_NUMBER_HASH AND o.SUPPLIER_VENDOR_ID &lt;&gt; a.SUPPLIER_VENDOR_ID), 'Y', 'N') AS SHARED_YN
+          FROM SCM_SUPPLIER_BANK_ACCOUNT a JOIN SYS_EXTERNAL_VENDOR v ON v.EXTERNAL_VENDOR_ID = a.SUPPLIER_VENDOR_ID JOIN SYS_ADMIN_USER r ON r.ADMIN_USER_ID = a.REGISTERED_BY_ADMIN_USER_ID
+          LEFT JOIN SYS_ADMIN_USER c ON c.ADMIN_USER_ID = a.VERIFIED_BY_ADMIN_USER_ID LEFT JOIN SYS_ADMIN_USER p ON p.ADMIN_USER_ID = a.APPROVED_BY_ADMIN_USER_ID
+        <where>
+            <if test="supplierId != null">a.SUPPLIER_VENDOR_ID = #{supplierId}</if>
+            <if test="statusCd != null">AND a.SUPPLIER_BANK_ACCOUNT_STATUS_CD = #{statusCd}</if>
+            <if test="id != null">AND a.SUPPLIER_BANK_ACCOUNT_ID = #{id}</if>
+        </where>
+         ORDER BY a.SUPPLIER_VENDOR_ID, a.ACCOUNT_SN, a.ACCOUNT_VER DESC LIMIT 500
+    </select>
+
+    <select id="findPurgeIds" resultType="long">
+        SELECT a.SUPPLIER_BANK_ACCOUNT_ID FROM SCM_SUPPLIER_BANK_ACCOUNT a
+         WHERE a.PII_RETENTION_END_DT &lt;= #{today} AND a.PII_PURGED_AT IS NULL AND a.SUPPLIER_BANK_ACCOUNT_STATUS_CD IN ('ENDED', 'REJECTED')
+           AND NOT EXISTS (SELECT 1 FROM SCM_SUPPLIER_PAYMENT p WHERE p.SUPPLIER_BANK_ACCOUNT_ID = a.SUPPLIER_BANK_ACCOUNT_ID
+                              AND (p.SUPPLIER_PAYMENT_STATUS_CD NOT IN ('PAID', 'RECONCILED', 'CANCELED') OR p.PAID_AT &gt; #{paidBefore}))
+         ORDER BY a.SUPPLIER_BANK_ACCOUNT_ID LIMIT #{limit}
+    </select>
+</mapper>

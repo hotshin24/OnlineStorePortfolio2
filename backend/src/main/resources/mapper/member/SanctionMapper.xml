@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.member.sanction.SanctionMapper">
+
+    <sql id="cols">s.SANCTION_ID, s.MEMBER_ID, s.RESTRICTION_TYPE_CD, s.SANCTION_SOURCE_CD, s.SANCTION_REASON_CD, s.SANCTION_STATUS_CD, s.STATUS_CHANGED_AT,
+               s.SANCTION_START_AT, s.SANCTION_END_AT, s.CUSTOMER_NOTICE_CN, s.SANCTION_MEMO_DESC, s.EVIDENCE_TARGET_TYPE_CD, s.EVIDENCE_TARGET_ID,
+               s.PREVIOUS_SANCTION_ID, s.REQUESTED_BY_ADMIN_USER_ID, s.APPROVED_BY_ADMIN_USER_ID, s.APPROVED_AT, s.RELEASE_REQUESTED_BY_ADMIN_USER_ID,
+               s.RELEASE_REQUESTED_AT, s.RELEASE_APPROVED_BY_ADMIN_USER_ID, s.RELEASED_AT, s.RELEASED_BY_TYPE_CD, s.RELEASED_BY,
+               s.RELEASE_REASON_CD, s.RELEASE_REASON_DESC, s.ROW_VER, s.CREATED_AT</sql>
+
+    <!-- 유효한 제재 = 상태가 적용이고 지금이 기간 안. 끝나는 시각은 들지 않는다 (2-11) -->
+    <sql id="effective">s.SANCTION_STATUS_CD = 'ACTIVE' AND s.SANCTION_START_AT &lt;= #{now} AND (s.SANCTION_END_AT IS NULL OR s.SANCTION_END_AT &gt; #{now})</sql>
+
+    <select id="findMemberIdByNo" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = #{memberNo}</select>
+    <select id="lockMemberStatus" resultType="string">SELECT MEMBER_STATUS_CD FROM MBR_MEMBER WHERE MEMBER_ID = #{memberId} FOR UPDATE</select>
+
+    <update id="changeMemberStatus">
+        UPDATE MBR_MEMBER SET MEMBER_STATUS_CD = #{to}, MEMBER_STATUS_CHANGED_AT = #{now},
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE MEMBER_ID = #{memberId} AND MEMBER_STATUS_CD = #{from}
+    </update>
+
+    <select id="findMemberIdOf" resultType="long">SELECT MEMBER_ID FROM MBR_SANCTION WHERE SANCTION_ID = #{id}</select>
+    <select id="lockByMember" resultType="com.shop.member.sanction.SanctionRow">
+        SELECT <include refid="cols"/> FROM MBR_SANCTION s WHERE s.MEMBER_ID = #{memberId} ORDER BY s.SANCTION_ID FOR UPDATE
+    </select>
+    <select id="findByMember" resultType="com.shop.member.sanction.SanctionRow">
+        SELECT <include refid="cols"/> FROM MBR_SANCTION s WHERE s.MEMBER_ID = #{memberId} ORDER BY s.SANCTION_ID DESC
+    </select>
+    <select id="findEffectiveTypes" resultType="string">
+        SELECT DISTINCT s.RESTRICTION_TYPE_CD FROM MBR_SANCTION s WHERE s.MEMBER_ID = #{memberId} AND <include refid="effective"/>
+    </select>
+
+    <select id="countOrder" resultType="int">SELECT COUNT(*) FROM ORD_ORDER WHERE ORDER_ID = #{id} AND MEMBER_ID = #{memberId}</select>
+    <select id="countPayment" resultType="int">SELECT COUNT(*) FROM PAY_PAYMENT WHERE PAYMENT_ID = #{id} AND MEMBER_ID = #{memberId}</select>
+    <select id="countClaim" resultType="int">SELECT COUNT(*) FROM CLM_CLAIM WHERE CLAIM_ID = #{id} AND MEMBER_ID = #{memberId}</select>
+
+    <!-- 탈퇴 확정: 자유롭게 적은 칸만 비운다 (C-245 A, 2-11) -->
+    <update id="clearTexts">
+        UPDATE MBR_SANCTION SET SANCTION_MEMO_DESC = NULL, CUSTOMER_NOTICE_CN = NULL, RELEASE_REASON_DESC = NULL, ROW_VER = ROW_VER + 1,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE MEMBER_ID = #{memberId}
+    </update>
+
+    <select id="findLastReleaseRequest" resultType="com.shop.common.history.StatusHistRow">
+        SELECT STATUS_HIST_ID, STATUS_CHANGE_REASON_CN, CHANGED_AT, CREATED_BY FROM SYS_STATUS_HIST
+         WHERE TARGET_TABLE_NM = 'MBR_SANCTION' AND TARGET_ROW_ID = #{sanctionId} AND STATUS_CHANGE_REASON_CD = 'RELEASE_REQUESTED' ORDER BY STATUS_HIST_ID DESC LIMIT 1
+    </select>
+    <update id="clearHistoryTexts">
+        UPDATE SYS_STATUS_HIST h JOIN MBR_SANCTION s ON s.SANCTION_ID = h.TARGET_ROW_ID
+           SET h.STATUS_CHANGE_REASON_CN = NULL, h.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, h.UPDATED_BY = #{row.updatedBy}, h.UPDATED_AT = #{row.updatedAt}
+         WHERE h.TARGET_TABLE_NM = 'MBR_SANCTION' AND s.MEMBER_ID = #{memberId}
+    </update>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="sanctionId">
+        INSERT INTO MBR_SANCTION (MEMBER_ID, RESTRICTION_TYPE_CD, SANCTION_SOURCE_CD, SANCTION_REASON_CD, SANCTION_STATUS_CD, STATUS_CHANGED_AT, SANCTION_START_AT, SANCTION_END_AT,
+            CUSTOMER_NOTICE_CN, SANCTION_MEMO_DESC, EVIDENCE_TARGET_TYPE_CD, EVIDENCE_TARGET_ID, PREVIOUS_SANCTION_ID, REQUESTED_BY_ADMIN_USER_ID,
+            APPROVED_BY_ADMIN_USER_ID, APPROVED_AT, RELEASED_AT, RELEASED_BY_TYPE_CD, RELEASED_BY, RELEASE_REASON_CD, RELEASE_REASON_DESC, ROW_VER,
+            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{restrictionTypeCd}, #{sanctionSourceCd}, #{sanctionReasonCd}, #{sanctionStatusCd}, #{statusChangedAt}, #{sanctionStartAt},
+            #{sanctionEndAt}, #{customerNoticeCn}, #{sanctionMemoDesc}, #{evidenceTargetTypeCd}, #{evidenceTargetId}, #{previousSanctionId},
+            #{requestedByAdminUserId}, #{approvedByAdminUserId}, #{approvedAt}, #{releasedAt}, #{releasedByTypeCd}, #{releasedBy}, #{releaseReasonCd},
+            #{releaseReasonDesc}, #{rowVer}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <!-- 유형, 기간의 끝, 사유는 고치지 않는다. 바꾸려면 새 행을 만든다 (2-15) -->
+    <update id="update">
+        UPDATE MBR_SANCTION
+           SET SANCTION_STATUS_CD = #{sanctionStatusCd}, STATUS_CHANGED_AT = #{statusChangedAt}, SANCTION_START_AT = #{sanctionStartAt},
+               APPROVED_BY_ADMIN_USER_ID = #{approvedByAdminUserId}, APPROVED_AT = #{approvedAt},
+               RELEASE_REQUESTED_BY_ADMIN_USER_ID = #{releaseRequestedByAdminUserId}, RELEASE_REQUESTED_AT = #{releaseRequestedAt},
+               RELEASE_APPROVED_BY_ADMIN_USER_ID = #{releaseApprovedByAdminUserId}, RELEASED_AT = #{releasedAt},
+               RELEASED_BY_TYPE_CD = #{releasedByTypeCd}, RELEASED_BY = #{releasedBy}, RELEASE_REASON_CD = #{releaseReasonCd},
+               RELEASE_REASON_DESC = #{releaseReasonDesc}, ROW_VER = ROW_VER + 1, UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy},
+               UPDATED_AT = #{updatedAt}
+         WHERE SANCTION_ID = #{sanctionId} AND ROW_VER = #{rowVer}
+    </update>
+
+    <sql id="listWhere">
+        <where>
+            <if test="status != null">s.SANCTION_STATUS_CD = #{status}</if>
+            <if test="releaseRequested">AND s.RELEASE_REQUESTED_AT IS NOT NULL AND s.SANCTION_STATUS_CD = 'ACTIVE'</if>
+            <if test="type != null">AND s.RESTRICTION_TYPE_CD = #{type}</if>
+        </where>
+    </sql>
+    <!-- 이름과 연락처는 주지 않는다. 회원은 회원번호로만 보인다 -->
+    <select id="list" resultType="java.util.LinkedHashMap">
+        SELECT s.SANCTION_ID, m.MEMBER_NO, s.RESTRICTION_TYPE_CD, s.SANCTION_REASON_CD, s.SANCTION_SOURCE_CD, s.SANCTION_STATUS_CD, s.SANCTION_START_AT, s.SANCTION_END_AT,
+               s.REQUESTED_BY_ADMIN_USER_ID, (SELECT u.ADMIN_NM FROM SYS_ADMIN_USER u WHERE u.ADMIN_USER_ID = s.REQUESTED_BY_ADMIN_USER_ID) AS REQUESTED_BY_ADMIN_NM,
+               s.PREVIOUS_SANCTION_ID, s.RELEASE_REQUESTED_BY_ADMIN_USER_ID, s.RELEASE_REQUESTED_AT, s.CREATED_AT, s.ROW_VER
+          FROM MBR_SANCTION s JOIN MBR_MEMBER m ON m.MEMBER_ID = s.MEMBER_ID
+        <include refid="listWhere"/>
+         ORDER BY s.SANCTION_ID DESC LIMIT #{size} OFFSET #{offset}
+    </select>
+    <select id="count" resultType="long">SELECT COUNT(*) FROM MBR_SANCTION s <include refid="listWhere"/></select>
+
+    <select id="findMembersToSync" resultType="long">
+        SELECT s.MEMBER_ID FROM MBR_SANCTION s WHERE s.SANCTION_STATUS_CD = 'ACTIVE' AND s.SANCTION_END_AT &lt;= #{now} AND s.MEMBER_ID &gt; #{afterId}
+         UNION
+        SELECT s.MEMBER_ID FROM MBR_SANCTION s JOIN MBR_MEMBER m ON m.MEMBER_ID = s.MEMBER_ID
+         WHERE s.RESTRICTION_TYPE_CD = 'ACCOUNT_SUSPENSION' AND <include refid="effective"/> AND m.MEMBER_STATUS_CD = 'ACTIVE' AND s.MEMBER_ID &gt; #{afterId}
+         UNION
+        SELECT s.MEMBER_ID FROM MBR_SANCTION s JOIN MBR_MEMBER_ELIGIBILITY e ON e.MEMBER_ID = s.MEMBER_ID
+         WHERE s.SANCTION_STATUS_CD = 'ACTIVE' AND e.NEXT_RESTRICTION_CHANGE_AT &lt;= #{now} AND s.MEMBER_ID &gt; #{afterId}
+         ORDER BY 1 LIMIT #{size}
+    </select>
+
+    <!-- ===== 매일 검증 (SanctionChecks, 구현 IM-1501) ===== -->
+    <sql id="severe">(p.RESTRICTION_TYPE_CD = 'ACCOUNT_SUSPENSION' OR p.SANCTION_END_AT IS NULL)</sql>
+    <select id="check" resultType="string">
+        <choose>
+            <when test="rule == 'SANCTION_MEMBER_STATUS'">
+                SELECT CONCAT('MBR_MEMBER:', m.MEMBER_ID) FROM MBR_MEMBER m
+                 WHERE m.MEMBER_STATUS_CD = 'ACTIVE' AND EXISTS (SELECT 1 FROM MBR_SANCTION s WHERE s.MEMBER_ID = m.MEMBER_ID AND s.RESTRICTION_TYPE_CD = 'ACCOUNT_SUSPENSION'
+                        AND s.SANCTION_STATUS_CD = 'ACTIVE' AND s.SANCTION_START_AT &lt;= #{lagged} AND (s.SANCTION_END_AT IS NULL OR s.SANCTION_END_AT &gt; #{now}))
+                 UNION ALL
+                SELECT CONCAT('MBR_MEMBER:', m.MEMBER_ID) FROM MBR_MEMBER m
+                 WHERE m.MEMBER_STATUS_CD = 'SUSPENDED' AND NOT EXISTS (SELECT 1 FROM MBR_SANCTION s WHERE s.MEMBER_ID = m.MEMBER_ID AND s.RESTRICTION_TYPE_CD = 'ACCOUNT_SUSPENSION'
+                        AND s.SANCTION_STATUS_CD = 'ACTIVE' AND (s.SANCTION_END_AT IS NULL OR s.SANCTION_END_AT &gt; #{lagged}))
+            </when>
+            <when test="rule == 'SANCTION_REPLACED_APPROVAL'">
+                SELECT CONCAT('MBR_SANCTION:', p.SANCTION_ID) FROM MBR_SANCTION p
+                 WHERE p.SANCTION_STATUS_CD = 'RELEASED' AND p.RELEASE_REASON_CD = 'REPLACED' AND <include refid="severe"/>
+                   AND NOT EXISTS (SELECT 1 FROM MBR_SANCTION n WHERE n.MEMBER_ID = p.MEMBER_ID AND n.SANCTION_ID &gt; p.SANCTION_ID AND n.SANCTION_START_AT = p.RELEASED_AT
+                        AND n.REQUESTED_BY_ADMIN_USER_ID = p.RELEASE_REQUESTED_BY_ADMIN_USER_ID AND n.APPROVED_BY_ADMIN_USER_ID = p.RELEASE_APPROVED_BY_ADMIN_USER_ID)
+            </when>
+            <when test="rule == 'SANCTION_RELEASE_HIST'">
+                SELECT CONCAT('MBR_SANCTION:', p.SANCTION_ID) FROM MBR_SANCTION p
+                 WHERE p.RELEASE_REQUESTED_AT IS NOT NULL AND (p.SANCTION_STATUS_CD = 'ACTIVE' OR (p.SANCTION_STATUS_CD = 'RELEASED' AND p.RELEASE_REASON_CD &lt;&gt; 'REPLACED'))
+                   AND (NOT EXISTS (SELECT 1 FROM SYS_STATUS_HIST h WHERE h.TARGET_TABLE_NM = 'MBR_SANCTION' AND h.TARGET_ROW_ID = p.SANCTION_ID
+                             AND h.STATUS_CHANGE_REASON_CD = 'RELEASE_REQUESTED' AND h.CHANGED_AT = p.RELEASE_REQUESTED_AT)
+                        OR (p.SANCTION_STATUS_CD = 'RELEASED' AND NOT EXISTS (SELECT 1 FROM SYS_STATUS_HIST h WHERE h.TARGET_TABLE_NM = 'MBR_SANCTION' AND h.TARGET_ROW_ID = p.SANCTION_ID
+                             AND h.STATUS_CHANGE_REASON_CD = 'RELEASE_APPROVED')))
+            </when>
+        </choose>
+    </select>
+    <select id="findSumCandidates" resultType="long">
+        SELECT DISTINCT x.MEMBER_ID FROM (
+            SELECT s.MEMBER_ID FROM MBR_SANCTION s
+             WHERE s.SANCTION_SOURCE_CD = 'ADMIN' AND s.SANCTION_STATUS_CD IN ('ACTIVE', 'RELEASED', 'ENDED')
+             GROUP BY s.MEMBER_ID, s.RESTRICTION_TYPE_CD
+            HAVING SUM(s.APPROVED_BY_ADMIN_USER_ID IS NULL) &gt; 0
+               AND (SUM(s.SANCTION_END_AT IS NULL) &gt; 0 OR SUM(TIMESTAMPDIFF(SECOND, s.SANCTION_START_AT, s.SANCTION_END_AT)) &gt; #{limitDays} * 86400)) x
+         ORDER BY x.MEMBER_ID
+    </select>
+</mapper>

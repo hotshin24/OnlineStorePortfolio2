@@ -91,7 +91,7 @@ public final class SearchAnswer {
         };
     }
 
-    static String label(Kind k, String v, Map<String, String> categories) {
+    public static String label(Kind k, String v, Map<String, String> categories) {
         return switch (k) {
             case CATEGORY -> categories.getOrDefault(v, title(v.substring(v.lastIndexOf('/') + 1)));
             case GENDER -> v.equals("MALE") ? "Men" : "Women";

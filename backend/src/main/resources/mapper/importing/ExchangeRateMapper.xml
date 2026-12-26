@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.importing.mapper.ExchangeRateMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="exchangeRateId">
+        INSERT INTO SCM_EXCHANGE_RATE (CURRENCY_CD, EXCHANGE_RATE_TYPE_CD, APPLY_START_DT, APPLY_END_DT, RATE_NOTICE_DT, EXCHANGE_RATE_VAL, RATE_UNIT_QTY, RATE_SOURCE_CD,
+            RATE_INPUT_METHOD_CD, CORRECTED_EXCHANGE_RATE_ID, CORRECTION_REASON_CN, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{currencyCd}, #{exchangeRateTypeCd}, #{applyStartDt}, #{applyEndDt}, #{rateNoticeDt}, #{exchangeRateVal}, #{rateUnitQty}, #{rateSourceCd},
+            #{rateInputMethodCd}, #{correctedExchangeRateId}, #{correctionReasonCn}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+
+    <select id="lock" resultType="com.shop.importing.domain.ExchangeRateRow">
+        SELECT EXCHANGE_RATE_ID, CURRENCY_CD, EXCHANGE_RATE_TYPE_CD, APPLY_START_DT, APPLY_END_DT, RATE_NOTICE_DT, EXCHANGE_RATE_VAL, RATE_UNIT_QTY, RATE_SOURCE_CD, RATE_INPUT_METHOD_CD, CORRECTED_EXCHANGE_RATE_ID, CORRECTION_REASON_CN, VERIFIED_BY_ADMIN_USER_ID, VERIFIED_AT, CREATED_BY_TYPE_CD, CREATED_BY FROM SCM_EXCHANGE_RATE WHERE EXCHANGE_RATE_ID = #{id} FOR UPDATE
+    </select>
+
+    <update id="verify">
+        UPDATE SCM_EXCHANGE_RATE SET VERIFIED_BY_ADMIN_USER_ID = #{verifiedByAdminUserId}, VERIFIED_AT = #{verifiedAt},
+               UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
+         WHERE EXCHANGE_RATE_ID = #{exchangeRateId} AND VERIFIED_AT IS NULL
+    </update>
+
+    <select id="findCorrectionOf" resultType="long">SELECT EXCHANGE_RATE_ID FROM SCM_EXCHANGE_RATE WHERE CORRECTED_EXCHANGE_RATE_ID = #{id}</select>
+
+    <select id="findOverlapping" resultType="long">
+        SELECT EXCHANGE_RATE_ID FROM SCM_EXCHANGE_RATE
+         WHERE CURRENCY_CD = #{currencyCd} AND EXCHANGE_RATE_TYPE_CD = #{typeCd} AND CORRECTED_EXCHANGE_RATE_ID IS NULL
+           AND APPLY_START_DT &lt;= #{endDt} AND APPLY_END_DT &gt;= #{startDt}
+         ORDER BY EXCHANGE_RATE_ID
+    </select>
+
+    <sql id="superseded">EXISTS (SELECT 1 FROM SCM_EXCHANGE_RATE c WHERE c.CORRECTED_EXCHANGE_RATE_ID = r.EXCHANGE_RATE_ID AND c.VERIFIED_AT IS NOT NULL)</sql>
+
+    <select id="findEffective" resultType="com.shop.importing.domain.ExchangeRateRow">
+        SELECT r.EXCHANGE_RATE_ID, r.CURRENCY_CD, r.EXCHANGE_RATE_TYPE_CD, r.APPLY_START_DT, r.APPLY_END_DT, r.RATE_NOTICE_DT, r.EXCHANGE_RATE_VAL, r.RATE_UNIT_QTY, r.RATE_SOURCE_CD, r.RATE_INPUT_METHOD_CD, r.CORRECTED_EXCHANGE_RATE_ID, r.CORRECTION_REASON_CN, r.VERIFIED_BY_ADMIN_USER_ID, r.VERIFIED_AT FROM SCM_EXCHANGE_RATE r
+         WHERE r.CURRENCY_CD = #{currencyCd} AND r.EXCHANGE_RATE_TYPE_CD = #{typeCd} AND #{dt} BETWEEN r.APPLY_START_DT AND r.APPLY_END_DT
+           AND r.VERIFIED_AT IS NOT NULL AND NOT <include refid="superseded"/>
+         ORDER BY r.EXCHANGE_RATE_ID DESC LIMIT 1
+    </select>
+
+    <select id="findLatestBase" resultType="com.shop.importing.domain.ExchangeRateRow">
+        SELECT r.EXCHANGE_RATE_ID, r.CURRENCY_CD, r.RATE_NOTICE_DT, r.EXCHANGE_RATE_VAL, r.RATE_UNIT_QTY, r.APPLY_START_DT FROM SCM_EXCHANGE_RATE r
+         WHERE r.CURRENCY_CD = #{currencyCd} AND r.EXCHANGE_RATE_TYPE_CD = 'BASE_RATE' AND r.APPLY_START_DT BETWEEN #{from} AND #{to}
+           AND r.VERIFIED_AT IS NOT NULL AND NOT <include refid="superseded"/>
+         ORDER BY r.APPLY_START_DT DESC, r.EXCHANGE_RATE_ID DESC LIMIT 1
+    </select>
+
+    <sql id="where">
+          FROM SCM_EXCHANGE_RATE r
+        <where>
+            <if test="currencyCd != null">r.CURRENCY_CD = #{currencyCd}</if>
+            <if test="typeCd != null"> AND r.EXCHANGE_RATE_TYPE_CD = #{typeCd}</if>
+            <if test="from != null"> AND r.APPLY_END_DT &gt;= #{from}</if>
+            <if test="to != null"> AND r.APPLY_START_DT &lt;= #{to}</if>
+            <if test="unverifiedOnly"> AND r.VERIFIED_AT IS NULL AND NOT EXISTS (SELECT 1 FROM SCM_EXCHANGE_RATE x WHERE x.CORRECTED_EXCHANGE_RATE_ID = r.EXCHANGE_RATE_ID)</if>
+        </where>
+    </sql>
+
+    <select id="findRates" resultType="map">
+        SELECT r.EXCHANGE_RATE_ID, r.CURRENCY_CD, r.EXCHANGE_RATE_TYPE_CD, r.APPLY_START_DT, r.APPLY_END_DT, r.RATE_NOTICE_DT, r.EXCHANGE_RATE_VAL, r.RATE_UNIT_QTY, r.RATE_SOURCE_CD, r.RATE_INPUT_METHOD_CD, r.CORRECTED_EXCHANGE_RATE_ID, r.CORRECTION_REASON_CN, r.VERIFIED_BY_ADMIN_USER_ID, r.VERIFIED_AT,
+               CASE WHEN <include refid="superseded"/> THEN 'CORRECTED' WHEN r.VERIFIED_AT IS NULL THEN 'UNVERIFIED' ELSE 'IN_USE' END AS STATE_CD,
+               r.CREATED_AT, CASE WHEN r.CREATED_BY_TYPE_CD = 'ADMIN' THEN CAST(r.CREATED_BY AS SIGNED) END AS CREATED_BY_ADMIN_USER_ID, (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE r.CREATED_BY_TYPE_CD = 'ADMIN' AND a.ADMIN_USER_ID = r.CREATED_BY) AS CREATED_BY_NM,
+               (SELECT a.ADMIN_NM FROM SYS_ADMIN_USER a WHERE a.ADMIN_USER_ID = r.VERIFIED_BY_ADMIN_USER_ID) AS VERIFIED_BY_NM
+        <include refid="where"/>
+         ORDER BY r.APPLY_START_DT DESC, r.CURRENCY_CD, r.EXCHANGE_RATE_TYPE_CD, r.EXCHANGE_RATE_ID DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countRates" resultType="long">SELECT COUNT(*) <include refid="where"/></select>
+</mapper>

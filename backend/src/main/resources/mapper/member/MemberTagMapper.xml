@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.member.tag.MemberTagMapper">
+    <sql id="upd">UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, UPDATED_BY = #{w.updatedBy}, UPDATED_AT = #{w.updatedAt}</sql>
+    <!-- 개인화가 아니라 맞춤 기획전 동의의 지금 줄만 본다 (C-408 A, 2026-12-25 15:13 답) -->
+    <sql id="consent">EXISTS (SELECT 1 FROM MBR_CONSENT c WHERE c.MEMBER_ID = m.MEMBER_ID AND c.CONSENT_ITEM_CD = 'PERSONALIZED_EXHIBITION' AND c.CURRENT_YN = 'Y' AND c.AGREED_YN = 'Y')</sql>
+    <sql id="usable">t.TAG_ASSIGNMENT_METHOD_CD = 'RULE' AND t.USE_YN = 'Y' AND t.DELETED_AT IS NULL</sql>
+    <sql id="tag">t.TAG_ID, t.ASSIGNMENT_RULE_JSON, t.ASSIGNMENT_RULE_VER, t.DEFAULT_VALID_DAY_CNT</sql>
+
+    <update id="releaseRuleTags">
+        UPDATE MBR_MEMBER_TAG SET RELEASED_AT = #{at}, TAG_RELEASE_REASON_CD = #{reason}, RELEASE_BATCH_RUN_ID = #{runId}, <include refid="upd"/>
+         WHERE MEMBER_ID = #{memberId} AND RELEASED_AT IS NULL AND TAG_ASSIGNMENT_METHOD_CD = 'RULE'
+    </update>
+    <delete id="deleteAll">DELETE FROM MBR_MEMBER_TAG WHERE MEMBER_ID = #{memberId}</delete>
+
+    <select id="lockOfMembers" resultType="long">SELECT MEMBER_TAG_ID FROM MBR_MEMBER_TAG WHERE MEMBER_ID IN (#{s}, #{t}) ORDER BY MEMBER_TAG_ID FOR UPDATE</select>
+    <delete id="deleteRuleTags">DELETE FROM MBR_MEMBER_TAG WHERE MEMBER_ID = #{memberId} AND TAG_ASSIGNMENT_METHOD_CD = 'RULE'</delete>
+    <update id="closeDuplicates">
+        UPDATE MBR_MEMBER_TAG a JOIN MBR_MEMBER_TAG b ON b.TAG_ID = a.TAG_ID AND b.MEMBER_ID = #{t} AND b.RELEASED_AT IS NULL
+           SET a.RELEASED_AT = #{at}, a.TAG_RELEASE_REASON_CD = 'ACCOUNT_MERGED', a.UPDATED_BY_TYPE_CD = #{w.updatedByTypeCd}, a.UPDATED_BY = #{w.updatedBy}, a.UPDATED_AT = #{w.updatedAt}
+         WHERE a.MEMBER_ID = #{s} AND a.RELEASED_AT IS NULL
+    </update>
+    <update id="move">UPDATE MBR_MEMBER_TAG SET MEMBER_ID = #{t}, <include refid="upd"/> WHERE MEMBER_ID = #{s}</update>
+
+    <select id="findConsented" resultType="long">
+        SELECT m.MEMBER_ID FROM MBR_MEMBER m WHERE m.MEMBER_ID &gt; #{after} AND m.MEMBER_STATUS_CD = 'ACTIVE' AND <include refid="consent"/> ORDER BY m.MEMBER_ID LIMIT #{limit}
+    </select>
+    <select id="isConsented" resultType="boolean">
+        SELECT COUNT(*) &gt; 0 FROM MBR_MEMBER m WHERE m.MEMBER_ID = #{memberId} AND m.MEMBER_STATUS_CD = 'ACTIVE' AND <include refid="consent"/>
+    </select>
+    <select id="findUnconsentedWithRuleTags" resultType="long">
+        SELECT DISTINCT mt.MEMBER_ID FROM MBR_MEMBER_TAG mt JOIN MBR_MEMBER m ON m.MEMBER_ID = mt.MEMBER_ID
+         WHERE mt.MEMBER_ID &gt; #{after} AND mt.RELEASED_AT IS NULL AND mt.TAG_ASSIGNMENT_METHOD_CD = 'RULE' AND NOT <include refid="consent"/>
+         ORDER BY mt.MEMBER_ID LIMIT #{limit}
+    </select>
+    <select id="findWithdrawnWithTags" resultType="long">
+        SELECT DISTINCT mt.MEMBER_ID FROM MBR_MEMBER_TAG mt JOIN MBR_MEMBER m ON m.MEMBER_ID = mt.MEMBER_ID
+         WHERE mt.MEMBER_ID &gt; #{after} AND m.MEMBER_STATUS_CD = 'WITHDRAWN' ORDER BY mt.MEMBER_ID LIMIT #{limit}
+    </select>
+
+    <select id="findRuleTags" resultType="com.shop.member.tag.MemberTagMapper$Tag">SELECT <include refid="tag"/> FROM MBR_TAG t WHERE <include refid="usable"/> ORDER BY t.TAG_ID</select>
+    <select id="lockRuleTagsShared" resultType="com.shop.member.tag.MemberTagMapper$Tag">SELECT <include refid="tag"/> FROM MBR_TAG t WHERE <include refid="usable"/> ORDER BY t.TAG_ID FOR SHARE</select>
+
+    <!-- 분류를 주면 그 분류와 아래 분류, 브랜드를 주면 그 브랜드와 그 라인 -->
+    <select id="countOrders" resultType="int">
+        SELECT COUNT(DISTINCT o.ORDER_ID)
+          FROM ORD_ORDER o JOIN ORD_ORDER_ITEM i ON i.ORDER_ID = o.ORDER_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID JOIN PRD_STYLE s ON s.STYLE_ID = i.STYLE_ID
+          <if test="r.categoryPath != null">JOIN PRD_CATEGORY g ON g.CATEGORY_ID = s.CATEGORY_ID AND (g.CATEGORY_PATH_KEY_VAL = #{r.categoryPath} OR LEFT(g.CATEGORY_PATH_KEY_VAL, CHAR_LENGTH(#{r.categoryPath}) + 1) = CONCAT(#{r.categoryPath}, '/'))</if>
+          <if test="r.brandCd != null">JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID LEFT JOIN PRD_BRAND p ON p.BRAND_ID = b.PARENT_BRAND_ID</if>
+          <if test="r.seasonCd != null">JOIN PRD_SEASON n ON n.SEASON_ID = s.SEASON_ID AND n.SEASON_CD = #{r.seasonCd}</if>
+         WHERE o.MEMBER_ID = #{memberId} AND d.ORDER_ITEM_STATUS_CD = 'PURCHASE_CONFIRMED' AND d.PURCHASE_CONFIRMED_AT &gt;= #{since}
+          <if test="r.brandCd != null">AND (b.BRAND_CD = #{r.brandCd} OR p.BRAND_CD = #{r.brandCd})</if>
+    </select>
+
+    <select id="lockOpenRuleTags" resultType="com.shop.member.tag.MemberTagMapper$MemberTag">
+        SELECT MEMBER_TAG_ID, MEMBER_ID, TAG_ID, ASSIGNMENT_RULE_VER, VALID_UNTIL_AT FROM MBR_MEMBER_TAG
+         WHERE MEMBER_ID = #{memberId} AND RELEASED_AT IS NULL AND TAG_ASSIGNMENT_METHOD_CD = 'RULE' ORDER BY MEMBER_TAG_ID FOR UPDATE
+    </select>
+    <insert id="insert">
+        INSERT INTO MBR_MEMBER_TAG (MEMBER_ID, TAG_ID, TAG_ASSIGNMENT_METHOD_CD, ASSIGNED_AT, ASSIGNMENT_RULE_VER, ASSIGNMENT_BASIS_JSON, ASSIGNMENT_BATCH_RUN_ID, LAST_RULE_MATCHED_AT, VALID_UNTIL_AT,
+                                    CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{memberId}, #{tagId}, #{tagAssignmentMethodCd}, #{assignedAt}, #{assignmentRuleVer}, #{assignmentBasisJson}, #{assignmentBatchRunId}, #{lastRuleMatchedAt}, #{validUntilAt},
+                #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+    <update id="markMatched">UPDATE MBR_MEMBER_TAG SET LAST_RULE_MATCHED_AT = #{at}, <include refid="upd"/> WHERE MEMBER_TAG_ID = #{id} AND RELEASED_AT IS NULL</update>
+    <update id="release">
+        UPDATE MBR_MEMBER_TAG SET RELEASED_AT = #{at}, TAG_RELEASE_REASON_CD = #{reason}, RELEASE_BATCH_RUN_ID = #{runId}, <include refid="upd"/> WHERE MEMBER_TAG_ID = #{id} AND RELEASED_AT IS NULL
+    </update>
+
+    <select id="findExpired" resultType="long">
+        SELECT MEMBER_TAG_ID FROM MBR_MEMBER_TAG WHERE VALID_UNTIL_AT &lt;= #{now} AND RELEASED_AT IS NULL AND MEMBER_TAG_ID &gt; #{after} ORDER BY MEMBER_TAG_ID LIMIT #{limit}
+    </select>
+    <select id="findStopped" resultType="long">
+        SELECT mt.MEMBER_TAG_ID FROM MBR_TAG t JOIN MBR_MEMBER_TAG mt ON mt.TAG_ID = t.TAG_ID AND mt.RELEASED_AT IS NULL
+         WHERE (t.USE_YN = 'N' OR t.DELETED_AT IS NOT NULL) AND mt.MEMBER_TAG_ID &gt; #{after} ORDER BY mt.MEMBER_TAG_ID LIMIT #{limit}
+    </select>
+    <select id="findReleasedBefore" resultType="long">
+        SELECT MEMBER_TAG_ID FROM MBR_MEMBER_TAG WHERE RELEASED_AT &lt; #{before} AND MEMBER_TAG_ID &gt; #{after} ORDER BY MEMBER_TAG_ID LIMIT #{limit}
+    </select>
+    <delete id="deleteReleased">DELETE FROM MBR_MEMBER_TAG WHERE MEMBER_TAG_ID = #{id} AND RELEASED_AT &lt; #{before}</delete>
+</mapper>

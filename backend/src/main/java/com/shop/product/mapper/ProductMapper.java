@@ -14,13 +14,13 @@ import java.util.List;
 public interface ProductMapper {
 
     int countCards(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("categoryPath") String categoryPath,
-                   @Param("gender") String gender);
+                   @Param("gender") String gender, @Param("styleIds") List<Long> styleIds);
 
     List<ProductCard> findCards(@Param("now") LocalDateTime now, @Param("channel") String channel, @Param("categoryPath") String categoryPath,
                                 @Param("gender") String gender,
                                 @Param("sort") String sort, @Param("afterTime") LocalDateTime afterTime, @Param("afterPrice") BigDecimal afterPrice,
                                 @Param("afterId") Long afterId, @Param("limit") int limit,
-                                @Param("styleNos") List<String> styleNos);
+                                @Param("styleNos") List<String> styleNos, @Param("styleIds") List<Long> styleIds);
 
     /** 자연어 찾기에 쓸 상품 글 (AI-103 B). 고시 JSON은 문자열 그대로 */
     List<StyleText> findStyleTexts(@Param("styleIds") List<Long> styleIds);
@@ -80,4 +80,10 @@ public interface ProductMapper {
     /** 주문 줄의 가격·고시 사본이 가리키는 원본과 같으면 1 (OC-303 A, OC-328 A, STB-69) */
     int countMatchingOrderLine(@Param("l") com.shop.product.domain.OrderedLine line, @Param("styleColorId") long styleColorId,
                                @Param("orderedAt") java.time.LocalDateTime orderedAt);
+
+    /** 숨기지 않은 사이즈의 컬러 */
+    Long findStyleColorIdOfSku(@Param("skuId") long skuId);
+
+    List<com.shop.product.domain.ColorItem> findColorItems(@Param("now") LocalDateTime now, @Param("channel") String channel,
+                                                           @Param("styleColorIds") java.util.Collection<Long> styleColorIds);
 }

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.settlement.BalanceMapper">
+
+    <sql id="within"><if test="from != null">AND ${at} &gt;= #{from} </if>AND ${at} &lt; #{next}</sql>
+
+    <!-- AMT는 늘거나 준 그대로의 부호다. 예정 적립은 확정되면 예정에서 빠지고(USED) 확정에서 생긴다. 결제를 기다리며 잡아 둔 적립금 사용은 확정될 때 센다 -->
+    <select id="findMoves" resultType="com.shop.settlement.BalanceMapper$Move">
+        SELECT TYPE_CD, REASON_CD, SUM(AMT) AMT, COUNT(*) ROW_CNT FROM (
+            SELECT 'DEPOSIT' TYPE_CD, CASE WHEN DEPOSIT_CREDIT_REASON_CD IN ('ADMIN_ADJUSTMENT', 'ERROR_CORRECTION') THEN 'ADJUSTED'
+                        ELSE CASE DEPOSIT_TRANSACTION_TYPE_CD WHEN 'CREDIT' THEN 'EARNED' WHEN 'USE' THEN 'USED' WHEN 'USE_CANCEL' THEN 'RESTORED' WHEN 'PAYOUT' THEN 'WITHDRAWN' WHEN 'PAYOUT_CANCEL' THEN 'WITHDRAWN'
+                                  WHEN 'OVER_REFUND_RECOVERY' THEN 'REVOKED' ELSE 'ADJUSTED' END END REASON_CD, DEPOSIT_AMT AMT
+              FROM PAY_DEPOSIT_LEDGER WHERE 1 = 1 <include refid="within"><property name="at" value="CREATED_AT"/></include>
+            UNION ALL
+            SELECT 'POINT_CONFIRMED', CASE WHEN POINT_ACCRUAL_REASON_CD = 'ADMIN_GRANT' THEN 'ADJUSTED'
+                        ELSE CASE POINT_TRANSACTION_TYPE_CD WHEN 'ACCRUAL' THEN 'EARNED' WHEN 'USE' THEN 'USED' WHEN 'USE_CANCEL' THEN 'RESTORED' WHEN 'RESTORE_REISSUE' THEN 'RESTORED' WHEN 'EXPIRATION' THEN 'EXPIRED'
+                                  WHEN 'ACCRUAL_CANCEL' THEN 'REVOKED' WHEN 'ACCRUAL_CLAWBACK' THEN 'REVOKED' ELSE 'ADJUSTED' END END, POINT_AMT
+              FROM PAY_POINT_LEDGER WHERE POINT_LEDGER_STATUS_CD = 'CONFIRMED' <include refid="within"><property name="at" value="CONFIRMED_AT"/></include>
+            UNION ALL
+            SELECT 'POINT_EXPECTED', 'EARNED', POINT_AMT FROM PAY_POINT_LEDGER
+             WHERE POINT_TRANSACTION_TYPE_CD = 'ACCRUAL' AND (CONFIRMED_AT IS NULL OR CONFIRMED_AT &gt; CREATED_AT) <include refid="within"><property name="at" value="CREATED_AT"/></include>
+            UNION ALL
+            SELECT 'POINT_EXPECTED', 'USED', -POINT_AMT FROM PAY_POINT_LEDGER
+             WHERE POINT_TRANSACTION_TYPE_CD = 'ACCRUAL' AND CONFIRMED_AT &gt; CREATED_AT <include refid="within"><property name="at" value="CONFIRMED_AT"/></include>
+            UNION ALL
+            SELECT 'POINT_EXPECTED', 'REVOKED', -POINT_AMT FROM PAY_POINT_LEDGER
+             WHERE POINT_TRANSACTION_TYPE_CD = 'ACCRUAL' AND POINT_LEDGER_STATUS_CD = 'CANCELED' <include refid="within"><property name="at" value="CANCELED_AT"/></include>
+            UNION ALL
+            SELECT 'UNRECOGNIZED_FREIGHT', 'EARNED', ALLOCATED_FREIGHT_AMT FROM SCM_SETTLEMENT_FREIGHT_COST_ALLOCATION WHERE <if test="from != null">SHIPPED_YM = #{ym}</if><if test="from == null">SHIPPED_YM &lt; #{ym}</if>
+            UNION ALL
+            SELECT 'UNRECOGNIZED_FREIGHT', 'USED', -ALLOCATED_FREIGHT_AMT FROM SCM_SETTLEMENT_FREIGHT_COST_ALLOCATION WHERE <if test="from != null">COST_YM = #{ym}</if><if test="from == null">COST_YM &lt; #{ym}</if>
+        ) x GROUP BY TYPE_CD, REASON_CD
+    </select>
+
+    <select id="findClosings" resultType="com.shop.settlement.BalanceMapper$Closing">SELECT BALANCE_TYPE_CD TYPE_CD, CLOSING_BALANCE_AMT AMT FROM SCM_SETTLEMENT_MONTHLY_BALANCE WHERE BALANCE_YM = #{ym}</select>
+
+    <select id="findOpenings" resultType="com.shop.settlement.BalanceMapper$Closing">
+        SELECT OPENING_BALANCE_TYPE_CD TYPE_CD, SUM(OPENING_AMT) AMT FROM SCM_SETTLEMENT_OPENING_BALANCE
+         WHERE OPENING_BALANCE_STATUS_CD = 'APPROVED' AND BASE_DT = #{day} AND OPENING_BALANCE_TYPE_CD IN ('DEPOSIT', 'POINT_CONFIRMED', 'POINT_EXPECTED', 'UNRECOGNIZED_FREIGHT') GROUP BY OPENING_BALANCE_TYPE_CD
+    </select>
+
+    <delete id="deleteMonth">DELETE FROM SCM_SETTLEMENT_MONTHLY_BALANCE WHERE BALANCE_YM = #{ym}</delete>
+
+    <insert id="insert">
+        INSERT INTO SCM_SETTLEMENT_MONTHLY_BALANCE (BALANCE_YM, BALANCE_TYPE_CD, PREVIOUS_BALANCE_YM, SETTLEMENT_CLOSING_ID, CLOSING_BALANCE_AMT, OPENING_BALANCE_AMT, EXPIRED_AMT, CALCULATED_AT, EARNED_AMT, RESTORED_AMT, USED_AMT,
+               WITHDRAWN_AMT, REVOKED_AMT, ADJUSTED_AMT, LEDGER_TOTAL_AMT, LEDGER_ROW_CNT, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{balanceYm}, #{balanceTypeCd}, #{previousBalanceYm}, #{settlementClosingId}, #{closingBalanceAmt}, #{openingBalanceAmt}, #{expiredAmt}, #{calculatedAt}, #{earnedAmt}, #{restoredAmt}, #{usedAmt},
+               #{withdrawnAmt}, #{revokedAmt}, #{adjustedAmt}, #{ledgerTotalAmt}, #{ledgerRowCnt}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+    </insert>
+</mapper>

@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.review.mapper.ReviewJobMapper">
+
+    <select id="findStyleNm" resultType="string">SELECT STYLE_NM FROM PRD_STYLE WHERE STYLE_ID = #{styleId}</select>
+
+    <update id="markWriterNotified">
+        UPDATE PRM_REVIEW_MODERATION SET WRITER_NOTIFIED_AT = #{at} WHERE REVIEW_MODERATION_ID = #{reviewModerationId} AND WRITER_NOTIFIED_AT IS NULL
+    </update>
+
+    <select id="findIdsByOrderItems" resultType="long">
+        SELECT REVIEW_ID FROM PRM_REVIEW
+         WHERE ORDER_ITEM_ID IN <foreach collection="orderItemIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+           AND REVIEW_STATUS_CD IN ('PUBLISHED', 'HIDDEN')
+         ORDER BY REVIEW_ID
+    </select>
+
+    <select id="findIdsOfMember" resultType="long">
+        SELECT REVIEW_ID FROM PRM_REVIEW WHERE MEMBER_ID = #{memberId}
+        UNION SELECT REVIEW_ID FROM PRM_REVIEW_REPORT WHERE REPORTER_MEMBER_ID = #{memberId}
+        UNION SELECT REVIEW_ID FROM PRM_REVIEW_HELPFUL WHERE MEMBER_ID = #{memberId}
+         ORDER BY REVIEW_ID
+    </select>
+
+    <delete id="deleteReportsOf">DELETE FROM PRM_REVIEW_REPORT WHERE REVIEW_ID = #{reviewId} AND REPORTER_MEMBER_ID = #{memberId}</delete>
+    <delete id="deleteHelpfulOf">DELETE FROM PRM_REVIEW_HELPFUL WHERE REVIEW_ID = #{reviewId} AND MEMBER_ID = #{memberId}</delete>
+
+    <!-- 이의를 낸 때는 남긴다: 처리 전이면 심사를 이어 간다 -->
+    <update id="clearObjections">UPDATE PRM_REVIEW_MODERATION SET OBJECTION_CN = NULL WHERE REVIEW_ID = #{reviewId} AND OBJECTION_CN IS NOT NULL</update>
+
+    <update id="deidentify">
+        UPDATE PRM_REVIEW SET MEMBER_ID = NULL, WRITER_DEIDENTIFIED_AT = #{at}, ROW_VER = ROW_VER + 1 WHERE REVIEW_ID = #{reviewId}
+    </update>
+
+    <!-- 행위자 칸에 남은 회원 번호로 다시 이어지지 않게 (PM-426 A) -->
+    <update id="maskActor">
+        UPDATE ${table}
+           SET CREATED_BY = IF(CREATED_BY_TYPE_CD = 'MEMBER' AND CREATED_BY = CAST(#{memberId} AS CHAR), 'WITHDRAWN', CREATED_BY),
+               UPDATED_BY = IF(UPDATED_BY_TYPE_CD = 'MEMBER' AND UPDATED_BY = CAST(#{memberId} AS CHAR), 'WITHDRAWN', UPDATED_BY)
+         WHERE REVIEW_ID = #{reviewId}
+    </update>
+
+    <update id="maskHistory">
+        UPDATE SYS_STATUS_HIST SET CREATED_BY = 'WITHDRAWN'
+         WHERE TARGET_TABLE_NM = 'PRM_REVIEW' AND TARGET_ROW_ID = #{reviewId} AND CREATED_BY_TYPE_CD = 'MEMBER' AND CREATED_BY = CAST(#{memberId} AS CHAR)
+    </update>
+
+    <!-- 도움돼요. 상태가 그대로면 바꾸지 않는다: 두 번 눌러도 되풀이로 세지 않는다. SET은 왼쪽부터 계산되므로 HELPFUL_YN을 맨 뒤에 바꾼다 -->
+    <insert id="pressHelpful">
+        INSERT INTO PRM_REVIEW_HELPFUL (REVIEW_ID, MEMBER_ID, REVIEW_GROUP_STYLE_ID, HELPFUL_YN, FIRST_REACTED_AT, LAST_REACTED_AT, REACTION_CHANGE_CNT, SALES_CHANNEL_CD,
+                                        CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{reviewId}, #{memberId}, #{groupStyleId}, 'Y', #{now}, #{now}, 1, #{channel}, 'MEMBER', CAST(#{memberId} AS CHAR), #{now})
+        ON DUPLICATE KEY UPDATE
+            REACTION_CHANGE_CNT = REACTION_CHANGE_CNT + IF(HELPFUL_YN = 'N', 1, 0),
+            LAST_REACTED_AT = IF(HELPFUL_YN = 'N', #{now}, LAST_REACTED_AT),
+            COUNT_APPLIED_AT = IF(HELPFUL_YN = 'N', NULL, COUNT_APPLIED_AT),
+            HELPFUL_YN = 'Y'
+    </insert>
+
+    <update id="cancelHelpful">
+        UPDATE PRM_REVIEW_HELPFUL
+           SET HELPFUL_YN = 'N', LAST_REACTED_AT = #{now}, REACTION_CHANGE_CNT = REACTION_CHANGE_CNT + 1, COUNT_APPLIED_AT = NULL,
+               UPDATED_BY_TYPE_CD = 'MEMBER', UPDATED_BY = CAST(#{memberId} AS CHAR), UPDATED_AT = #{now}
+         WHERE REVIEW_ID = #{reviewId} AND MEMBER_ID = #{memberId} AND HELPFUL_YN = 'Y'
+    </update>
+
+    <!-- 아직 반영하지 않은 누름이 있는 상품평. COUNT_APPLIED_AT이 비면 반영 전이다 -->
+    <select id="findHelpfulChanged" resultType="long">
+        SELECT DISTINCT REVIEW_ID FROM PRM_REVIEW_HELPFUL WHERE COUNT_APPLIED_AT IS NULL AND REVIEW_ID > #{after} ORDER BY REVIEW_ID LIMIT #{limit}
+    </select>
+
+    <sql id="counted">HELPFUL_YN = 'Y' AND (EXCLUSION_REASON_CD IS NULL OR EXCLUSION_RELEASED_AT IS NOT NULL)</sql>
+
+    <update id="recountHelpful">
+        UPDATE PRM_REVIEW r SET r.HELPFUL_CNT = (SELECT COUNT(*) FROM PRM_REVIEW_HELPFUL h WHERE h.REVIEW_ID = r.REVIEW_ID AND <include refid="counted"/>)
+         WHERE r.REVIEW_ID = #{reviewId}
+    </update>
+
+    <update id="markHelpfulApplied">
+        UPDATE PRM_REVIEW_HELPFUL SET COUNT_APPLIED_AT = #{now}, COUNT_APPLIED_YN = IF(<include refid="counted"/>, 'Y', 'N')
+         WHERE REVIEW_ID = #{reviewId} AND COUNT_APPLIED_AT IS NULL
+    </update>
+
+    <select id="countBurst" resultType="int">
+        SELECT COUNT(*) FROM PRM_REVIEW_HELPFUL h
+        <if test="joinedAfter != null">JOIN MBR_MEMBER m ON m.MEMBER_ID = h.MEMBER_ID AND m.JOINED_AT >= #{joinedAfter}</if>
+         WHERE h.REVIEW_ID = #{reviewId} AND h.HELPFUL_YN = 'Y' AND h.FIRST_REACTED_AT >= #{from}
+    </select>
+
+    <select id="findBurst" resultType="long">
+        SELECT h.MEMBER_ID FROM PRM_REVIEW_HELPFUL h JOIN MBR_MEMBER m ON m.MEMBER_ID = h.MEMBER_ID AND m.JOINED_AT >= #{joinedAfter}
+         WHERE h.REVIEW_ID = #{reviewId} AND h.HELPFUL_YN = 'Y' AND h.FIRST_REACTED_AT >= #{from} AND h.EXCLUSION_REASON_CD IS NULL
+    </select>
+
+    <update id="excludeHelpful">
+        UPDATE PRM_REVIEW_HELPFUL
+           SET EXCLUSION_REASON_CD = #{reason}, EXCLUDED_AT = #{now}, EXCLUSION_BATCH_RUN_ID = #{runId}, COUNT_APPLIED_AT = NULL
+         WHERE REVIEW_ID = #{reviewId} AND HELPFUL_YN = 'Y' AND EXCLUSION_REASON_CD IS NULL
+           AND MEMBER_ID IN <foreach collection="memberIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <update id="excludeToggling">
+        UPDATE PRM_REVIEW_HELPFUL
+           SET EXCLUSION_REASON_CD = 'EXCESSIVE_REACTION', EXCLUDED_AT = #{now}, EXCLUSION_BATCH_RUN_ID = #{runId}, COUNT_APPLIED_AT = NULL
+         WHERE REVIEW_ID = #{reviewId} AND REACTION_CHANGE_CNT > #{limit} AND EXCLUSION_REASON_CD IS NULL
+    </update>
+
+    <!-- 하루 한도를 넘긴 것만: 그 회원이 오늘 이 상품평보다 먼저 누른 것이 한도 이상이면 뺀다 -->
+    <select id="findOverDaily" resultType="long">
+        SELECT a.MEMBER_ID FROM PRM_REVIEW_HELPFUL a JOIN PRM_REVIEW_HELPFUL b ON b.MEMBER_ID = a.MEMBER_ID AND b.FIRST_REACTED_AT >= #{dayStart}
+           AND (b.FIRST_REACTED_AT, b.REVIEW_ID) &lt; (a.FIRST_REACTED_AT, a.REVIEW_ID)
+         WHERE a.REVIEW_ID = #{reviewId} AND a.FIRST_REACTED_AT >= #{dayStart} AND a.EXCLUSION_REASON_CD IS NULL
+         GROUP BY a.MEMBER_ID HAVING COUNT(*) >= #{limit}
+    </select>
+
+    <select id="findMemberId" resultType="long">SELECT MEMBER_ID FROM MBR_MEMBER WHERE MEMBER_NO = #{memberNo}</select>
+
+    <update id="releaseHelpful">
+        UPDATE PRM_REVIEW_HELPFUL
+           SET EXCLUSION_RELEASED_AT = #{now}, EXCLUSION_RELEASED_BY_ADMIN_USER_ID = #{adminUserId}, COUNT_APPLIED_AT = NULL
+         WHERE REVIEW_ID = #{reviewId} AND EXCLUSION_REASON_CD IS NOT NULL AND EXCLUSION_RELEASED_AT IS NULL
+        <if test="memberId != null">AND MEMBER_ID = #{memberId}</if>
+    </update>
+
+    <select id="findExcludedHelpful" resultType="map">
+        SELECT m.MEMBER_NO AS memberNo, h.EXCLUDED_AT AS at, h.EXCLUSION_REASON_CD AS reason, h.EXCLUSION_RELEASED_AT IS NULL AS restorable, h.EXCLUSION_RELEASED_AT AS restoredAt
+          FROM PRM_REVIEW_HELPFUL h JOIN MBR_MEMBER m ON m.MEMBER_ID = h.MEMBER_ID
+         WHERE h.REVIEW_ID = #{reviewId} AND h.EXCLUSION_REASON_CD IS NOT NULL ORDER BY h.EXCLUDED_AT DESC LIMIT 200
+    </select>
+
+    <!-- 정리. 처리 전 이의가 있는 사진은 삭제 예정이 비어 있어 여기에 나오지 않는다 (작성자가 뺀 것은 30일이면 나온다) -->
+    <select id="findDuePhotos" resultType="long">
+        SELECT REVIEW_MEDIA_ID FROM PRM_REVIEW_MEDIA WHERE FILE_DELETE_DUE_AT &lt;= #{now} AND REVIEW_MEDIA_ID > #{after} ORDER BY REVIEW_MEDIA_ID LIMIT #{limit}
+    </select>
+
+    <select id="findOldPhotos" resultType="long">
+        SELECT p.REVIEW_MEDIA_ID FROM PRM_REVIEW_MEDIA p JOIN PRM_REVIEW r ON r.REVIEW_ID = p.REVIEW_ID JOIN ORD_ORDER_ITEM i ON i.ORDER_ITEM_ID = r.ORDER_ITEM_ID
+          JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+         WHERE o.ORDERED_AT &lt; #{orderedBefore} AND p.REVIEW_MEDIA_ID > #{after} ORDER BY p.REVIEW_MEDIA_ID LIMIT #{limit}
+    </select>
+
+    <select id="findReviewIdOfMedia" resultType="long">SELECT REVIEW_ID FROM PRM_REVIEW_MEDIA WHERE REVIEW_MEDIA_ID = #{reviewMediaId}</select>
+
+    <update id="refreshPhotoYnById">
+        UPDATE PRM_REVIEW r
+           SET r.PHOTO_REVIEW_YN = IF(EXISTS (SELECT 1 FROM PRM_REVIEW_MEDIA p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.MEDIA_DISPLAY_STATUS_CD = 'PUBLISHED' AND p.SCAN_STATUS_CD = 'PASSED'), 'Y', 'N')
+         WHERE r.REVIEW_ID = #{reviewId}
+    </update>
+
+    <!-- 사진이 없어지므로 그 사진의 열린 제한도 끝난다. 처리 전 이의가 있던 것(글쓴이가 뺀 뒤 30일)은 삭제 확정으로 적을 수 없어 작성자 삭제로 닫는다 -->
+    <update id="closePhotoModeration">
+        UPDATE PRM_REVIEW_MODERATION
+           SET MODERATION_STATUS_CD = IF(OBJECTION_AT IS NOT NULL AND OBJECTION_RESULT_CD IS NULL, 'CLOSED_BY_WRITER_DELETION', 'DELETION_CONFIRMED'), CLOSED_AT = #{now}, ROW_VER = ROW_VER + 1
+         WHERE REVIEW_ID = #{reviewId} AND REVIEW_MEDIA_ID = #{reviewMediaId} AND MODERATION_STATUS_CD = 'ACTIVE'
+    </update>
+
+    <select id="findContentDue" resultType="long">
+        SELECT REVIEW_ID FROM PRM_REVIEW WHERE REVIEW_STATUS_CD = 'DELETED_BY_WRITER' AND CONTENT_PURGED_AT IS NULL AND CONTENT_PURGE_DUE_AT &lt;= #{now} AND REVIEW_ID > #{after}
+         ORDER BY REVIEW_ID LIMIT #{limit}
+    </select>
+
+    <update id="purgeContent">
+        UPDATE PRM_REVIEW
+           SET REVIEW_BODY_CN = NULL, DETAIL_RATING_JSON = NULL, SELLER_REPLY_CN = NULL, SELLER_REPLIED_BY_ADMIN_USER_ID = NULL, SELLER_REPLIED_AT = NULL, SELLER_REPLY_UPDATED_AT = NULL, CONTENT_PURGED_AT = #{now}, ROW_VER = ROW_VER + 1
+         WHERE REVIEW_ID = #{reviewId} AND REVIEW_STATUS_CD = 'DELETED_BY_WRITER' AND CONTENT_PURGED_AT IS NULL AND CONTENT_PURGE_DUE_AT &lt;= #{now}
+    </update>
+
+    <select id="findOpenRights" resultType="com.shop.review.mapper.ReviewJobMapper$OpenRights">
+        SELECT REVIEW_MODERATION_ID, HIDDEN_AT, HIDDEN_BY_ADMIN_USER_ID, TEMP_MEASURE_END_AT FROM PRM_REVIEW_MODERATION
+         WHERE MODERATION_STATUS_CD = 'ACTIVE' AND TEMP_MEASURE_END_AT IS NOT NULL ORDER BY TEMP_MEASURE_END_AT
+    </select>
+
+    <select id="findSuperAdmins" resultType="long">
+        SELECT DISTINCT u.ADMIN_USER_ID FROM SYS_ADMIN_USER u
+          JOIN SYS_ADMIN_USER_ROLE ur ON ur.ADMIN_USER_ID = u.ADMIN_USER_ID AND ur.REVOKED_AT IS NULL AND ur.VALID_FROM_AT &lt;= #{now} AND (ur.VALID_TO_AT IS NULL OR ur.VALID_TO_AT > #{now})
+          JOIN SYS_ADMIN_ROLE r ON r.ADMIN_ROLE_ID = ur.ADMIN_ROLE_ID AND r.ROLE_CD = 'SUPER_ADMIN' AND r.USE_YN = 'Y'
+         WHERE u.ADMIN_USER_STATUS_CD = 'ACTIVE' ORDER BY u.ADMIN_USER_ID
+    </select>
+
+    <!-- 매일 검증. 저장할 때 쓰는 식과 따로 쓴 것이라 저장 쪽의 잘못을 찾을 수 있다 -->
+    <sql id="violations">
+        <choose>
+            <when test="rule == 'PHOTO_YN'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r
+                 WHERE (r.PHOTO_REVIEW_YN = 'Y') != (EXISTS (SELECT 1 FROM PRM_REVIEW_MEDIA p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.MEDIA_DISPLAY_STATUS_CD = 'PUBLISHED' AND p.SCAN_STATUS_CD = 'PASSED'))</when>
+            <!-- 허위 신고가 잦은 회원의 신고는 뺀다. 그 판정은 다른 글을 처리하거나 1년이 지나면 저절로 바뀌는데 적어 둔 수는 이 글이 바뀔 때만 다시 센다.
+                 그래서 그런 회원을 모두 뺀 수와 모두 넣은 수 사이면 맞다고 본다. 그런 회원이 없으면 두 수가 같아 딱 맞아야 한다 -->
+            <when test="rule == 'OPEN_REPORT_CNT'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r
+                 LEFT JOIN (SELECT p.REVIEW_ID, p.REPORTED_EDIT_CNT, COUNT(DISTINCT p.REPORTER_MEMBER_ID) AS MAX_N,
+                                   COUNT(DISTINCT IF((SELECT COUNT(*) FROM PRM_REVIEW_REPORT f WHERE f.REPORTER_MEMBER_ID = p.REPORTER_MEMBER_ID AND f.FALSE_REPORT_YN = 'Y') &lt; #{falseLimit},
+                                                     p.REPORTER_MEMBER_ID, NULL)) AS MIN_N
+                              FROM PRM_REVIEW_REPORT p WHERE p.REPORT_RESULT_CD = 'PENDING' AND p.REPORT_TARGET_CD = 'BODY'
+                             GROUP BY p.REVIEW_ID, p.REPORTED_EDIT_CNT) c ON c.REVIEW_ID = r.REVIEW_ID AND c.REPORTED_EDIT_CNT = r.EDIT_CNT
+                 WHERE r.REVIEW_STATUS_CD IN ('PUBLISHED', 'HIDDEN') AND r.OPEN_REPORT_CNT NOT BETWEEN COALESCE(c.MIN_N, 0) AND COALESCE(c.MAX_N, 0)</when>
+            <when test="rule == 'HELPFUL_CNT'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r
+                 WHERE NOT EXISTS (SELECT 1 FROM PRM_REVIEW_HELPFUL h WHERE h.REVIEW_ID = r.REVIEW_ID AND h.COUNT_APPLIED_AT IS NULL)
+                   AND r.HELPFUL_CNT != (SELECT COUNT(*) FROM PRM_REVIEW_HELPFUL h WHERE h.REVIEW_ID = r.REVIEW_ID AND h.COUNT_APPLIED_YN = 'Y')</when>
+            <when test="rule == 'GROUP_STYLE'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r JOIN PRD_STYLE s ON s.STYLE_ID = r.STYLE_ID WHERE r.REVIEW_GROUP_STYLE_ID != COALESCE(s.ORIGINAL_STYLE_ID, s.STYLE_ID)</when>
+            <when test="rule == 'SKU_STYLE'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r JOIN PRD_SKU k ON k.SKU_ID = r.SKU_ID JOIN PRD_STYLE_COLOR c ON c.STYLE_COLOR_ID = k.STYLE_COLOR_ID
+                 WHERE k.STYLE_COLOR_ID != r.STYLE_COLOR_ID OR c.STYLE_ID != r.STYLE_ID</when>
+            <when test="rule == 'SNAPSHOT_MISSING'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r LEFT JOIN PRM_REVIEW_WRITER_SNAPSHOT w ON w.REVIEW_ID = r.REVIEW_ID WHERE w.REVIEW_ID IS NULL</when>
+            <when test="rule == 'CURRENT_MODERATION'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r JOIN PRM_REVIEW_MODERATION m ON m.REVIEW_MODERATION_ID = r.CURRENT_REVIEW_MODERATION_ID
+                 WHERE m.MODERATION_TARGET_CD != 'REVIEW' OR m.MODERATION_STATUS_CD != IF(r.REVIEW_STATUS_CD = 'HIDDEN', 'ACTIVE', 'DELETION_CONFIRMED')
+                 UNION SELECT m.REVIEW_ID FROM PRM_REVIEW_MODERATION m JOIN PRM_REVIEW r ON r.REVIEW_ID = m.REVIEW_ID
+                 WHERE m.MODERATION_TARGET_CD = 'REVIEW' AND m.MODERATION_STATUS_CD = 'ACTIVE' AND NOT (r.CURRENT_REVIEW_MODERATION_ID &lt;=> m.REVIEW_MODERATION_ID)</when>
+            <when test="rule == 'PHOTO_MODERATION'">SELECT p.REVIEW_MEDIA_ID AS ID FROM PRM_REVIEW_MEDIA p
+                 LEFT JOIN PRM_REVIEW_MODERATION m ON m.REVIEW_ID = p.REVIEW_ID AND m.REVIEW_MEDIA_ID = p.REVIEW_MEDIA_ID AND m.MODERATION_STATUS_CD = 'ACTIVE'
+                 WHERE (p.MEDIA_DISPLAY_STATUS_CD = 'PUBLISHED' AND m.REVIEW_MODERATION_ID IS NOT NULL)
+                    OR (p.MEDIA_DISPLAY_STATUS_CD = 'HIDDEN' AND m.REVIEW_MODERATION_ID IS NULL AND p.FILE_DELETE_DUE_AT IS NULL)
+                    OR (p.MEDIA_DISPLAY_STATUS_CD = 'HIDDEN' AND m.HIDDEN_REASON_CD != p.HIDDEN_REASON_CD)</when>
+            <when test="rule == 'REWARD_LEDGER'">SELECT REVIEW_REWARD_ID AS ID FROM PRM_REVIEW_REWARD WHERE LEDGER_VERIFICATION_STATUS_CD = 'MISMATCHED'</when>
+            <!-- 거두어야 하는데 거두지 않은 것, 구매가 확정됐는데 아직 예정인 것 -->
+            <when test="rule == 'REWARD_NOT_SETTLED'">SELECT w.REVIEW_REWARD_ID AS ID FROM PRM_REVIEW_REWARD w JOIN PRM_REVIEW r ON r.REVIEW_ID = w.REVIEW_ID JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = r.ORDER_ITEM_ID
+                 LEFT JOIN PAY_POINT_LEDGER l ON l.POINT_LEDGER_ID = w.POINT_LEDGER_ID
+                 WHERE w.REWARD_STATUS_CD IN ('GRANTED', 'PARTIALLY_REVOKED') AND w.REVOCATION_TARGET_AMT &lt; w.REWARD_AMT
+                   AND (r.REVIEW_STATUS_CD IN ('DELETED_BY_WRITER', 'DELETED_BY_ADMIN') OR (d.ORDER_ITEM_STATUS_CD IN ('PURCHASE_CONFIRMED', 'RETURNED') AND l.POINT_LEDGER_STATUS_CD = 'SCHEDULED'))</when>
+            <!-- 잔액이 모자라 다 거두지 못한 것. 어제 생긴 것만 하루 한 번 알린다 -->
+            <when test="rule == 'REWARD_SHORTAGE'">SELECT REVIEW_REWARD_ID AS ID FROM PRM_REVIEW_REWARD
+                 WHERE REVOKED_AMT &lt; REVOCATION_TARGET_AMT AND UPDATED_AT >= #{now} - INTERVAL 1 DAY</when>
+            <when test="rule == 'REPLY_MODERATION'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW_MODERATION m JOIN PRM_REVIEW r ON r.REVIEW_ID = m.REVIEW_ID
+                 WHERE m.MODERATION_TARGET_CD = 'SELLER_REPLY' AND m.MODERATION_STATUS_CD = 'ACTIVE'
+                   AND (r.SELLER_REPLY_CN IS NULL OR r.REVIEW_STATUS_CD NOT IN ('PUBLISHED', 'HIDDEN') OR m.HIDDEN_AT &lt; COALESCE(r.SELLER_REPLY_UPDATED_AT, r.SELLER_REPLIED_AT)
+                    OR NOT EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_ID = r.REVIEW_ID AND p.REPORT_TARGET_CD = 'SELLER_REPLY' AND p.REPORT_RESULT_CD IN ('PENDING', 'CANCELED')))</when>
+            <when test="rule == 'DELIVERY_FACT'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = r.ORDER_ITEM_ID
+                 WHERE r.REVIEW_STATUS_CD = 'PUBLISHED' AND (d.ORDER_QTY - d.CANCELED_QTY - d.RETURNED_QTY &lt; 1
+                    OR NOT EXISTS (SELECT 1 FROM DLV_SHIPMENT_REQUEST_ITEM ri JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_REQUEST_ITEM_ID = ri.SHIPMENT_REQUEST_ITEM_ID
+                                     JOIN DLV_SHIPMENT_WAYBILL w ON w.SHIPMENT_WAYBILL_ID = wi.SHIPMENT_WAYBILL_ID
+                                    WHERE ri.ORDER_ITEM_ID = r.ORDER_ITEM_ID AND w.SHIPMENT_WAYBILL_STATUS_CD = 'DELIVERED' AND wi.NET_DELIVERED_QTY > 0))</when>
+            <when test="rule == 'OBJECTION_SAME_ADMIN'">SELECT m.REVIEW_MODERATION_ID AS ID FROM PRM_REVIEW_MODERATION m
+                 WHERE m.OBJECTION_PROCESSED_BY_ADMIN_USER_ID IS NOT NULL AND (m.OBJECTION_PROCESSED_BY_ADMIN_USER_ID = m.HIDDEN_BY_ADMIN_USER_ID
+                    OR EXISTS (SELECT 1 FROM PRM_REVIEW_REPORT p WHERE p.REVIEW_MODERATION_ID = m.REVIEW_MODERATION_ID AND p.REPORT_RESULT_CD = 'ACCEPTED'
+                                  AND p.PROCESSED_BY_ADMIN_USER_ID = m.OBJECTION_PROCESSED_BY_ADMIN_USER_ID AND p.PROCESSED_AT &lt;= m.OBJECTION_PROCESSED_AT))</when>
+            <when test="rule == 'RIGHTS_NOT_NOTIFIED'">SELECT m.REVIEW_MODERATION_ID AS ID FROM PRM_REVIEW_MODERATION m JOIN PRM_REVIEW r ON r.REVIEW_ID = m.REVIEW_ID
+                 WHERE m.RIGHTS_REQUEST_RECEIVED_AT IS NOT NULL AND m.HIDDEN_AT &lt; #{now} - INTERVAL 1 DAY
+                   AND (m.RIGHTS_APPLICANT_NOTIFIED_AT IS NULL OR (m.WRITER_NOTIFIED_AT IS NULL AND r.MEMBER_ID IS NOT NULL))</when>
+            <when test="rule == 'RIGHTS_OVERDUE'">SELECT REVIEW_MODERATION_ID AS ID FROM PRM_REVIEW_MODERATION WHERE MODERATION_STATUS_CD = 'ACTIVE' AND TEMP_MEASURE_END_AT &lt;= #{now}</when>
+            <when test="rule == 'PURGE_OVERDUE'">SELECT REVIEW_MEDIA_ID AS ID FROM PRM_REVIEW_MEDIA WHERE FILE_DELETE_DUE_AT &lt; #{now} - INTERVAL 1 DAY
+                 UNION ALL SELECT REVIEW_ID FROM PRM_REVIEW WHERE CONTENT_PURGED_AT IS NULL AND CONTENT_PURGE_DUE_AT &lt; #{now} - INTERVAL 1 DAY</when>
+            <when test="rule == 'WITHDRAWN_ACTOR'">SELECT r.REVIEW_ID AS ID FROM PRM_REVIEW r JOIN MBR_MEMBER m ON m.MEMBER_ID = r.MEMBER_ID WHERE m.MEMBER_STATUS_CD = 'WITHDRAWN'
+                 UNION ALL SELECT r.REVIEW_ID FROM PRM_REVIEW r WHERE r.MEMBER_ID IS NULL AND r.CREATED_BY_TYPE_CD = 'MEMBER' AND r.CREATED_BY != 'WITHDRAWN'
+                 UNION ALL SELECT w.REVIEW_ID FROM PRM_REVIEW r JOIN PRM_REVIEW_WRITER_SNAPSHOT w ON w.REVIEW_ID = r.REVIEW_ID WHERE r.MEMBER_ID IS NULL AND w.CREATED_BY_TYPE_CD = 'MEMBER' AND w.CREATED_BY != 'WITHDRAWN'</when>
+        </choose>
+    </sql>
+
+    <select id="countCheck" resultType="long">SELECT COUNT(*) FROM (<include refid="violations"/>) v</select>
+    <select id="check" resultType="string">SELECT v.ID FROM (<include refid="violations"/>) v ORDER BY v.ID LIMIT #{limit}</select>
+</mapper>

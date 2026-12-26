@@ -6,6 +6,11 @@ spring:
 shop:
   ai:
     hidden-chats: NONE   # 숨긴 도우미의 1:1도 시험한다. 숨기는 것은 따로 본다
+  settlement:
+    include-fake: true
+    temporary-policy-enabled: true   # 회계 검토 전 기준으로 전기 자료를 만들어도 되는 곳 (WC-473 A)
+  pickup:
+    create-enabled: true
   environment: test   # 가짜 외부 업체를 쓰는 환경 (STB-48)
   crypto:
     encryption-keys:
@@ -13,6 +18,11 @@ shop:
     hmac-keys:
       "1": gL1H5A97MwlYf4lWqF0FuCD/fv3Pq0fSuq2vZDKK3cI=
     ci-hmac-key: 5HnQE7TDGrPrDpfbJQ0zwgqH1W1Vp8N977e9DCalD5g=
+  # 승인한 계좌를 확인하는 키의 시험 값. "0"은 바꾸기 전의 옛 키 (WC-457 A T-9)
+  proof:
+    keys:
+      "0": +EVDB0DZl2M2ZKhV8qTyIhi3iuzf/zHygg1dWEIPHCs=
+      "1": oe4RRBVy4N+ogJr8o+LulXAUfBocLKaGKZFjZ6squdo=
   jwt:
     member-key: DJ9UJWcB1ztvYXFZ7/D7kO22DWbOzR7iE41GzzOxGmU=
   # 정기 실행을 끄고 테스트가 작업 서비스를 직접 부른다 (IM-79 C)

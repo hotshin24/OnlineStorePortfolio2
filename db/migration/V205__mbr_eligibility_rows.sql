@@ -1,0 +1,17 @@
+-- V205__mbr_eligibility_rows.sql: 이미 가입한 회원의 자격·실적 처음 행, 상태 이력 대상 2개
+-- tools/pdfgen/cols/seed_p2.py가 만든다. 손으로 고치지 않는다.
+-- 근거: 회원 C-171 A(회원마다 1행), C-322 A, C-318 A, C-320 A
+-- 임직원 아님, 제한 없음, 실적 0으로 시작한다. 실적은 다음 배치가 채운다.
+-- 유효한 제재가 있는 회원은 다음 제한 변경 일시를 지금으로 둔다. 읽는 쪽은 그 시각이 지났으면 캐시를 믿지 않고 제재를 다시 읽는다.
+
+SET NAMES utf8mb4;
+
+INSERT INTO MBR_MEMBER_ELIGIBILITY (MEMBER_ID, NEXT_RESTRICTION_CHANGE_AT, CREATED_BY_TYPE_CD, CREATED_BY)
+SELECT m.MEMBER_ID, CASE WHEN EXISTS (SELECT 1 FROM MBR_SANCTION s WHERE s.MEMBER_ID = m.MEMBER_ID AND s.SANCTION_STATUS_CD = 'ACTIVE') THEN NOW(6) END, 'SYSTEM', 'FLYWAY:V205'
+  FROM MBR_MEMBER m
+ WHERE NOT EXISTS (SELECT 1 FROM MBR_MEMBER_ELIGIBILITY e WHERE e.MEMBER_ID = m.MEMBER_ID);
+
+-- STATUS_HIST_TARGET 상태 이력 대상
+INSERT INTO SYS_CODE (CODE_ID, CODE_GROUP_ID, CODE_GROUP_CD, CODE_CD, CODE_NM, CODE_ENGLISH_NM, CODE_DESC, SORT_SN, ADMIN_VALUE_EDIT_YN, ATTR1_VAL, ATTR2_VAL, ATTR3_VAL, ATTR4_VAL, ATTR5_VAL, CREATED_BY_TYPE_CD, CREATED_BY) VALUES
+(106581, 1581, 'STATUS_HIST_TARGET', 'MBR_ACCOUNT_MERGE_HIST', '회원 계정 병합 이력', 'Member Account Merge History', '병합 상태 MERGE_STATUS_CD (회원 C-318 A). 보관: 원래 행과 같이. 2차', 370, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V205'),
+(106582, 1581, 'STATUS_HIST_TARGET', 'MBR_PROFILE_IMAGE', '회원 프로필 이미지', 'Member Profile Image', '심사 상태 INSPECTION_STATUS_CD (회원 C-320 A). 보관: 원래 행과 같이. 2차', 380, 'Y', NULL, NULL, NULL, NULL, NULL, 'SYSTEM', 'FLYWAY:V205');

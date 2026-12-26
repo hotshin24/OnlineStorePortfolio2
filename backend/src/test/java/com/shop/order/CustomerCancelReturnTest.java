@@ -53,7 +53,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 1차 도착 예정일 (배송 DC-231 A, 구현 IM-393 A). 회원 1이 코트 블랙 M(SKU 1)을 산다. 시각은 2026-12-06(일) 12:00부터 테스트가 옮긴다.
  * 모두 커밋되므로 끝나면 이번 행을 지우고 현재고·작업 행을 되돌린다.
  */
-@SpringBootTest
+// 택배 회수를 끈 채로 돈다: 회수를 열기 전의 반품 확인이 그대로 되는지 이 시험이 본다 (실제 기본값도 꺼짐)
+@SpringBootTest(properties = {"shop.claim.reason-change-notice-enabled=true", "shop.pickup.create-enabled=false"})
 @ActiveProfiles("testdata")
 @Import({TestcontainersConfiguration.class, CustomerCancelReturnTest.Clocks.class, com.shop.NotificationInsertHook.class})
 class CustomerCancelReturnTest {
@@ -914,6 +915,74 @@ class CustomerCancelReturnTest {
         ReturnResult both = giveBack(q, 2, 2, 0, at, day);
         assertThat(both.waivedDeliveryFeeDeductedAmt()).as("오배송이 섞이면 단순 변심 한 벌이 기준을 깨도 빼지 않는다 (배송비-3 A)").isZero();
         assertThat(both.deliveryFeeRefundedAmt()).isZero();
+    }
+
+    @Test
+    @DisplayName("관리자의 사유 확정 (대기-53): 불량으로 신청한 상품을 단순 변심으로 확정하면 배송비 규칙이 바뀐다. 신청 사유는 남고, 까닭·증빙·확정 전후 환불액·담당자가 이력에 남는다. 까닭 없이 바꾸거나, 일부를 환불한 뒤 바꾸지 못한다")
+    void adminDecidesReason() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId()), half = itemPaymentAmt(p.orderItemId()) / 2;
+        String no = requestReturn(p, 2, "DEFECTIVE");
+        code(() -> decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", null, "흠 없음"), ErrorCode.WITHDRAWAL_RETURN_INVALID);
+        code(() -> decide(p, 1, at, "DELIVERY_DELAY", "x", "y"), ErrorCode.WITHDRAWAL_RETURN_INVALID);
+        var v = asWorker(() -> returns.preview(p.orderItemId(), decided(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "검수에서 흠이 없음", "사진 3장 확인")));
+        assertThat(v.refundAmt()).isEqualTo(half - fee);
+        assertThat(v.refundAmtByRequestedReason()).isEqualTo(half);
+        assertThat(claim(no).get("FAULT_CONFIRMED_BY_ADMIN_USER_ID")).as("미리 보기는 아무것도 정하지 않는다").isNull();
+
+        assertThat(decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "검수에서 흠이 없음", "사진 3장 확인").refundAmt()).isEqualTo(half - fee);
+        Map<String, Object> ci = jdbc.queryForMap("SELECT ci.* FROM CLM_CLAIM_ITEM ci JOIN CLM_CLAIM c ON c.CLAIM_ID = ci.CLAIM_ID WHERE c.CLAIM_NO = ?", no);
+        assertThat(ci).containsEntry("CUSTOMER_REASON_CD", "DEFECTIVE").containsEntry("CONFIRMED_REASON_CD", "SIMPLE_CHANGE_OF_MIND").containsEntry("APPROVED_QTY", 1);
+        assertThat(claim(no)).containsEntry("FAULT_PARTY_CD", "CUSTOMER").containsEntry("SHIPPING_FEE_WAIVER_REASON_CD", null);
+        assertThat(claim(no).get("FAULT_CONFIRMED_BY_ADMIN_USER_ID")).isNotNull();
+        String why = jdbc.queryForObject("SELECT STATUS_CHANGE_DETAIL_DESC FROM CLM_CLAIM_STATUS_HIST WHERE CLAIM_ITEM_ID = ? AND STATUS_CHANGE_REASON_CD = 'ITEM_RESULT_CHANGED'", String.class, ci.get("CLAIM_ITEM_ID"));
+        assertThat(why).contains("\"from\":\"DEFECTIVE\"", "\"before\":" + half, "\"after\":" + (half - fee), "검수에서 흠이 없음", "사진 3장 확인");
+        assertThat(reasonChecks.check("RETURN_REASON_REFUND", 10)).isEmpty();
+
+        code(() -> decide(p, 1, at, "DEFECTIVE", "다시 보니 불량", "사진"), ErrorCode.RETURN_REASON_FIXED);
+        assertThat(decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "앞과 같음", "사진").returnedQty()).isEqualTo(2);
+        assertThat(claim(no)).containsEntry("CLAIM_STATUS_CD", "COMPLETED");
+    }
+
+    @Autowired com.shop.pickup.mapper.PickupCheckMapper reasonChecks;
+
+    @Test
+    @DisplayName("반품 사유 변경 안내 (대기-53 A): 바꿔 확정하면 한 번만 알린다. 앞뒤 사유, 근거, 환불 금액, 뺀 내역이 문구에 모두 들어간다. 사유가 그대로면 알리지 않고, 확인이 거절되면 안내도 없다")
+    void reasonChangeNotice() {
+        LocalDateTime at = LocalDateTime.of(2026, 12, 7, 11, 0);
+        Paid p = deliveredTwo();
+        long fee = makeFreeThreshold(p.orderId());
+        requestReturn(p, 2, "DEFECTIVE");
+        ReturnRequest stale = decided(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "불량을 찾지 못함", "검수 사진 3장");
+        code(() -> asWorker(() -> returns.confirm(p.orderItemId(), 1L, new ReturnRequest(1, 1, 0, "PHONE", at, LocalDate.of(2026, 12, 7), null, stale.rowVersion(), 1L, null, null, null, stale.decision()))), ErrorCode.REFUND_AMOUNT_CHANGED);
+        assertThat(notices("CLM_REASON_CHANGED", "CLM_REASON_CHANGED:" + p.orderItemId() + ":1")).as("거절된 확인").isZero();
+        ReturnResult r = decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "불량을\n찾지 못함", "검수 사진 3장");
+        assertThat(r.waivedDeliveryFeeDeductedAmt()).isEqualTo(fee);
+        Map<String, Object> n = jdbc.queryForMap("SELECT * FROM SYS_NOTIFICATION_SEND WHERE SEND_KEY_VAL = ?", "CLM_REASON_CHANGED:" + p.orderItemId() + ":1");
+        assertThat(n).containsEntry("NOTIFICATION_CHANNEL_CD", "ALIMTALK").containsEntry("BUSINESS_REF_TYPE_CD", "CLM_CLAIM");
+        String vars = String.valueOf(n.get("TEMPLATE_VARIABLE_JSON"));
+        assertThat(vars).contains("불량", "단순 변심", "불량을 찾지 못함 (확인한 자료: 검수 사진 3장)", String.format("%,d", r.refundAmt()), "무료로 받은 처음 배송비 " + String.format("%,d", fee) + "원");
+        for (String body : jdbc.queryForList("SELECT BODY_CN FROM SYS_NOTIFICATION_TEMPLATE WHERE NOTIFICATION_TYPE_CD = 'CLM_REASON_CHANGED'", String.class))
+            assertThat(com.shop.notification.service.TemplateRules.variables(body)).allSatisfy(v -> assertThat(vars).contains("\"" + v + "\""));
+        decide(p, 1, at, "SIMPLE_CHANGE_OF_MIND", "앞과 같음", "사진");   // 같은 신청의 남은 수량
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SYS_NOTIFICATION_SEND WHERE NOTIFICATION_TYPE_CD = 'CLM_REASON_CHANGED' AND SEND_KEY_VAL LIKE ?", Integer.class, "CLM_REASON_CHANGED:" + p.orderItemId() + ":%")).isEqualTo(1);
+
+        clock.set(NOW);
+        Paid q = deliveredTwo();
+        requestReturn(q, 1, "DEFECTIVE");
+        decide(q, 1, at, "DEFECTIVE", null, null);
+        assertThat(notices("CLM_REASON_CHANGED", "CLM_REASON_CHANGED:" + q.orderItemId() + ":1")).as("사유 그대로").isZero();
+    }
+
+    private ReturnRequest decided(Paid p, int qty, LocalDateTime at, String reason, String why, String evidence) {
+        return new ReturnRequest(qty, qty, 0, "PHONE", at, LocalDate.of(2026, 12, 7), null, l(item(p.orderItemId()).get("ROW_VER")), null, null, null, null,
+                new com.shop.claim.service.ReturnRequestService.Decision(reason, why, evidence));
+    }
+
+    private ReturnResult decide(Paid p, int qty, LocalDateTime at, String reason, String why, String evidence) {
+        ReturnRequest in = decided(p, qty, at, reason, why, evidence);
+        return asWorker(() -> returns.confirm(p.orderItemId(), 1L, in));
     }
 
     @Test

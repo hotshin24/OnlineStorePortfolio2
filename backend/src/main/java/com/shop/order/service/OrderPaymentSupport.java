@@ -36,13 +36,24 @@ public class OrderPaymentSupport {
     private final OrderRecords records;
 
     private final BusinessCalendar calendar;
-    private final com.shop.member.service.MemberLockSupport memberLocks;
+    private final com.shop.order.discount.OrderPoints points;
+    private final com.shop.payment.point.PurchasePoints earn;
+    private final com.shop.order.discount.EmployeeLimits employees;
     private final com.shop.order.OrderPolicy policy;
 
+    private final com.shop.order.discount.OrderCoupons coupons;
+    private final com.shop.cart.CartService carts;
+
     public OrderPaymentSupport(OrderMapper mapper, StockCommitmentService stock, OrderNotices notices, OrderRecords records, BusinessCalendar calendar,
-                               com.shop.member.service.MemberLockSupport memberLocks, com.shop.order.OrderPolicy policy) {
+                               com.shop.order.OrderPolicy policy,
+            com.shop.order.discount.OrderCoupons coupons, com.shop.order.discount.OrderPoints points, com.shop.payment.point.PurchasePoints earn, com.shop.order.discount.EmployeeLimits employees,
+            com.shop.cart.CartService carts) {
+        this.employees = employees;
+        this.carts = carts;
+        this.points = points;
+        this.earn = earn;
+        this.coupons = coupons;
         this.policy = policy;
-        this.memberLocks = memberLocks;
         this.calendar = calendar;
         this.mapper = mapper;
         this.stock = stock;
@@ -72,14 +83,17 @@ public class OrderPaymentSupport {
         return o;
     }
 
+    /** 결제 수단 할인의 조건 (PYC-254 A). 받지 않은 주문이면 null */
+    public com.shop.order.domain.PaymentCondition paymentCondition(long orderId) { return mapper.findPaymentCondition(orderId); }
+
     /** 고른 결제 수단의 결제 기한 = 주문 일시 + 수단별 정책값 (주문 3-4 A, CM-41 A, 구현 IM-963 A) */
     public LocalDateTime paymentDueAt(OrderPaymentState o, String paymentMethodCd) {
         return o.orderedAt.plus(policy.paymentDue(paymentMethodCd));
     }
 
-    /** 결제 기한을 고른 수단의 기한으로 바꾼다. 같으면 쓰지 않는다. 주문 행을 잠근 트랜잭션에서만 부른다 (만료 배치도 같은 행을 잠그고 다시 읽는다) */
-    public void changePaymentDue(OrderPaymentState o, LocalDateTime due) {
-        if (due.equals(o.paymentDueAt)) return;
+    /** 결제 기한을 고른 수단의 기한으로 바꾼다. 같으면 쓰지 않는다. 임직원 자격이 끝난 사람의 임직원 할인 주문은 늘리지 않는다 (OC-395 A). 주문 행을 잠근 트랜잭션에서만 부른다 (만료 배치도 같은 행을 잠그고 다시 읽는다) */
+    public void changePaymentDue(OrderPaymentState o, LocalDateTime due, LocalDateTime now) {
+        if (due.equals(o.paymentDueAt) || due.isAfter(o.paymentDueAt) && !employees.mayExtendDue(o.orderId, now)) return;
         o.paymentDueAt = due;
         if (mapper.updatePaymentDue(o) == 0)
             throw new BusinessException(ErrorCode.ROW_VERSION_CONFLICT, "주문 " + o.orderNo + "이 다른 처리에서 바뀌었습니다.");
@@ -99,8 +113,14 @@ public class OrderPaymentSupport {
         }
         // 재고 행보다 회원 행을 먼저 잡는다: 아래 알림 행 INSERT가 회원 행을 공유 잠금으로 확인하므로, 같은 회원의 주문 생성(회원 → 재고)과
         // 순서를 맞춰 교착을 막는다 (구현 IM-970 B). 알림 요청은 같은 트랜잭션 그대로 (IM-230 A)
-        memberLocks.lockSharedBeforeStock(o.memberId);
+        // 적립금 원장이 회원을 배타로 잡으므로 여기서부터 배타다. 공유로 잡은 뒤 올리면 같은 회원의 두 결제가 서로를 기다린다
+        points.lockMember(o.memberId);
+        points.paid(o.orderId);   // 잡아 둔 적립금 → 사용
+        earn.paid(o.orderId);     // 구매 적립 예정
+        employees.paid(o.orderId, now);   // 잡아 둔 임직원 할인 한도 → 사용
+        coupons.paid(o.orderId, o.memberId, paymentId, now);   // 예약한 쿠폰 → 사용
         stock.allocate(ids);
+        carts.ordered(o.orderId, o.memberId);   // 장바구니에서 산 줄 지우기. 주문한 뒤 담은 것은 남김 (OC-389 A)
         notices.requestPaidNotices(o.orderId, o.orderNo, o.memberId, o.representativeProductNm, o.paymentAmt);   // 청약 수신 확인·계약 서면 교부 (IM-230 A)
     }
 
@@ -122,17 +142,26 @@ public class OrderPaymentSupport {
         return mapper.findOverduePaymentOrderIds(now, afterId, limit);
     }
 
+    /** 관리자가 결제 전 주문을 닫음 (사유 ADMIN_ACTION, C-335 조건부 A) */
+    public void expireByAdmin(OrderPaymentState o, LocalDateTime now) {
+        expire(o, "ADMIN_ACTION", null, null, null, now);
+    }
+
     private void expire(OrderPaymentState o, String reasonCd, Long paymentId, String triggerCd, Long batchRunId, LocalDateTime now) {
-        boolean timeout = "PAYMENT_TIMEOUT".equals(reasonCd);
+        boolean failed = "PAYMENT_FAILED".equals(reasonCd);
         changeOrder(o, "PAYMENT_EXPIRED", null, now);
         List<ReleaseLine> release = new ArrayList<>();
         for (OrderItemState it : mapper.lockItemDetails(o.orderId)) {
             if (!"PAYMENT_PENDING".equals(it.orderItemStatusCd)) continue;
             changeItem(it, "PAYMENT_EXPIRED", null);
-            long histId = hist(it, "PAYMENT_EXPIRED", reasonCd, timeout ? null : paymentId, triggerCd, batchRunId, now);
+            long histId = hist(it, "PAYMENT_EXPIRED", reasonCd, failed ? paymentId : null, triggerCd, batchRunId, now);
             release.add(new ReleaseLine(it.orderItemId, null, "ORD_HIST:" + histId + ":"));
         }
-        stock.release(release, timeout ? ReleaseReason.PAYMENT_EXPIRED : ReleaseReason.PAYMENT_FAILED);
+        points.lockMember(o.memberId);
+        points.expired(o.orderId);   // 잡아 둔 적립금을 원래 적립 건에 되돌린다
+        employees.expired(o.orderId);
+        coupons.expired(o.orderId, o.memberId, failed, now);   // 예약한 쿠폰을 돌려준다. 재고보다 먼저
+        stock.release(release, failed ? ReleaseReason.PAYMENT_FAILED : ReleaseReason.PAYMENT_EXPIRED);
         records.retainExpired(o.orderId, now);   // 만료일 + 30일 (주문 3-5 A, 구현 IM-457 A)
     }
 

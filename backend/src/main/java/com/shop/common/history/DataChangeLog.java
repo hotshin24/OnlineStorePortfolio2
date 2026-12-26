@@ -31,9 +31,37 @@ public class DataChangeLog {
 
     /** DATA_CHANGE_TARGET 중 지금 쓰는 (테이블, 컬럼) → 기록 방식 (sys/data.py DCT_0001~, C-257 B) */
     static final Map<String, String> TARGETS = Map.ofEntries(
+            Map.entry("MBR_TAG.ASSIGNMENT_RULE_JSON", "VALUE"),
             Map.entry("MBR_MEMBER_DETAIL.NICKNAME_NM", "VALUE"),
+            Map.entry("MBR_MEMBER_SETTING.PREFERENCE_RESET_AT", "VALUE"),   // 취향 점수 초기화 (C-407 A, V195)
+            // 배송 사고 12칸 (2차, SY-65 A·차수-16 A)
+            Map.entry("DLV_WAYBILL_ACCIDENT.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_DECIDED_AT", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_DECISION_CD", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_APPROVED_AMT", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.SUPPLEMENT_REQUESTED_AT", "VALUE"),
+            Map.entry("DLV_WAYBILL_ACCIDENT.COMPENSATION_RECEIVED_AMT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_DECIDED_AT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_DECISION_CD", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_APPROVED_AMT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.SUPPLEMENT_REQUESTED_AT", "VALUE"),
+            Map.entry("DLV_PICKUP_WAYBILL_ACCIDENT.COMPENSATION_RECEIVED_AMT", "VALUE"),
             // 현재고 대표 로케이션 (재고 IC-357 C), 창고 7칸 (시스템 SY-69 A), 구현 IM-619 A
             Map.entry("INV_STOCK.WAREHOUSE_LOCATION_ID", "VALUE"),
+            // 협력사 거래 조건 (SY-67 A)
+            Map.entry("SCM_SUPPLIER.PRODUCTION_COUNTRY_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.TRADE_CURRENCY_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.PAYMENT_TERM_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.PAYMENT_DAY_CNT", "VALUE"),
+            Map.entry("SCM_SUPPLIER.PREPAYMENT_RT", "VALUE"),
+            Map.entry("SCM_SUPPLIER.INCOTERMS_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.CONTACT_JSON_ENC", "FACT"),
+            Map.entry("SCM_SUPPLIER.DEFAULT_PRODUCTION_METHOD_CD", "VALUE"),
+            Map.entry("SCM_SUPPLIER.TAX_INVOICE_DAY_AGREED_YN", "VALUE"),
+            Map.entry("SCM_SUPPLIER.TAX_INVOICE_AGREED_DAY_NO", "VALUE"),
+            Map.entry("SCM_SUPPLY_ITEM.USE_YN", "VALUE"),
+            Map.entry("SCM_SUPPLY_ITEM.ITEM_STOP_REASON_CD", "VALUE"),
             Map.entry("SCM_WAREHOUSE.USE_YN", "VALUE"),
             Map.entry("SCM_WAREHOUSE.RESPONSIBLE_ADMIN_USER_ID", "VALUE"),
             Map.entry("SCM_WAREHOUSE.WAYBILL_DISPLAY_NM", "VALUE"),
@@ -46,6 +74,7 @@ public class DataChangeLog {
             // 본인 정보 갱신·휴대폰 재할당 (C-14~C-18, sys/data.py 회원 대상, 구현 IM-377 A·IM-379 B).
             // 생년월일은 회원 행 컬럼이지만 시스템 설계 대상이 회원 상세로 적혀 있어 그대로 쓴다(설계 넘김)
             Map.entry("MBR_MEMBER.MEMBER_NM", "FACT"),
+            Map.entry("CLM_INQUIRY.ASSIGNED_ADMIN_USER_ID", "VALUE"),   // 문의 담당 (DCT_0083, 고객센터 CL-61 A)
             // 수동 등급 3칸 (DCT_0018~DCT_0020, C-257 B, 구현 IM-670 A)
             Map.entry("MBR_MEMBER.MANUAL_GRADE_YN", "VALUE"), Map.entry("MBR_MEMBER.MANUAL_GRADE_END_DT", "VALUE"),
             Map.entry("MBR_MEMBER.MANUAL_GRADE_REASON_CN", "VALUE"),
@@ -117,9 +146,18 @@ public class DataChangeLog {
             Map.entry("PRD_COLOR.REFERENCE_CIELAB_B_VAL", "VALUE"),
             Map.entry("PRD_COLOR.COLOR_MEASUREMENT_CONDITION_CD", "VALUE"),
             Map.entry("PRD_COLOR.REFERENCE_SWATCH_IMAGE_URL", "VALUE"),
+            // 할인 정책 4칸, 적용 규칙 2칸 (프로모션 PM-37 A·PM-47 A, 시스템 SY-53 A)
+            Map.entry("PRM_DISCOUNT_POLICY.POLICY_END_AT", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY.USE_YN", "VALUE"),
+            Map.entry("PRM_DISCOUNT_POLICY.CUSTOMER_DISPLAY_NM", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY.NOTICE_DESC", "VALUE"),
+            Map.entry("PRM_DISCOUNT_POLICY_RULE.MAX_ISSUE_QTY", "VALUE"), Map.entry("PRM_DISCOUNT_POLICY_RULE.BUDGET_AMT", "VALUE"),
+            // 생산 계획 수량과 목표일, 시즌 매입 예산 (4차, 생산·소싱 WC-415 A)
+            Map.entry("SCM_PRODUCTION_PLAN.PLANNED_QTY", "VALUE"), Map.entry("SCM_PRODUCTION_PLAN.TARGET_INBOUND_DT", "VALUE"), Map.entry("SCM_SEASON_PLAN.PURCHASE_BUDGET_AMT", "VALUE"),
+            // 업체 반품의 감액 서면 (4차, 업체반품칸 A. 코드 행은 V151)
+            Map.entry("SCM_VENDOR_RETURN.DEDUCTION_CONDITION_KEY_VAL", "VALUE"), Map.entry("SCM_VENDOR_RETURN.DEDUCTION_NOTICE_ISSUED_AT", "VALUE"), Map.entry("SCM_VENDOR_RETURN.DEDUCTION_NOTICE_FILE_URL", "VALUE"),
             // 공통코드 (공통 CM-16 A·CM-20 A 추가 속성 5개, 시스템 SY-78 A 이름·설명·정렬·사용 여부 9개, 구현 IM-572 A)
             Map.entry("SYS_CODE.ATTR1_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR2_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR3_VAL", "VALUE"),
             Map.entry("SYS_CODE.ATTR4_VAL", "VALUE"), Map.entry("SYS_CODE.ATTR5_VAL", "VALUE"),
+            Map.entry("PRM_REVIEW.SELLER_REPLY_CN", "VALUE"),   // 판매자 답글 (SY-59 A, PM-431 A)
             Map.entry("SYS_CODE.CODE_NM", "VALUE"), Map.entry("SYS_CODE.CODE_ENGLISH_NM", "VALUE"), Map.entry("SYS_CODE.CODE_DESC", "VALUE"),
             Map.entry("SYS_CODE.SORT_SN", "VALUE"), Map.entry("SYS_CODE.USE_YN", "VALUE"),
             Map.entry("SYS_CODE_GROUP.CODE_GROUP_NM", "VALUE"), Map.entry("SYS_CODE_GROUP.CODE_GROUP_ENGLISH_NM", "VALUE"),

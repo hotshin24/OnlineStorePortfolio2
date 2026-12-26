@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.landedcost.mapper.LandedCostMapper">
+
+    <select id="findChargeIds" resultType="long">
+        SELECT g.LANDED_COST_CHARGE_ID FROM SCM_LANDED_COST_CHARGE g
+         WHERE g.CHARGE_STATUS_CD &lt;&gt; 'CANCELED' AND g.LATE_CHARGE_YN = 'N'
+           AND (g.PURCHASE_ORDER_ID = (SELECT l.PURCHASE_ORDER_ID FROM SCM_PURCHASE_ORDER_LINE l WHERE l.PURCHASE_ORDER_LINE_ID = #{orderLineId})
+                <if test="shipmentItemId != null">OR g.CARGO_SHIPMENT_ID = (SELECT i.CARGO_SHIPMENT_ID FROM SCM_CARGO_SHIPMENT_ITEM i WHERE i.CARGO_SHIPMENT_ITEM_ID = #{shipmentItemId})</if>)
+         ORDER BY g.LANDED_COST_CHARGE_ID
+    </select>
+
+    <!-- 배로 온 물건의 원가를 확정하기 전에 꼭 와야 하는데 오지 않은 것 (WC-454, 10번 2026-12-25). FOB는 운임과 관세, CIF는 관세. 관세는 통관을 끝내야 알고, 신고필증이 0원이면 온 것이다. 취소한 청구와 늦은 청구는 세지 않는다 -->
+    <select id="findMissing" resultType="string">
+        SELECT t.K FROM (
+            SELECT i.CARGO_SHIPMENT_ID, i.CARGO_SHIPMENT_ITEM_ID, o.PURCHASE_ORDER_ID, o.INCOTERMS_CD, s.CLEARED_DT, s.CUSTOMS_DUTY_AMT, k.K
+              FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_CARGO_SHIPMENT s ON s.CARGO_SHIPMENT_ID = i.CARGO_SHIPMENT_ID JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID
+              JOIN SCM_PURCHASE_ORDER o ON o.PURCHASE_ORDER_ID = l.PURCHASE_ORDER_ID JOIN (SELECT 'FREIGHT' AS K UNION ALL SELECT 'CLEARANCE' UNION ALL SELECT 'CUSTOMS_DUTY') k
+             WHERE i.CARGO_SHIPMENT_ITEM_ID = #{shipmentItemId} AND o.INCOTERMS_CD IN ('FOB', 'CIF')) t
+         WHERE (t.K = 'FREIGHT' AND t.INCOTERMS_CD = 'FOB' AND NOT EXISTS (SELECT 1 FROM SCM_LANDED_COST_CHARGE g WHERE g.CHARGE_STATUS_CD &lt;&gt; 'CANCELED' AND g.LATE_CHARGE_YN = 'N'
+                    AND g.LANDED_COST_TYPE_CD IN ('SEA_FREIGHT', 'AIR_FREIGHT') AND (g.CARGO_SHIPMENT_ID = t.CARGO_SHIPMENT_ID OR g.PURCHASE_ORDER_ID = t.PURCHASE_ORDER_ID)))
+            OR (t.K = 'CLEARANCE' AND t.CLEARED_DT IS NULL)
+            OR (t.K = 'CUSTOMS_DUTY' AND t.CLEARED_DT IS NOT NULL AND t.CUSTOMS_DUTY_AMT &gt; 0 AND NOT EXISTS (SELECT 1 FROM SCM_LANDED_COST_CHARGE g WHERE g.CHARGE_STATUS_CD &lt;&gt; 'CANCELED' AND g.LATE_CHARGE_YN = 'N'
+                    AND g.LANDED_COST_TYPE_CD = 'CUSTOMS_DUTY' AND g.CARGO_SHIPMENT_ID = t.CARGO_SHIPMENT_ID))
+    </select>
+
+    <!-- 선적(또는 발주)의 아직 확정하지 않은, 되돌리지 않은 원가와 그 처음 입고 -->
+    <select id="findProvisional" resultType="map">
+        SELECT c.RECEIPT_COST_ID, c.INBOUND_PLAN_ID, COALESCE(r.ORIGINAL_RECEIPT_ID, r.RECEIPT_ID) AS ROOT_ID FROM SCM_RECEIPT_COST c JOIN SCM_RECEIPT_LINE l ON l.RECEIPT_LINE_ID = c.RECEIPT_LINE_ID JOIN SCM_RECEIPT r ON r.RECEIPT_ID = l.RECEIPT_ID
+         WHERE c.COST_STATUS_CD = 'PROVISIONAL' AND c.CARGO_SHIPMENT_ITEM_ID IS NOT NULL
+           AND <choose>
+                <when test="shipmentId != null">c.CARGO_SHIPMENT_ITEM_ID IN (SELECT i.CARGO_SHIPMENT_ITEM_ID FROM SCM_CARGO_SHIPMENT_ITEM i WHERE i.CARGO_SHIPMENT_ID = #{shipmentId})</when>
+                <otherwise>c.PURCHASE_ORDER_LINE_ID IN (SELECT ol.PURCHASE_ORDER_LINE_ID FROM SCM_PURCHASE_ORDER_LINE ol WHERE ol.PURCHASE_ORDER_ID = #{orderId})</otherwise>
+               </choose>
+           AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = c.RECEIPT_LINE_ID)
+         ORDER BY c.RECEIPT_COST_ID
+    </select>
+
+    <!-- 추정을 나눌 비율: 통관 전에도 알 수 있는 산 금액(수량 x 단가) -->
+    <select id="findShipmentValueParts" resultType="map">
+        SELECT i.CARGO_SHIPMENT_ITEM_ID AS PART_ID, i.SHIPPED_QTY AS QTY, i.SHIPPED_QTY * l.UNIT_PRICE_AMT AS WEIGHT
+          FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_PURCHASE_ORDER_LINE l ON l.PURCHASE_ORDER_LINE_ID = i.PURCHASE_ORDER_LINE_ID WHERE i.CARGO_SHIPMENT_ID = #{shipmentId} ORDER BY i.CARGO_SHIPMENT_ITEM_ID
+    </select>
+
+    <select id="findShipmentParts" resultType="map">
+        SELECT i.CARGO_SHIPMENT_ITEM_ID AS PART_ID, i.SHIPPED_QTY AS QTY, <choose><when test="duty">i.CUSTOMS_DUTY_AMT</when><otherwise>i.CUSTOMS_VALUE_KRW_AMT</otherwise></choose> AS WEIGHT
+          FROM SCM_CARGO_SHIPMENT_ITEM i JOIN SCM_CARGO_SHIPMENT s ON s.CARGO_SHIPMENT_ID = i.CARGO_SHIPMENT_ID
+         WHERE i.CARGO_SHIPMENT_ID = #{shipmentId} AND s.CLEARED_DT IS NOT NULL ORDER BY i.CARGO_SHIPMENT_ITEM_ID
+    </select>
+
+    <select id="findOrderParts" resultType="map">
+        SELECT l.PURCHASE_ORDER_LINE_ID AS PART_ID, l.ORDER_QTY - l.CANCELED_QTY AS QTY, l.UNIT_PRICE_AMT * (l.ORDER_QTY - l.CANCELED_QTY) AS WEIGHT
+          FROM SCM_PURCHASE_ORDER_LINE l WHERE l.PURCHASE_ORDER_ID = #{orderId} AND l.ORDER_QTY &gt; l.CANCELED_QTY ORDER BY l.PURCHASE_ORDER_LINE_ID
+    </select>
+
+    <sql id="target">
+        <choose>
+            <when test="shipmentId != null">c.CARGO_SHIPMENT_ITEM_ID IN (SELECT i.CARGO_SHIPMENT_ITEM_ID FROM SCM_CARGO_SHIPMENT_ITEM i WHERE i.CARGO_SHIPMENT_ID = #{shipmentId})</when>
+            <otherwise>c.PURCHASE_ORDER_LINE_ID IN (SELECT l.PURCHASE_ORDER_LINE_ID FROM SCM_PURCHASE_ORDER_LINE l WHERE l.PURCHASE_ORDER_ID = #{orderId})</otherwise>
+        </choose>
+        AND c.LANDED_COST_JSON IS NOT NULL AND NOT EXISTS (SELECT 1 FROM SCM_RECEIPT_LINE x WHERE x.REVERSED_RECEIPT_LINE_ID = c.RECEIPT_LINE_ID)
+    </sql>
+
+    <select id="findLiveCosts" resultType="map">
+        SELECT c.RECEIPT_COST_ID, <choose><when test="shipmentId != null">c.CARGO_SHIPMENT_ITEM_ID</when><otherwise>c.PURCHASE_ORDER_LINE_ID</otherwise></choose> AS PART_ID, c.RECEIPT_QTY, c.LANDED_COST_JSON
+          FROM SCM_RECEIPT_COST c WHERE <include refid="target"/> ORDER BY c.RECEIPT_COST_ID
+    </select>
+
+    <select id="existsCanceledInCost" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM SCM_RECEIPT_COST c JOIN SCM_LANDED_COST_CHARGE g ON g.CHARGE_STATUS_CD = 'CANCELED'
+           AND <choose><when test="shipmentId != null">g.CARGO_SHIPMENT_ID = #{shipmentId}</when><otherwise>g.PURCHASE_ORDER_ID = #{orderId}</otherwise></choose>
+           AND JSON_CONTAINS(JSON_EXTRACT(c.LANDED_COST_JSON, CONCAT('$."', g.LANDED_COST_TYPE_CD, '"."청구"')), CAST(g.LANDED_COST_CHARGE_ID AS JSON))
+         WHERE <include refid="target"/>)
+    </select>
+</mapper>

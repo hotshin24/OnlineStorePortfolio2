@@ -72,7 +72,7 @@ public class TransferDeliverySupport implements TransferOutcomeHandler {
         for (Long id : orderIds) locked.add(orders.lockOrder(id));
         if (!requestIds.isEmpty()) mapper.lockRequests(requestIds);
         // 창고 이동 도착은 이 뒤에 재고 행을 잡고 검수 부족이면 공급 곤란 통지(회원 FK 행)를 넣는다: 회원 행을 먼저 (구현 IM-971 A)
-        orders.lockMembersBeforeStock(locked);
+        orders.lockDiscountsBeforeStock(locked);
     }
 
     @Override

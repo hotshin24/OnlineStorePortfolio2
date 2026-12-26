@@ -21,14 +21,15 @@
     <insert id="insertOrder" useGeneratedKeys="true" keyProperty="orderId">
         INSERT INTO ORD_ORDER (ORDER_NO, ORDER_REQUEST_KEY_VAL, ORDER_REQUEST_CONTENT_HASH, ORDER_STATUS_CD, ORDERED_AT, PAYMENT_DUE_AT,
                                MEMBER_ID, GUEST_ORDER_YN, SALES_CHANNEL_CD, ORDER_ENTRY_PATH_CD, OS_CD,
-                               PAYMENT_AMT, PRODUCT_TOTAL_AMT, GRADE_DISCOUNT_AMT, BASE_DELIVERY_FEE_AMT, REMOTE_AREA_DELIVERY_FEE_AMT,
+                               PAYMENT_AMT, PRODUCT_TOTAL_AMT, GRADE_DISCOUNT_AMT, EMPLOYEE_DISCOUNT_AMT, PROMOTION_DISCOUNT_AMT, COUPON_DISCOUNT_AMT, POINT_USED_AMT, DELIVERY_FEE_MEMBER_COUPON_ID,
+                               BASE_DELIVERY_FEE_AMT, REMOTE_AREA_DELIVERY_FEE_AMT,
                                DELIVERY_FEE_DISCOUNT_AMT, DELIVERY_FEE_DISCOUNT_REASON_CD, FREE_DELIVERY_THRESHOLD_AMT, RETURN_DELIVERY_FEE_AMT,
                                PG_TAXABLE_AMT, PG_VAT_AMT, PG_TAX_EXEMPT_AMT,
                                REPRESENTATIVE_PRODUCT_NM, ORDER_ITEM_CNT, REPRESENTATIVE_IMAGE_URL,
                                CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderNo}, #{orderRequestKeyVal}, #{orderRequestContentHash}, #{orderStatusCd}, #{orderedAt}, #{paymentDueAt},
                 #{memberId}, #{guestOrderYn}, #{salesChannelCd}, #{orderEntryPathCd}, #{osCd},
-                #{paymentAmt}, #{productTotalAmt}, #{gradeDiscountAmt}, #{baseDeliveryFeeAmt}, #{remoteAreaDeliveryFeeAmt},
+                #{paymentAmt}, #{productTotalAmt}, #{gradeDiscountAmt}, #{employeeDiscountAmt}, #{promotionDiscountAmt}, #{couponDiscountAmt}, #{pointUsedAmt}, #{deliveryFeeMemberCouponId}, #{baseDeliveryFeeAmt}, #{remoteAreaDeliveryFeeAmt},
                 #{deliveryFeeDiscountAmt}, #{deliveryFeeDiscountReasonCd}, #{freeDeliveryThresholdAmt}, #{returnDeliveryFeeAmt},
                 #{pgTaxableAmt}, #{pgVatAmt}, #{pgTaxExemptAmt},
                 #{representativeProductNm}, #{orderItemCnt}, #{representativeImageUrl},
@@ -56,22 +57,26 @@
                                              ORDER_EARLY_ACCESS_YN, GRADE_DISCOUNT_RESULT_CD, GRADE_DISCOUNT_BASE_AMT,
                                              GRADE_POINT_EARN_RESULT_CD, GRADE_POINT_EARN_BASE_AMT,
                                              ORDER_TEST_ACCOUNT_YN, ORDER_MANUAL_GRADE_YN, ORDER_MANUAL_GRADE_END_DT, ORDER_MANUAL_VIP_END_DT,
+                                             ORDER_EMPLOYEE_YN, ORDER_EMPLOYEE_REVERIFICATION_DUE_DT, ORDER_COUPON_POINT_RESTRICTED_YN, ORDER_RECENT_TWELVE_MONTH_PURCHASE_CONFIRMED_AMT,
+                                             EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID, ORDER_EMPLOYEE_ANNUAL_LIMIT_AMT, EMPLOYEE_USED_BEFORE_ORDER_AMT, EMPLOYEE_DISCOUNT_RESULT_CD,
                                              CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{orderId}, #{orderGradeId}, #{orderGradeCd}, #{orderMemberTypeCd}, #{orderGradeDiscountRt},
                 #{orderGradePointEarnRt}, #{orderGradeFreeDeliveryYn}, #{orderMonthlyFreeReturnExchangeLimitCnt},
                 #{orderEarlyAccessYn}, #{gradeDiscountResultCd}, #{gradeDiscountBaseAmt},
                 #{gradePointEarnResultCd}, #{gradePointEarnBaseAmt},
                 #{orderTestAccountYn}, #{orderManualGradeYn}, #{orderManualGradeEndDt}, #{orderManualVipEndDt},
+                #{orderEmployeeYn}, #{orderEmployeeReverificationDueDt}, #{orderCouponPointRestrictedYn}, #{orderRecentTwelveMonthPurchaseConfirmedAmt},
+                #{employeeAnnualDiscountLimitId}, #{orderEmployeeAnnualLimitAmt}, #{employeeUsedBeforeOrderAmt}, #{employeeDiscountResultCd},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <insert id="insertOrderItem" useGeneratedKeys="true" keyProperty="orderItemId">
-        INSERT INTO ORD_ORDER_ITEM (ORDER_ID, ORDER_ITEM_SN, ORDER_ITEM_NO, SKU_ID, STYLE_ID, ORDER_QTY, PRODUCT_AMT, ITEM_PAYMENT_AMT,
+        INSERT INTO ORD_ORDER_ITEM (ORDER_ID, ORDER_ITEM_SN, ORDER_ITEM_NO, SKU_ID, STYLE_ID, ORDER_QTY, PRODUCT_AMT, ITEM_PAYMENT_AMT, EMPLOYEE_PURCHASE_MARKET_PRICE_AMT,
                                     LIST_PRICE_AMT, SALE_PRICE_AMT, SKU_EXTRA_PRICE_AMT, PRICE_HIST_ID, UNIT_PRICE_AMT, ADDED_SOURCE_TYPE_CD,
                                     STYLE_NO, STYLE_NM, BRAND_NM, COLOR_CD, COLOR_DISPLAY_NM, SIZE_CD, SIZE_NM, SKU_NO, TAXATION_TYPE_CD,
                                     PRODUCT_IMAGE_URL, STYLE_DISPLAY_CONTENT_HIST_ID, CONSUMER_WITHDRAWAL_RESTRICTION_CD, CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN,
                                     CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{orderId}, #{orderItemSn}, #{orderItemNo}, #{skuId}, #{styleId}, #{orderQty}, #{productAmt}, #{itemPaymentAmt},
+        VALUES (#{orderId}, #{orderItemSn}, #{orderItemNo}, #{skuId}, #{styleId}, #{orderQty}, #{productAmt}, #{itemPaymentAmt}, #{employeePurchaseMarketPriceAmt},
                 #{listPriceAmt}, #{salePriceAmt}, #{skuExtraPriceAmt}, #{priceHistId}, #{unitPriceAmt}, #{addedSourceTypeCd},
                 #{styleNo}, #{styleNm}, #{brandNm}, #{colorCd}, #{colorDisplayNm}, #{sizeCd}, #{sizeNm}, #{skuNo}, #{taxationTypeCd},
                 #{productImageUrl}, #{styleDisplayContentHistId}, #{consumerWithdrawalRestrictionCd}, #{consumerWithdrawalRestrictionNoticeCn},
@@ -79,13 +84,29 @@
     </insert>
 
     <insert id="insertOrderItemDetail">
-        INSERT INTO ORD_ORDER_ITEM_DETAIL (ORDER_ITEM_ID, ORDER_ITEM_STATUS_CD, ORDER_QTY, ITEM_GRADE_DISCOUNT_AMT, POINT_EARN_RT,
+        INSERT INTO ORD_ORDER_ITEM_DETAIL (ORDER_ITEM_ID, ORDER_ITEM_STATUS_CD, ORDER_QTY, ITEM_GRADE_DISCOUNT_AMT, ITEM_EMPLOYEE_DISCOUNT_AMT, EMPLOYEE_ANNUAL_DISCOUNT_LIMIT_ID, PRODUCT_DISCOUNT_POLICY_ID, ITEM_PROMOTION_DISCOUNT_AMT,
+                                           PRODUCT_MEMBER_COUPON_ID, ITEM_PRODUCT_COUPON_DISCOUNT_AMT, CART_MEMBER_COUPON_ID, ITEM_CART_COUPON_DISCOUNT_AMT, PAYMENT_METHOD_DISCOUNT_POLICY_ID, ITEM_PAYMENT_METHOD_DISCOUNT_AMT,
+                                           ITEM_PURCHASE_POINT_USED_AMT, ITEM_OTHER_POINT_USED_AMT, POINT_EARN_RT,
                                            EXPECTED_POINT_EARN_AMT, DELIVERY_SERVICE_TYPE_CD, ROW_VER,
                                            CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        VALUES (#{orderItemId}, #{orderItemStatusCd}, #{orderQty}, #{itemGradeDiscountAmt}, #{pointEarnRt},
+        VALUES (#{orderItemId}, #{orderItemStatusCd}, #{orderQty}, #{itemGradeDiscountAmt}, #{itemEmployeeDiscountAmt}, #{employeeAnnualDiscountLimitId}, #{productDiscountPolicyId}, #{itemPromotionDiscountAmt},
+                #{productMemberCouponId}, #{itemProductCouponDiscountAmt}, #{cartMemberCouponId}, #{itemCartCouponDiscountAmt}, #{paymentMethodDiscountPolicyId}, #{itemPaymentMethodDiscountAmt}, #{itemPurchasePointUsedAmt}, #{itemOtherPointUsedAmt}, #{pointEarnRt},
                 #{expectedPointEarnAmt}, #{deliveryServiceTypeCd}, #{rowVer},
                 #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
+
+    <insert id="insertPaymentCondition">
+        INSERT INTO ORD_ORDER_SUPPLEMENT (ORDER_ID, CONDITION_PAYMENT_METHOD_CD, CONDITION_EASY_PAY_PROVIDER_CD, CONDITION_CARD_COMPANY_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+        VALUES (#{orderId}, #{c.methodCd}, #{c.easyPayProviderCd}, #{c.cardCompanyCd}, #{row.createdByTypeCd}, #{row.createdBy}, #{row.createdAt})
+    </insert>
+
+    <select id="findPaymentCondition" resultType="com.shop.order.domain.PaymentCondition">
+        SELECT s.CONDITION_PAYMENT_METHOD_CD AS METHOD_CD, s.CONDITION_EASY_PAY_PROVIDER_CD AS EASY_PAY_PROVIDER_CD, s.CONDITION_CARD_COMPANY_CD AS CARD_COMPANY_CD,
+               (SELECT MAX(p.CUSTOMER_DISPLAY_NM) FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID
+                  JOIN PRM_DISCOUNT_POLICY p ON p.DISCOUNT_POLICY_ID = d.PAYMENT_METHOD_DISCOUNT_POLICY_ID WHERE i.ORDER_ID = s.ORDER_ID) AS DISCOUNT_NM,
+               (SELECT COALESCE(SUM(d.ITEM_PAYMENT_METHOD_DISCOUNT_AMT), 0) FROM ORD_ORDER_ITEM i JOIN ORD_ORDER_ITEM_DETAIL d ON d.ORDER_ITEM_ID = i.ORDER_ITEM_ID WHERE i.ORDER_ID = s.ORDER_ID) AS DISCOUNT_AMT
+          FROM ORD_ORDER_SUPPLEMENT s WHERE s.ORDER_ID = #{orderId} AND s.CONDITION_PAYMENT_METHOD_CD IS NOT NULL
+    </select>
 
     <insert id="insertStatusHist" useGeneratedKeys="true" keyProperty="orderItemStatusHistId">
         INSERT INTO ORD_ORDER_ITEM_STATUS_HIST (ORDER_ITEM_ID, AFTER_ORDER_ITEM_ROW_VER, BEFORE_STATUS_CD, AFTER_STATUS_CD,
@@ -123,7 +144,7 @@
     <!-- 다른 회원의 주문번호를 넣어도 행이 없게 회원 ID를 조건에 둔다 (법률 L7-3과 같은 기준) -->
     <select id="findMemberOrder" resultType="com.shop.order.domain.OrderView">
         SELECT o.ORDER_ID, o.ORDER_NO, o.ORDER_STATUS_CD, o.ORDERED_AT, o.PAYMENT_DUE_AT, o.SALES_CHANNEL_CD, o.ORDER_ENTRY_PATH_CD,
-               o.PRODUCT_TOTAL_AMT, o.GRADE_DISCOUNT_AMT, o.BASE_DELIVERY_FEE_AMT, o.REMOTE_AREA_DELIVERY_FEE_AMT,
+               o.PRODUCT_TOTAL_AMT, o.GRADE_DISCOUNT_AMT, o.EMPLOYEE_DISCOUNT_AMT, o.PROMOTION_DISCOUNT_AMT, o.COUPON_DISCOUNT_AMT, o.POINT_USED_AMT, o.BASE_DELIVERY_FEE_AMT, o.REMOTE_AREA_DELIVERY_FEE_AMT,
                o.DELIVERY_FEE_DISCOUNT_AMT, o.DELIVERY_FEE_DISCOUNT_REASON_CD, o.FREE_DELIVERY_THRESHOLD_AMT, o.RETURN_DELIVERY_FEE_AMT,
                o.PAYMENT_AMT, m.ORDER_GRADE_CD, m.ORDER_GRADE_DISCOUNT_RT,
                d.RECIPIENT_NM, d.RECIPIENT_MOBILE_PHONE_NUMBER_ENC, d.POSTAL_CODE_VAL, d.ROAD_ADDR, d.LOT_NUMBER_ADDR,
@@ -144,7 +165,9 @@
 
     <select id="findOrderItems" resultType="com.shop.order.domain.OrderView$Item">
         SELECT i.ORDER_ID, i.ORDER_ITEM_ID, i.ORDER_ITEM_NO, d.ORDER_ITEM_STATUS_CD, i.STYLE_NO, i.STYLE_NM, i.BRAND_NM, i.COLOR_DISPLAY_NM, i.SIZE_NM,
-               i.SKU_NO, i.ORDER_QTY, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, d.ITEM_GRADE_DISCOUNT_AMT, i.ITEM_PAYMENT_AMT,
+               i.SKU_NO, i.ORDER_QTY, i.UNIT_PRICE_AMT, i.PRODUCT_AMT, d.ITEM_GRADE_DISCOUNT_AMT, d.ITEM_EMPLOYEE_DISCOUNT_AMT, i.ITEM_PAYMENT_AMT,
+               d.ITEM_PROMOTION_DISCOUNT_AMT, d.ITEM_PRODUCT_COUPON_DISCOUNT_AMT, d.ITEM_CART_COUPON_DISCOUNT_AMT, d.ITEM_PAYMENT_METHOD_DISCOUNT_AMT, d.ITEM_PURCHASE_POINT_USED_AMT + d.ITEM_OTHER_POINT_USED_AMT AS ITEM_POINT_USED_AMT,
+               (SELECT p.CUSTOMER_DISPLAY_NM FROM PRM_DISCOUNT_POLICY p WHERE p.DISCOUNT_POLICY_ID = d.PRODUCT_DISCOUNT_POLICY_ID) AS PROMOTION_NM,
                d.EXPECTED_POINT_EARN_AMT, i.PRODUCT_IMAGE_URL, i.CONSUMER_WITHDRAWAL_RESTRICTION_NOTICE_CN, d.CANCELED_QTY,
                CASE WHEN d.CANCELED_QTY &gt; 0 THEN d.SUPPLY_DIFFICULTY_REASON_CD END AS CANCEL_REASON_CD,
                d.DELIVERED_AT, CASE WHEN d.ORDER_ITEM_STATUS_CD = 'DELIVERED' AND NOT EXISTS (SELECT 1 FROM ORD_ORDER o WHERE o.ORDER_ID = i.ORDER_ID AND o.HELD_AT IS NOT NULL AND o.HOLD_RELEASED_AT IS NULL) THEN d.AUTO_PURCHASE_CONFIRM_DUE_DT END AS AUTO_PURCHASE_CONFIRM_DUE_DT, d.PURCHASE_CONFIRMED_AT, d.PURCHASE_CONFIRMATION_METHOD_CD
