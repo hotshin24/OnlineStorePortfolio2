@@ -28,29 +28,31 @@ test("연관 상품: 등록 → 고객에게 노출 → 숨기기 → 재조회�
   await expect(d).toBeHidden();
   type Relation = { relationId: number; rowVersion: number; title: string; on: boolean };
   const read = async () => (await admin.call<{ items: Relation[] }>("GET", path)).items.find(x => x.title === title)!;
-  const row = await read();
-  expect(row).toBeTruthy(); expect(row.on).toBe(true);
-  const seen = async () => {
-    const r = await shop.customer.get(`/api/products/${base.STYLE_NO}/related`, { headers: H });
-    expect(r.ok(), await r.text()).toBe(true);
-    return (await r.text()).includes(title);
-  };
-  expect(await seen()).toBe(true);
-  await page.goto(`/products/styles/${base.STYLE_ID}`);
-  await expect(page.locator("main")).toContainText(title);
-  await page.reload();
-  const selected = page.getByRole("row").filter({ hasText: title });
-  await expect(selected).toContainText(target.STYLE_NO);
-  await selected.getByRole("button", { name: /숨기기$/ }).click();
-  await expect(selected).toContainText("숨김");
-  expect((await read()).on).toBe(false); expect(await seen()).toBe(false);
-  await page.reload();
-  await expect(page.getByRole("row").filter({ hasText: title })).toContainText("숨김");
-  await selected.getByRole("button", { name: /빼기$/ }).click();
-  const remove = dialog(page, "어울리는 상품 빼기");
-  await remove.getByRole("button", { name: "빼기", exact: true }).click();
-  await expect(remove).toBeHidden();
-  expect((await admin.call<{ items: Relation[] }>("GET", path)).items.some(x => x.title === title)).toBe(false);
+  try {
+    const row = await read();
+    expect(row).toBeTruthy(); expect(row.on).toBe(true);
+    const seen = async () => {
+      const r = await shop.customer.get(`/api/products/${base.STYLE_NO}/related`, { headers: H });
+      expect(r.ok(), await r.text()).toBe(true);
+      return (await r.text()).includes(title);
+    };
+    expect(await seen()).toBe(true);
+    await page.goto(`/products/styles/${base.STYLE_ID}`);
+    await expect(page.locator("main")).toContainText(title);
+    await page.reload();
+    const selected = page.getByRole("row").filter({ hasText: title });
+    await expect(selected).toContainText(target.STYLE_NO);
+    await selected.getByRole("button", { name: /숨기기$/ }).click();
+    await expect(selected).toContainText("숨김");
+    expect((await read()).on).toBe(false); expect(await seen()).toBe(false);
+    await page.reload();
+    await expect(page.getByRole("row").filter({ hasText: title })).toContainText("숨김");
+  } finally {
+    // 근거: C34-014 반복 가능 — 실패한 실행의 신규 연관도 제거하고 다시 읽는다.
+    const current = await read();
+    if (current) await admin.call("DELETE", `${path}/${current.relationId}?rowVersion=${current.rowVersion}`);
+    expect((await admin.call<{ items: Relation[] }>("GET", path)).items.some(x => x.title === title)).toBe(false);
+  }
 });
 
 // 근거: prd_content.py PC-48 재확인 A·할인한도-5 수정 B — 인상은 다른 결재자 승인 뒤 효력이 생긴다.
