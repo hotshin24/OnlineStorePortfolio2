@@ -130,6 +130,8 @@ public class OrderView {
         public java.time.LocalDateTime deliveredAt;
         /** 이날 새벽에 자동으로 구매 확정된다. 배송 완료 상태일 때만 뜻이 있고, 모르면 NULL (OC-396 A) */
         public java.time.LocalDate autoPurchaseConfirmDueDt;
+        /** 예정일의 저장된 근거. 예정일이 없으면 NULL */
+        public String autoPurchaseConfirmBasisCd;
         public java.time.LocalDateTime purchaseConfirmedAt;
         public String purchaseConfirmationMethodCd;
     }
