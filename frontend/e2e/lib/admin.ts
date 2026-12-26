@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { request, type APIRequestContext } from "@playwright/test";
-import { ADMIN_PASSWORD, ADMIN_STATE, BACKEND } from "./env";
+import { ADMIN_PASSWORD, ADMIN_STATE, BACKEND, MD_STATE, QA_STATE, SECOND_STATE } from "./env";
 
 // 관리자 API로 데이터 만들기 (IM-849 A): 화면에서 시험하지 않는 앞 단계(출고·배송 완료 등)를 백엔드에 바로 부른다.
 
@@ -29,7 +29,7 @@ export const ADMIN_PERSONAS: Record<string, { superAdmin: boolean; required?: st
   "admin.root": { superAdmin: true },
   "admin.second": { superAdmin: true },
   "plan.lee": { superAdmin: false, forbidden: ["CLM_INQUIRY:READ", "PRM_REVIEW:APPROVE"] },
-  "md.kim": { superAdmin: false, required: ["PRD_STYLE:WRITE"] },
+  "md.kim": { superAdmin: false, required: ["PRD_STYLE:WRITE", "CLM_INQUIRY:READ"] },
   "wh.ich": { superAdmin: false, required: ["INV_STOCK:READ"] },
   "qa.park": { superAdmin: false },
 };
@@ -53,7 +53,9 @@ export class Admin {
   /** 저장해 둔 두 세션이 아닌 다른 관리자로: 권한이 없는 사람을 서버가 막는지 볼 때.
    * 인증번호는 60초에 한 번만 보낼 수 있어(SY-17 A), 한 번 로그인한 세션을 파일에 두고 브라우저 셋이 나눠 쓴다 */
   static async as(loginId: string): Promise<Admin> {
-    const file = ADMIN_STATE.replace(/[^/]+$/, `as-${loginId}.json`);
+    // 전역 준비와 같은 파일을 써야 MFA 재전송 제한·세션 교체가 다른 시험을 깨지 않는다.
+    const shared: Record<string, string> = { "admin.root": ADMIN_STATE, "md.kim": MD_STATE, "qa.park": QA_STATE, "admin.second": SECOND_STATE };
+    const file = shared[loginId] ?? ADMIN_STATE.replace(/[^/]+$/, `as-${loginId}.json`);
     for (let i = 0; ; i++) {
       if (existsSync(file)) {
         const ctx = await request.newContext({ storageState: file });
