@@ -13,6 +13,7 @@ import { errorText } from "../../lib/errors";
 import { dateTime, num } from "../../lib/format";
 import { eventText, fetchInquiry, inquiryCall, useDetailAction, type InquiryDetail, type InquiryMessage } from "../../lib/inquiries";
 import { can, useMe } from "../../lib/session";
+import { LegalRequestPanel } from "./LegalRequestPanel";
 import { AbuseMarkDialog, AbuseUnmarkDialog, AssignDialog, CloseDialog, DeleteFileDialog, HideMessageDialog, HoldDialog, PhotoDialog } from "./InquiryDialogs";
 import form from "../../components/ui/Form.module.css";
 import styles from "../../components/ui/Page.module.css";
@@ -96,6 +97,7 @@ function Body({ d, queryKey, reason }: { d: InquiryDetail; queryKey: unknown[]; 
               ...(d.abuse ? [["악성 표시", <>{label(INQUIRY_ABUSE_REASON, d.abuse.reason)}{d.abuse.detail && ` · ${d.abuse.detail}`}<div className={styles.muted}><a href={`#message-${d.abuse.messageId}`}>그 글 보기</a> · {d.abuse.markedByName ?? "-"} · {dateTime(d.abuse.markedAt)}</div></>] as [string, ReactNode]] : []),
             ]} />
           </SectionCard>
+          <LegalRequestPanel d={d} queryKey={queryKey} reason={reason} />
           <SectionCard title="고객과 주문">
             <InfoList rows={[
               ["회원번호", d.memberNo ? link("MBR_MEMBER", `/members/${d.memberNo}`, d.memberNo) : "-"], ["주문번호", d.orderNo ? link("ORD_ORDER", `/orders/${d.orderNo}`, d.orderNo) : "-"], ...(d.claimNo ? [["반품 번호", d.claimNo] as [string, string]] : []),
