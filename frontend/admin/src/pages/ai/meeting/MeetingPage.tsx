@@ -52,7 +52,7 @@ function Room({ agent }: { agent: AiAgent }) {
   const waitingFor = told ? readMeeting(run!.answer)?.ask ?? null : null;
   const [choice, setChoice] = useState<{ at?: string; no: string | null; hint: string; near: string[] }>({ no: null, hint: "", near: [] }), now1 = choice.at === turn?.key ? choice : { no: null, hint: "", near: [] };
   // 회의의 번호를 아직 모르면(앞 회의를 읽지 못함) 보내지 않는다: 그대로 보내면 사람 모르게 새 회의가 된다
-  const lost = !!turn && !c.busy && c.turns.some((t) => t.runNo) && !c.turns.some((t) => t.run?.conversationNo), asks = c.turns.filter((t) => !isAsk(t)).length;
+  const lost = !!turn && !c.busy && c.turns.some((t) => t.runNo) && !c.turns.some((t) => t.run?.conversationNo), asks = c.turns.filter((t) => t.runNo && !isAsk(t)).length;
   const [ending, setEnding] = useState(false);
   const context = !turn ? undefined : waitingFor && now1.no ? { screenCd: "PRICE_REQUEST", targetNo: now1.no } : styleNo ? { screenCd: "STYLE_DETAIL", targetNo: styleNo } : undefined;
   const v = useMeetingVoice({ busy: c.busy, accepted: !!turn?.runNo, onSend: (t) => { const ok = !lost && !!c.ask(t, context); if (ok) setEnding(false); waiting.current = ok && spoke.current; return ok; } });
@@ -79,7 +79,7 @@ function Room({ agent }: { agent: AiAgent }) {
   useEffect(() => {   // 지금 읽는 문장을 화면에서 짚는다
     now.current?.querySelectorAll("[data-say]").forEach((e) => e.toggleAttribute("data-saying", !!saying && (e.textContent ?? "").replace(/\s+/g, " ").trim() === saying));
   }, [saying]);
-  const box = (children?: ReactNode) => <AskBox next={asks + 1} lost={lost ? () => c.turns.forEach((t) => t.error && c.retry(t)) : undefined} chosen={!!waitingFor && !!now1.no} v={voice} again={!!turn} busy={c.busy} styleNos={turn ? styleNos : []} styleNo={turn ? styleNo : null} onStyle={(no) => setPicked({ at: turn?.key, no })} onSend={v.send} onRead={told ? () => v.read(now.current, [], true) : undefined}>{children}</AskBox>;
+  const box = (children?: ReactNode) => <AskBox next={c.turns.some((t) => t.runNo) ? asks + 1 : null} lost={lost ? () => c.turns.forEach((t) => t.error && c.retry(t)) : undefined} chosen={!!waitingFor && !!now1.no} v={voice} again={!!turn} busy={c.busy} styleNos={turn ? styleNos : []} styleNo={turn ? styleNo : null} onStyle={(no) => setPicked({ at: turn?.key, no })} onSend={v.send} onRead={told ? () => v.read(now.current, [], true) : undefined}>{children}</AskBox>;
 
   return (
     <div className={stage.room} data-voice={v.state} data-start={!turn || undefined}>
@@ -159,9 +159,9 @@ function Now({ c, turn, label, no, box, ask, list, before, voice }: { label: str
       {turn.error && <Asked label={label} question={turn.question} styleNo={styleOf(turn)} requestNo={requestOf(turn)} />}
       {no > 1 && !turn.fresh && <Changed before={before} turn={turn} />}
       {no > 1 && turn.fresh && <p className={form.notice} role="note">{TEXT.fresh}</p>}
-      {turn.error && <Fail text={turn.error.status === 403 || turn.error.status === 404 ? TEXT.notFound : sendErrorText(turn.error)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} />}
-      {turn.stalled && <Fail text="보고서가 늦어지고 있습니다. 회의가 아직 끝나지 않았습니다." retry={() => c.retry(turn)} action="계속 확인" />}
-      {done && run!.status === "FAILED" && <Fail text={failureText(run!.failure)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} action="다시 시작" />}
+      {turn.error && <Fail text={turn.error.status === 403 || turn.error.status === 404 ? TEXT.notFound : turn.error.status === 503 ? TEXT.notAccepted : sendErrorText(turn.error)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} />}
+      {turn.stalled && <Fail text="결과가 늦어지고 있습니다. 회의는 아직 끝나지 않았습니다. 계속 확인을 누르면 이어서 기다립니다." retry={() => c.retry(turn)} action="계속 확인" />}
+      {done && run!.status === "FAILED" && <Fail text={TEXT.stopped[run!.failure?.code ?? ""] ?? failureText(run!.failure)} retry={canRetry(turn) ? () => c.retry(turn) : undefined} action="다시 시작" />}
       {done && run!.status === "CANCELED" && <p className={form.notice}>회의를 취소했습니다.</p>}
       {!turn.error && (
         <>
@@ -197,7 +197,7 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
   if (l === null) return <p className={form.alert} role="alert">에이전트의 상태를 읽지 못했습니다.</p>;
   const started = l.filter((c) => !isSkipped(c)), over = started.filter(isEnded), ended = over.length, merging = !done && started.length > 0 && ended === started.length;
   const good = (c: Child) => complete(c, reads.get(c.agentCd) ?? null), found1 = over.filter((c) => usable(reads.get(c.agentCd) ?? null));
-  const chief = !started.length && ok ? "답변 완료" : TEXT.chiefDone(run?.status === "CANCELED", ok ? found1.length : 0, started.length, over.every(good));
+  const chief = !started.length && ok ? "답변 완료" : TEXT.chiefDone(run?.status === "CANCELED", ok ? found1.length : 0, started.length, over.every(good), run?.status === "PARTIALLY_SUCCEEDED");
   const status = started.length ? TEXT.progress(started.length, over.filter(good).length, over.filter((c) => !good(c)).map((c) => labels.get(c.agentCd) ?? TEXT.status[c.status]), l.length - started.length, merging) : done ? "" : TEXT.assigning;
   const read = readTime(found), came = (cd: string) => l.some((c) => c.agentCd === cd && usable(reads.get(cd) ?? null));
   return (
@@ -223,8 +223,11 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
   );
 }
 
+/** 서버가 마지막 호출의 실패를 적는 말 (AiMeeting.NOT_ORDERED) */
+const NO_ORDER = "급한 차례 정하기";
+
 function Report({ run }: { run: AiRun }) {
-  const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], missing = missingWith(run.missingParts ?? [], all, found);
+  const answer = readAnswer(run.answer), found = readMeeting(run.answer), all = childrenOf(run) ?? [], unordered = (run.missingParts ?? []).some((x) => x.startsWith(NO_ORDER)), missing = missingWith((run.missingParts ?? []).filter((x) => !x.startsWith(NO_ORDER)), all, found);
   const name = (x: string) => renamed(x, all, (c) => faceOf(c.agentCd, c.name).name), m1 = found?.conflicts[0]?.styleNo, unit = useStyleCard(m1 && found!.conflicts.every((c) => c.styleNo === m1) ? m1 : undefined, undefined).unit;
   const told = all.filter((c) => c.answer.text && usable(readOf(c, found)) && wrote(c)), at = (c: Child) => { const i = found?.order.indexOf(c.agentCd) ?? -1; return i < 0 ? told.length : i; };
   const parts = [...told].sort((a, b) => at(a) - at(b));   // 총괄이 고른 차례. 고르지 않은 부분도 뒤에 남는다 (AI-142 B)
@@ -234,6 +237,7 @@ function Report({ run }: { run: AiRun }) {
     <SectionCard title="종합 보고서">
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {name(missing.join(", "))}. {TEXT.notNormal}</p>}
+        {unordered && <p className={form.notice} role="note">{TEXT.noOrder}</p>}
         <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(answer.text)}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
         {found?.asked?.matched === false && <p className={form.notice} role="note"><strong>조회 기간이 질문과 다릅니다</strong> 질문한 기간은 {found.asked.label} ({found.asked.from} ~ {found.asked.to})입니다. 아래 기준의 기간으로 읽으세요.</p>}
