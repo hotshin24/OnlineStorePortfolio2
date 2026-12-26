@@ -29,7 +29,10 @@ export const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
 
+/** 이 사이트 안의 경로인지 (정해진 모양만 받음) */
+const inside = (next: string) => next.startsWith("/") && !/[\\\u0000-\u001f\u007f]/.test(next) && !next.split(/[?#]/)[0].includes("//");
+
 /** 다시 로그인 뒤 돌아갈 곳: 사이트 안 경로만 (/login 자신은 제외) */
 export function safeNext(next: string | null): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/";
+  return next && inside(next) && !next.startsWith("/login") ? next : "/";
 }
