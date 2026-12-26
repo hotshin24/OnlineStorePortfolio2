@@ -7,7 +7,7 @@
 //   처음(--first): 셋이 모두 없을 때 한 번만. 표시가 남으므로 기록을 지워도 다시 처음일 수 없다
 //   셈이 망가졌을 때: 되살리는 명령은 없다. 업체 Console에서 이 키의 실제 사용액과 호출 수를 사람이 보고, 총괄(1번)과 사용자가 남은 몫을 다시 정한다
 // 키: 실제 키는 이 문만 가진다(맥의 열쇠고리 monowave-paid-test에서 켤 때 읽음). 서버에는 가짜 키를 준다: 서버가 주소를 잘못 알아 업체로 바로 가도 401이고 0원이다
-import http from "node:http"; import { createHash } from "node:crypto"; import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { cost, personal, PRICE } from "./paid_gate.mjs"; import { LIMIT, MODEL } from "./paid2_run.mjs";
+import http from "node:http"; import { createHash } from "node:crypto"; import fs from "node:fs"; import os from "node:os"; import path from "node:path"; import { execFileSync } from "node:child_process"; import { cost, personal, twice, PRICE } from "./paid_gate.mjs"; import { LIMIT, MODEL } from "./paid2_run.mjs";
 const D = process.env.VC_DATA || path.join(os.homedir(), "OnlineStorePortfolio2-data/2026-12-24_ai_scenarios/vc");
 /**
  * 이 호출이 가장 비쌀 때의 금액. 토큰은 글자의 바이트 수보다 많을 수 없다고 보고, 사진은 한 장 5,000, 업체가 붙이는 도구 안내는 1,000으로 넉넉히 잡는다.
@@ -25,7 +25,7 @@ const TOP = new Set(["model", "max_tokens", "system", "messages", "tools", "thin
 export function strange(b, raw = "") {
   if (!b || typeof b !== "object" || Array.isArray(b)) return "글의 모양";
   // 어느 깊이에서든 같은 칸을 두 번 적은 글은 읽는 쪽마다 다르게 읽을 수 있다. 이름은 풀어서 견준다(max\u005ftokens). 정상 요청에는 없다
-  const open = []; let last = null; for (const [x] of raw.matchAll(/"(?:[^"\\]|\\.)*"|[{}[\]:]/g)) { if (x === "{" || x === "[") open.push(new Set()); else if (x === "}" || x === "]") open.pop(); else if (x === ":") { const name = JSON.parse(last), seen = open.at(-1); if (seen.has(name)) return "두 번 적은 칸 " + name.slice(0, 40); seen.add(name); } else last = x; }
+  const again = twice(raw); if (again !== null) return "두 번 적은 칸 " + again.slice(0, 40);
   if (!Number.isInteger(b.max_tokens) || b.max_tokens < 1) return "max_tokens";
   const key = Object.keys(b).find((k) => !TOP.has(k)); if (key) return key; if (typeof b.system !== "string" && b.system !== undefined) return "system"; if (!Array.isArray(b.messages) || !b.messages.length) return "messages"; if (b.tools !== undefined && !Array.isArray(b.tools)) return "tools";
   for (const t of b.tools ?? []) if (!t || typeof t !== "object" || !t.input_schema || Object.keys(t).some((k) => !TOOL.has(k))) return "tools: " + (t?.type ?? "모르는 칸");
