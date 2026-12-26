@@ -53,6 +53,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({TestcontainersConfiguration.class, StatTest.Clocks.class})
 class StatTest {
 
+    @Test
+    @DisplayName("홈 가입 전용 조회는 전체 회원 계산의 채널 합계와 같고 기간 경계를 지킨다")
+    void summaryJoinsMatchMemberCalculation() {
+        for (LocalDateTime until : List.of(FROM.atStartOfDay(), FROM.plusDays(1).atTime(12, 0), TO.plusDays(2).atStartOfDay())) {
+            List<Map<String, Object>> full = mapper.calcMembers(FROM, TO, until);
+            Map<Object, Long> expected = new HashMap<>();
+            for (var row : full) expected.merge(row.get("STAT_DT"), ((Number) row.get("JOIN_CNT")).longValue(), Long::sum);
+            Map<Object, Long> actual = new HashMap<>();
+            for (var row : mapper.calcMemberJoins(FROM, TO, until)) actual.put(row.get("STAT_DT"), ((Number) row.get("JOIN_CNT")).longValue());
+            expected.forEach((date, count) -> assertThat(actual.getOrDefault(date, 0L)).isEqualTo(count));
+            assertThat(actual.keySet()).isSubsetOf(expected.keySet());
+        }
+    }
+
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 6, 12, 0);
     static final String PW = "Shop!Pass2026";

@@ -28,6 +28,24 @@
          ORDER BY STAT_DT, FIELD(JOIN_CHANNEL_CD, 'PC', 'MOBILE_WEB', 'APP')
     </select>
 
+    <select id="findMemberJoins" resultType="map">
+        SELECT STAT_DT, SUM(JOIN_CNT) AS JOIN_CNT
+          FROM SYS_STAT_DAILY_MEMBER
+         WHERE STAT_DT BETWEEN #{from} AND #{to}
+         GROUP BY STAT_DT ORDER BY STAT_DT
+    </select>
+
+    <!-- V15 가입 사건과 같은 날짜/테스트 제외/채널 조건. 전체 회원 상태·등급 계산은 하지 않는다. -->
+    <select id="calcMemberJoins" resultType="map">
+        SELECT DATE(m.JOINED_AT) AS STAT_DT, COUNT(*) AS JOIN_CNT
+          FROM MBR_MEMBER m JOIN MBR_JOIN_ATTRIBUTION a ON a.MEMBER_ID = m.MEMBER_ID
+         WHERE m.TEST_ACCOUNT_YN = 'N'
+           AND m.JOINED_AT &gt;= #{from}
+           AND m.JOINED_AT &lt; LEAST(TIMESTAMP(DATE_ADD(#{to}, INTERVAL 1 DAY)), #{until})
+           AND a.JOIN_CHANNEL_CD IN ('PC', 'MOBILE_WEB', 'APP')
+         GROUP BY DATE(m.JOINED_AT) ORDER BY STAT_DT
+    </select>
+
     <select id="calcMembers" statementType="CALLABLE" resultType="map">
         {CALL SYS_STAT_MEMBER_CALC(#{from}, #{to}, #{until}, 1)}
     </select>
