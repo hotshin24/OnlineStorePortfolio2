@@ -213,7 +213,7 @@ public class AiAnswerReader {
             choices = null;
         }
         else if (rules.photo()) {   // 사진 도우미의 글은 모두 서버의 문장이다: 같은 상품이라거나 사람을 말할 자리를 두지 않는다. 표의 값은 도구의 것이고 제목만 지운다
-            text = products.isEmpty() ? tables.isEmpty() ? PhotoWords.NONE : PhotoWords.TABLE : rules.photoSent() ? PhotoWords.line(features, found) : PhotoWords.FOUND;
+            text = products.isEmpty() ? tables.isEmpty() ? PhotoWords.NONE : PhotoWords.TABLE : rules.photoSent() ? PhotoWords.line(features, found) : PhotoWords.found(found);
         }
         if (rules.voice() && !text.isEmpty()) {
             text = VoiceClaims.known(text, given, evidence.values(), ok::text);
