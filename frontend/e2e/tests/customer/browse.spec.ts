@@ -1,5 +1,5 @@
 import { test, expect } from "../../lib/fixtures";
-import { buyableSku } from "../../lib/member";
+import { H, buyableSku } from "../../lib/member";
 
 // 고객 02 메인 · 03 목록 · 04 상세 · 10 정적 쪽 · 12 오류 쪽 (IM-842 C: 쪽과 처리 모두)
 
@@ -25,6 +25,32 @@ test("목록: 전체 상품 수, 성별 탭, 정렬, Load more", async ({ page }
   await page.getByRole("option", { name: /Price/ }).first().click();
   await expect(page).toHaveURL(/sort=PRICE_ASC/);
   await expect(page).toHaveURL(/gender=MALE/);
+  // 근거: prd_content.py PC-351 A·catalog.ts IM-363 B — 낮은 가격순의 실제 카드 가격과 남성·공용 상품 조건을 확인한다.
+  const checkCards = async () => {
+    await expect(cards.first()).toBeVisible();
+    const articles = page.getByRole("article");
+    const prices: number[] = [];
+    for (const article of await articles.all()) {
+      const link = article.locator("a[href^='/products/']").first();
+      const href = await link.getAttribute("href");
+      expect(href).toBeTruthy();
+      const response = await page.request.get(`/api/products/${new URL(href!, page.url()).pathname.split("/").pop()}`, { headers: H });
+      expect(response.ok()).toBe(true);
+      const detail = await response.json();
+      expect(["MALE", "UNISEX"]).toContain(detail.targetGenderCd);
+      const amount = article.locator("p").filter({ hasText: "₩" }).last().locator("span").last();
+      const price = Number((await amount.innerText()).replace(/[^0-9]/g, ""));
+      expect(price).toBeGreaterThan(0);
+      prices.push(price);
+    }
+    expect(prices.length).toBeGreaterThan(0);
+    expect(prices).toEqual([...prices].sort((a, b) => a - b));
+  };
+  await checkCards();
+  await page.reload();
+  await checkCards();
+  await cards.first().click();
+  await expect(page.getByRole("region", { name: "Purchase options" }).first()).toBeVisible();
 });
 
 test("목록: 대분류 경로와 하위 분류 링크, 없는 분류는 404", async ({ page }) => {
@@ -106,4 +132,30 @@ test("상세: 세트 구성품(Set includes)과 낱개 상품의 Also in a set",
   await shop.click();
   await expect(page).toHaveURL(/\/products\/MW26FW[A-Z]{2}\d{3}/);
   await expect(page.getByRole("region", { name: "Also in a set" }).getByRole("link", { name: /Set/ })).toBeVisible();
+});
+
+// 근거: prd_content.py 가격(PC-32·PC-351 A)·C34-010 F007 — 컬러·사이즈 선택 가격은 해당 SKU 판매가이며 담은 뒤 재조회에도 같다.
+test("상세 선택 컬러·사이즈 가격 → 장바구니 재조회", async ({ page }) => {
+  const candidate = await buyableSku(page.request);
+  const response = await page.request.get(`/api/products/${candidate.styleNo}`, { headers: H });
+  expect(response.ok()).toBe(true);
+  const detail = await response.json() as { colors: { colorCd: string; colorDisplayNm: string; skus: { skuId: number; sizeCd: string; salePriceAmt: number; purchasable: boolean; soldOut: boolean }[] }[] };
+  let selected: { colorCd: string; sizeCd: string; price: number } | undefined;
+  await page.goto(`/products/${candidate.styleNo}`);
+  const buy = page.getByRole("region", { name: "Purchase options" }).filter({ has: page.getByRole("group", { name: "Size" }) });
+  for (const color of detail.colors) {
+    const sku = color.skus.find(k => k.purchasable && !k.soldOut);
+    if (!sku) continue;
+    await buy.getByRole("button", { name: color.colorDisplayNm, exact: true }).click();
+    await buy.getByRole("group", { name: "Size" }).getByRole("button", { name: sku.sizeCd, exact: true }).click();
+    await expect(buy.locator("strong").filter({ hasText: "₩" })).toHaveText(`₩${sku.salePriceAmt.toLocaleString("en-US")}`);
+    selected = { colorCd: color.colorCd, sizeCd: sku.sizeCd, price: sku.salePriceAmt };
+  }
+  expect(selected, "구매 가능한 옵션 필요").toBeTruthy();
+  await buy.getByRole("button", { name: "Add to Bag", exact: true }).click();
+  const drawer = page.locator("dialog[open]").filter({ hasText: "My Bag" });
+  await drawer.getByRole("link", { name: "View Bag" }).click();
+  await page.reload();
+  await expect(page.getByRole("main")).toContainText(selected!.sizeCd);
+  await expect(page.locator("dl").filter({ has: page.getByText("Subtotal", { exact: true }) }).locator("dd").first()).toHaveText(`₩${selected!.price.toLocaleString("en-US")}`);
 });

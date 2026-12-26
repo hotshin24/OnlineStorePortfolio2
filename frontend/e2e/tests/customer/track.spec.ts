@@ -47,10 +47,31 @@ test("주문 조회: 빈 칸 안내 → 틀린 이메일 → 맞는 정보로 �
   await expect(result).not.toContainText("₩");
 
   const admin = await Admin.open();
-  await admin.ship(no);
-  await admin.close();
-  await check.click();
-  await expect(page.getByRole("region", { name: "Shipped" }).getByRole("link")).toBeVisible();
+  let tracking: string[];
+  try {
+    await admin.ship(no);
+    tracking = (await admin.waybillsOf(no)).filter(w => w.SHIPMENT_WAYBILL_STATUS_CD !== "CANCELED").map(w => w.TRACKING_NO);
+    expect(tracking.length).toBeGreaterThan(0);
+  } finally { await admin.close(); }
+  // 근거: C34-010 F012·ord_content.py OC-188 A — 출고 뒤 실제 송장을 재조회한다. 검수판은 데모 번호를 링크 없이 표시한다.
+  const verifyShipped = async () => {
+    const loaded = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/orders/lookup");
+    await check.click();
+    const response = await loaded;
+    expect(response.ok()).toBe(true);
+    const order = await response.json();
+    expect(order.orderNo).toBe(no);
+    expect(order.waybills.map((w: { trackingNo: string }) => w.trackingNo).sort()).toEqual([...tracking].sort());
+    const shipped = page.getByRole("region", { name: "Shipped" });
+    for (const number of tracking) await expect(shipped).toContainText(number);
+    await expect(shipped).not.toContainText(ADDRESS.recipientNm);
+  };
+  await verifyShipped();
+  await page.reload();
+  await page.getByLabel("Order number*").fill(no);
+  await page.getByLabel("Delivery postal code*").fill(ADDRESS.postalCode);
+  await page.getByLabel("Email address*").fill(m.email);
+  await verifyShipped();
 
   // 전체 내용은 로그인 창으로
   await page.getByRole("button", { name: "Sign in to see full order details" }).click();
