@@ -69,7 +69,7 @@ export const TEXT = {
   authority: "최종 승인 권한은 관리자에게 있습니다.",
   links: { stock: "재고 상세", price: "가격 요청 상세", simulate: "할인 시뮬레이션" },
   others: "다른 교차 분석",
-  ops: "AI 관제에서 실행 내역 보기", opsClose: "실행 내역 접기", opsTitle: "AI 관제 · 이 실행의 내역", fakeOps: "가짜 모델 · 토큰과 비용은 시험용 값", opsOpen: "관제센터에서 열기",
+  ops: "AI 관제에서 실행 내역 보기", opsClose: "실행 내역 접기", opsTitle: "AI 관제 · 이 실행의 내역", fakeOps: "테스트 모델 · 외부 AI를 호출하지 않음 · 토큰과 비용은 시험용 값", opsOpen: "관제센터에서 열기",
   call: { model: (turn: number) => `AI 모델 ${turn}번째 호출`, tool: (cd: string) => `조회: ${TOOL_NAME[cd] ?? cd}` },
   /** 회차 (HACDS). 에이전트는 서로의 답을 보지 않으므로 토론이나 반론이라고 하지 않는다 */
   keyLines: "조회한 결과", otherPeriod: (label: string, from: string, to: string) => `조회 기간이 질문과 다릅니다. 질문한 기간은 ${label} (${from} ~ ${to})입니다. 아래 값은 그 기간의 것이 아닙니다.`, round: (n: number) => `${n}차`, oldMeeting: "앞 회의 ", human: "회의 진행자의 질문", earlier: "이 회차에서 조회한 값입니다. 지금 값과 다를 수 있습니다.", readAt: (t: string) => `${t}에 조회`,

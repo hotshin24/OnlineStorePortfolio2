@@ -37,6 +37,7 @@ test("두 회차의 막대가 회차마다 자기 시간축으로 따로 나오�
   await send(page, "재고를 다시 확인해 주세요.");
   await expect.poll(() => second).toBe(true);
   await page.getByRole("button", { name: "AI 관제에서 실행 내역 보기" }).click();
+  await page.locator("summary", { hasText: "할인 요청을 확인해" }).click();   // 앞 회의는 접혀 있다
   await page.locator("summary", { hasText: "1차 실행 내역" }).click();
   const one = page.getByRole("region", { name: "1차 실행 내역" }), two = page.getByRole("region", { name: /AI 관제 · 이 실행의 내역/ });
   await expect(one).toContainText("동시에 조사한 구간 · 최대 4개");
@@ -95,6 +96,6 @@ test("관제 권한이 없으면 앞 회차에도 실행 내역이 없다", asyn
   await send(page, "할인 요청을 확인해 주세요.");
   await expect(page.getByRole("form", { name: "이어 묻기" })).toBeVisible();
   await send(page, "재고를 다시 확인해 주세요.");
-  await expect(page.getByText("1차 보고서")).toBeVisible();
+  await page.locator("summary", { hasText: "할인 요청을 확인해" }).click();
   await expect(page.getByText("1차 실행 내역")).toHaveCount(0);
 });

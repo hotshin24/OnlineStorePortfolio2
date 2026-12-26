@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
-import { AnswerTables, Execution } from "../../../components/ai/AiAnswerView";
+import { AnswerTables, Execution, FAKE } from "../../../components/ai/AiAnswerView";
 import { Loading } from "../../../components/ui/Loading";
 import { SectionCard } from "../../../components/ui/SectionCard";
 import { AGENT, aiApi, canRetry, examplesOf, failureText, sendErrorText, useAgentsQuery, type AiAgent } from "../../../lib/ai";
@@ -221,7 +221,7 @@ function Stage({ run, runNo, question, done, again, prior, before, voice, asked 
           : ok && found && found.conclusions.size > 0 ? (   /* 상품이 여럿이고 갈린 판단이 없음: 서버가 상품마다 쓴 결론 (HX-43) */
             <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="many-h">{otherPeriod}<h2 id="many-h">{TEXT.many(found.conclusions.size)}</h2><ul>{[...found.conclusions].map(([no, x]) => <li key={no}><b>{no}</b><span data-say>{x}</span></li>)}</ul>{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
           : ok && found && found.keyLines.length > 0 ? (   /* 견줄 상품이 없는 질문: 서버가 조회한 값으로 쓴 핵심 줄 (HX-49) */
-            <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="keys-h">{otherPeriod}<h2 id="keys-h">{TEXT.keyLines}</h2>{readAnswer(run!.answer)?.fake === true && <p><span className={table.badge}>가짜 모델 답 · 시험용</span></p>}
+            <section className={`${stage.incomplete} ${stage.many}`} aria-labelledby="keys-h">{otherPeriod}<h2 id="keys-h">{TEXT.keyLines}</h2>{readAnswer(run!.answer)?.fake === true && <p><span className={table.badge}>{FAKE}</span></p>}
               <ul>{found.keyLines.map((x) => <li key={x.agentCd + x.text}><b>{faceOf(x.agentCd, x.agentCd).name}</b><span data-say>{x.text}</span></li>)}</ul>
               {over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{!over.every(good) && <p>{TEXT.notNormal}</p>}</section>)
           : ok && l.length > 0 ? <section className={stage.incomplete}>{otherPeriod}{found && found.compared !== false && !found.notCompared.length && over.every(good) ? <><h2>{TEXT.none}</h2><p>{TEXT.noneNote}</p></> : <><h2>{TEXT.incomplete}</h2>{over.filter((c) => labels.has(c.agentCd) && !good(c)).map((c) => <p key={c.agentCd}>{faceOf(c.agentCd, c.name).name}: {labels.get(c.agentCd)}</p>)}{found?.notCompared.map((x) => <p key={x}>{x}</p>)}<p>{TEXT.notNormal}</p></>}</section>
@@ -257,7 +257,7 @@ function Report({ run }: { run: AiRun }) {
       <div className={`${styles.body} ${styles.report}`}>
         {missing.length > 0 && <p className={form.notice} role="note"><strong>확인하지 못한 부분</strong> {name(missing.join(", "))}. {TEXT.notNormal}</p>}
         {unordered && <p className={form.notice} role="note">{TEXT.noOrder}</p>}
-        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "가짜 모델 답 · 시험용" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(answer.text))}</span></p>
+        <p className={styles.lead}><span className={table.badge}>{answer.fake ? "테스트 모델 답" : "AI 업무 배정 · 글은 서버가 정리"}</span> <span data-say>{name(withoutOrder(answer.text))}</span></p>
         {answer.execution && <Execution e={answer.execution} />}
         {!found && all.some((c) => c.answer.text) && <p className={form.alert}>교차 분석 결과를 읽지 못했습니다.</p>}
         <details>

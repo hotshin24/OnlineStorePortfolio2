@@ -5,7 +5,7 @@ export const ADMIN = `http://127.0.0.1:${process.env.MOCK_PORT_ADMIN ?? 5198}`;
 export const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 type Run = Record<string, unknown> & { status: string };
-/** 가짜 AI 실행: steps를 조회할 때마다 하나씩 돌려주고 마지막 것을 되풀이한다. starts에 접수 요청(키·본문)이 쌓인다 */
+/** 테스트 모델 실행: steps를 조회할 때마다 하나씩 돌려주고 마지막 것을 되풀이한다. starts에 접수 요청(키·본문)이 쌓인다 */
 export async function fakeAi(page: Page, base: "admin" | "members", steps: Run[], onStart?: (n: number, route: Route) => Promise<boolean>) {
   const log = { starts: [] as { key: string; body: Record<string, unknown> }[], gets: 0, cancels: 0 };
   let canceled = false;
@@ -33,7 +33,8 @@ export const ok = (answer: unknown, extra = {}): Run => ({ status: "SUCCEEDED", 
 export const running: Run = { status: "RUNNING", progress: { step: "재고를 읽는 중", toolCallCnt: 2 } };
 
 export async function adminSession(page: Page, permissions: string[], agents: unknown = [{ agentCd: "OPERATIONS_ASSISTANT", agentNm: "운영 도우미" }], agentStatus = 200, superAdmin = false) {
-  await page.route("**/api/admin/**", (r) => json(r, { code: "NOT_MOCKED", detail: "가짜 응답 없음" }, 404));
+  // 시험이 먼저 정한 답을 덮지 않게 브라우저 쪽에 둔다 (쪽에 정한 것이 늘 먼저다)
+  await page.context().route("**/api/admin/**", (r) => json(r, { code: "NOT_MOCKED", detail: "가짜 응답 없음" }, 404));
   await page.route("**/api/admin/me", (r) => json(r, { adminUserId: 1, loginId: "admin.root", adminNm: "시험", adminUserStatusCd: "ACTIVE", stage: "ACTIVE", permissions, warehouseScopes: [1, 2], superAdmin }));
   await page.route("**/api/admin/ai/agents", (r) => json(r, agents, agentStatus));
 }
