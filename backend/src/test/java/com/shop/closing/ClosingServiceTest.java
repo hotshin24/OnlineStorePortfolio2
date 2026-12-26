@@ -105,6 +105,48 @@ class ClosingServiceTest {
     }
 
     @Test
+    @DisplayName("기동 때 빈 달을 준비하여 바로 원장을 넣고, 다시 켜도 마감 상태를 보존한다")
+    void startupPreparesAndPreservesClosedMonth() {
+        jdbc.update("DELETE FROM INV_MONTHLY_CLOSING");
+        var startup = new ClosingMonthPreparation(closing, clock);
+        startup.run(null);
+        tx.executeWithoutResult(s -> ledger(LocalDate.now(clock), 1));
+        jdbc.update("UPDATE INV_MONTHLY_CLOSING SET MONTHLY_CLOSING_STATUS_CD = 'PRE_CLOSED', PRE_CLOSED_AT = NOW(6), PRE_CLOSED_BY_ADMIN_USER_ID = 1 WHERE CLOSING_YM = ?", ClosingLedgerGuard.YM.format(last));
+        startup.run(null);
+        assertThat(status(last)).isEqualTo("PRE_CLOSED");
+        assertThat(status(last.plusMonths(1))).isEqualTo("OPEN");
+    }
+
+    @Test
+    @DisplayName("다음 달을 미리 준비하면 새 달 0시 첫 원장이 들어간다")
+    void firstLedgerAtMonthBoundary() {
+        jdbc.update("DELETE FROM INV_MONTHLY_CLOSING");
+        YearMonth next = last.plusMonths(1);
+        closing.prepareMonths(last.atEndOfMonth());
+        tx.executeWithoutResult(s -> ledger(next.atDay(1), 1));
+        assertThat(status(next)).isEqualTo("OPEN");
+    }
+
+    @Test
+    @DisplayName("두 서버가 빈 달을 동시에 준비해도 각 달은 하나만 생긴다")
+    void concurrentPreparation() throws Exception {
+        jdbc.update("DELETE FROM INV_MONTHLY_CLOSING");
+        CountDownLatch start = new CountDownLatch(1);
+        java.util.function.Supplier<Integer> prepare = () -> {
+            try { start.await(5, TimeUnit.SECONDS); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new RuntimeException(e); }
+            return closing.prepareMonths(last.plusMonths(1).atDay(20));
+        };
+        var a = CompletableFuture.supplyAsync(prepare);
+        var b = CompletableFuture.supplyAsync(prepare);
+        start.countDown();
+        a.get(10, TimeUnit.SECONDS);
+        b.get(10, TimeUnit.SECONDS);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM INV_MONTHLY_CLOSING", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForList("SELECT DISTINCT MONTHLY_CLOSING_STATUS_CD FROM INV_MONTHLY_CLOSING", String.class)).containsExactly("OPEN");
+    }
+
+    @Test
     @DisplayName("마감: 지난달을 마감하면 그 달 원장은 막히고 이번 달은 들어간다. 이번 달은 아직 마감할 수 없다. 원장 수와 합계를 적어 두고, 뒤에 달라지면 찾는다")
     void close() {
         ledger(last.atDay(10), 7);

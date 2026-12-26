@@ -135,6 +135,17 @@ public class StatedTest {
         assertThat(read("show me the first one").excluded(s)).isEmpty();
     }
 
+    @Test
+    void relativePriceWithoutReferenceIsNotApplied() {
+        for (String said : List.of("더 싼 것", "더 저렴한 코트", "show me something cheaper")) {
+            assertThat(read(said).notes(SearchState.EMPTY, Map.of()))
+                    .as(said).contains("Lower price (comparison price unknown)");
+        }
+        assertThat(read("30만 원보다 더 싼 코트").values(Kind.PRICE_BELOW)).containsExactly("300000");
+        assertThat(read("30만 원보다 더 싼 코트").notes(SearchState.EMPTY, Map.of()))
+                .doesNotContain("Lower price (comparison price unknown)");
+    }
+
     @ParameterizedTest(name = "{0}")
     @DisplayName("거르지 못하는 말은 적용하지 않았다고 적는다")
     @CsvSource(delimiter = '|', value = {"오버핏 검정 코트|Fit", "a striped shirt|Pattern", "체크무늬 셔츠|Pattern", "a waterproof coat|Function", "not black, please|Not Black", "울 말고요|Not Wool", "울 알레르기가 있어요|Not Wool", "faux leather jacket|Material detail", "sneakers in US 9|Size", "등산용 재킷|Occasion", "a coat for the office|Occasion", "looking for a really nice coat|''", "키 170cm인데 M 코트|''", "총장 100cm 코트|Length", "이탈리아에서 만든 코트|Country of origin", "주머니 있는 코트|Details", "a coat with pockets|Details", "도톰한 니트|Season or weight", "신축성 좋은 바지|Stretch", "black coat|''", "검정 말고 네이비로|''", "여성용 말고요|Not Women", "세일 아니어도 돼요|''", "검정 아니어도 돼요|''", "남자친구 선물인데 제 옷|''", "unisex hat|Unisex", "M 입는 친구 선물|''", "예산은 상관없어|''"})

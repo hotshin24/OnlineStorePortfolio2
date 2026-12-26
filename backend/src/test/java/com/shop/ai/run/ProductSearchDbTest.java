@@ -111,6 +111,16 @@ class ProductSearchDbTest {
         return r;
     }
 
+    @Test
+    void fakeModelCannotHideUnappliedRelativePrice() {
+        willFind(Map.of(), "{\"text\":\"Here are cheaper styles\"}");
+        var run = ask(null, "더 싼 것", null, null);
+        assertThat((List<String>) search(run).get("notApplied"))
+                .contains("Lower price (comparison price unknown)");
+        assertThat(((Map<?, ?>) run.get("answer")).get("text").toString())
+                .contains("We couldn't apply", "comparison price unknown");
+    }
+
     private void willFind(Map<String, Object> args, String reply) {
         model.thenTools(AGENT, new ToolCall("t", "find_products", args));
         model.thenText(AGENT, reply);

@@ -43,6 +43,7 @@ function trail(path: string): Crumb[] {
   if (path.startsWith("/account/reviews/")) return [...base, { label: "My Reviews", href: "/account/reviews" }, { label: path.endsWith("/edit") ? "Edit Review" : "Write a Review" }];
   if (path.startsWith("/account/reviews")) return [...base, { label: "My Reviews" }];
   if (path.startsWith("/account/coupons")) return [...base, { label: "My Coupons" }];
+  if (path.startsWith("/account/employee")) return [...base, { label: "Employee Verification" }];
   if (path.startsWith("/account/points")) return [...base, { label: "Points & Credit" }];
   if (path.startsWith("/account/wishlist")) return [...base, { label: "Wishlist" }];
   if (path.startsWith("/account/taste")) return [...base, { label: "My Style" }];
@@ -57,8 +58,9 @@ function trail(path: string): Crumb[] {
 }
 
 const MENU = [
-  { href: "/account", label: "My Profile", match: (p: string) => !/^\/account\/(orders|points|taste|wishlist|alerts|reviews|coupons|inquiries|addresses)/.test(p) },
+  { href: "/account", label: "My Profile", match: (p: string) => !/^\/account\/(employee|orders|points|taste|wishlist|alerts|reviews|coupons|inquiries|addresses)/.test(p) },
   ...(TASTE_ENABLED ? [{ href: "/account/taste", label: "My Style", match: (p: string) => p.startsWith("/account/taste") }] : []),
+  { href: "/account/employee", label: "Employee Verification", match: (p: string) => p.startsWith("/account/employee") },
   { href: "/account/orders", label: "Order and Returns", match: (p: string) => p.startsWith("/account/orders") },
   ...(WISHLIST_ENABLED ? [{ href: "/account/wishlist", label: "Wishlist", match: (p: string) => p.startsWith("/account/wishlist") }] : []),
   ...(RECENT_ENABLED ? [{ href: "/recent", label: "Recently Viewed", match: () => false }] : []),

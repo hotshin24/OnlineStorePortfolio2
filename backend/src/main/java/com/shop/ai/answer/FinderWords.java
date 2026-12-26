@@ -43,7 +43,8 @@ final class FinderWords {
         List<Map<String, Object>> two = compared == null ? List.of() : compared.rows(), one = info == null ? List.of() : info.rows();
         if (found != null) {
             Said c = two.size() < 2 ? new Said("", null) : compare(two, labels);
-            return new Said((ShopTalk.result(found) + " " + c.text()).strip(), c.table());
+            String missing = found.notApplied().isEmpty() ? "" : " We couldn't apply: " + String.join(", ", found.notApplied()) + ".";
+            return new Said((ShopTalk.result(found) + missing + " " + c.text()).strip(), c.table());
         }
         if (two.size() > 1) return compare(two, labels);
         if (two.size() == 1) return new Said("Here are the details we have for " + name(two.getFirst(), two) + ".", table(two, labels));

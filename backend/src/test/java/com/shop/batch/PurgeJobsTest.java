@@ -33,7 +33,7 @@ class PurgeJobsTest {
             "DLV_SHIPMENT_WAYBILL", "DLV_SHIPMENT_WAYBILL_ITEM", "DLV_SHIPMENT_STATUS_HIST", "INV_STOCK_COMMITMENT", "INV_STOCK_COMMITMENT_EVENT", "INV_STOCK_LEDGER", "INV_STOCK_EXCEPTION",
             "INV_RECONCILIATION_RUN", "INV_INBOUND_PLAN", "SYS_STATUS_HIST", "SYS_NOTIFICATION_SEND",
             "PAY_PAYMENT_SUPPLEMENT", "PAY_CASH_RECEIPT", "MBR_MEMBER", "MBR_CONSENT", "MBR_DEVICE_SESSION", "SYS_PII_ARCHIVE", "SYS_VERIFICATION_CODE",
-            "SYS_RETIRED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB", "CLM_CLAIM", "SCM_RECEIPT_LINE", "SCM_STOCK_LOT",
+            "SYS_RETIRED_KEY", "SYS_BATCH_RUN", "SYS_BATCH_JOB", "CLM_CLAIM", "SCM_RECEIPT", "SCM_RECEIPT_LINE", "SCM_STOCK_LOT",
             // 2~4차 삭제 단계가 지우거나 시험이 고치는 표. 빠지면 이 시험 뒤에 도는 다른 시험이 순서에 따라 실패한다
             "CLM_CLAIM_ITEM", "CLM_CLAIM_SETTLEMENT", "CLM_CLAIM_STATUS_HIST", "CLM_INQUIRY", "DLV_PICKUP", "DLV_PICKUP_REQUEST", "DLV_PICKUP_REQUEST_ITEM",
             "DLV_PICKUP_STATUS_HIST", "DLV_PICKUP_WAYBILL", "DLV_PICKUP_WAYBILL_ACCIDENT", "DLV_PICKUP_WAYBILL_ITEM", "DLV_WAYBILL_ACCIDENT",
@@ -373,6 +373,25 @@ class PurgeJobsTest {
         assertThat(count("SELECT COUNT(*) FROM SYS_RETIRED_KEY WHERE RETIREMENT_REASON_CD = 'RETENTION_EXPIRED' AND CREATED_BY = 'ORD_TEN_YEAR_PURGE'"))
                 .isEqualTo(1 + payNos.size() + cancelNos.size());
         assertThat(count("SELECT COUNT(*) FROM SYS_RETIRED_KEY WHERE RETIRED_KEY_TYPE_CD = 'ORDER_NO' AND RETIRED_KEY_VAL = ?", orderNo)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("주문 10년: 4차 입고 작업과 입고 줄이 운송장을 참조하면 실패하지 않고 보존한다")
+    void tenYearsKeepsWarehouseReceiptReferences() {
+        for (String change : List.of(
+                "UPDATE SCM_RECEIPT SET RECEIPT_TYPE_CD = 'CARRIER_RETURN', PICKUP_WAYBILL_ID = NULL, RETURNED_SHIPMENT_WAYBILL_ID = 4 WHERE RECEIPT_ID = 503",
+                "UPDATE SCM_RECEIPT_LINE SET RELEASED_SHIPMENT_WAYBILL_ID = 4 WHERE RECEIPT_LINE_ID = 1")) {
+            age(7, "CURDATE() - INTERVAL 11 YEAR", true);
+            jdbc.update("UPDATE PAY_CASH_RECEIPT SET CASH_RECEIPT_PROCESS_STATUS_CD = 'FAILED' WHERE PAYMENT_ID IN (SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID = 7) AND CASH_RECEIPT_PROCESS_STATUS_CD = 'REQUESTED'");
+            jdbc.update(change);
+            int before = orderRows(7);
+            assertThat(before).isPositive();
+            assertThat(run("ORD_TEN_YEAR_PURGE")).contains("\"skippedReferencedOrders\": 1");
+            assertThat(orderRows(7)).isEqualTo(before);
+            assertThat(count("SELECT COUNT(*) FROM DLV_SHIPMENT_WAYBILL WHERE SHIPMENT_WAYBILL_ID = 4")).isEqualTo(1);
+            restore();
+            copy();
+        }
     }
 
     @Test

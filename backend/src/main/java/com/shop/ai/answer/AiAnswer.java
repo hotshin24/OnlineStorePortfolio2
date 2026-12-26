@@ -105,7 +105,7 @@ public record AiAnswer(String text, List<Table> tables, List<Link> links, List<S
 
     /**
      * 오늘의 매일 검증과 재고 대사. 도우미가 고른 줄이 아니라 서버가 작업마다 오늘의 마지막 실행을 읽어 센다.
-     * @param finished   검사 작업이 모두 오늘 끝까지 돌았고 확인하지 못한 검사가 없는가. 거짓이면 "정상"이라고 할 수 없다
+     * @param finished   검사 작업이 모두 오늘 끝까지 돌았는가. 검사 결과의 정상 여부는 violatedCnt와 unverifiedCnt를 따로 확인한다
      * @param jobCnt     검사 작업의 수
      * @param doneCnt    오늘 끝까지 돈 작업의 수
      * @param violatedCnt 위반이 나온 검사의 수 (끝난 작업의 합계)

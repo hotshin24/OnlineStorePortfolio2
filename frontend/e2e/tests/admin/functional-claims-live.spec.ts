@@ -1,0 +1,37 @@
+import { test, expect, dialog, choose } from "../../lib/adminFixtures";
+import { browserNo } from "../../lib/admin";
+
+test("기능성 표시: 상품 찾기 → 표시 등록 → 검수 요청 → 서버 값 확인", async ({ page, admin, browserName }) => {
+  const styles = await admin.call<{ items: { STYLE_ID: number; STYLE_NO: string }[] }>("GET", "/api/admin/styles?page=1&size=50");
+  const candidate = styles.items[browserNo(browserName)];
+  expect(candidate).toBeTruthy();
+  const existing = await admin.call<{ items: { type: string; status: string }[] }>("GET", `/api/admin/styles/${candidate.STYLE_ID}/claims`);
+  const types = ["OTHER", "ANTIBACTERIAL", "COOLING", "HEAT_RETENTION", "UV_PROTECTION", "MOISTURE_WICKING", "WINDPROOF", "WATERPROOF", "WATER_REPELLENT"];
+  const type = types.find(t => !existing.items.some(c => c.type === t && ["DRAFT", "IN_REVIEW"].includes(c.status)));
+  expect(type).toBeTruthy();
+  await page.goto("/products/functional-claims");
+  await page.getByLabel("상품번호·이름 찾기").fill(candidate.STYLE_NO);
+  await page.getByRole("region", { name: "상품 목록" }).getByRole("button", { name: candidate.STYLE_NO, exact: true }).click();
+  await page.getByRole("button", { name: "새 기능성 표시", exact: true }).click();
+  const d = dialog(page, "새 기능성 표시");
+  await choose(d.getByRole("combobox", { name: "기능", exact: true }), type!);
+  const text = `시험 결과 확인 ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  await d.getByLabel("고객에게 보일 문구", { exact: true }).fill(text);
+  await d.getByLabel("시험 기관", { exact: true }).fill("화면 통합 시험 기관");
+  await d.getByLabel("발급일", { exact: true }).fill(new Date(Date.now() - 86400000).toISOString().slice(0, 10));
+  await d.getByLabel("시험 방법", { exact: true }).fill("통합 시험 근거 확인");
+  await d.getByLabel("시험 결과", { exact: true }).fill("시험 문구 및 결과 확인");
+  await d.getByLabel("시험성적서 PDF", { exact: true }).setInputFiles({ name: "검수성적서.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n") });
+  await d.getByRole("checkbox", { name: "대상과 내용을 확인했습니다." }).check();
+  await d.getByRole("button", { name: "확인 처리" }).click();
+  await expect(d).toBeHidden();
+  await page.getByRole("region", { name: "표시 목록" }).getByRole("button", { name: text, exact: true }).click();
+  await page.getByRole("button", { name: "검수 요청", exact: true }).click();
+  const review = dialog(page, "검수 요청");
+  await review.getByRole("checkbox", { name: "대상과 내용을 확인했습니다." }).check();
+  await review.getByRole("button", { name: "확인 처리" }).click();
+  await expect(review).toBeHidden();
+  await expect(page.getByRole("region", { name: "상세" })).toContainText("검수 대기");
+  const saved = await admin.call<{ items: { text: string; status: string }[] }>("GET", `/api/admin/styles/${candidate.STYLE_ID}/claims`);
+  expect(saved.items.find(c => c.text === text)?.status).toBe("IN_REVIEW");
+});

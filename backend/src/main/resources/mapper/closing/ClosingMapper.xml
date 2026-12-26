@@ -9,7 +9,8 @@
     <select id="findAll" resultType="com.shop.closing.ClosingMapper$Row">SELECT <include refid="cols"/> FROM INV_MONTHLY_CLOSING ORDER BY CLOSING_YM DESC</select>
     <insert id="insertOpen">
         INSERT INTO INV_MONTHLY_CLOSING (CLOSING_YM, MONTHLY_CLOSING_STATUS_CD, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
-        SELECT #{closingYm}, 'OPEN', #{createdByTypeCd}, #{createdBy}, #{createdAt} FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM INV_MONTHLY_CLOSING WHERE CLOSING_YM = #{closingYm})
+        VALUES (#{closingYm}, 'OPEN', #{createdByTypeCd}, #{createdBy}, #{createdAt})
+        ON DUPLICATE KEY UPDATE CLOSING_YM = INV_MONTHLY_CLOSING.CLOSING_YM
     </insert>
     <update id="update">
         UPDATE INV_MONTHLY_CLOSING
@@ -18,7 +19,7 @@
          WHERE MONTHLY_CLOSING_ID = #{monthlyClosingId}
     </update>
 
-    <select id="findFirstLedgerDate" resultType="java.time.LocalDate">SELECT MIN(BUSINESS_DT) FROM INV_STOCK_LEDGER</select>
+    <select id="findFirstLedgerDate" resultType="java.time.LocalDate">SELECT MIN(FIRST_DT) FROM (SELECT MIN(BUSINESS_DT) AS FIRST_DT FROM INV_STOCK_LEDGER UNION ALL SELECT MIN(BUSINESS_DT) FROM INV_FREEBIE_LEDGER UNION ALL SELECT MIN(BUSINESS_DT) FROM INV_SUPPLY_LEDGER) first_dates</select>
     <select id="sumLedger" resultType="com.shop.closing.ClosingMapper$Sum">
         SELECT COUNT(*) AS ROW_CNT, COALESCE(SUM(NORMAL_DELTA_QTY + INSPECTION_PENDING_DELTA_QTY + DEFECTIVE_DELTA_QTY + HOLD_DELTA_QTY), 0) AS NET_QTY
           FROM INV_STOCK_LEDGER WHERE BUSINESS_DT BETWEEN #{from} AND #{to}

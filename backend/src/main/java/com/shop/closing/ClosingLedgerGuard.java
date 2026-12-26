@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * 마감한 달에는 원장을 넣지 못하게 한다 (IC-250 A, IC-259 B, IC-407 A). 판매 상품 원장을 넣는 SQL은 하나뿐이라 그 앞을 지킨다. 새 기능이 원장을 넣어도 빠지지 않는다.
- * <p>월 마감을 여는 날 {@code shop.inventory.closing.enabled}를 켠다. 켜기 전에 {@link ClosingService#prepareMonths()}로 지난달들의 행을 만들어야 한다. 행이 없는 달은 거절하므로 순서를 바꾸면 출고가 멈춘다.</p>
+ * <p>월 마감을 여는 날 {@code shop.inventory.closing.enabled}를 켠다. 기동 시 {@link ClosingMonthPreparation}이 필요한 달을 준비한다. 준비 범위 밖의 달은 거절한다.</p>
  */
 @Component
 @Intercepts(@Signature(type = Executor.class, method = "update", args = {MappedStatement.class, Object.class}))

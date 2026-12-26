@@ -75,6 +75,7 @@ final class ShopTalk {
 
     /** 찾은 결과로 서버가 쓰는 한 줄 */
     static String result(Result found) {
+        if (!found.notApplied().isEmpty()) return found.hits().isEmpty() ? "No styles matched the conditions we could apply." : "Here are results for the conditions we could apply.";
         if (found.hits().isEmpty()) return "Nothing matches all of your conditions right now. Try changing one of them.";
         if (!found.exact() || !found.relaxed().isEmpty()) return "Nothing matches everything you asked for, so here are the closest options.";
         return found.total() == 1 ? "Here is the one style that matches." : "We found " + String.format("%,d", found.total()) + " styles that match. Here are some of them.".replace(found.total() <= found.hits().size() && found.total() <= 4 ? " Here are some of them." : "\0", "");
