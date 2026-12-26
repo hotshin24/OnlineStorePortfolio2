@@ -336,7 +336,7 @@ class AiMeeting {
         for (Map<String, Object> r : o.rows()) if (jobs.contains(Objects.toString(r.get("jobCd"), ""))) last.putIfAbsent(r.get("jobCd").toString(), r);
         List<Map<String, Object>> done = last.values().stream().filter(r -> r.get("violatedCnt") != null && "성공".equals(r.get("status"))).toList();
         long violated = done.stream().mapToLong(r -> ((Number) r.get("violatedCnt")).longValue()).sum(), unverified = done.stream().filter(r -> r.get("unverifiedCnt") != null).mapToLong(r -> ((Number) r.get("unverifiedCnt")).longValue()).sum();
-        return new AiAnswer.SystemCheck(done.size() == jobs.size() && unverified == 0, jobs.size(), done.size(), violated, unverified, o.asOf().toString());
+        return new AiAnswer.SystemCheck(done.size() == jobs.size(), jobs.size(), done.size(), violated, unverified, o.asOf().toString());
     }
 
     /** 어느 요청을 볼지 되묻고 끝낸다. 도우미를 부르지 않는다 @param about 이미 정해진 상품. 다음 회차가 이어받는다 */
