@@ -113,3 +113,15 @@ tasks.register<JavaExec>("demoProducts") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("com.shop.demo.DemoProducts")
 }
+
+// 운영 담당자가 환경 변수를 주입하여 명시적으로 실행한다.
+tasks.register<JavaExec>("tossTestConnectionCheck") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.payment.pg.TossTestConnectionCheck")
+}
+
+// C42-012: 오너 승인 뒤 shop-expo에서만. 기본 실행은 없고 명세/구간/승인 표지가 필수.
+tasks.register<JavaExec>("expoOrders") {
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.shop.demo.ExpoOrders")
+}

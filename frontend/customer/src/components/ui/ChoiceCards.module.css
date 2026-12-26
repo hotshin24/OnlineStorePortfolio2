@@ -11,3 +11,5 @@
 
 .tick { margin-left: auto; font-size: var(--fs20); }
 .logo { display: block; width: var(--checkout-logo-width); height: auto; object-fit: contain; }
+
+.description { display: block; margin-top: var(--sp05); font-size: var(--fs12); color: var(--c-text-sub); line-height: 1.5; }

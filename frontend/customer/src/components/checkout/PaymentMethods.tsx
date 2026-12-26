@@ -25,9 +25,10 @@ type Props = {
   changed: { from: number; to: number } | null;
   /** 다른 카드로 낸 결제를 정리하는 동안: 같은 주문을 같은 수단으로만 다시 낸다 */
   locked: boolean;
+  unavailable?: (code: string) => string | null;
 };
 
-export function PaymentMethods({ method, card, onChange, offers, applied, better, changed, locked }: Props) {
+export function PaymentMethods({ method, card, onChange, offers, applied, better, changed, locked, unavailable }: Props) {
   const cards = offers.filter((o) => o.condition.cardCompanyCd);
   const chosen = choiceOf(method, card);
   const here = offers.filter((o) => fits(o.condition, PAY_METHODS.find((m) => m.code === method)!) && (o.condition.cardCompanyCd === null || o.condition.cardCompanyCd === chosen.cardCompanyCd));
@@ -51,8 +52,8 @@ export function PaymentMethods({ method, card, onChange, offers, applied, better
           <h3 className={choices.heading}>{kind === "CARD" ? "Card" : "Easy pay"}</h3>
           <div className={choices.cards}>{PAY_METHODS.filter((m) => m.paymentMethodCd === kind).map((m) => (
             <label key={m.code} className={choices.choice} data-selected={method === m.code}>
-              <input type="radio" name="pay" value={m.code} checked={method === m.code} onChange={() => onChange(m.code, "")} />
-              <span>{m.code === "TOSS_PAY" ? <Image src="/payments/toss-pay.png" alt={m.label} width={124} height={40} className={choices.logo} unoptimized /> : m.label}{hint(m.code) && <span className={styles.hint}> {hint(m.code)}</span>}</span><span className={choices.tick} aria-hidden="true">{method === m.code ? "✓" : ""}</span>
+              <input type="radio" name="pay" value={m.code} checked={method === m.code} disabled={!!unavailable?.(m.code)} onChange={() => onChange(m.code, "")} />
+              <span>{m.code === "CARD" && <svg aria-hidden="true" width="28" height="20" viewBox="0 0 28 20" fill="none"><rect x="1" y="1" width="26" height="18" rx="3" stroke="currentColor"/><path d="M1 6h26M5 14h7" stroke="currentColor"/></svg>}{m.code === "TOSS_PAY" ? <Image src="/payments/toss-pay.png" alt={m.label} width={124} height={40} className={choices.logo} unoptimized /> : <strong>{m.label}</strong>}<small className={choices.description}>{m.code === "CARD" ? "Credit or debit card" : "Continue with your wallet"}</small>{unavailable?.(m.code) && <span className={styles.hint}> {unavailable(m.code)}</span>}{hint(m.code) && <span className={styles.hint}> {hint(m.code)}</span>}</span><span className={choices.tick} aria-hidden="true">{method === m.code ? "✓" : ""}</span>
             </label>
           ))}</div>
         </div>)}
@@ -90,10 +91,11 @@ export function PaymentMethods({ method, card, onChange, offers, applied, better
           You&apos;d save {formatPrice(better.saveAmt)} more with {payName(better.condition)}.{" "}
           <button
             type="button"
+            disabled={!!unavailable?.(pickOf(better.condition).method)}
             className={form.textLink}
             onClick={() => {
               const to = pickOf(better.condition);
-              onChange(to.method, to.card);
+              if (!unavailable?.(to.method)) onChange(to.method, to.card);
             }}
           >
             Use {payName(better.condition)}

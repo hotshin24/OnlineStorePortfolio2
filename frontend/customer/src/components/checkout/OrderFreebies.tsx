@@ -2,9 +2,11 @@ import { freebieStatus, type OrderFreebie } from "../../lib/orderFreebies";
 import styles from "./Checkout.module.css";
 
 export function OrderFreebies({ item, preview = false }: { item?: OrderFreebie | null; preview?: boolean }) {
+  if (item === null) return null;
+
   return <section className={styles.facts} aria-label={preview ? "Gifts you may receive" : "Complimentary gift"}>
     <h3>{preview ? "Gifts you may receive" : "Complimentary gift"}</h3>
-    {item === undefined ? <p>Gift information is currently unavailable.</p> : item === null ? <p>No gift reservation for this {preview ? "quote" : "order"}.</p> : <>
+    {item === undefined ? <p>Gift information is currently unavailable.</p> : <>
       <p>Gift with purchase</p>
       <p><strong>{item.name}</strong> · Quantity: {item.qty}</p>
       <p>{freebieStatus(item.statusCd, true)}</p>
