@@ -48,6 +48,8 @@ public class OrderView {
 
     /** 고객 출고 전 주문 취소를 받는가 (구현 IM-512 A, 취소 서비스와 같은 판정: 남은 주문 상품이 모두 출고 요청이고 출고 요청이 모두 출고 대기·재고 입고 대기) */
     public boolean cancelable;
+    /** 결제 결과를 아직 모름. 주문이 끝났어도 "결제하지 않음"이라고 말하지 않는다 (재고풀기 A) */
+    public boolean paymentUnconfirmed;
 
     /** 창고를 떠난 운송장 (구현 IM-511 A). 택배사 이름·조회 주소는 설정값, 도착 예정일은 DC-231 A */
     public List<Waybill> waybills = new ArrayList<>();

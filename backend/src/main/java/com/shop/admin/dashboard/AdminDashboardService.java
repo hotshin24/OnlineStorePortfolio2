@@ -211,7 +211,8 @@ public class AdminDashboardService {
         }
         out.put("todo", todo);
         out.put("seasons", mapper.productSeasons(c.adminUserId, c.now).stream().map(AdminDashboardService::nums).toList());
-        if (c.can("INV_STOCK")) out.put("lowStock", mapper.lowStockSkus(c.adminUserId, c.now).stream().map(AdminDashboardService::nums).toList());
+        List<Long> ws = c.warehouses(authz);
+        if (c.can("INV_STOCK")) out.put("lowStock", ws != null && ws.isEmpty() ? List.of() : mapper.lowStockSkus(c.adminUserId, c.now, ws).stream().map(AdminDashboardService::nums).toList());
         return out;
     }
 
@@ -561,6 +562,7 @@ public class AdminDashboardService {
             AdminQueryService.StallCounts stall = queries.shipmentStallCounts(ws);
             todo.put("DISPATCH_STALLED", stall.dispatchStalledCnt());
             todo.put("CANCEL_STALLED", stall.cancelStalledCnt());
+            todo.put("MISSING_OPEN", stall.missingOpenCnt());   // 못 받은 수량이 남은 박스 (IM-982)
             todo.put("DUE_SOON", none ? 0L : queries.shipments(new ShipmentSearch(null, null, null, null, null, null, null, null, null,
                     false, false, false, true, false, false, false, null), new Paging(1, 1), ws).totalCnt());
             todo.put("CUTOFF_MISSED", stall.cutoffMissedCnt());   // 당일 출고 마감 지난 미지시 (IM-964 B)

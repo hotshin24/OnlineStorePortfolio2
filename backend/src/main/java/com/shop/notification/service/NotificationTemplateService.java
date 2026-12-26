@@ -238,6 +238,7 @@ public class NotificationTemplateService {
         if (t.changeReasonCn != null && t.changeReasonCn.length() > 500) throw new BusinessException(ErrorCode.TEMPLATE_INVALID, "변경 사유는 500자까지입니다.");
         List<String> used = TemplateRules.variables(t.titleCn, t.bodyCn);
         TemplateRules.checkVariables(type, used);
+        TemplateRules.checkLegalItems(type, t.titleCn, t.bodyCn);
         TemplateRules.checkAdvertising(type, t.notificationChannelCd, t.titleCn, t.bodyCn);
         if (blank(t.variableKeyJson) == null) {
             List<Map<String, Object>> keys = new ArrayList<>();

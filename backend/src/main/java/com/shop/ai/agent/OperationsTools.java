@@ -39,7 +39,7 @@ public class OperationsTools {
 
     /** 오늘 할 일 칸의 이름. 관리자 홈(frontend/admin/src/lib/home.ts)과 같다 */
     static final Map<String, String> TODO = Map.ofEntries(Map.entry("PAYMENT_PENDING", "결제 대기"), Map.entry("SUPPLY_OVERDUE", "공급 기한 지남"), Map.entry("ORDER_SHIPPED", "배송 중"),
-            Map.entry("RETURN_WAITING", "반품 도착 대기"), Map.entry("SHIPMENT_READY", "출고 대기"), Map.entry("SHIPMENT_WAITING_STOCK", "재고 입고 대기"),
+            Map.entry("RETURN_WAITING", "반품 도착 대기"), Map.entry("TRANSFER_SHORTAGE", "부족 도착 확정"), Map.entry("SHIPMENT_READY", "출고 대기"), Map.entry("SHIPMENT_WAITING_STOCK", "재고 입고 대기"),
             Map.entry("SHIPMENT_WAREHOUSE_WORKING", "창고 작업 중"), Map.entry("SHIPMENT_HOLD", "출고 보류"), Map.entry("REFUND_DUE", "환불 기한 오늘까지"),
             Map.entry("PAYMENT_EXCEPTION", "결제 예외 미처리"), Map.entry("STOCK_EXCEPTION", "재고 예외 확인 중"), Map.entry("STYLE_INSPECTION", "상품 심사 대기"),
             Map.entry("STYLE_REVISION", "수정 심사 대기"), Map.entry("PRICE_APPROVAL", "가격 결재 대기"));

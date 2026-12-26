@@ -172,6 +172,7 @@
           JOIN PRD_BRAND b ON b.BRAND_ID = s.BRAND_ID
           JOIN INV_STOCK st ON st.SKU_ID = k.SKU_ID
          WHERE s.SALE_STATUS_CD = 'ON_SALE' AND k.SALE_STATUS_CD = 'ON_SALE' AND <include refid="brandScope"/>
+           <if test="warehouseIds != null"> AND st.WAREHOUSE_ID IN <foreach collection="warehouseIds" item="id" open="(" separator="," close=")">#{id}</foreach></if>   <!-- 담당 창고의 것만 (AD-44 B, STB-170) -->
          GROUP BY s.STYLE_ID, s.STYLE_NO, s.STYLE_NM, sc.COLOR_DISPLAY_NM, k.SIZE_CD, k.SKU_ID
         HAVING SUM(st.GENERAL_ORDERABLE_QTY) BETWEEN 1 AND 5
          ORDER BY orderableQty, k.SKU_ID

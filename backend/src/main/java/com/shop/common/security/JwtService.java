@@ -32,6 +32,8 @@ public class JwtService {
     public static final String TYP = "typ";
     /** 회원 토큰의 기기 행 ID (탈퇴 신청·비밀번호 변경 때 이 기기 말고 다른 기기 계열을 폐기, 구현 IM-240 A·IM-244 A) */
     public static final String DEVICE = "dsid";
+    /** 이 토큰을 만든 로그인(리프레시 토큰 계열). 로그아웃하면 그 로그인의 액세스 토큰만 바로 막는다 (STB-118). 이 값으로 토큰을 만들거나 로그인할 수는 없다 */
+    public static final String SESSION = "sid";
     private final JwtProperties props;
     private final Clock clock;
     private final SecretKey memberKey;
@@ -54,16 +56,17 @@ public class JwtService {
     }
 
     public IssuedToken issue(TokenAudience aud, long subjectId) {
-        return issue(aud, subjectId, null);
+        return issue(aud, subjectId, null, null);
     }
 
-    public IssuedToken issue(TokenAudience aud, long subjectId, Long deviceSessionId) {
+    public IssuedToken issue(TokenAudience aud, long subjectId, Long deviceSessionId, String session) {
         Instant now = clock.instant();
         Instant exp = now.plus(props.accessTokenTtl());
         JWTClaimsSet.Builder b = new JWTClaimsSet.Builder()
                 .issuer(props.issuer()).subject(Long.toString(subjectId)).claim(TYP, aud.name())
                 .issueTime(Date.from(now)).expirationTime(Date.from(exp)).jwtID(UUID.randomUUID().toString());
         if (deviceSessionId != null) b.claim(DEVICE, deviceSessionId);
+        if (session != null) b.claim(SESSION, session);
         JWTClaimsSet claims = b.build();
         SignedJWT jwt = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
         try {

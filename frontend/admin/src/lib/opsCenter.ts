@@ -63,6 +63,11 @@ export const fetchOpsRun = (runNo: string) => adminCall<Reading<RunTree>>(`/api/
 export const fetchOpsSystem = (points: number) => adminCall<OpsSystem>(`/api/admin/ops/system?points=${points}`);
 export const fetchOpsIntegrity = () => adminCall<Reading<OpsIntegrity>>("/api/admin/ops/integrity");
 
+// ---- 장애 시험 (관제-1 A) ----
+/** 미리 잰 기록이고 지금 상태가 아니다. 시험마다 마지막 줄 하나이고, 시간을 앞당긴 시험은 따로 온다 */
+export type TestResult = { block: string; result: "PASS" | "FAIL" | "UNDECIDED"; accelerated: boolean; commit: string; at: string; env: string; model: string; runs: number; values: Record<string, number | boolean>; recordedCnt: number; failedCnt: number };
+export const fetchOpsTests = () => adminCall<{ enabled: boolean; items: TestResult[]; unreadableLineCnt: number }>("/api/admin/ops/test-results");
+
 export const fetchOpsStorage = () => adminCall<OpsStorage>("/api/admin/ops/storage");
 
 /** "20:15:03" */
@@ -107,25 +112,43 @@ export type StorageAlarm = { kind: string; level: "DANGER" | "WARN" | "UNKNOWN";
 export type StorageDisk = { code: string; available: boolean; totalBytes: number | null; freeBytes: number | null };
 export type StorageFiles = { db: string; available: boolean; tables: number | null; binlog: number | null; redo: number | null; undo: number | null; temp: number | null; system: number | null };
 export type StorageCopy = { name: string; db: string; place: string; kind: string; copiedAt: string; bytes: number; checksumSaved: boolean; restoreResult: string; restoreTestedAt: string | null; ledgerMismatchRows: number | null };
-export type StorageDay = { date: string; daily: boolean; totalBytes: number | null; domains: Record<string, number> | null };
+export type StorageDay = { date: string; daily: boolean; totalBytes: number | null; domains: Record<string, number> | null; /** 디스크마다 쓴 양 */ disks: Record<string, number> | null };
 export type StorageKeep = {
   table: string; domain: string; what: string; periodText: string; periodValue: string | null; periodUnit: string | null; basis: string; jobCd: string | null;
   job: { jobNm: string; schedule: string; stopped: boolean | number; lastRunId: number | null; lastStatus: string | null; lastEndedAt: string | null; targetCnt: number | null; successCnt: number | null; failureCnt: number | null } | null;
 };
+/** 값은 collectedAt의 것이다. state가 OK가 아니면 서버가 값을 모두 비우고 때만 남긴다 */
+export type StorageView = {
+  state: "OFF" | "MISSING" | "BROKEN" | "OUTDATED" | "DISCONNECTED" | "OK"; collectedAt: string | null; disks: StorageDisk[] | null; docker: { type: string; count: number; bytes: number; reclaimableBytes: number }[] | null; files: StorageFiles[] | null;
+  places: { name: string; available: boolean; unfinishedCnt: number }[] | null; copies: StorageCopy[] | null;
+  /** 항목마다 마지막으로 잰 때(없으면 한 번도 못 잼)와 재지 못하기 시작한 때(없으면 지금 재고 있음) */
+  health?: { kind: string; name: string; lastOkAt: string | null; failedSince: string | null }[] | null;
+  /** fileBytes는 파일의 길이, usedBytes는 안에서 쓴 양. 둘은 다른 값이라 견주지 않는다 */
+  virtualDisks: { code: string; disk: string; available: boolean; fileBytes: number | null; usedBytes: number | null }[] | null;
+  /** 홈서버만 */
+  connection: { triedAt: string; ok: boolean; failure: string | null; failedSince: string | null; lastOkAt: string | null } | null;
+  /** 맥북만 */
+  sessions: { measuredAt: string; items: { session: number; bytes: number | null }[] | null } | null;
+};
 export type OpsStorage = {
   respondedAt: string; enabled: boolean;
   database: { readAt: string | null; failedAt: string | null; outdated: boolean; everyMinutes: number; statsCacheHours: number; total?: StorageSize; domains?: StorageSize[]; tables?: StorageSize[] };
-  outside: { state: "OFF" | "MISSING" | "BROKEN" | "OUTDATED" | "OK"; collectedAt: string | null; disks: StorageDisk[] | null; docker: { type: string; count: number; bytes: number; reclaimableBytes: number }[] | null; files: StorageFiles[] | null;
-    places: { name: string; available: boolean; unfinishedCnt: number }[] | null; copies: StorageCopy[] | null;
-    /** 항목마다 마지막으로 잰 때(없으면 한 번도 못 잼)와 재지 못하기 시작한 때(없으면 지금 재고 있음) */
-    health?: { kind: string; name: string; lastOkAt: string | null; failedSince: string | null }[] | null };
+  /** 맥북 */
+  outside: StorageView;
+  /** 홈서버 */
+  home: StorageView;
+  testGates: Record<string, "STOP" | "CLEAR" | "UNKNOWN" | "NONE">;
+  growth: Record<string, { baseDate: string | null; day: number | null; week: number | null }> | null;
   expectedBackupDbs: string[]; alarms: StorageAlarm[];
-  limits: { warnFreePct: number; dangerFreePct: number; warnDays: number; dangerDays: number; backupDays: number; dangerFreeBytes: Record<string, number> };
+  limits: { warnFreePct: number; dangerFreePct: number; warnDays: number; dangerDays: number; backupDays: number; dangerFreeBytes: Record<string, number>; warnFreeBytes: Record<string, number>; testStopBytes: Record<string, number>; goalFreeBytes: Record<string, number> };
   forecasts: Record<string, { guess: "NO_DATA" | "NOT_GROWING" | "JUMP" | "GAP" | "DAYS"; days: number | null; bytesPerDay: number | null; dayCnt: number }>;
   history: StorageDay[] | null; retention: StorageKeep[];
 };
 export const STORAGE_DOMAIN: CodeList = [["MEMBER", "회원"], ["PRODUCT", "상품"], ["ORDER", "주문"], ["PAYMENT", "결제"], ["STOCK", "재고"], ["DELIVERY", "배송"], ["CLAIM", "클레임"], ["PROMOTION", "마케팅·전시"], ["SUPPLY", "공급·정산"], ["CODE", "공통코드"], ["ADMIN", "관리자"], ["SYSTEM", "시스템"], ["BATCH", "배치"], ["NOTIFICATION", "알림"], ["STATISTICS", "통계"], ["AI", "AI"], ["OTHER", "그 밖"]];
-export const DISK: CodeList = [["INTERNAL", "내장 디스크"], ["EXTERNAL", "외장 디스크"]];
+export const DISK: CodeList = [["INTERNAL", "내장 디스크"], ["EXTERNAL", "외장 디스크"], ["HOME_C", "홈서버 C드라이브"], ["HOME_D", "홈서버 D드라이브"], ["HOME", "홈서버"]];
 export const DOCKER: CodeList = [["IMAGES", "이미지"], ["CONTAINERS", "컨테이너"], ["VOLUMES", "볼륨"], ["BUILD_CACHE", "빌드 캐시"]];
+export const VIRTUAL: CodeList = [["DOCKER", "Docker"], ["WSL_UBUNTU", "WSL Ubuntu"], ["WSL_SWAP", "WSL 스왑"]];
+export const CONNECT_FAILURE: CodeList = [["NETWORK_OFF", "전용망이 꺼짐"], ["UNREACHABLE", "닿지 않음"], ["AUTH", "들어가지 못함"], ["TIMEOUT", "시간 초과"], ["COMMAND", "재는 명령이 실패"], ["BAD_OUTPUT", "받은 값의 모양이 다름"]];
+export const TEST_GATE: CodeList = [["STOP", "⛔ 제한"], ["CLEAR", "해도 됨"], ["UNKNOWN", "판정하지 않음"], ["NONE", "기준 없음"]];
 export const COPY_KIND: CodeList = [["VOLUME_COPY", "볼륨 전체"], ["DUMP", "SQL"]];
 export const PERIOD_UNIT: CodeList = [["DAY", "일"], ["MONTH", "개월"], ["YEAR", "년"]];

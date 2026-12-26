@@ -12,9 +12,16 @@
 
     <select id="findGuardState" resultType="com.shop.member.domain.AccountRows$GuardState">
         SELECT m.MEMBER_STATUS_CD, d.IDENTITY_REVERIFICATION_REQUIRED_YN
-               <if test="deviceId != null">, CASE WHEN (SELECT t.REFRESH_TOKEN_REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION t
+               <choose>
+                 <!-- 같은 기기에서 다시 로그인해도 앞 로그인의 토큰은 살아나지 않게 로그인마다 본다 -->
+                 <when test="session != null">, CASE WHEN EXISTS (SELECT 1 FROM MBR_DEVICE_SESSION t
+                     WHERE t.REFRESH_TOKEN_FAMILY_IDENTIFIER_VAL = #{session} AND t.MEMBER_ID = m.MEMBER_ID AND t.DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'
+                       AND t.REFRESH_TOKEN_REVOCATION_REASON_CD IN ('LOGOUT', 'ADMIN', 'PASSWORD_CHANGED', 'PASSWORD_RESET')) THEN 'Y' ELSE 'N' END AS LOGGED_OUT_YN</when>
+                 <!-- 이 고침 전에 만든 토큰. 15분이면 모두 끝난다 -->
+                 <when test="deviceId != null">, CASE WHEN (SELECT t.REFRESH_TOKEN_REVOCATION_REASON_CD FROM MBR_DEVICE_SESSION t
                      WHERE t.PARENT_DEVICE_SESSION_ID = #{deviceId} AND t.DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'
-                     ORDER BY t.DEVICE_SESSION_ID DESC LIMIT 1) = 'ADMIN' THEN 'Y' ELSE 'N' END AS ADMIN_LOGGED_OUT_YN</if>
+                     ORDER BY t.DEVICE_SESSION_ID DESC LIMIT 1) IN ('LOGOUT', 'ADMIN', 'PASSWORD_CHANGED', 'PASSWORD_RESET') THEN 'Y' ELSE 'N' END AS LOGGED_OUT_YN</when>
+               </choose>
           FROM MBR_MEMBER m LEFT JOIN MBR_MEMBER_DETAIL d ON d.MEMBER_ID = m.MEMBER_ID
          WHERE m.MEMBER_ID = #{memberId}
     </select>
@@ -116,6 +123,12 @@
     <delete id="deleteTokens">DELETE FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN'</delete>
 
     <delete id="deleteDevices">DELETE FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'DEVICE'</delete>
+
+    <select id="lockLiveTokens" resultType="long">
+        SELECT DEVICE_SESSION_ID FROM MBR_DEVICE_SESSION
+         WHERE REFRESH_TOKEN_FAMILY_IDENTIFIER_VAL = #{session} AND MEMBER_ID = #{memberId} AND DEVICE_SESSION_TYPE_CD = 'REFRESH_TOKEN' AND REFRESH_TOKEN_REVOKED_AT IS NULL
+         ORDER BY DEVICE_SESSION_ID FOR UPDATE
+    </select>
 
     <update id="revokeOtherDevices">
         UPDATE MBR_DEVICE_SESSION SET REFRESH_TOKEN_REVOKED_AT = #{now}, REFRESH_TOKEN_REVOCATION_REASON_CD = #{reason}, <include refid="upd"/>

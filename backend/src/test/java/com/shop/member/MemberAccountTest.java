@@ -324,7 +324,7 @@ class MemberAccountTest {
     // ---- 비밀번호·닉네임·이메일 ----
 
     @Test
-    @DisplayName("비밀번호 변경: 지금 비밀번호 확인, 지금·직전 재사용 금지, 다른 기기 폐기, 변경 사실만 로그, 다음에 하기")
+    @DisplayName("비밀번호 변경: 지금 비밀번호 확인, 지금·직전 재사용 금지, 모든 기기 폐기와 이 기기의 새 토큰, 변경 사실만 로그, 다음에 하기")
     void changePassword() throws Exception {
         Member m = newMember(false);
         login(m.email(), PW, "dev-b");
@@ -333,25 +333,26 @@ class MemberAccountTest {
                 .isEqualTo("PASSWORD_MISMATCH");
         assertThat(code(call(post("/api/members/me/password"), m.access(), "{\"currentPassword\":\"" + PW + "\",\"newPassword\":\"" + PW + "\"}")))
                 .isEqualTo("PASSWORD_REUSED");
-        assertThat(call(post("/api/members/me/password"), m.access(), "{\"currentPassword\":\"" + PW + "\",\"newPassword\":\"" + next + "\"}")
-                .getResponse().getStatus()).isEqualTo(204);
+        MvcResult changed = call(post("/api/members/me/password"), m.access(), "{\"currentPassword\":\"" + PW + "\",\"newPassword\":\"" + next + "\"}");
+        assertThat(changed.getResponse().getStatus()).isEqualTo(200);
+        String fresh = JsonPath.read(changed.getResponse().getContentAsString(), "$.accessToken");   // 이 기기도 앞 토큰은 막히고 새 토큰을 받는다 (비밀번호-토큰 수정 A)
         Map<String, Object> acc = jdbc.queryForMap("SELECT * FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = ?", m.id());
         assertThat(acc.get("PREVIOUS_PASSWORD_HASH")).isNotNull();
         assertThat(jdbc.queryForObject("SELECT NEXT_PASSWORD_CHANGE_NOTICE_DT FROM MBR_LOGIN_ACCOUNT WHERE MEMBER_ID = ?", LocalDate.class, m.id()))
                 .isEqualTo(LocalDate.now(clock).plusDays(90));
         assertThat(liveTokens(m.id())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM MBR_DEVICE_SESSION WHERE MEMBER_ID = ? AND REFRESH_TOKEN_REVOCATION_REASON_CD = 'PASSWORD_CHANGED'", Integer.class, m.id()))
-                .isEqualTo(1);
+                .isEqualTo(2);
         Map<String, Object> log = jdbc.queryForMap("SELECT * FROM SYS_DATA_CHANGE_LOG WHERE TARGET_TABLE_NM = 'MBR_LOGIN_ACCOUNT' AND TARGET_ROW_ID = ?",
                 ((Number) acc.get("LOGIN_ACCOUNT_ID")).longValue());
         assertThat(log.get("CHANGED_COLUMN_JSON").toString()).contains("PASSWORD_HASH");
         assertThat(log.get("AFTER_VALUE_JSON").toString()).contains("null");   // 변경 사실만 (26-1)
         assertThat(log.get("CREATED_BY_TYPE_CD")).isEqualTo("MEMBER");
         // 직전 비밀번호로 되돌리기도 금지 (6-2)
-        assertThat(code(call(post("/api/members/me/password"), m.access(), "{\"currentPassword\":\"" + next + "\",\"newPassword\":\"" + PW + "\"}")))
+        assertThat(code(call(post("/api/members/me/password"), fresh, "{\"currentPassword\":\"" + next + "\",\"newPassword\":\"" + PW + "\"}")))
                 .isEqualTo("PASSWORD_REUSED");
         login(m.email(), next, "dev-c");
-        MvcResult later = call(post("/api/members/me/password/notice-later"), m.access(), null);
+        MvcResult later = call(post("/api/members/me/password/notice-later"), fresh, null);
         assertThat(later.getResponse().getStatus()).isEqualTo(200);
     }
 
@@ -476,7 +477,7 @@ class MemberAccountTest {
         Member m = newMember(false);
         com.shop.MapperPause.Race r = com.shop.MapperPause.race("touchActivity",
                 () -> auth.login(m.email(), PW, "APP", "dev-race", "127.0.0.1"),
-                () -> { accounts.changePassword(m.id(), null, PW, "Next!2026pw"); return true; });
+                () -> { accounts.changePassword(m.id(), null, null, PW, "Next!2026pw", "127.0.0.1"); return true; });
         assertThat(r.holder().error()).isNull();
         assertThat(r.intruder().error()).isNull();
         assertThat(liveTokens(m.id())).isZero();   // 먼저 끝난 로그인의 토큰도 비밀번호 변경이 폐기한다
@@ -490,7 +491,7 @@ class MemberAccountTest {
         String token = auth.login(m.email(), PW, "APP", "dev-race", "127.0.0.1").refreshToken();
         com.shop.MapperPause.Race r = com.shop.MapperPause.race("touchActivity",
                 () -> auth.refresh(token, "127.0.0.1"),
-                () -> { accounts.changePassword(m.id(), null, PW, "Next!2026pw"); return true; });
+                () -> { accounts.changePassword(m.id(), null, null, PW, "Next!2026pw", "127.0.0.1"); return true; });
         assertThat(r.holder().error()).isNull();
         assertThat(r.intruder().error()).isNull();
         assertThat(liveTokens(m.id())).isZero();

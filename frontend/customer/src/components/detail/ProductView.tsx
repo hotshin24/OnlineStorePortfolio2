@@ -18,6 +18,7 @@ import { AI_ENABLED } from "@/lib/ai";
 import form from "@/components/ui/Form.module.css";
 import { PartOfSets, SetIncludes } from "./SetLinks";
 import styles from "./ProductView.module.css";
+import { measurementOf } from "@/lib/measurement";
 
 function materialOf(product: ProductDetailData): string | null {
   const read = (v: unknown): Record<string, unknown> | null => {
@@ -227,7 +228,7 @@ export function ProductView({
           >
             <div className={styles.sizeHead}>
               <span id={`${sizeGroup}-label`}>Size</span>
-              {product.sizeMeasurementJson != null && (
+              {measurementOf(product, color) != null && (
                 <a
                   className={styles.guide}
                   href="#size-fit"
@@ -268,6 +269,12 @@ export function ProductView({
             {sku && !sku.purchasable && (
               <p className={styles.left}>This size is currently unavailable</p>
             )}
+            {/* 고른 사이즈의 안내 (PC-148 A, 사이즈안내-1 A): 적힌 그대로. 한글이면 한국어로 읽게 */}
+            <div aria-live="polite">
+              {sku?.sizeNoticeCn && (
+                <p className={styles.note} lang={/[가-힣]/.test(sku.sizeNoticeCn) ? "ko" : undefined}>{sku.sizeNoticeCn}</p>
+              )}
+            </div>
           </div>
 
           {preorder && (

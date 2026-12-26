@@ -38,6 +38,10 @@
         <if test="f.overdue">AND <include refid="overdueCondF"/></if>
         <!-- 분실 정리 대기: 접수를 닫았는데 수량 정리가 아직 (IC-436 A) -->
         <if test="f.lossPending">AND p.CLOSED_AT IS NOT NULL AND p.QTY_SETTLED_AT IS NULL</if>
+        <!-- 주문 담당이 취소할지 기다릴지 정해야 하는 이동: 두고 있는 양품이 있거나, 끝내 모자라거나, 도착 확인 기한이 지남 (STB-109) -->
+        <if test="f.decisionPending">AND p.INBOUND_PLAN_STATUS_CD IN ('PLANNED', 'PARTIALLY_RECEIVED') AND p.TRANSFER_SHIPPED_QTY &gt; 0 AND p.COMMITTED_QTY &gt; 0
+          AND (p.RECEIVED_QTY &gt; p.INSPECTED_NORMAL_QTY + p.INSPECTED_DEFECTIVE_QTY OR p.COMMITTED_QTY &gt; p.TRANSFER_SHIPPED_QTY - p.RECEIVED_QTY
+               OR (p.TRANSFER_ARRIVAL_DUE_AT &lt; #{f.now} AND p.RECEIVED_QTY &lt; p.TRANSFER_SHIPPED_QTY))</if>
     </sql>
 
     <sql id="overdueCondF">
@@ -50,7 +54,9 @@
         fs.WAREHOUSE_ID AS FROM_WAREHOUSE_ID, fw.WAREHOUSE_NM AS FROM_WAREHOUSE_NM, ts.WAREHOUSE_ID AS TO_WAREHOUSE_ID, tw.WAREHOUSE_NM AS TO_WAREHOUSE_NM,
         p.SKU_ID, k.SKU_NO, k.SIZE_CD, s.STYLE_NO, s.STYLE_NM, sc.COLOR_DISPLAY_NM,
         p.PLANNED_DT, p.INITIAL_PLANNED_DT, p.DELAY_REASON_CD, p.TRANSFER_ARRIVAL_DUE_AT, p.PLANNED_QTY, p.TRANSFER_SHIPPED_QTY, p.RECEIVED_QTY,
-        p.INSPECTED_NORMAL_QTY, p.INSPECTED_DEFECTIVE_QTY, p.COMMITTED_QTY, p.UNRECEIVED_CANCELED_QTY, p.TRANSFER_LOST_QTY,
+        p.INSPECTED_NORMAL_QTY, p.INSPECTED_DEFECTIVE_QTY, p.RECEIVED_QTY - p.INSPECTED_NORMAL_QTY - p.INSPECTED_DEFECTIVE_QTY AS INSPECTION_PENDING_QTY, p.COMMITTED_QTY,
+        <!-- 더 올 물건과 두고 있는 양품으로도 못 채우는 주문 수량 (이동불량 B) -->
+        GREATEST(CAST(p.COMMITTED_QTY AS SIGNED) - (p.TRANSFER_SHIPPED_QTY - COALESCE(p.TRANSFER_LOST_QTY, 0) - p.RECEIVED_QTY) - (p.RECEIVED_QTY - p.INSPECTED_NORMAL_QTY - p.INSPECTED_DEFECTIVE_QTY), 0) AS SHORTAGE_QTY, p.UNRECEIVED_CANCELED_QTY, p.TRANSFER_LOST_QTY,
         p.TRANSFER_SHIPPED_QTY - p.RECEIVED_QTY - COALESCE(p.TRANSFER_LOST_QTY, 0) AS IN_TRANSIT_QTY,
         p.CLOSED_AT, p.QTY_SETTLED_AT, p.ROW_VER,
         CASE WHEN p.CLOSED_AT IS NOT NULL AND p.QTY_SETTLED_AT IS NULL THEN 'Y' ELSE 'N' END AS LOSS_PENDING_YN
@@ -93,7 +99,7 @@
     </select>
 
     <select id="findTransferLedgers" resultType="java.util.LinkedHashMap">
-        SELECT l.STOCK_LEDGER_ID, l.STOCK_ID, w.WAREHOUSE_NM, l.STOCK_LEDGER_REASON_CD, l.ADJUSTMENT_DETAIL_REASON_CD, l.BUSINESS_DT, l.NORMAL_DELTA_QTY, l.DEFECTIVE_DELTA_QTY,
+        SELECT l.STOCK_LEDGER_ID, l.STOCK_ID, w.WAREHOUSE_NM, l.STOCK_LEDGER_REASON_CD, l.ADJUSTMENT_DETAIL_REASON_CD, l.BUSINESS_DT, l.NORMAL_DELTA_QTY, l.INSPECTION_PENDING_DELTA_QTY, l.DEFECTIVE_DELTA_QTY,
                l.STOCK_EXCEPTION_ID, l.REASON_NOTE_CN, l.REQUESTED_BY_ADMIN_USER_ID, l.APPROVED_BY_ADMIN_USER_ID, l.CREATED_BY_TYPE_CD, l.CREATED_BY, a.ADMIN_NM, l.CREATED_AT,
                l.REVERSED_STOCK_LEDGER_ID, l.REPOSTED_FROM_STOCK_LEDGER_ID,
                <!-- 도착 수량 정정 대상 (구현 IM-895 A, TransferMapper.findLiveArrivalLedger와 같은 조건): 이 이동의 도착 행, 분실 정리·되돌림 행이 아니고 아직 되돌리지 않음 -->
@@ -184,5 +190,11 @@
           LEFT JOIN SYS_ADMIN_USER ra ON rv.CREATED_BY_TYPE_CD = 'ADMIN' AND ra.ADMIN_USER_ID = CAST(rv.CREATED_BY AS UNSIGNED)
           LEFT JOIN INV_STOCK_LEDGER rp ON rp.LEDGER_KEY_VAL = CONCAT('REPOST:', x.STOCK_LEDGER_ID)
          ORDER BY x.STOCK_LEDGER_ID DESC
+    </select>
+    <!-- 부족 확정 화면의 주문 (STB-109). 개인정보는 읽지 않는다 -->
+    <select id="findShortageOrders" resultType="java.util.LinkedHashMap">
+        SELECT i.ORDER_ITEM_ID AS orderItemId, o.ORDER_NO AS orderNo, i.ORDER_ITEM_NO AS orderItemNo, o.ORDERED_AT AS orderedAt
+          FROM ORD_ORDER_ITEM i JOIN ORD_ORDER o ON o.ORDER_ID = i.ORDER_ID
+         WHERE i.ORDER_ITEM_ID IN <foreach collection="ids" item="x" open="(" separator="," close=")">#{x}</foreach>
     </select>
 </mapper>

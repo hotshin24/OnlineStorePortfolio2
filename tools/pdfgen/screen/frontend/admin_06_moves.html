@@ -38,14 +38,14 @@ StockTabs (공용 LinkTabs) [재고] [재고 예외 (n)] [창고 이동] [세트
 ├─ form.filters [aria-label=창고 이동 검색]  ← useSearchForm (공용)
 │   SelectField 상태 (INBOUND_PLAN_STATUS) · 출발 창고 · 도착 창고 (전체/2곳)
 │   label.field 도착 예정일 from~to · 품번 · SKU 번호
-│   label.check ☐ 도착 기한 지남 · ☐ 분실 정리 대기
+│   label.check ☐ 도착 기한 지남 · ☐ 주문 확인을 기다림 · ☐ 분실 정리 대기
 │   button.search "검색" · button.reset "초기화"
 ├─ section[aria-label=창고 이동 목록 결과][aria-busy]
 │   p.count "이동 n건 · 조회 시각" · button.textLink "열 너비 처음대로"
 │   button.toolSmall "이동 등록" (INV_STOCK WRITE) → RegisterDialog (재고 없이 SKU부터, IM-588 A)
 │   table.fixed (공용 Table + ColumnResizer, useColumnWidths "stockTransfers")
 │     이동(Link) | 상품 | 경로 | 도착 예정일 | 도착 확인 기한 | 예정 | 출발 | 도착 | 이동 중 | 기다리는 확보
-│     | 상태 (출발 전 · 이동 중 · 기한 지남 · 분실 정리 대기)
+│     | 상태 (출발 전 · 이동 중 · 기한 지남 · 주문 확인 대기 · 분실 정리 대기)
 │   Pagination (공용)     GET /api/admin/stock-transfers?… → {page,size,totalCnt,items} (IM-589 A)
 
 /stock-transfers/:id  TransferDetailPage
@@ -88,8 +88,8 @@ TransferDialogs.tsx (공용 Dialog + DialogParts, QtyField · DateField는 파�
   EditDialog      예정 수량 · 도착 예정일 · 늦춘 사유 ▾ (늦출 때만, 필수) · 행 버전 → PATCH /api/admin/stock-transfers/{id}
   DispatchTransferDialog  출발 수량 (판매 가능 − 넘길 확보 안)    → POST …/{id}/dispatch
   ArrivalDialog   양품 · 불량 (입고 + 분실 ≤ 출발) · 새 요청 키 → POST …/{id}/arrivals (Idempotency-Key)
-                  결과: 실물로 바뀐 확보 n · 검수 양품 부족 결품 n
-  CloseTransferDialog  출발 전 = 등록 취소 · 출발 뒤 = 접수 종료 (남은 확보 해제 안내) → POST …/{id}/close
+                  결과: 실물로 바뀐 확보 n · 검수 대기로 둔 수량 n (취소하지 않음, STB-109) · 불량 때문에 모자란 수량 n (취소는 주문 담당이 확정, 이동불량 B)
+  CloseTransferDialog  출발 전 = 등록 취소 · 출발 뒤 = 접수 종료 (취소될 주문이 남아 있으면 409: 주문 담당이 먼저 확정) → POST …/{id}/close
   LossDialog      분실 수량 (= 출발 − 도착) · RequesterField (기준 초과면 필수) · MemoField 확인 내용 (필수, 원장과 예외에 남음)
                                                                → POST …/{id}/loss-settlement
 
@@ -126,7 +126,7 @@ lib/stockMoves.ts (API 11개) · lib/useStockRefresh.ts (재고 처리 뒤 다�
 <div class="pg"></div>
 <h2>실제 화면 2 (처리 창 · 세트 · 모바일 390px)</h2>
 <div class="shots">
-<div class="shot"><img src="img/admin_06_arrival.png" style="width:68mm">도착 검수: 양품이 모자라면 결품을 미리 알림</div>
+<div class="shot"><img src="img/admin_06_arrival.png" style="width:68mm">도착 검수 (STB-109 전 화면: 지금은 모자라도 바로 취소하지 않음)</div>
 <div class="shot"><img src="img/admin_06_loss.png" style="width:68mm">분실 정리</div>
 <div class="shot"><img src="img/admin_06_set.png" style="width:68mm">세트 풀기: 처리 뒤 수량과 작업 기준</div>
 <div class="shot"><img src="img/admin_06_mobile.png" style="height:100mm">세트 390px</div>
