@@ -21,7 +21,7 @@ export type BankTransaction = {
 };
 /** candidateKey: 서버가 정한 열쇠. blockedReason이 있으면 고를 수 없다(이미 다른 출금이 맞춰진 지급 등) */
 export type MatchCandidate = { candidateKey: string; targetNm: string; targetText: string; amt: number; blockedReason?: Opt<string> };
-export type ReconOptions = { /** 파일 종류마다의 업체 */ vendors: { externalVendorId: number; vendorNm: string; fileTypeCds: string[] }[] };
+export type ReconOptions = { uploadFileTypeCds: string[]; /** 파일 종류마다의 업체 */ vendors: { externalVendorId: number; vendorNm: string; fileTypeCds: string[] }[] };
 
 export const FILE_KEYS = ["type", "status", "page", "size"] as const;
 export const RUN_KEYS = ["kind", "status", "from", "to", "page", "size"] as const;

@@ -76,7 +76,9 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: (t: st
   const errors = isApiError(m.error) && Array.isArray(m.error.body?.errors) ? (m.error.body.errors as LineError[]) : [];
   // 세금계산서는 금액 둘, 번호와 날짜가 짝이고, 번호가 있으면 금액도 있어야 한다 (WC-421 A)
   const invoiceOk = !bill || ((v.supply === "") === (v.vat === "") && (v.invoice === "") === (v.issued === "") && (v.invoice === "" || v.supply !== "") && [v.supply, v.vat].every((x) => x === "" || isAmount(x)));
-  const ok = !!v.type && (bank || !!v.vendor) && !!v.start && !!v.end && v.start <= v.end && !!file && invoiceOk;
+  const supported = options.data?.uploadFileTypeCds ?? [];
+  const vendorOk = options.data?.vendors.some((x) => String(x.externalVendorId) === v.vendor && x.fileTypeCds.includes(v.type));
+  const ok = supported.includes(v.type) && (bank || !!vendorOk) && !!v.start && !!v.end && v.start <= v.end && !!file && invoiceOk;
   const text = (k: keyof typeof v, name: string, type = "text") => <label className={form.field}><span>{name}</span><input className={form.control} type={type} value={v[k]} onChange={(e) => put(k)(e.target.value)} /></label>;
   return (
     <FormDialog id="settlement-file" title="파일 올리기" okText="올리기" wide ok={ok} busy={m.isPending} error={m.error} onClose={onClose}
@@ -84,7 +86,7 @@ function UploadDialog({ onClose, onDone }: { onClose: () => void; onDone: (t: st
       <p className={form.alert}>시연용 파일만 올리세요. 실제 은행 내역이나 고객 정보가 든 파일은 올리지 마세요.</p>
       {errors.length > 0 && <DataTable label="틀린 줄" heads={[["줄", true], ["무엇이 틀렸나"]]}>{errors.slice(0, 200).map((e) => <tr key={`${e.rowNo}${e.message}`}><td className={table.num}>{num(e.rowNo)}</td><td>{e.message}</td></tr>)}</DataTable>}
       {options.error && <p className={form.alert} role="alert">{errorText(options.error)}</p>}
-      <SelectField label="종류" value={v.type} onChange={(t) => setV((p) => ({ ...p, type: t, vendor: "" }))} empty="고르세요" list={SETTLEMENT_FILE_TYPE} />
+      <SelectField label="종류" value={v.type} onChange={(t) => setV((p) => ({ ...p, type: t, vendor: "" }))} empty="고르세요" list={supported.map((t) => [t, label(SETTLEMENT_FILE_TYPE, t)] as const)} />
       {v.type && !bank && <SelectField label="보낸 곳" value={v.vendor} onChange={put("vendor")} empty="고르세요" list={(options.data?.vendors ?? []).filter((x) => x.fileTypeCds.includes(v.type)).map((x) => [String(x.externalVendorId), x.vendorNm] as const)} />}
       {text("start", "기간 시작", "date")}
       {text("end", "기간 끝", "date")}
