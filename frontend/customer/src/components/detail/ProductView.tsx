@@ -137,7 +137,8 @@ export function ProductView({
   const limits = [product.perOrderLimitQty, sku?.perOrderLimitQty].filter(
     (v): v is number => v != null && v > 0,
   );
-  const maxQty = Math.min(BAG_MAX_QTY, ...limits);
+  const maxQty = Math.min(BAG_MAX_QTY, sku?.remainingQty ?? BAG_MAX_QTY, ...limits);
+  if (qty > Math.max(1, maxQty)) setQty(Math.max(1, maxQty));
   const price =
     sku?.salePriceAmt ?? color?.salePriceAmt ?? product.currentSalePriceAmt;
   const discount = color?.discountRt ?? 0;
@@ -165,7 +166,7 @@ export function ProductView({
   }
 
   function ready(): boolean {
-    if (!sku?.purchasable || sku.skuId == null) {
+    if (!sku?.purchasable || sku.skuId == null || maxQty < 1) {
       setMessage("Please select a size");
       document.getElementById(`${sizeGroup}-first`)?.focus();
       return false;
@@ -175,7 +176,7 @@ export function ProductView({
 
   async function add() {
     if (!ready()) return;
-    const problem = await addToBag(sku!.skuId!, qty);
+    const problem = await addToBag(sku!.skuId!, qty, maxQty);
     setMessage(problem);
     if (problem) return;
     setBagOpen(true);
