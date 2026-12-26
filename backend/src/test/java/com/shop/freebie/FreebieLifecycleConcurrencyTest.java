@@ -105,6 +105,31 @@ class FreebieLifecycleConcurrencyTest {
         assertThat(status(f.order)).isIn("RELEASED", "SHIPPED"); balanced(f.stock);
         assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = ?", Integer.class, f.stock)).isZero();
     }
+    @Test void allEndedReleaseTwiceClosesWorkingUnpackedFollowUpOnce() {
+        var f = fixture(1, true); var now = LocalDateTime.now(clock);
+        long request = tx.execute(s -> {
+            lock(f.order); String key = "FREEBIE:" + f.order + ":1";
+            mapper.insertFollowUp(f.order, key, now, new Audited() {});
+            long id = mapper.followUpId(key); lifecycle.attach(f.order, id);
+            jdbc.update("UPDATE DLV_SHIPMENT_REQUEST SET SHIPMENT_REQUEST_STATUS_CD = 'WAREHOUSE_WORKING' WHERE SHIPMENT_REQUEST_ID = ?", id);
+            return id;
+        });
+        tx.executeWithoutResult(s -> { lock(f.order); lifecycle.releaseIfAllEnded(f.order, now); lifecycle.releaseIfAllEnded(f.order, now); });
+        assertThat(status(f.order)).isEqualTo("RELEASED");
+        assertThat(jdbc.queryForObject("SELECT SHIPMENT_REQUEST_STATUS_CD FROM DLV_SHIPMENT_REQUEST WHERE SHIPMENT_REQUEST_ID = ?", String.class, request)).isEqualTo("CANCELED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM DLV_SHIPMENT_STATUS_HIST WHERE SHIPMENT_REQUEST_ID = ? AND STATUS_CHANGE_REASON_CD = 'ORDER_CANCELED'", Integer.class, request)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = ?", Integer.class, f.stock)).isZero();
+        balanced(f.stock);
+    }
+    @Test void allEndedReleaseAndDispatchSerialize() throws Exception {
+        var f = fixture(1, true); var now = LocalDateTime.now(clock);
+        race(() -> tx.execute(s -> { lock(f.order); lifecycle.releaseIfAllEnded(f.order, now); return true; }),
+             () -> { try { return tx.execute(s -> { lock(f.order); lifecycle.ship(f.order, f.warehouse, 770021, 770022, 1, now); return true; }); }
+                     catch (com.shop.common.web.BusinessException ex) { return false; } });
+        assertThat(status(f.order)).isIn("RELEASED", "SHIPPED");
+        assertThat(jdbc.queryForObject("SELECT RESERVED_QTY FROM INV_FREEBIE_STOCK WHERE FREEBIE_STOCK_ID = ?", Integer.class, f.stock)).isZero();
+        balanced(f.stock);
+    }
     // 근거: dlv_content.py DC-227 A — 후속 발송은 FREEBIE:{주문 ID}:{순번} 요청 키를 쓴다.
     @Test void twoFollowUpRequestsCreateOnlyOneRequestAndLine() throws Exception {
         var f = fixture(1, true); var now = LocalDateTime.now(clock); String key = "FREEBIE:" + f.order + ":1";

@@ -49,6 +49,12 @@ class OrderShipmentFreebieShortageTest {
         service.cancelMissing(order(), items, 7, 1, 11, 12, "MISSING:2", true, now);
         assertReleasedOnce();
     }
+    @Test void fullShortageClosesUnpackedGiftEvenWhileWarehouseWorkIsActive() {
+        var item = item("SHIPMENT_REQUESTED");
+        when(gifts.giftWorkStarted(1)).thenReturn(true);
+        service.applyShortage(order(), List.of(item), 7, 2, 11, 12, "SHORT:FULL", now);
+        assertReleasedOnce();
+    }
     private void assertReleasedOnce() {
         verify(stocks).addQty(argThat(s -> s.reservedDelta == -1 && s.normalDelta == 0));
         verify(gifts).cancelGiftLines(eq(1L), eq(now), any());
