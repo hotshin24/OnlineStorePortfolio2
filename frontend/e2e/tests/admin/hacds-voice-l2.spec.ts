@@ -85,6 +85,9 @@ async function fillStats(admin: Admin) {
     const base = day(back), ran = () => sql(`SELECT COUNT(*) FROM SYS_BATCH_RUN r JOIN SYS_BATCH_JOB j USING (BATCH_JOB_ID) WHERE j.JOB_CD = '${job}' AND r.BASE_DT = '${base}' AND r.BATCH_RUN_STATUS_CD = 'SUCCEEDED'`)[0][0];
     if (ran() === "0") { await admin.call("POST", `/api/admin/batch-jobs/${job}/runs`, { baseDt: base }); await expect.poll(ran, { timeout: 60_000 }).not.toBe("0"); }
   }
+  // 결제한 날이 있는데 통계가 없는 날: 하나라도 있으면 매출을 물었을 때 빠진 금액을 말하게 된다
+  const gap = sql(`SELECT DISTINCT DATE(o.PAYMENT_COMPLETED_AT) FROM ORD_ORDER o WHERE o.PAYMENT_COMPLETED_AT >= '${day(60)}' AND o.PAYMENT_COMPLETED_AT < '${day(0)}' AND NOT EXISTS (SELECT 1 FROM SYS_STAT_DAILY_SALES s WHERE s.SALES_DT = DATE(o.PAYMENT_COMPLETED_AT))`).map((r) => r[0]).filter(Boolean);
+  expect(gap, "결제한 날이 있는데 매출 통계가 없는 날").toEqual([]);
 }
 /** 며칠 전의 날짜 (한국 시각) */
 const day = (back: number) => new Date(Date.now() + 9 * 3600e3 - back * 864e5).toISOString().slice(0, 10);
