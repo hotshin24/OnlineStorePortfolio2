@@ -3,6 +3,7 @@
 -- SET @f069_requester = 요청관리자ID; SET @f069_approver = 다른관리자ID;
 -- SET @f069_undo = 0; 준비. 같은 값으로 @f069_undo = 1이면 미사용 지급만 되돌린다.
 -- 정식 결제→예치금 환불 호출부는 미구현이다. 실제 결제·환불을 꾸미지 않고 검수 조정으로 기록한다.
+DROP PROCEDURE IF EXISTS F069_review_deposit;
 DELIMITER //
 CREATE PROCEDURE F069_review_deposit()
 BEGIN
@@ -19,6 +20,9 @@ BEGIN
  SELECT MEMBER_ID INTO owner_id FROM MBR_MEMBER
  WHERE MEMBER_ID = @f069_member_id AND TEST_ACCOUNT_YN = 'Y' AND MEMBER_STATUS_CD = 'ACTIVE' FOR UPDATE;
  IF owner_id IS NULL THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '활성 시험 회원만 허용합니다'; END IF;
+ IF (SELECT COALESCE(SUM(DEPOSIT_AMT),0) <> COALESCE(SUM(REMAINING_AMT),0) FROM PAY_DEPOSIT_LEDGER WHERE MEMBER_ID = owner_id) THEN
+   SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '기존 원장과 잔액이 일치하지 않습니다';
+ END IF;
  SELECT DEPOSIT_LEDGER_ID, REMAINING_AMT INTO credit_id, left_amt FROM PAY_DEPOSIT_LEDGER
  WHERE LEDGER_KEY_VAL = CONCAT('F069:REVIEW:', owner_id);
  IF @f069_undo = 0 AND credit_id IS NULL THEN
