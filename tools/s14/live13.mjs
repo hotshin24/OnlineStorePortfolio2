@@ -34,11 +34,12 @@ for (const [i, q] of ["판매 실적과 재고 상황을 고려하면 지금 할
 let h = await health(); const u = h.seat.used, asked = u.runs;
 row("정상 회의 여덟: 모두 끝까지", got.length === 8 && got.every((x) => x === "SUCCEEDED" || x === "PARTIALLY_SUCCEEDED"), got.join(", "));
 row("여덟을 8로 셈", asked === 8 && V.plans === 8, `문 ${asked}, 업체가 받은 새 회의 ${V.plans}, 호출 문 ${u.calls} 업체 ${V.hits}`);
-row("정상 요청이 새 거절에 걸리지 않음", h.closed === null && u.closed === null, `닫힌 까닭 ${h.closed ?? u.closed ?? "없음"}`);
+const skips = fs.readFileSync(f13, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.skipped).map((x) => x.skipped);
+row("정상 요청이 새 거절에 걸리지 않음", h.closed === null && u.closed === null && !skips.length, `닫힌 까닭 ${h.closed ?? u.closed ?? "없음"}, 그 요청만 거절한 것 ${skips.length} ${[...new Set(skips)].join(" / ")}`);
 { const n = V.hits, v = await done(root, await ask(root, null, randomUUID(), "아홉째 질문입니다. 재고를 봐 주세요.")); await zz(500); row("아홉째는 나가지 않음", V.hits === n, `${v.status} "${v.failure?.message ?? ""}", 나간 호출 ${V.hits - n}`); }
 await same("정상 여덟", seat);
 // 모델로 간 글에서 전화번호로 읽힐 수 있는 수 (수만, 앞 두 자리와 자릿수만 적는다)
-{ const text = fs.readFileSync(f13, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.sent).map((x) => JSON.stringify(x.body)).join("\n"), nine = [...text.matchAll(/(?<!\d)\d{9,10}(?!\d)/g)].map((m) => m[0]), risky = nine.filter((x) => /^1[016789]\d{7,8}$/.test(x)); const comma = [...text.matchAll(/(?<![\d,])\d{3},\d{3},\d{3}(?![\d,])/g)].map((m) => m[0]);
+{ const text = fs.readFileSync(f13, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.sent).map((x) => JSON.stringify(x.body)).join("\n"), nine = [...text.matchAll(/(?<!\d)\d{9,10}(?!\d)/g)].map((m) => m[0]), risky = nine.filter((x) => /^1[016789]\d{7,8}$/.test(x)); const nano = [...text.matchAll(/\.\d{7,9}(?!\d)/g)].length; console.log(`<!-- 소수 아래 7~9자리인 수나 시각 ${nano}개 -->`); const comma = [...text.matchAll(/(?<![\d,])\d{3},\d{3},\d{3}(?![\d,])/g)].map((m) => m[0]);
   console.log(`<!-- 부른 도구 ${[...used].join(", ")} / 9~10자리 수 ${nine.length}개(${new Set(nine).size}가지), 그 가운데 전화번호로 읽힐 것 ${new Set(risky).size}가지, 앞뒤 글 ${[...new Set(nine)].slice(0, 6).map((x) => { const i = text.indexOf(x); return JSON.stringify(text.slice(Math.max(0, i - 40), i)); }).join(" ")} / 쉼표로 적은 억 단위 ${comma.length}개 -->`); }
 await shut(); vendor.close();
 console.log(`\n통과 ${out.filter(Boolean).length} / ${out.length}`); process.exit(out.every(Boolean) ? 0 : 1);
