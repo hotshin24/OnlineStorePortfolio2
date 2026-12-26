@@ -21,12 +21,13 @@ function StatCards() {
   const { data } = useQuery({ queryKey: ["statSummary"], queryFn: fetchSummary, staleTime: 60_000 });
   if (!data || (!data.sales && !data.members)) return null;
   const d = data.today;
+  const diff = (a: number | undefined, b: number | undefined) => a == null || b == null ? null : a - b;
   const items: Kpi[] = [];
   if (data.sales) items.push(
-    { key: "sales", label: "순매출", value: data.sales.today.netSalesAmt, format: won, delta: data.sales.today.netSalesAmt - data.sales.yesterday.netSalesAmt, deltaFormat: won, deltaLabel: "어제 대비", to: "/stats/sales" },
-    { key: "orders", label: "결제 완료 주문", value: data.sales.today.paidOrderCnt, unit: "건", delta: data.sales.today.paidOrderCnt - data.sales.yesterday.paidOrderCnt, deltaLabel: "어제 대비", to: `/orders?paidFrom=${d}&paidTo=${d}&excludeTest=true` },
+    { key: "sales", label: "순매출", value: data.sales.today.netSalesAmt ?? null, format: won, delta: diff(data.sales.today.netSalesAmt, data.sales.yesterday.netSalesAmt), deltaFormat: won, deltaLabel: "어제 대비", to: "/stats/sales" },
+    { key: "orders", label: "결제 완료 주문", value: data.sales.today.paidOrderCnt ?? null, unit: "건", delta: diff(data.sales.today.paidOrderCnt, data.sales.yesterday.paidOrderCnt), deltaLabel: "어제 대비", to: `/orders?paidFrom=${d}&paidTo=${d}&excludeTest=true` },
   );
-  if (data.members) items.push({ key: "members", label: "신규 가입", value: data.members.today.joinCnt, unit: "명", delta: data.members.today.joinCnt - data.members.yesterday.joinCnt, deltaLabel: "어제 대비", to: `/members?from=${d}&to=${d}` });
+  if (data.members) items.push({ key: "members", label: "신규 가입", value: data.members.today.joinCnt ?? null, unit: "명", delta: diff(data.members.today.joinCnt, data.members.yesterday.joinCnt), deltaLabel: "어제 대비", to: `/members?from=${d}&to=${d}` });
   return (
     <section aria-labelledby="today-summary">
       <h2 id="today-summary" className={styles.groupTitle}>오늘 요약 ({d}, 지금 기준)</h2>
