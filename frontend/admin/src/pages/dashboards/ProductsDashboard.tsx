@@ -51,7 +51,8 @@ export function ProductsDashboard() {
             </Section>
             <div className={d.insights}>
               <Section id="prd-mix" title="판매 상태 구성" note="전체 등록 상품 중 판매 상태의 몫">
-                <DonutChart title="상품 판매 상태" format={(v) => `${num(v)}개`} parts={[["ON_SALE", "판매 중"], ["READY", "판매 예정"], ["SUSPENDED", "판매 중지"], ["DISCONTINUED", "단종"]].filter(([k]) => typeof st[k] === "number").map(([k, label]) => ({ label, value: n(st[k]) }))} />
+                <div className={d.primarySnapshot}><StackBars label="상품 판매 상태" unit="개" empty="판매 상태 자료 없음" bars={[["ON_SALE", "판매 중"], ["READY", "판매 예정"], ["SUSPENDED", "판매 중지"], ["DISCONTINUED", "단종"]].filter(([k]) => typeof st[k] === "number").map(([k, name]) => ({ key: k, name, parts: [{ name, value: n(st[k]) }] }))} /></div>
+                <details><summary>구성비 보기</summary><DonutChart title="상품 판매 상태" format={(v) => `${num(v)}개`} parts={[["ON_SALE", "판매 중"], ["READY", "판매 예정"], ["SUSPENDED", "판매 중지"], ["DISCONTINUED", "단종"]].filter(([k]) => typeof st[k] === "number").map(([k, label]) => ({ label, value: n(st[k]) }))} /></details>
               </Section>
               <Section id="prd-ratio" title="품절 비율" note="판매 중 SKU · 두 창고 주문 가능 합계 0">
                 <RatioGauge used={n(st.SOLD_OUT_SKU)} limit={n(st.ON_SALE_SKU)} label="품절 SKU 비율" description={`${num(n(st.SOLD_OUT_SKU))} / ${num(n(st.ON_SALE_SKU))}개`} />

@@ -62,7 +62,7 @@ export function CenterPage() {
             {ops && <Link to="/ops-center/ai">현재 진행 중인 실행 {active === undefined ? "" : num(active)} ›</Link>}
           </div>
         </div>
-        <ColorKpi label="최근 7일 실행 현황" items={tiles.map((t) => ({ ...t, unit: "건", icon: <ServiceIcon name={t.icon} />, sub: usage.error && !u ? "불러오지 못함" : t.sub }))} />
+        <ColorKpi label="최근 7일 실행 현황" items={tiles.filter((t) => !["part", "cancel"].includes(t.key)).map((t) => ({ ...t, unit: "건", icon: <ServiceIcon name={t.icon} />, sub: usage.error && !u ? "불러오지 못함" : t.sub }))} />
         <StaleNote q={usage} />
         <p className={styles.basis}>
           <span>집계 기간 {from} ~ {to} (오늘은 집계 중)</span>{u && <span>데이터베이스 {u.environmentNm ?? "이름 미설정"}</span>}<span>가상 고객 시험 포함</span>{usage.dataUpdatedAt > 0 && <span>{kstClock(usage.dataUpdatedAt)} 조회</span>}
@@ -155,7 +155,7 @@ function Together({ q, runs, meeting }: { q: Q; runs: { active: { runNo: string;
   const tree = useQuery({ queryKey: ["ops", "run", last?.runNo], queryFn: () => fetchOpsRun(last!.runNo), enabled: !!last, refetchInterval: (s) => (s.state.data?.value?.run.endedAt ? false : 2000) });
   const v = tree.data?.value, live = v && !v.run.endedAt;
   return (
-    <Panel title="멀티에이전트 실행 현황" q={last ? tree : q} to={last ? `/ops-center/ai/${encodeURIComponent(last.runNo)}` : undefined} link="실행 상세"
+    <Panel className={styles.timeline} title="멀티에이전트 실행 현황" q={last ? tree : q} to={last ? `/ops-center/ai/${encodeURIComponent(last.runNo)}` : undefined} link="실행 상세"
       sub={v && <>{live ? <b className={styles.live}>진행 중</b> : "최근 운영 회의"} · {clock(v.run.acceptedAt)} 접수 · {v.run.fake ? "테스트 모델" : "실제 모델"}</>}>
       {v ? <BriefLanes tree={v} readAt={tree.data!.readAt} dense large />
         : last || runs === null ? <PanelFailed retry={last ? tree.refetch : q.refetch} />

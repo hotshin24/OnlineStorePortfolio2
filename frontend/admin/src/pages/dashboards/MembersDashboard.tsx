@@ -38,10 +38,10 @@ export function MembersDashboard() {
                 { key: "all", label: "전체 회원", value: n(st.total), unit: "명", sub: "정상·휴면·탈퇴 유예·정지" },
               ]} />}</div>
             </Section>
-            <div className={d.two}>
+            <div className={d.insights}>
               <Section id="mbr-trend" title="최근 14일 가입·탈퇴" note="일 회원 통계 (오늘은 바로 센 값)">
                 <div className={d.stack}>
-                  {trend.every((r) => n(r.joinCnt) === 0 && n(r.withdrawalConfirmedCnt) === 0 && n(r.dormantConvertedCnt) === 0) ? <p className={form.small}>이 기간에는 가입·탈퇴 확정·휴면 전환 기록이 없습니다.</p> : <LineChart title="최근 14일 가입·탈퇴·휴면 전환" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}명`}
+                  {trend.every((r) => n(r.joinCnt) === 0 && n(r.withdrawalConfirmedCnt) === 0 && n(r.dormantConvertedCnt) === 0) ? <p className={form.small}>이 기간에는 가입·탈퇴 확정·휴면 전환 기록이 없습니다.</p> : <LineChart height={300} title="최근 14일 가입·탈퇴·휴면 전환" labels={trend.map((r) => String(r.dt).slice(5))} format={(v) => `${num(v)}명`}
                     series={[
                       { name: "가입", values: trend.map((r) => n(r.joinCnt)) },
                       { name: "탈퇴 확정", values: trend.map((r) => n(r.withdrawalConfirmedCnt)) },

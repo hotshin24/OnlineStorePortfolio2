@@ -27,6 +27,7 @@
 .trigger {
   width: 100%;
   font: inherit;
+  text-shadow: inherit; /* 메인 사진 위: 헤더의 다른 글자와 같은 그림자 */
   /* 시안 nav 대분류: Roboto 700 15px, 글자 간격 기본, 대문자 변환 없음 (구현 IM-381 A) */
   font-size: var(--fs15);
   font-weight: 700;

@@ -72,7 +72,7 @@ function Body({ data }: { data: Dashboard }) {
       <p className={s.basis}>{data.baseAt.replace("T", " ").slice(0, 16)}에 센 지금의 수입니다. 내가 맡은 창고만 셉니다.</p>
       <div className={s.grid}>
         {stocks && (
-          <Panel title="창고별 재고" sub="정상 수량을 셋으로 나누고 불량을 더함" to="/stocks" link="재고 목록">
+          <Panel className={s.primary} title="창고별 재고" sub="정상 수량을 셋으로 나누고 불량을 더함" to="/stocks" link="재고 목록">
             <StackBars label="창고별 재고" unit="개" empty="담당 창고가 없습니다." bars={stocks.map((r) => {
               const w = `/stocks?warehouseId=${r.warehouseId}`;
               return { key: String(r.warehouseId), name: String(r.warehouseNm), sub: String(r.warehouseCd), to: w, parts: [

@@ -112,6 +112,24 @@
          GROUP BY d.dt
     </select>
 
+    <!-- 결제 금액 기준. 환불 차감 없음, 월요일=1~일요일=7, 결제 완료 시각의 0~23시. -->
+    <select id="paidHourly" resultType="java.util.LinkedHashMap">
+        SELECT WEEKDAY(o.PAYMENT_COMPLETED_AT) + 1 AS weekday, HOUR(o.PAYMENT_COMPLETED_AT) AS hour,
+               SUM(o.PAYMENT_AMT) AS paidAmt, COUNT(*) AS paidOrderCnt
+          FROM ORD_ORDER o
+         WHERE <include refid="paidRange"/> AND <include refid="notTest"/>
+         GROUP BY WEEKDAY(o.PAYMENT_COMPLETED_AT), HOUR(o.PAYMENT_COMPLETED_AT)
+    </select>
+
+    <!-- 주문 목록과 같은 최근 92일 주문, 상태 진입 시각이나 체류 시간은 추정하지 않는다. -->
+    <select id="orderStages" resultType="java.util.LinkedHashMap">
+        SELECT ORDER_STATUS_CD AS statusCd, COUNT(*) AS orderCnt
+          FROM ORD_ORDER WHERE ORDERED_AT &gt;= #{since}
+           AND ORDER_STATUS_CD IN ('PAYMENT_PENDING', 'PAYMENT_EXPIRED', 'GIFT_ACCEPT_PENDING', 'PAID', 'SHIPMENT_REQUESTED', 'PARTIALLY_SHIPPED', 'SHIPPED', 'DELIVERED', 'COMPLETED', 'ALL_CANCELED', 'ALL_RETURNED', 'CANCELED_RETURNED')
+         GROUP BY ORDER_STATUS_CD
+         ORDER BY ORDER_STATUS_CD
+    </select>
+
     <!-- ============================================================ 2. 상품 (담당 브랜드 범위) -->
 
     <!-- 판매 중 스타일의 SKU 수와 그중 품절(두 창고 일반 주문 가능 합계 0) -->
