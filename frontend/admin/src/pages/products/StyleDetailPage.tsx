@@ -15,6 +15,7 @@ import { ContentDialog } from "./ContentDialog";
 import { AiCard } from "../../components/ai/AiCard";
 import { AGENT } from "../../lib/ai";
 import { MediaPanel } from "./MediaPanel";
+import { DiscountLimitPanel } from "./DiscountLimitPanel";
 import { PriceTimeline } from "../prices/PriceTimeline";
 import { fetchStylePrices } from "../../lib/prices";
 import { SetComponentDialog } from "./SetComponentDialog";
@@ -597,6 +598,8 @@ export function StyleDetailPage() {
         <h2 id="sec-price-rows">가격 행</h2>
         {prices.error ? <p className={form.alert}>{errorText(prices.error)}</p> : <PriceTimeline options={o} rows={prices.data ?? []} limit={10} />}
       </section>
+
+      <DiscountLimitPanel styleId={Number(s.STYLE_ID)} onDone={(text) => setNotice(text)} />
 
       <MediaPanel options={o} styleId={Number(s.STYLE_ID)} colors={data.colors} media={data.media} canWrite={write && s.STYLE_STAGE_CD !== "PRE_LAUNCH_CANCELED"} canApprove={approver}
         me={me?.adminUserId} onDone={(text) => setNotice(text)} />

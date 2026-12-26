@@ -165,6 +165,12 @@ public enum ErrorCode {
     PRICE_REQUEST_STATE_CONFLICT(HttpStatus.CONFLICT),     // 요청·행 상태가 이 처리를 허용하지 않음 (이미 결재됨·반영됨·철회됨·기한 경과)
     PRICE_APPROVAL_BASIS_CHANGED(HttpStatus.CONFLICT),     // 승인 때 할인율이 커지거나 한도 초과가 새로 생김 (PC-275 A, PC-282 A, IM-155 A)
     PRICE_SELF_APPROVAL(HttpStatus.FORBIDDEN),             // 요청자가 자기 요청을 결재 (PC-48 재확인 A)
+    PRICE_DISCOUNT_LIMIT_EXCEEDED(HttpStatus.CONFLICT),    // 할인 한도를 넘는 할인. 한도를 먼저 올려야 함. styles (STB-123 할인한도-6 A)
+    PRICE_LIMIT_PARTY_APPROVAL(HttpStatus.FORBIDDEN),      // 한도를 올린 요청자·승인자가 그 한도로 나가는 특별 할인을 승인 (할인한도-5 수정 B)
+    DISCOUNT_LIMIT_INVALID(HttpStatus.BAD_REQUEST),        // 한도 변경 입력이 잘못됨
+    DISCOUNT_LIMIT_SELF_APPROVAL(HttpStatus.FORBIDDEN),    // 자기 한도 요청을 자기가 승인·반려
+    DISCOUNT_LIMIT_CONFLICT(HttpStatus.CONFLICT),          // 그사이 한도가 바뀌었거나, 이미 끝난 요청이거나, 승인 대기가 이미 있음
+    DISCOUNT_LIMIT_NOT_FOUND(HttpStatus.NOT_FOUND),
     PRICE_LIST_WITHDRAW_BLOCKED(HttpStatus.CONFLICT),      // 정가 행을 철회하면 판매가가 남은 정가보다 높아짐 (PC-287 A)
     PRICE_EXTENSION_TARGET_CHANGED(HttpStatus.CONFLICT),   // 스타일 전체 특가 연장 승인 때 특가·기존 복귀 행이 바뀜 (PC-277 A, PC-283 A, IM-158 A)
     STYLE_NOT_FOUND(HttpStatus.NOT_FOUND),                 // 관리자 스타일·컬러·SKU가 없음 (IM-187 A)

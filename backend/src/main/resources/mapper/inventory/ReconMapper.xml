@@ -14,6 +14,19 @@
         SELECT <include refid="runCols"/> FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_KEY_VAL = #{key}
     </select>
 
+    <!-- 배치 실행의 기준 일자. 재실행이면 원래 실행의 기준 일자다 -->
+    <select id="findBatchBaseDt" resultType="java.time.LocalDate">
+        SELECT BASE_DT FROM SYS_BATCH_RUN WHERE BATCH_RUN_ID = #{batchRunId}
+    </select>
+
+    <!-- 완료한 실행이 먼저, 그다음 가장 늦은 실행 -->
+    <select id="findDoneOrLastRun" resultType="com.shop.inventory.domain.ReconRunRow">
+        SELECT <include refid="runCols"/> FROM INV_RECONCILIATION_RUN
+         WHERE RECONCILIATION_DT = #{dt} AND RECONCILIATION_TYPE_CD = #{typeCd} AND RECONCILIATION_TARGET_CD = #{targetCd} AND RECONCILIATION_SCOPE_CD = 'ALL'
+         ORDER BY CASE WHEN RECONCILIATION_RUN_STATUS_CD = 'COMPLETED' THEN 0 ELSE 1 END, RECONCILIATION_RUN_ID DESC
+         LIMIT 1
+    </select>
+
     <select id="findRun" resultType="com.shop.inventory.domain.ReconRunRow">
         SELECT <include refid="runCols"/> FROM INV_RECONCILIATION_RUN WHERE RECONCILIATION_RUN_ID = #{id}
     </select>
@@ -30,10 +43,10 @@
     <insert id="insertRun" useGeneratedKeys="true" keyProperty="reconciliationRunId">
         INSERT INTO INV_RECONCILIATION_RUN (RECONCILIATION_TYPE_CD, RECONCILIATION_TARGET_CD, RECONCILIATION_DT, RECONCILIATION_SCOPE_CD,
                                             RECONCILIATION_RUN_KEY_VAL, RECONCILIATION_RUN_STATUS_CD, STARTED_AT, COMPARISON_RULE_VER,
-                                            EXECUTION_TRIGGER_CD, BATCH_RUN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
+                                            EXECUTION_TRIGGER_CD, RETRY_OF_RECONCILIATION_RUN_ID, BATCH_RUN_ID, CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT)
         VALUES (#{reconciliationTypeCd}, #{reconciliationTargetCd}, #{reconciliationDt}, #{reconciliationScopeCd},
                 #{reconciliationRunKeyVal}, 'RUNNING', #{startedAt}, #{comparisonRuleVer},
-                #{executionTriggerCd}, #{batchRunId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
+                #{executionTriggerCd}, #{retryOfReconciliationRunId}, #{batchRunId}, #{createdByTypeCd}, #{createdBy}, #{createdAt})
     </insert>
 
     <update id="completeRun">
@@ -108,6 +121,8 @@
                                 AND nr.RECONCILIATION_SCOPE_CD = 'ALL' AND nr.RECONCILIATION_RUN_STATUS_CD = 'COMPLETED'
                                 AND (nr.RECONCILIATION_DT, nr.COMPARISON_CUTOFF_AT) &gt; (lr.RECONCILIATION_DT, lr.COMPARISON_CUTOFF_AT)
                            WHERE lr.RECONCILIATION_RUN_ID = e.LAST_RECONCILIATION_RUN_ID) END AS OUTDATED,
+        GREATEST(-(SELECT COALESCE(SUM(pl.NORMAL_DELTA_QTY), 0) FROM INV_STOCK_LEDGER pl WHERE pl.STOCK_EXCEPTION_ID = e.STOCK_EXCEPTION_ID
+                    AND pl.STOCK_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT' AND pl.ADJUSTMENT_DETAIL_REASON_CD = 'PICK_SHORTAGE'), 0) AS PICK_SHORTAGE_QTY,
         <!-- 대상 상품 (구현 IM-584 A) -->
         t.STOCK_ID AS TARGET_STOCK_ID, w.WAREHOUSE_NM, t.SKU_ID, k.SKU_NO, st.STYLE_NO, st.STYLE_NM, sc.COLOR_DISPLAY_NM, k.SIZE_CD,
         t.NORMAL_QTY, t.DEFECTIVE_QTY, t.RESERVED_QTY, t.ALLOCATED_QTY
@@ -180,10 +195,15 @@
         SELECT <include refid="excCols"/> WHERE e.STOCK_EXCEPTION_ID = #{id}
     </select>
 
+    <select id="sumPickShortage" resultType="int">
+        SELECT COALESCE(SUM(NORMAL_DELTA_QTY), 0) FROM INV_STOCK_LEDGER
+         WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND STOCK_LEDGER_REASON_CD = 'STOCKTAKE_ADJUSTMENT' AND ADJUSTMENT_DETAIL_REASON_CD = 'PICK_SHORTAGE'
+    </select>
+
     <update id="closeException">
         UPDATE INV_STOCK_EXCEPTION
            SET STOCK_EXCEPTION_STATUS_CD = #{statusCd}, PROCESSED_BY_ADMIN_USER_ID = #{processedByAdminUserId}, PROCESSED_AT = #{now},
-               HANDLING_CN = LEFT(CONCAT_WS('\n', HANDLING_CN, #{handlingCn}), 667), ROW_VER = ROW_VER + 1,
+               HANDLING_CN = RIGHT(CONCAT_WS('\n', HANDLING_CN, #{handlingCn}), 667), ROW_VER = ROW_VER + 1,   -- 길면 앞의 것을 줄인다: 종결 사유와 위치가 잘리지 않게 (결품 수량의 원본은 원장)
                UPDATED_BY_TYPE_CD = #{updatedByTypeCd}, UPDATED_BY = #{updatedBy}, UPDATED_AT = #{updatedAt}
          WHERE STOCK_EXCEPTION_ID = #{stockExceptionId} AND ROW_VER = #{rowVer} AND STOCK_EXCEPTION_STATUS_CD = 'CHECKING'
     </update>

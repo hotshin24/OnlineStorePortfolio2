@@ -32,6 +32,10 @@ public interface TransferMapper {
     int releaseHold(@Param("id") long id, @Param("held") int held, @Param("committedDelta") int committedDelta, @Param("now") LocalDateTime now,
                     @Param("row") com.shop.common.persistence.Audited audit);
 
+    /** 고객 취소 뒤 다시 나눔: 검수 누계와 확보 수량을 한 문장으로 (STB-146) */
+    int reassignPlan(@Param("id") long id, @Param("normalDelta") int normalDelta, @Param("committedDelta") int committedDelta, @Param("now") LocalDateTime now,
+                    @Param("row") com.shop.common.persistence.Audited audit);
+
     LedgerRow findLiveArrivalLedger(@Param("id") long id, @Param("ledgerId") long ledgerId);
 
     Map<String, Object> findWarehouse(@Param("warehouseId") long warehouseId);
@@ -62,6 +66,9 @@ public interface TransferMapper {
 
     /** 이 이동 입고 예정에 걸린 입고 대기 확보 */
     List<TransferCommitment> findWaiting(@Param("planId") long planId);
+
+    /** 이 주문 상품들이 기다리는 이동 가운데 검수 대기로 둔 양품이 있는 이동의 기다리는 확보 전부 (자기 것도). 잠그지 않는다 (STB-146) */
+    List<TransferCommitment> findWaitingOnHeld(@Param("orderItemIds") Collection<Long> orderItemIds);
 
     List<TransferCommitment> lockCommitments(@Param("ids") Collection<Long> ids);
 

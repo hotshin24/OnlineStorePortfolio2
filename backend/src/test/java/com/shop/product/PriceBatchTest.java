@@ -110,6 +110,7 @@ class PriceBatchTest {
 
     @AfterEach
     void restore() {
+        LimitSeed.restore(jdbc);
         String items = "SELECT ORDER_ITEM_ID FROM ORD_ORDER_ITEM WHERE ORDER_ID > " + maxOrder;
         jdbc.update("DELETE e FROM INV_STOCK_COMMITMENT_EVENT e JOIN INV_STOCK_COMMITMENT c ON c.STOCK_COMMITMENT_ID = e.STOCK_COMMITMENT_ID WHERE c.ORDER_ITEM_ID IN (" + items + ")");
         jdbc.update("DELETE FROM INV_STOCK_COMMITMENT WHERE ORDER_ITEM_ID IN (" + items + ")");
@@ -289,8 +290,9 @@ class PriceBatchTest {
     }
 
     @Test
-    @DisplayName("결재 근거보다 커진 할인 철회와 같은 시각 정가 반영(PC-280 A), 할인을 줄이는 행은 한도를 넘어도 반영(PC-285 A), SKU 추가 금액, 종료 지연 감시(PC-286 A)")
+    @DisplayName("결재 근거보다 커진 할인 철회와 같은 시각 정가 반영(PC-280 A), 할인을 줄이는 복귀 행은 한도를 넘어도 반영(PC-285 A), SKU 추가 금액, 종료 지연 감시(PC-286 A)")
     void basisLimitExtraAndDelay() {
+        LimitSeed.raise(jdbc, 4);   // 한도 안이지만 기준 30%를 넘어 결재받은 특별 할인 (STB-123)
         // 파자마 상의(스타일 4, 정가 39,000원): 결재받은 요청이 같은 12-06 09:00에 정가 45,000원과 특가 23,400원(결재 때 정가 39,000원 기준 40%)
         jdbc.update("INSERT INTO PRD_PRICE_CHANGE_REQUEST (PRICE_CHANGE_REQUEST_NO, PRICE_CHANGE_TITLE_NM, TARGET_STYLE_CNT, TARGET_PRICE_ROW_CNT,"
                 + " REQUESTED_BY_ADMIN_USER_ID, PRICE_CHANGE_REQUEST_STATUS_CD, REQUESTED_AT, MAX_REQUESTED_DISCOUNT_RT, OVER_LIMIT_STYLE_CNT,"
@@ -309,13 +311,13 @@ class PriceBatchTest {
                         + " \"한도 출처\": \"STYLE_OVERRIDE\", \"한도 초과\": \"Y\"}]", approved);
 
         long req = request("PCR-TEST-0009", "NOT_REQUIRED");
-        // 파자마 하의(스타일 5, 정가 29,000원, 한도 30%): 12-01부터 50% 특가 14,500원이 반영돼 있고, 12-06 10:00 40% 17,400원으로 줄이는 행
+        // 파자마 하의(스타일 5, 정가 29,000원, 한도 30%): 12-01부터 50% 특가 14,500원이 반영돼 있고, 12-06 10:00 40% 17,400원으로 돌아가는 복귀 행
         long deep = markdown(req, 5, 14500, LocalDateTime.of(2026, 12, 1, 0, 0), LocalDateTime.of(2026, 12, 10, 0, 0));
         jdbc.update("UPDATE PRD_PRICE_HIST SET APPLIED_AT = ? WHERE PRICE_HIST_ID = ?", LocalDateTime.of(2026, 12, 1, 0, 0), deep);
         jdbc.update("UPDATE PRD_PRICE_HIST SET ENDED_AT = ? WHERE PRICE_HIST_ID = 18", LocalDateTime.of(2026, 12, 1, 0, 0));
         jdbc.update("UPDATE PRD_STYLE SET CURRENT_SALE_PRICE_AMT = 14500, CURRENT_PRICE_HIST_ID = ? WHERE STYLE_ID = 5", deep);
         jdbc.update("UPDATE PRD_STYLE_COLOR SET CURRENT_SALE_PRICE_AMT = 14500, CURRENT_PRICE_HIST_ID = ? WHERE STYLE_COLOR_ID = 6", deep);
-        long smaller = sale(req, 5, null, 17400, LocalDateTime.of(2026, 12, 6, 10, 0), LocalDateTime.of(2026, 12, 10, 0, 0), "MARKDOWN", null);
+        long smaller = restoreRow(req, 5, 17400, LocalDateTime.of(2026, 12, 6, 10, 0), 18);
         // SKU 8(파자마 하의 M) 추가 금액 2,000원
         jdbc.update("INSERT INTO PRD_PRICE_HIST (PRICE_CHANGE_REQUEST_ID, STYLE_ID, SKU_ID, PRICE_ROW_TYPE_CD, EXTRA_PRICE_AMT, APPLY_START_AT, PRICE_CHANGE_REASON_CD,"
                 + " CREATED_BY_TYPE_CD, CREATED_BY, CREATED_AT) VALUES (?, 5, 8, 'SKU_EXTRA_PRICE', 2000, ?, 'EXTRA_PRICE_CHANGE', 'ADMIN', '7', ?)",

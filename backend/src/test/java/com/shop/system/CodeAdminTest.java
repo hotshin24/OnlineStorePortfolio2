@@ -116,23 +116,63 @@ class CodeAdminTest {
     void policyChangeReachesOrderPolicy() {
         assertThat(orderPolicy.baseDeliveryFee()).isEqualTo(3000);
         Map<String, Object> v = code("ORDER_POLICY", "BASE_DELIVERY_FEE");
-        codes.updatePolicy(id(v), Map.of("value", "4000", "rowVer", v.get("ROW_VER")));
+        codes.updatePolicy(id(v), Map.of("value", "4000", "reason", "시험", "rowVer", v.get("ROW_VER")));
         assertThat(orderPolicy.baseDeliveryFee()).isEqualTo(4000);
         Map<String, Object> log = jdbc.queryForMap("SELECT * FROM SYS_DATA_CHANGE_LOG WHERE DATA_CHANGE_LOG_ID > ? ORDER BY DATA_CHANGE_LOG_ID DESC LIMIT 1", maxChange);
         assertThat(log.get("TARGET_TABLE_NM")).isEqualTo("SYS_CODE");
         assertThat(log.get("BEFORE_VALUE_JSON").toString()).contains("3000");
         assertThat(log.get("AFTER_VALUE_JSON").toString()).contains("4000");
+        assertThat(log.get("CHANGE_REASON_CN")).isEqualTo("시험");
+        assertThat(log.get("LOGGED_AT")).isNotNull();
+        assertThat(log.get("CREATED_BY")).isNotNull();
+    }
+
+    @Test
+    @DisplayName("정책값마다 언제부터 적용되는지가 응답에 있다: DB의 모든 정책값에 구분이 있고, 정책값이 아닌 코드에는 칸이 없다 (CM-59 A)")
+    void applyScope() {
+        List<String> none = new java.util.ArrayList<>();
+        java.util.Set<Object> kinds = new java.util.TreeSet<>();
+        for (String g : jdbc.queryForList("SELECT CODE_GROUP_CD FROM SYS_CODE_GROUP WHERE CODE_GROUP_CD LIKE '%\\_POLICY'", String.class))
+            for (Object o : (List<?>) codes.group(g).get("values")) {
+                Map<?, ?> v = (Map<?, ?>) o;
+                if (v.get("applyScopeCd") == null) none.add(g + "." + v.get("codeCd")); else kinds.add(v.get("applyScopeCd"));
+            }
+        assertThat(none).as("util/policy_range.py SCOPE에 더하고 다시 만든다").isEmpty();
+        assertThat(kinds).containsExactly("EXISTING_RECORD", "NEW_TRANSACTION", "NEXT_DECISION");
+        assertThat(((Map<?, ?>) ((List<?>) codes.group("POLICY_UNIT").get("values")).getFirst()).containsKey("applyScopeCd")).isFalse();
+    }
+
+    @Test
+    @DisplayName("승인 기준은 어느 길로도 못 바꾸고(DB의 수정 허용을 Y로 돌려도), 정책값은 까닭이 없거나 501자면 거절하고 아무것도 남기지 않는다 (CM-61 A)")
+    void approvalCriterionAndReason() {
+        assertLocked("STOCK_POLICY", "STOCKTAKE_APPROVAL_QTY");
+        jdbc.update("UPDATE SYS_CODE SET ADMIN_VALUE_EDIT_YN = 'Y' WHERE CODE_GROUP_CD = 'STOCK_POLICY' AND CODE_CD = 'STOCKTAKE_APPROVAL_QTY'");
+        try {
+            Map<String, Object> a = code("STOCK_POLICY", "STOCKTAKE_APPROVAL_QTY");
+            assertError(() -> codes.updatePolicy(id(a), Map.of("value", "1000", "reason", "시험", "rowVer", a.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
+            assertError(() -> codes.updateValue(id(a), Map.of("attr1Val", "1000", "rowVer", a.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
+            Map<String, Object> d = code("PRODUCT_POLICY", "MAX_DISCOUNT_RATE_DEFAULT");
+            assertError(() -> codes.updatePolicy(id(d), Map.of("value", "90", "reason", "시험", "rowVer", d.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
+        } finally {
+            jdbc.update("UPDATE SYS_CODE SET ADMIN_VALUE_EDIT_YN = 'N' WHERE CODE_GROUP_CD = 'STOCK_POLICY' AND CODE_CD = 'STOCKTAKE_APPROVAL_QTY'");
+        }
+        Map<String, Object> f = code("ORDER_POLICY", "BASE_DELIVERY_FEE");
+        assertError(() -> codes.updatePolicy(id(f), Map.of("value", "4000", "rowVer", f.get("ROW_VER"))), ErrorCode.CODE_INPUT_INVALID);
+        assertError(() -> codes.updatePolicy(id(f), Map.of("value", "4000", "reason", "  ", "rowVer", f.get("ROW_VER"))), ErrorCode.CODE_INPUT_INVALID);
+        assertError(() -> codes.updatePolicy(id(f), Map.of("value", "4000", "reason", "가".repeat(501), "rowVer", f.get("ROW_VER"))), ErrorCode.CODE_INPUT_INVALID);
+        assertThat(code("ORDER_POLICY", "BASE_DELIVERY_FEE")).isEqualTo(f);
+        assertThat(max("DATA_CHANGE_LOG_ID", "SYS_DATA_CHANGE_LOG")).isEqualTo(maxChange);
     }
 
     @Test
     @DisplayName("정책값 거부: 범위 밖(결제 기한 0분)·형식(abc)은 400, 삭제에 쓰는 보관 기간은 409, 일반 값 수정으로 정책값을 바꾸면 409")
     void policyValidation() {
         Map<String, Object> due = code("ORDER_POLICY", "PAYMENT_DUE_DEFAULT");
-        assertError(() -> codes.updatePolicy(id(due), Map.of("value", "0", "rowVer", due.get("ROW_VER"))), ErrorCode.POLICY_VALUE_INVALID);
-        assertError(() -> codes.updatePolicy(id(due), Map.of("value", "abc", "rowVer", due.get("ROW_VER"))), ErrorCode.POLICY_VALUE_INVALID);
+        assertError(() -> codes.updatePolicy(id(due), Map.of("value", "0", "reason", "시험", "rowVer", due.get("ROW_VER"))), ErrorCode.POLICY_VALUE_INVALID);
+        assertError(() -> codes.updatePolicy(id(due), Map.of("value", "abc", "reason", "시험", "rowVer", due.get("ROW_VER"))), ErrorCode.POLICY_VALUE_INVALID);
         Map<String, Object> keep = code("ORDER_POLICY", "EXPIRED_ORDER_RETENTION_PERIOD");
         assertThat(keep.get("ADMIN_VALUE_EDIT_YN")).isEqualTo("N");
-        assertError(() -> codes.updatePolicy(id(keep), Map.of("value", "60", "rowVer", keep.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
+        assertError(() -> codes.updatePolicy(id(keep), Map.of("value", "60", "reason", "시험", "rowVer", keep.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
         assertError(() -> codes.updateValue(id(due), Map.of("attr1Val", "60", "rowVer", due.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
         assertThat(orderPolicy.paymentDueDefault()).hasMinutes(30);
     }
@@ -160,7 +200,7 @@ class CodeAdminTest {
             assertThat(v.get("ADMIN_VALUE_EDIT_YN")).as(k).isEqualTo("N");
             Object now = v.get("ATTR1_VAL"), min = v.get("ATTR4_VAL"), max = v.get("ATTR5_VAL");
             String other = min != null && !min.equals(now) ? min.toString() : max != null ? max.toString() : String.valueOf(now);
-            assertError(() -> codes.updatePolicy(id(v), Map.of("value", other, "rowVer", v.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
+            assertError(() -> codes.updatePolicy(id(v), Map.of("value", other, "reason", "시험", "rowVer", v.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
             assertError(() -> codes.updateValue(id(v), Map.of("attr1Val", other, "rowVer", v.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
             assertError(() -> codes.updateValue(id(v), Map.of("useYn", "N", "rowVer", v.get("ROW_VER"))), ErrorCode.CODE_LOCKED);
             assertThat(code(group, k)).as(k).isEqualTo(v);
@@ -265,8 +305,8 @@ class CodeAdminTest {
     @DisplayName("동시성: 같은 행 버전으로 두 관리자가 같은 정책값을 저장하면 하나만 되고 하나는 409")
     void concurrentPolicyEdit() throws Exception {
         Map<String, Object> v = code("ORDER_POLICY", "RETURN_DELIVERY_FEE");
-        List<String> out = race(() -> codes.updatePolicy(id(v), Map.of("value", "3500", "rowVer", v.get("ROW_VER"))),
-                () -> codes.updatePolicy(id(v), Map.of("value", "4500", "rowVer", v.get("ROW_VER"))));
+        List<String> out = race(() -> codes.updatePolicy(id(v), Map.of("value", "3500", "reason", "시험", "rowVer", v.get("ROW_VER"))),
+                () -> codes.updatePolicy(id(v), Map.of("value", "4500", "reason", "시험", "rowVer", v.get("ROW_VER"))));
         assertThat(out).containsExactlyInAnyOrder("OK", "ROW_VERSION_CONFLICT");
         assertThat(orderPolicy.returnDeliveryFee()).isIn(3500L, 4500L);
     }
@@ -282,13 +322,13 @@ class CodeAdminTest {
                 .andExpect(jsonPath("$.policyGroupYn").value("Y")).andReturn();
         Map<String, Object> v = code("STOCK_POLICY", "LOW_REMAINING_DISPLAY_QTY");
         mvc.perform(root.with(put("/api/admin/codes/policies/" + id(v))).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"value\": \"7\", \"rowVer\": " + v.get("ROW_VER") + "}")).andExpect(status().isOk());
+                .content("{\"value\": \"7\", \"reason\": \"화면 시험\", \"rowVer\": " + v.get("ROW_VER") + "}")).andExpect(status().isOk());
         assertThat(policy.number(PolicyKey.STOCK_LOW_REMAINING_DISPLAY_QTY)).isEqualTo(7);
         assertThat(jdbc.queryForObject("SELECT ACTION_TYPE_CD FROM SYS_ADMIN_ACTION_LOG WHERE ADMIN_ACTION_LOG_ID > ? AND SCREEN_FUNCTION_CD = 'SYS_CODE'"
                 + " ORDER BY ADMIN_ACTION_LOG_ID DESC LIMIT 1", String.class, maxAction)).isEqualTo("UPDATE");
         Map<String, Object> v2 = code("STOCK_POLICY", "LOW_REMAINING_DISPLAY_QTY");
         mvc.perform(root.with(put("/api/admin/codes/policies/" + id(v2))).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"value\": \"21\", \"rowVer\": " + v2.get("ROW_VER") + "}")).andExpect(status().isBadRequest())
+                .content("{\"value\": \"21\", \"reason\": \"화면 시험\", \"rowVer\": " + v2.get("ROW_VER") + "}")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("POLICY_VALUE_INVALID")).andExpect(jsonPath("$.max").value("20"));
         assertThat(r.getResponse().getContentAsString()).contains("TRANSFER_ARRIVAL_DUE_HOURS");
         Login ich = login("wh.ich", ICH);

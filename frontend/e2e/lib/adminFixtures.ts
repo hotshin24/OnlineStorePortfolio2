@@ -79,3 +79,19 @@ export async function pickOther(box: import("@playwright/test").Locator): Promis
 export const mdAdmin = async (): Promise<Admin> => Admin.open(MD_STATE);
 /** 두 번째 최고 관리자 (이정민) API. 시험 안에서 다른 관리자의 역할을 바꾸지 않는다: 역할을 거두면 서버가 그 계정의 세션을 끝내(IM-208 A) 같은 세션을 쓰는 다른 시험이 401이 된다 */
 export const secondAdmin = async (): Promise<Admin> => Admin.open(SECOND_STATE);
+
+type Limit = { limitRt: number | null; endAt: string | null; effectiveRt: number };
+/** 상품의 할인 한도를 rt%까지 올려 둔다 (이미 그만큼이면 그대로). 김하늘이 요청하고 이정민이 승인해, 최고 관리자는 특별 할인을 승인할 수 있다 (STB-123) */
+export async function raiseLimit(styleId: number, rt: number): Promise<void> {
+  const md = await mdAdmin(), plan = await secondAdmin();
+  const now = await md.call<Limit>("GET", `/api/admin/styles/${styleId}/discount-limit`);
+  if (now.effectiveRt < rt) {
+    const c = await md.call<{ id: number }>("POST", `/api/admin/styles/${styleId}/discount-limit`,
+      { limitRt: rt, endAt: null, reasonCd: "SEASON_OFF", reasonCn: "화면 시험", seenLimitRt: now.limitRt, seenEndAt: now.endAt });
+    await plan.call("POST", `/api/admin/discount-limit-changes/${c.id}/approve`, { comment: null });
+  }
+  await md.close();
+  await plan.close();
+}
+/** 할인 한도를 승인하는 쪽 (이정민). 두 번째 최고 관리자와 같은 세션을 쓴다: 한 사람이 두 번 로그인하지 않게 */
+export const planAdmin = secondAdmin;

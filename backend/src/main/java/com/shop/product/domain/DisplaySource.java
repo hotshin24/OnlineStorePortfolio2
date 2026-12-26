@@ -44,6 +44,11 @@ public final class DisplaySource {
         // 관리 분류 (PC-210 A)
         public String itemNoticeGroupCd;
 
+        /** 단종한 상품은 쇼핑몰에 보이지 않으므로 표시 기록을 새로 만들지 않는다 (STB-122) */
+        public boolean discontinued() {
+            return "DISCONTINUED".equals(saleStatusCd);
+        }
+
         /** 공개 일정: 공개 시작, 없으면 판매 시작 (PC-61 A) */
         public LocalDateTime scheduleAt() {
             return displayStartAt != null ? displayStartAt : saleStartAt;

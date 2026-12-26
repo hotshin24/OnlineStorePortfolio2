@@ -25,7 +25,13 @@ public final class PhotoWords {
     static final String NONE = "We couldn't find a similar item in our store. Try changing a filter, or use another photo.";
     static final String FOUND = "Here are items that match your filters.", TABLE = "Here are the details from our store.";
 
+    /** 고객이 "되도록"이라고 한 조건을 빼고 찾은 답 (HX-50) */
+    static final String CLOSEST = "Nothing matches every filter, so here are the closest items we found.";
+
     private PhotoWords() {}
+
+    /** 사진 없이 이어 물은 답의 글. 뺀 조건이 있으면 맞는 상품이라고 하지 않는다 */
+    static String found(ProductSearch.Result found) { return found != null && !found.relaxed().isEmpty() ? CLOSEST : FOUND; }
 
     /** 상품마다의 까닭. 모델의 글은 쓰지 않고, 사진에서 읽은 컬러로 찾아 그 컬러가 실제로 있는 상품일 때만 말한다. 비슷한 까닭을 지어내지 않는다 */
     static String reason(ImageFeatures seen, String colorCd, ProductSearch.Result found) {
@@ -47,7 +53,8 @@ public final class PhotoWords {
         String path = seen.type() == null ? null : CATEGORY.get(seen.type());
         boolean type = path == null || types.isEmpty() || types.stream().anyMatch(t -> t.equals(path) || t.startsWith(path + "/") || path.startsWith(t + "/"));
         boolean color = seen.color() == null || seen.color().equals("MULTI") || colors.isEmpty() || colors.contains(seen.color());
-        return type && color ? SIMILAR : DIFFERENT;
+        if (found.relaxed().stream().anyMatch(c -> c.source() == SearchState.Source.MESSAGE || c.source() == SearchState.Source.CHOICE)) return CLOSEST;
+        return type && color ? SIMILAR : found.relaxed().isEmpty() ? DIFFERENT : CLOSEST;
     }
 
     /** 모델이 고른 단추에서 서버가 이름을 붙인 것만 남기고 묻는 글은 서버의 문장으로 */

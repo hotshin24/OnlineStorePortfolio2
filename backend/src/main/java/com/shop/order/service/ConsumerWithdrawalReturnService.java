@@ -37,6 +37,7 @@ import java.util.Set;
  *   <li>화면에서 본 주문 상품 상세 행 버전이 다르면 409 (두 번 눌러도 반품·환불 1건, IM-390 A). 순번 = 그 상품의 앞 반품 원장 수 + 1.</li>
  *   <li>면제 배송비 (주문 OC-373 B, 구현 IM-460 A): 무료배송 기준 충족으로 배송비를 면제받은 주문(사유 FREE_THRESHOLD)에서
  *       이번 반품 전 남은 금액 ≥ 주문 당시 기준 > 이번 반품 뒤 남은 금액이면 기본 배송비를 이번 환불에서 한 번 뺀다(이번 환불 금액이 상한).
+ *       판매자 잘못(결품, 못 받은 수량, 불량 등의 반품)이 섞인 주문이면 빼지 않는다. 먼저 뺐으면 그 잘못이 확정될 때 한 번 돌려준다 (배송비-2 B, 배송비-3 A).
  *       불량·오배송·설명과 다름으로 신청한 반품이면 빼지 않고, 주문 전체를 그 사유로 돌려받으면 처음 낸 배송비도 돌려준다 (결정 대기 34번 A, STB-73).
  *       남은 금액 = Σ (상품 금액 − 상품 할인) × (주문 − 취소 − 반품) ÷ 주문 수량 버림. 등급·쿠폰 무료배송은 빼지 않는다.</li>
  *   <li>접수 경로·일시·도착 일자·메모는 재고 원장 사유 설명과 (상태가 바뀌면) 주문 상품 상태 이력 상세 사유에 남긴다(1차에는 문의 테이블이 없음, 반영 해석).</li>
@@ -79,10 +80,12 @@ public class ConsumerWithdrawalReturnService {
     private final Clock clock;
     private final ReturnRequestService claims;
     private final com.shop.member.service.MemberLockSupport memberLocks;
+    private final DeliveryFeeRefundRule feeRule;
 
     public ConsumerWithdrawalReturnService(OrderMapper mapper, OrderSummaryWriter summary, StockConsumerWithdrawalReturnService stock,
                                    RefundRequestService refunds, Clock clock, ReturnRequestService claims,
-                                   com.shop.member.service.MemberLockSupport memberLocks) {
+                                   com.shop.member.service.MemberLockSupport memberLocks, DeliveryFeeRefundRule feeRule) {
+        this.feeRule = feeRule;
         this.memberLocks = memberLocks;
         this.claims = claims;
         this.mapper = mapper;
@@ -164,9 +167,8 @@ public class ConsumerWithdrawalReturnService {
         long waived = waivedFee(orderId, items, orderItemId, in.qty(), sellerQty);
         int seq = stock.nextSeq(orderItemId);
         // 남은 상품이 없고 돌려받은 것이 모두 판매자 잘못이면 처음 낸 배송비도 돌려준다 (결정 대기 34번 A)
-        boolean feeBack = allSeller && finished && items.stream().allMatch(i -> i == it || i.orderQty == i.canceledQty + i.returnedQty)
-                && claims.sellerFaultReturned(orderId) == items.stream().mapToInt(i -> i.returnedQty).sum();
-        return new Plan(orderId, skuId, shipmentId, o, items, it, left, seq, allSeller, refunds.quoteWithdrawal(orderItemId, seq, in.qty(), finished, waived, feeBack));
+        boolean feeBack = feeRule.refundable(orderId, items, orderItemId, 0, in.qty(), sellerQty);
+        return new Plan(orderId, skuId, shipmentId, o, items, it, left, seq, allSeller, refunds.quoteWithdrawal(orderItemId, in.qty(), finished, waived, feeBack, sellerQty > 0));
     }
 
     @Transactional
@@ -231,6 +233,8 @@ public class ConsumerWithdrawalReturnService {
     private long waivedFee(long orderId, List<OrderShipmentItem> items, long orderItemId, int qty, int sellerQty) {
         Map<String, Object> o = mapper.findFreeShippingBasis(orderId);
         if (!"FREE_THRESHOLD".equals(o.get("DELIVERY_FEE_DISCOUNT_REASON_CD")) || o.get("FREE_DELIVERY_THRESHOLD_AMT") == null) return 0;
+        // 판매자 잘못이 섞인 주문은 빼지 않는다 (배송비-2 B, 배송비-3 A)
+        if (sellerQty > 0 || feeRule.sellerFault(orderId, items.stream().mapToLong(i -> i.canceledQty).sum())) return 0;
         long threshold = ((Number) o.get("FREE_DELIVERY_THRESHOLD_AMT")).longValue();
         long base = ((Number) o.get("BASE_DELIVERY_FEE_AMT")).longValue();
         long before = 0, after = 0;

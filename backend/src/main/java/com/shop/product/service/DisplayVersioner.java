@@ -50,7 +50,7 @@ public class DisplayVersioner {
         long styleId = l.style.styleId;
         LocalDateTime at = l.at;
         DisplaySource.Style s = mapper.lockStyle(styleId);   // 이미 잠근 행: 바뀐 원천을 다시 읽는다
-        if (s.firstDisplayedAt == null) return new Result(0, 0, 0);
+        if (s.firstDisplayedAt == null || s.discontinued()) return new Result(0, 0, 0);
         List<DisplaySource.Color> colors = mapper.lockColors(styleId);
         List<DisplaySource.Sku> skus = mapper.findSkus(styleId);
         List<DisplaySource.Media> media = mapper.findVisibleMedia(styleId, at);
@@ -78,7 +78,7 @@ public class DisplayVersioner {
             DisplayContents.Entry e = w.getValue();
             if (old != null && Arrays.equals(old.contentHash, e.hash())) continue;
             if (old != null) {
-                close(old, at, retain);                                   // ①
+                close(old, "UNPUBLISHED", at, retain);                                   // ①
                 long next = insert(styleId, e, at, meta, changedKeys(old, e));   // ②
                 mapper.markReplaced(old.styleDisplayContentHistId, next, new DisplayAudit());   // ③
                 replaced++;
@@ -90,16 +90,26 @@ public class DisplayVersioner {
         for (DisplaySource.OpenHist old : open.values()) {
             // 공개된 대상에서 사라진 유형만 내린다 (공개 전 컬러의 행은 없음)
             if (old.styleColorId != null && colors.stream().noneMatch(c -> c.styleColorId.equals(old.styleColorId) && c.firstDisplayedAt != null)) continue;
-            close(old, at, retain);
+            close(old, "UNPUBLISHED", at, retain);
             closed++;
         }
         return new Result(replaced, added, closed);
     }
 
-    private void close(DisplaySource.OpenHist old, LocalDateTime at, LocalDateTime retain) {
+    /**
+     * 단종한 상품의 진행 중 표시 기록을 모두 끝낸다. 사유는 단종, 종료는 단종 일시, 보존은 그 뒤 6개월 (PC-200 A, PC-301 A, STB-122).
+     * 호출자가 DisplayPublisher.lock으로 SKU → 스타일 → 컬러를 잠근 트랜잭션 안에서 부른다. 하나라도 못 닫으면 예외로 단종까지 되돌린다.
+     */
+    int closeDiscontinued(long styleId, LocalDateTime at) {
+        List<DisplaySource.OpenHist> open = mapper.findAllOpenHist(styleId);
+        for (DisplaySource.OpenHist h : open) close(h, "DISCONTINUED", at, at.plusMonths(6));
+        return open.size();
+    }
+
+    private void close(DisplaySource.OpenHist old, String reasonCd, LocalDateTime at, LocalDateTime retain) {
         if (!at.isAfter(old.displayStartAt))
             throw new IllegalStateException("게시 시각이 진행 중 버전 시작보다 늦지 않음: " + old.styleDisplayContentHistId);
-        if (mapper.closeHist(old.styleDisplayContentHistId, at, retain, new DisplayAudit()) != 1)
+        if (mapper.closeHist(old.styleDisplayContentHistId, reasonCd, at, retain, new DisplayAudit()) != 1)
             throw new IllegalStateException("진행 중 버전을 닫지 못함: " + old.styleDisplayContentHistId);
         Set<Long> ids = mediaIds(old.mediaEvidenceJson);
         if (!ids.isEmpty()) mapper.extendMediaRetain(ids, retain, new DisplayAudit());

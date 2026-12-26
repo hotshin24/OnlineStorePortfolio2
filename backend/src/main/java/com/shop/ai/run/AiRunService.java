@@ -138,7 +138,7 @@ public class AiRunService {
         this.products = products;
         this.versions = versions;
         this.mapper = mapper;
-        this.props = props;
+        this.props = props.closed(engine.definitions().keySet());
         this.authz = authz;
         this.names = names;
         this.policies = policies;
@@ -152,10 +152,25 @@ public class AiRunService {
         this.states = states.orderedStream().toList();
     }
 
-    /** 1:1을 숨긴 도우미이거나 (관리자글-1 A), 닫아 둔 사진 검색이거나, 고객에게 아직 열지 않은 실제 모델. 요청의 어떤 값으로도 바꿀 수 없다 */
-    private boolean closed(AiSubject subject, AiDefinition d) { return props.hiddenChats().contains(d.code()) || d.image() && !props.photoOpen() || closed(subject, d.vendor(), props.openToCustomers()); }
+    /** 서버의 설정이 새 요청을 막는 까닭. 접수, 도우미 목록, 운영 상태 조회(ai/services)가 함께 읽는다 */
+    public enum Stop {
+        /** 1:1을 숨긴 도우미 (관리자글-1 A) */ HIDDEN,
+        /** 사진 검색을 닫아 둠 */ PHOTO_CLOSED,
+        /** 실제 업체로 사진을 보내지 않음 */ PHOTO_NOT_EXTERNAL,
+        /** 실제 모델을 고객에게 아직 열지 않음 */ CUSTOMER_CLOSED
+    }
 
-    static boolean closed(AiSubject subject, String vendor, boolean open) { return subject instanceof AiSubject.Member && !"FAKE".equals(vendor) && !open; }
+    /** 요청의 어떤 값으로도 바꿀 수 없다. 비어 있어야 받는다 */
+    static java.util.Set<Stop> stops(AiProperties props, AiDefinition d) {
+        java.util.Set<Stop> out = java.util.EnumSet.noneOf(Stop.class);
+        if (props.hiddenChats().contains(d.code())) out.add(Stop.HIDDEN);
+        if (d.image() && !props.photoOpen()) out.add(Stop.PHOTO_CLOSED);
+        if (photoLocked(d, props.photoExternalEnabled())) out.add(Stop.PHOTO_NOT_EXTERNAL);
+        if (closed(d.forAdmin(), d.vendor(), props.openToCustomers())) out.add(Stop.CUSTOMER_CLOSED);
+        return out;
+    }
+
+    static boolean closed(boolean forAdmin, String vendor, boolean open) { return !forAdmin && !"FAKE".equals(vendor) && !open; }
 
     private static boolean personal(String text) { return com.shop.ai.engine.AiBodyText.measured(text) || com.shop.ai.engine.AiBodyText.named(text); }
 
@@ -164,7 +179,7 @@ public class AiRunService {
 
     /** 지금 쓸 수 있는 도우미: 사용 중인 설정이 있고, 도구를 하나라도 쓸 권한이 있는 것 */
     public List<Agent> agents(AiSubject subject) {
-        return engine.definitions().values().stream().filter(d -> allowed(subject, d) && !closed(subject, d) && !photoLocked(d, props.photoExternalEnabled()) && versions.usable(d) != null).map(d -> new Agent(d.code(), d.name(), d.examples())).toList();
+        return engine.definitions().values().stream().filter(d -> allowed(subject, d) && stops(props, d).isEmpty() && versions.usable(d) != null).map(d -> new Agent(d.code(), d.name(), d.examples())).toList();
     }
 
     /** 사진 도우미가 실제 업체에 이어져 있고 사진을 보내도 된다는 설정이 없다 */
@@ -207,8 +222,7 @@ public class AiRunService {
         AiDefinition def = engine.definitions().get(req.agentCd());
         if (def == null) throw unavailable();
         if (!allowed(subject, def)) throw new BusinessException(ErrorCode.AI_NOT_ALLOWED, "이 도우미를 쓸 권한이 없습니다.");
-        if (closed(subject, def)) throw unavailable();
-        if (photoLocked(def, props.photoExternalEnabled())) throw unavailable();   // 사진을 읽기 전에 막는다
+        if (!stops(props, def).isEmpty()) throw unavailable();   // 사진을 읽기 전에 막는다
         if (def.review() && (c.targetNo() == null || !c.targetNo().matches("[A-Z0-9]{8,12}"))) throw invalid("상품 상세 화면에서 시작해 주세요.");
         // 저장하고 보내기 전에 (AI-80, IM-1028, IM-1030)
         if (subject instanceof AiSubject.Member && AiLongNumber.in(question)) throw invalid("For your safety, please don't share card, phone or account numbers here.");

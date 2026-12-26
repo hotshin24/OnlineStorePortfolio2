@@ -87,6 +87,7 @@ public class WaybillShortageService {
     public record MissingRefundResult(long orderItemId, String orderItemStatusCd, int canceledQty, Long refundRequestId, long refundAmt, long deliveryFeeAmt) {}
 
     private final RefundRequestService refunds;
+    private final com.shop.order.service.DeliveryFeeRefundRule feeRule;
     private final ReturnRequestService claims;
     private final DeliveryMapper mapper;
     private final DeliveryHistory history;
@@ -100,7 +101,9 @@ public class WaybillShortageService {
 
     public WaybillShortageService(DeliveryMapper mapper, DeliveryHistory history, DeliveryJudge judge, OrderShipmentSupport orders,
                                   StockCommitmentService commitments, DeliveryPolicy policy, Clock clock,
-                                  BusinessCalendar calendar, RefundRequestService refunds, ReturnRequestService claims) {
+                                  BusinessCalendar calendar, RefundRequestService refunds, ReturnRequestService claims,
+                                  com.shop.order.service.DeliveryFeeRefundRule feeRule) {
+        this.feeRule = feeRule;
         this.refunds = refunds;
         this.claims = claims;
         this.calendar = calendar;
@@ -431,10 +434,9 @@ public class WaybillShortageService {
         if (qty > max)
             throw new BusinessException(ErrorCode.MISSING_REFUND_NOT_ALLOWED, "환불할 수 있는 수량은 " + max + "입니다.", Map.of("maxQty", free, "customerMaxQty", max, "reshippableQty", stock));
         if (qty == 0) return new MissingPlan(k, l, it, new MissingRefundQuote(item, color, size, 0, free, max, stock, 0, 0, l.rowVer, null));
-        boolean canceled = it.canceledQty + qty == it.orderQty;
         boolean finished = it.canceledQty + it.returnedQty + qty == it.orderQty;
-        boolean all = canceled && items.stream().allMatch(i -> i == it || "CANCELED".equals(i.orderItemStatusCd));
-        MissingQuote m = refunds.quoteMissing(it.orderItemId, qty, finished, all);
+        boolean feeBack = feeRule.refundable(l.orderId, items, it.orderItemId, qty, 0, 0);
+        MissingQuote m = refunds.quoteMissing(it.orderItemId, qty, finished, feeBack);
         return new MissingPlan(k, l, it, new MissingRefundQuote(item, color, size, qty, free, max, stock, m.refundAmt(), m.deliveryFeeAmt(), l.rowVer, missingKey(waybillId, l, qty)));
     }
 

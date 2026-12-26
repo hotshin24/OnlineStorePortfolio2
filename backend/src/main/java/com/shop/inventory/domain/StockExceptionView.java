@@ -43,4 +43,6 @@ public class StockExceptionView extends Audited {
     public Integer defectiveQty;
     public Integer reservedQty;
     public Integer allocatedQty;
+    /** 피킹 결품으로 이미 뺀 수량 (정정 포함, 없으면 0). 확인 중이고 0보다 크면 피킹 결품 조정 완료로 닫는다 (STB-121). 목록·상세 조회만 채운다 */
+    public Integer pickShortageQty;
 }

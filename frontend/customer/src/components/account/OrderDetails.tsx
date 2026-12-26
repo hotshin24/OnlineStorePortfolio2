@@ -124,8 +124,11 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
   const waybills = order.waybills ?? [];
   const shipping = (order.baseDeliveryFeeAmt ?? 0) - (order.deliveryFeeDiscountAmt ?? 0);
   const itemName = new Map(items.map((i) => [i.orderItemNo!, i.styleNm ?? ""]));
-  const payable = !confirming && order.orderStatusCd === "PAYMENT_PENDING" && order.paymentDueAt && Date.parse(order.paymentDueAt) > now;
+  // 결과 불명 결제가 있으면 새 결제가 막히므로 결제 기한 안내와 결제 단추를 함께 숨긴다 (PYC-243)
+  const payable = !confirming && order.orderStatusCd === "PAYMENT_PENDING" && !order.paymentRetryBlocked && order.paymentDueAt && Date.parse(order.paymentDueAt) > now;
   const delivered = items.some((i) => ["DELIVERED", "PURCHASE_CONFIRMED"].includes(i.orderItemStatusCd ?? ""));
+  // 처리 중인 반품이 있는 상품은 그날 저절로 확정되지 않으므로 날짜를 적지 않는다
+  const returning = new Set((returns?.claims ?? []).filter((c) => !c.completedAt && !c.withdrawnAt && c.claimStatusCd !== "REJECTED").flatMap((c) => c.items.map((i) => i.orderItemNo)));
   const notices = items.filter((i) => i.withdrawalRestrictionNoticeCn);
 
   return (
@@ -184,6 +187,9 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
                   </dd>
                 )}
                 <dd className={styles.price}>Total price : {formatPrice(i.itemPaymentAmt)}</dd>
+                {i.orderItemStatusCd === "DELIVERED" && i.autoPurchaseConfirmDueDt && !returning.has(i.orderItemNo!) && Date.parse(`${i.autoPurchaseConfirmDueDt}T23:59:59+09:00`) >= now && (
+                  <dd className={styles.status}>This purchase will be confirmed automatically on {ymd(i.autoPurchaseConfirmDueDt)}.</dd>
+                )}
                 {i.orderItemStatusCd === "DELIVERED" && (
                   <dd>
                     <button type="button" className={styles.itemButton} onClick={() => setPending({ kind: "confirm", itemNo: i.orderItemNo!, name: i.styleNm ?? "" })}>
@@ -240,7 +246,9 @@ export function OrderDetails({ orderNo }: { orderNo: string }) {
                   ? order.orderStatusCd === "PAYMENT_EXPIRED"
                     ? "We're still confirming your payment. This order has closed, so if the payment went through we'll refund it in full."
                     : "We're confirming your payment. Please don't pay again."
-                  : order.orderStatusCd === "PAYMENT_PENDING" || order.orderStatusCd === "PAYMENT_EXPIRED"
+                  : order.paymentCanceledNoCharge
+                    ? `This payment was canceled. Nothing is left to be charged.${order.paymentRetryBlocked && order.orderStatusCd === "PAYMENT_PENDING" ? " To buy these items, please place a new order." : ""}`
+                    : order.orderStatusCd === "PAYMENT_PENDING" || order.orderStatusCd === "PAYMENT_EXPIRED"
                     ? "Not paid"
                     : "Paid"}
               </p>

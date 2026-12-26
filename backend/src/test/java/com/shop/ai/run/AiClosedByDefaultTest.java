@@ -22,8 +22,7 @@ class AiClosedByDefaultTest {
         assertThat(p.photoExternalEnabled()).isFalse();
         assertThat(p.model().open()).as("모델 없음").isNull();
         assertThat(p.finderServerText()).as("찾기글-1 A").isTrue();
-        assertThat(p.hiddenChats()).as("관리자글-1 A").containsExactly("OPERATIONS_ASSISTANT", "SALES_ANALYST", "DAILY_CHECK_EXPLAINER", "BUSINESS_SIMULATOR", "PRODUCT_DRAFT", "STYLIST", "VOICE_SHOPPING", "SIZE_HELPER");
-        assertThat(read(Map.of("SHOP_AI_HIDDEN_CHATS", "")).hiddenChats()).as("비우면 모두 보인다").isEmpty();
+        assertThat(p.hiddenChats()).as("관리자글-1 A").containsExactlyElementsOf(AiProperties.HIDDEN).containsAll(AiProperties.NOT_READY);
         assertThat(read(Map.of("SHOP_AI_FINDER_SERVER_TEXT", "false")).finderServerText()).isFalse();
         assertThat(p.photoOpen()).as("사진 검색은 열려 있다").isTrue();
         assertThat(read(Map.of("SHOP_AI_PHOTO_OPEN", "false")).photoOpen()).isFalse();
@@ -36,7 +35,7 @@ class AiClosedByDefaultTest {
         assertThat(open.model().open()).isNull();
     }
 
-    private static AiProperties read(Map<String, Object> given) throws Exception {
+    static AiProperties read(Map<String, Object> given) throws Exception {
         StandardEnvironment env = new StandardEnvironment();
         env.getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);   // 시험하는 컴퓨터의 값에 기대지 않는다
         env.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("given", given));

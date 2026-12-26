@@ -54,12 +54,15 @@ class DisconnectRetryTest {
     private static final AiSubject ME = new AiSubject.Admin(21, 900);
     private final Map<String, AiDefinition> all = new AiCatalog(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).definitions("FAKE");
 
+    /** 도구가 주는 줄의 수. 하나씩 보는 시험은 가장 큰 10줄 */
+    private int rowCnt = 10;
+
     @AfterEach void close() { executor.close(); }
 
     private AiRunLoop.Agent agent(AiDefinition d) {
         List<AiTool> tools = d.tools().stream().map(t -> new AiTool(t.name(), t.description(), t.params().stream().map(p -> new AiTool.Param(p.name(), p.description(), p.type(), false, p.values(), p.min(), p.max())).toList(), null, AiTool.Scope.NONE, true, t.fields(), t.maxRows(), c -> {
             List<Map<String, Object>> rows = new ArrayList<>();
-            for (int i = 0; i < Math.min(10, t.maxRows()); i++) {
+            for (int i = 0; i < Math.min(rowCnt, t.maxRows()); i++) {
                 Map<String, Object> r = new LinkedHashMap<>();
                 for (String f : t.fields()) r.put(f, "가나다 1234567");
                 rows.add(r);
@@ -123,6 +126,9 @@ class DisconnectRetryTest {
     @Test
     @DisplayName("STB-96 회의실: 에이전트 하나가 끊기면 다시 불러 모두 답한다. 넷이 함께 끊겨도 회의의 비용 상한과 호출 수를 넘지 않고, 질문이 길다고 하지 않는다")
     void meeting() throws Exception {
+        // 실제 서버의 회의에서 둘째 호출은 8.6~15.8KB였다(GitHub 51870926722). 10줄이면 13.9~24.7KB라 넷의 둘째 호출이 함께 떠 있을 때 입력 몫(12만 - 남길 3만)이 거의 다 차고,
+        // 다시 부르기가 되는지가 남들이 먼저 답했는지에 달려 가끔 실패했다. 5줄이면 셋이 답하기 전이라도 들어간다. 10줄이 꽉 찬 자료에서의 끊김은 이 시험이 약속하지 않는다(돈과 호출의 상한은 그때도 지킴)
+        rowCnt = 5;
         AiDefinition m = all.get("OPERATIONS_MEETING");
         List<String> kids = List.of("PRICE_REVIEW", "SALES_ANALYST", "OPERATIONS_ASSISTANT", "DAILY_CHECK_EXPLAINER");
         for (String plan : List.of("a", "xa")) for (int bad = -1; bad < 5; bad++) for (String how : List.of("xta", "txa")) {

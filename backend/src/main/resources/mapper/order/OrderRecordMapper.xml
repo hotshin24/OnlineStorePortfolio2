@@ -70,20 +70,43 @@
          WHERE p.ORDER_ID = #{orderId} AND p.PII_PURGED_AT IS NULL
     </update>
 
-    <!-- DISTINCT: 파생 테이블을 먼저 만들게 해 같은 테이블 UPDATE 오류(1093)를 피한다 -->
+    <!-- DISTINCT: 파생 테이블을 먼저 만들게 해 같은 테이블 UPDATE 오류(1093)를 피한다.
+         회원 이름·연락처 행은 탈퇴 확정 때 가장 늦은 날로 시작하므로 이 주문이 더 늦을 때만 고친다 (IM-862 A). 주문 행을 옮기기 전이어도 고친다 -->
     <update id="setArchiveRetention">
         UPDATE SYS_PII_ARCHIVE a
           JOIN (SELECT DISTINCT x.PII_ARCHIVE_ID FROM SYS_PII_ARCHIVE x JOIN ORD_ORDER o ON o.MEMBER_ID = x.MEMBER_ID
                  WHERE o.ORDER_ID = #{orderId}
-                   AND EXISTS (SELECT 1 FROM SYS_PII_ARCHIVE d WHERE d.SOURCE_TABLE_NM = 'ORD_ORDER_DETAIL' AND d.SOURCE_ROW_ID = o.ORDER_ID)
                    AND ((x.SOURCE_TABLE_NM = 'ORD_ORDER_DETAIL' AND x.SOURCE_ROW_ID = o.ORDER_ID)
                      OR (x.SOURCE_TABLE_NM = 'ORD_ORDER_RECORD' AND x.SOURCE_ROW_ID IN (SELECT ORDER_RECORD_ID FROM ORD_ORDER_RECORD WHERE ORDER_ID = #{orderId}))
                      OR (x.SOURCE_TABLE_NM = 'PAY_PAYMENT_METHOD_DETAIL' AND x.SOURCE_ROW_ID IN (SELECT PAYMENT_ID FROM PAY_PAYMENT WHERE ORDER_ID = #{orderId}))
                      OR (x.SOURCE_TABLE_NM = 'PAY_PAYMENT_REFUND_DETAIL' AND x.SOURCE_ROW_ID IN (SELECT c.PAYMENT_REFUND_ID FROM PAY_PAYMENT_REFUND c
                             JOIN PAY_PAYMENT p ON p.PAYMENT_ID = c.PAYMENT_ID WHERE p.ORDER_ID = #{orderId}))
-                     OR (x.ARCHIVE_REASON_CD = 'WITHDRAWN_TRANSACTION' AND x.PII_RETENTION_END_DT &lt; #{endDt}))) t ON t.PII_ARCHIVE_ID = a.PII_ARCHIVE_ID
+                     OR (x.ARCHIVE_REASON_CD = 'WITHDRAWN_TRANSACTION' AND o.PAYMENT_COMPLETED_AT IS NOT NULL AND x.PII_RETENTION_END_DT &lt; #{endDt}))) t ON t.PII_ARCHIVE_ID = a.PII_ARCHIVE_ID
            SET a.PII_RETENTION_BASE_DT = #{baseDt}, a.PII_RETENTION_END_DT = #{endDt},
                a.UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, a.UPDATED_BY = #{row.updatedBy}, a.UPDATED_AT = #{row.updatedAt}
+    </update>
+
+    <select id="findOrderStatusCd" resultType="string">
+        SELECT ORDER_STATUS_CD FROM ORD_ORDER WHERE ORDER_ID = #{orderId}
+    </select>
+
+    <select id="countOpenClaims" resultType="int">
+        SELECT COUNT(*) FROM CLM_CLAIM WHERE ORDER_ID = #{orderId} AND CLAIM_STATUS_CD NOT IN ('COMPLETED', 'WITHDRAWN', 'REJECTED')
+    </select>
+
+    <!-- 끝난 주문에 클레임이 열림: 기산일·예정일을 비운다 (주문 10-9 B) -->
+    <update id="clearOrderRetention">
+        UPDATE ORD_ORDER_DETAIL
+           SET PII_RETENTION_BASE_DT = NULL, PII_RETENTION_END_DT = NULL,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE ORDER_ID = #{orderId} AND PII_PURGED_AT IS NULL AND PII_RETENTION_END_DT IS NOT NULL
+    </update>
+
+    <update id="clearShipmentRetention">
+        UPDATE DLV_SHIPMENT
+           SET PII_RETENTION_BASE_DT = NULL, PII_RETENTION_END_DT = NULL,
+               UPDATED_BY_TYPE_CD = #{row.updatedByTypeCd}, UPDATED_BY = #{row.updatedBy}, UPDATED_AT = #{row.updatedAt}
+         WHERE SHIPMENT_ID = #{shipmentId} AND PII_PURGED_AT IS NULL
     </update>
 
     <!-- 출고와 주문은 운송장 상품 → 출고 요청 상품 → 출고 요청으로 이어진다 (출고 요청에 출고 칸이 없음) -->
@@ -91,7 +114,8 @@
         SELECT q.SHIPMENT_ID,
                SUM(d.PII_RETENTION_END_DT IS NULL) AS OPEN_CNT,
                MAX(d.PII_RETENTION_BASE_DT) AS BASE_DT,
-               MAX(d.PII_RETENTION_END_DT) AS END_DT
+               MAX(d.PII_RETENTION_END_DT) AS END_DT,
+               MAX(s.PII_RETENTION_END_DT) AS SHIPMENT_END_DT
           FROM (SELECT DISTINCT w.SHIPMENT_ID, r.ORDER_ID
                   FROM DLV_SHIPMENT_WAYBILL w
                   JOIN DLV_SHIPMENT_WAYBILL_ITEM wi ON wi.SHIPMENT_WAYBILL_ID = w.SHIPMENT_WAYBILL_ID
@@ -104,6 +128,7 @@
                                           JOIN DLV_SHIPMENT_REQUEST r2 ON r2.SHIPMENT_REQUEST_ID = ri2.SHIPMENT_REQUEST_ID
                                          WHERE r2.ORDER_ID = #{orderId})) q
           JOIN ORD_ORDER_DETAIL d ON d.ORDER_ID = q.ORDER_ID
+          JOIN DLV_SHIPMENT s ON s.SHIPMENT_ID = q.SHIPMENT_ID
          GROUP BY q.SHIPMENT_ID
     </select>
 
