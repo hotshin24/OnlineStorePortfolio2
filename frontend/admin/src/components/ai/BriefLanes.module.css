@@ -1,0 +1,219 @@
+/* 에이전트마다 한 줄. 색을 빼도 모양으로 갈린다 (무늬는 회의실의 막대와 같은 뜻) */
+.box {
+  --name: 150px;
+  --end: 0px;
+
+  margin: 0;
+}
+
+.dense {
+  --end: 150px;
+}
+
+.chart {
+  position: relative;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--name) minmax(0, 1fr);
+  gap: var(--sp15);
+  align-items: center;
+  padding: var(--sp05) 0;
+}
+
+.dense .row {
+  grid-template-columns: var(--name) minmax(0, 1fr) var(--end);
+}
+
+.large .track {
+  height: 48px;
+}
+
+.large .track em {
+  top: -4px;
+  font-size: var(--fs14);
+}
+
+.large .name {
+  font-size: var(--fs15);
+}
+
+.large .name svg {
+  padding: 7px;
+  width: 38px;
+  height: 38px;
+}
+
+.back {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  align-items: stretch;
+}
+
+.back > div {
+  position: relative;
+}
+
+.both {
+  background: radial-gradient(circle, var(--c-text-sub) 0.8px, transparent 1px) 0 0 / 10px 10px;
+  border: 1px dashed var(--c-text-sub);
+}
+
+.back .both {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: var(--sp05);
+}
+
+.name {
+  display: flex;
+  gap: var(--sp10);
+  align-items: center;
+  min-width: 0;
+  font-size: var(--fs14);
+}
+
+.name svg {
+  flex: none;
+  padding: 5px;
+  width: 32px;
+  height: 32px;
+  color: var(--c-on-hero);
+  background: var(--ink);
+  border-radius: 50%;
+}
+
+.name b {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  height: 34px;
+}
+
+.track i {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  min-width: 2px;
+}
+
+.model {
+  background: var(--c, var(--c-text-sub));
+  border-radius: var(--sp05);
+  box-shadow: inset 0 0 0 1px var(--ink, var(--c-text));
+}
+
+.tool {
+  background: repeating-linear-gradient(90deg, var(--ink, var(--c-text)) 0 2px, var(--c-surface) 2px 5px);
+}
+
+.wait {
+  background: repeating-linear-gradient(135deg, var(--ink, var(--c-text)) 0 1px, transparent 1px 6px);
+  border: 1px dashed var(--ink, var(--c-text));
+}
+
+.idle {
+  border: 1px dashed var(--ink);
+}
+
+.open {
+  border-right: 3px dotted var(--ink);
+}
+
+.failed {
+  background: var(--c-surface);
+  border: 2px solid var(--ink, var(--c-text));
+  box-shadow: none;
+}
+
+.track em {
+  position: absolute;
+  top: -5px;
+  font-size: var(--fs12);
+  font-style: normal;
+  line-height: 12px;
+  color: var(--ink);
+  transform: translateX(-50%);
+}
+
+.did {
+  display: grid;
+  font-size: var(--fs13);
+}
+
+.did small {
+  font-size: var(--fs12);
+  color: var(--c-text-sub);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp05) var(--sp20);
+  margin: var(--sp15) 0 0;
+  padding: 0;
+  font-size: var(--fs13);
+  color: var(--c-text-sub);
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  gap: var(--sp05);
+  align-items: center;
+}
+
+.legend i {
+  width: 22px;
+  height: 12px;
+}
+
+@media (max-width: 767px) {
+  .box {
+    --name: 104px;
+  }
+
+  .row,
+  .dense .row {
+    grid-template-columns: var(--name) minmax(0, 1fr);
+    gap: var(--sp10);
+  }
+
+  .did {
+    position: relative;
+    display: flex;
+    grid-column: 1 / -1;
+    gap: var(--sp10);
+    padding: 2px 0;
+    background: var(--c-surface);
+  }
+
+  .large .track {
+    height: 38px;
+  }
+
+  .dense .back span:last-child {
+    display: none;
+  }
+
+  .name b {
+    font-size: var(--fs13);
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .name svg,
+  .large .name svg {
+    padding: 4px;
+    width: 26px;
+    height: 26px;
+  }
+}

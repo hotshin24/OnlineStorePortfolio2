@@ -39,6 +39,7 @@ class AiNotReadyClosedTest {
     @Autowired com.shop.ai.run.AiEngine engine;
     @Autowired FakeAiModelClient model;
     @Autowired JdbcTemplate jdbc;
+    @Autowired AiServiceStatus status;
 
     @BeforeEach
     void start() throws Exception {
@@ -48,6 +49,13 @@ class AiNotReadyClosedTest {
     @Test
     @DisplayName("숨김 설정이 빈 서버: 셋이 목록에 없고 직접 불러도 거절된다. 상품 찾기는 그대로 있다")
     void blankSetting() { closed("켤 때의 설정"); }
+
+    @Test
+    @DisplayName("같은 서버의 서비스 상태 조회도 여덟을 숨김으로 보인다: 닫힌 것을 운영 중이라고 하지 않는다")
+    void statusSaysHidden() {
+        for (var x : status.read().services()) if (AiProperties.HIDDEN.contains(x.agentCd())) assertThat(x.running()).as(x.agentCd() + " " + x.reasons()).isFalse();
+        assertThat(status.read().services().stream().filter(x -> x.reasons().contains("HIDDEN")).map(x -> x.agentCd()).toList()).containsAll(AiProperties.HIDDEN);
+    }
 
     @Test
     @DisplayName("배포 설정의 값마다: 없음, 빈 값, 관리자 도우미만, 셋 가운데 하나를 빠뜨림, 모르는 이름")

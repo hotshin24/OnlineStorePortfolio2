@@ -64,6 +64,7 @@ class AiRunDbTest {
     }
 
     @Autowired AiRunService runs;
+    @Autowired AiServiceStatus status;
     @Autowired AiVersionService versions;
     @Autowired AiEngine engine;
     @Autowired AiMapper mapper;
@@ -329,6 +330,7 @@ class AiRunDbTest {
         AiSubject other = login(3);
         for (int i = 2; i < 5; i++) assertThat(refused(other, "key-spend-" + i)).as("풀 때까지 계속").isEqualTo(ErrorCode.AI_UNAVAILABLE);
         assertThat(mapper.countSpendLimitAfter(NOW.minusMinutes(1), NOW.minusDays(1))).isEqualTo(1);
+        assertThat(status.read().services()).as("운영 상태도 같은 말을 한다").allMatch(o -> !o.running() && o.reasons().contains("SPEND_LIMIT"));
         // 서버를 다시 켠 것처럼 메모리 표시를 지움: 첫 접수는 전체를 보므로 오래전에 막힌 것도 찾아 계속 막는다
         jdbc.update("UPDATE SYS_AI_RUN SET ACCEPTED_AT = ACCEPTED_AT - INTERVAL 10 DAY");
         org.springframework.test.util.ReflectionTestUtils.setField(runs, "spendCheckedAt", null);

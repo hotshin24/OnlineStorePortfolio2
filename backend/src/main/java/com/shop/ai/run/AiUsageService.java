@@ -4,6 +4,7 @@ import com.shop.common.code.PolicyKey;
 import com.shop.common.web.BusinessException;
 import com.shop.common.web.ErrorCode;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -77,6 +78,67 @@ public class AiUsageService {
         }).toList());
         m.put("failures", usage.countFailures(p.from(), p.until()));
         return m;
+    }
+
+    private static final List<String> COUNTS = List.of("runCnt", "succeededCnt", "partialCnt", "failedCnt", "canceledCnt", "activeCnt", "modelCallCnt", "retryCnt"), AMOUNTS = List.of("actualUsd", "estimatedUsd", "reservedUsd");
+
+    /**
+     * 날마다의 실행과 비용. 접수한 날(한국 시각)로 세고 실제 모델(real)과 테스트 모델(fake)을 섞지 않는다. 기간 안의 빈 날도 0으로 준다.
+     * 날을 모두 더하면 같은 기간의 {@link #usage}와 같다. counting = 아직 끝나지 않은 날(오늘): 끝난 날과 나란히 견주지 않는다.
+     * 세 조회가 같은 순간을 보도록 REPEATABLE READ로 읽는다(그사이 끝난 실행이 두 번 세어지거나 빠지지 않게).
+     */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Map<String, Object> daily(LocalDate from, LocalDate to) {
+        Period p = period(from, to);
+        Map<String, Map<String, Object>> agents = new LinkedHashMap<>();
+        for (List<Map<String, Object>> rows : List.of(usage.countDaily(p.from(), p.until()), usage.sumDaily(p.from(), p.until()), usage.sumDailyReserved(p.from(), p.until())))
+            for (Map<String, Object> r : rows) {
+                boolean fake = ((Number) r.get("fake")).intValue() == 1;
+                Map<String, Object> a = agents.computeIfAbsent(r.get("dt") + "/" + fake + "/" + r.get("agentCd"), k -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("dt", r.get("dt"));
+                    m.put("fake", fake);
+                    m.put("agentCd", r.get("agentCd"));
+                    m.putAll(zero());
+                    return m;
+                });
+                add(a, r);
+            }
+        LocalDateTime now = LocalDateTime.now(clock);
+        Map<String, Object> real = zero(), fake = zero();
+        Map<String, Map<String, Object>> days = new LinkedHashMap<>();
+        for (LocalDate d = p.from().toLocalDate(); d.isBefore(p.until().toLocalDate()); d = d.plusDays(1)) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("dt", d.toString());
+            m.put("counting", !d.isBefore(now.toLocalDate()));
+            m.put("real", zero());
+            m.put("fake", zero());
+            days.put(d.toString(), m);
+        }
+        for (Map<String, Object> a : agents.values()) {
+            boolean test = (boolean) a.get("fake");
+            @SuppressWarnings("unchecked") Map<String, Object> day = (Map<String, Object>) days.get(a.get("dt").toString()).get(test ? "fake" : "real");
+            add(day, a);
+            add(test ? fake : real, a);
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("readAt", now);
+        m.put("days", List.copyOf(days.values()));
+        m.put("total", Map.of("real", real, "fake", fake));
+        m.put("agents", List.copyOf(agents.values()));
+        return m;
+    }
+
+    private static Map<String, Object> zero() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        COUNTS.forEach(k -> m.put(k, 0L));
+        AMOUNTS.forEach(k -> m.put(k, BigDecimal.ZERO));
+        return m;
+    }
+
+    private static void add(Map<String, Object> to, Map<String, Object> from) {
+        for (String k : COUNTS) if (from.get(k) instanceof Number n) to.merge(k, n.longValue(), (a, b) -> (long) a + (long) b);
+        for (String k : AMOUNTS) if (from.containsKey(k)) to.merge(k, usd(from, k), (a, b) -> ((BigDecimal) a).add((BigDecimal) b));
     }
 
     private List<Map<String, Object>> budgets(Period today) {

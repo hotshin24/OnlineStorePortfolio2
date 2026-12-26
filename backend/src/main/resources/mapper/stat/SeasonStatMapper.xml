@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shop.stat.mapper.SeasonStatMapper">
+
+    <select id="findSeasons" resultType="java.util.LinkedHashMap">
+        SELECT SEASON_ID AS seasonId, SEASON_CD AS seasonCd, SEASON_NM AS seasonNm, SEASON_STATUS_CD AS seasonStatusCd, SEASON_START_DT AS seasonStartDt, SEASON_END_DT AS seasonEndDt, TARGET_NET_SALES_AMT AS targetAmt
+          FROM PRD_SEASON WHERE DELETED_AT IS NULL ORDER BY SEASON_START_DT DESC, SEASON_ID DESC LIMIT #{limit}
+    </select>
+
+    <!-- 금액은 할인 전 판매가 × 수량이고 취소와 반품은 일어난 날의 행에 있다 (PC-336 A, PC-337 A). 시즌의 상품에서 시작해 (STYLE_ID, SALES_DT) 색인으로 찾는다 -->
+    <sql id="amounts">SUM(x.ORDER_AMT) AS orderAmt, SUM(x.CANCELED_AMT) AS canceledAmt, MIN(CASE WHEN x.ORDER_QTY &gt; 0 THEN x.SALES_DT END) AS firstSalesDt, MAX(CASE WHEN x.ORDER_QTY &gt; 0 THEN x.SALES_DT END) AS lastSalesDt</sql>
+    <sql id="ofSeasons">WHERE st.SEASON_ID IN <foreach collection="seasonIds" item="i" open="(" separator="," close=")">#{i}</foreach> GROUP BY st.SEASON_ID</sql>
+
+    <select id="sumStored" resultType="java.util.LinkedHashMap">
+        SELECT st.SEASON_ID AS seasonId, <include refid="amounts"/>, SUM(x.RETURNED_AMT) AS returnedAmt,
+               <choose><when test="returnsSince != null">MAX(CASE WHEN x.AGGREGATED_AT &lt; #{returnsSince} THEN x.SALES_DT END)</when><otherwise>MAX(x.SALES_DT)</otherwise></choose> AS returnsMissingToDt
+          FROM PRD_STYLE st JOIN PRD_SKU_SALES_DAILY_STAT x ON x.STYLE_ID = st.STYLE_ID AND x.SALES_DT &lt;= #{storedTo}
+        <include refid="ofSeasons"/>
+    </select>
+
+    <!-- V42 앞의 계산 표에는 반품 칸이 없다 -->
+    <select id="sumLive" resultType="java.util.LinkedHashMap">
+        SELECT st.SEASON_ID AS seasonId, <include refid="amounts"/>, <choose><when test="returns">SUM(x.RETURNED_AMT)</when><otherwise>0</otherwise></choose> AS returnedAmt,
+               <choose><when test="returns">CAST(NULL AS DATE)</when><otherwise>MAX(x.SALES_DT)</otherwise></choose> AS returnsMissingToDt
+          FROM tmp_prd_sales x JOIN PRD_STYLE st ON st.STYLE_ID = x.STYLE_ID
+        <include refid="ofSeasons"/>
+    </select>
+
+    <select id="findFirstRecordedDate" resultType="java.time.LocalDate">SELECT MIN(SALES_DT) FROM PRD_SKU_SALES_DAILY_STAT</select>
+
+    <select id="findReturnsSince" resultType="java.time.LocalDateTime">SELECT MIN(installed_on) FROM flyway_schema_history WHERE success = 1 AND script LIKE '%\_\_stat\_missing\_refund.sql'</select>
+</mapper>

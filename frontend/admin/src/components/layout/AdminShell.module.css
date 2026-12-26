@@ -169,6 +169,41 @@
   background: var(--c-bg);
 }
 
+/* AI Control Center: 맨 위의 한 묶음. 통합 대시보드의 남색 띠와 같은 색 */
+.center {
+  margin: 0 var(--sp10) var(--sp20);
+  padding: var(--sp05) 0;
+  background: linear-gradient(135deg, var(--c-hero-from), var(--c-hero-to));
+  border-radius: var(--radius-card);
+}
+
+.center h2 button {
+  padding: var(--sp10) var(--sp15);
+  font-weight: 700;
+  color: var(--c-on-hero);
+}
+
+.center ul {
+  margin: 0;
+  padding: 0 var(--sp05) var(--sp05);
+}
+
+.center a {
+  padding: var(--sp10) var(--sp15);
+  color: var(--c-on-hero-sub);
+  border-radius: var(--sp10);
+}
+
+.center a:hover {
+  color: var(--c-on-hero);
+  background: rgb(255 255 255 / 12%);
+}
+
+.center a.active {
+  color: var(--c-text);
+  background: var(--c-on-hero);
+}
+
 .empty {
   padding: 0 var(--sp20);
   font-size: var(--fs13);

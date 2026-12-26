@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import styles from "./Chart.module.css";
+import { niceStep } from "./chartScale";
 import { useChartWidth } from "./useChartWidth";
 
 // 꺾은선 그래프 (새 공용, 관리자 30 IM-945 C): 여러 값을 날짜 순으로. 세로축은 하나라 같은 단위만 함께 그린다 (원·건·명을 섞지 않음).
@@ -19,14 +20,6 @@ function runs(values: (number | null)[]): number[][] {
 }
 
 const COLOR = (i: number) => `var(--c-series-${(i % 5) + 1})`;
-
-/** 보기 좋은 눈금 간격 (1·2·5 × 10^n) */
-function niceStep(span: number, n: number): number {
-  const raw = span / n || 1;
-  const p = 10 ** Math.floor(Math.log10(raw));
-  const f = raw / p;
-  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
-}
 
 export function LineChart({ title, labels, series, format, tick, empty = "자료 없음", hint = "마우스를 올리거나 ←/→를 누르면 그날 값이 모두 보입니다" }: {
   title: string; labels: string[]; series: LineSeries[]; format: (n: number) => string; tick?: (n: number) => string; empty?: string; hint?: string;

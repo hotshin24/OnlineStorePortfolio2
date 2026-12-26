@@ -56,6 +56,11 @@ public interface AdminDashboardMapper {
     // 7. 재고·물류 (warehouseIds NULL = 전체)
     List<Map<String, Object>> stockByWarehouse(@Param("warehouseIds") List<Long> warehouseIds);
     List<Map<String, Object>> logisticsTrend(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to, @Param("warehouseIds") List<Long> warehouseIds);
+    /** by = CATEGORY(대분류) 또는 BRAND */
+    List<Map<String, Object>> stockShare(@Param("by") String by, @Param("warehouseIds") List<Long> warehouseIds);
+    List<Map<String, Object>> shortage(@Param("warehouseIds") List<Long> warehouseIds);
+    long countShortage(@Param("warehouseIds") List<Long> warehouseIds);
+    long countAwaitingDispatch(@Param("warehouseIds") List<Long> warehouseIds);
 
     // 8. 관리자·보안
     Map<String, Object> adminAccounts(@Param("inactiveBefore") LocalDateTime inactiveBefore, @Param("monthFrom") LocalDateTime monthFrom);

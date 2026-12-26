@@ -60,6 +60,7 @@
   --c-series-3: #00b894;
   --c-series-4: #f2a600;
   --c-series-5: #ee7fac;
+  --c-series-1-soft: #dbe7f6; /* 트리맵의 옅은 칸 (줄어든 분류). 글자는 --c-text, 대비 10 */
   /* 짙은 남색 카드와 그 위의 글 (경영 대시보드, 운영 회의실) */
   --c-hero-from: #0f1c3f;
   --c-hero-to: #1b2f63;
@@ -74,6 +75,7 @@
   --c-ink-2: #b34a12;
   --c-ink-3: #007a62;
   --c-ink-4: #8a5e00;
+  --c-ink-5: #5a4bb0; /* 보라: AI Control Center의 전체 실행 (흰 글자 대비 7) */
   /* 둥근 카드와 옅은 그림자 (운영 회의실의 관제실 화면) */
   --radius-card: 14px;
   --radius-small: 8px;

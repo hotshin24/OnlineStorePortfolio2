@@ -79,10 +79,15 @@ public class AiVersionService {
         }
     }
 
+    /** 사용 중인 버전. 시작한 것이 없으면 null */
+    Version inUse(String agentCd) { return mapper.findInUse(agentCd); }
+
+    static boolean same(Version v, AiDefinition d) { return v != null && Arrays.equals(v.contentHash, d.contentHash()); }
+
     /** 지금 코드와 내용이 같은 사용 중 버전. 없거나 다르면 null이고 접수를 받지 않는다 */
     Long usable(AiDefinition d) {
-        Version v = mapper.findInUse(d.code());
-        return v != null && Arrays.equals(v.contentHash, d.contentHash()) ? v.aiAgentVersionId : null;
+        Version v = inUse(d.code());
+        return same(v, d) ? v.aiAgentVersionId : null;
     }
 
     /** 지금 코드와 내용이 같은 등록된 버전. 사용을 시작하지 않았어도 준다. 앱이 켜질 때 등록하므로 늘 있다 */

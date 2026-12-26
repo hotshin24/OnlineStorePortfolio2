@@ -5,7 +5,6 @@ import { adminCall } from "../../lib/api";
 import { SIGNED_IN } from "../../lib/queryClient";
 import { can, serverDown, useMe } from "../../lib/session";
 import { DASHBOARDS, MENU_GROUPS, menuActive, RETURNS_PAGE } from "../../config/menu";
-import { aiMenuGroups, aiPageOn } from "../../config/aiMenu";
 import styles from "./AdminShell.module.css";
 import { Loading } from "../ui/Loading";
 import { StatePage } from "../ui/StatePage";
@@ -68,9 +67,27 @@ export function AdminShell() {
     </li>
   );
 
-  // AI 세 그룹은 맨 아래에 (AI메뉴-4 A, config/aiMenu.ts)
-  const reviewMode = review.data?.screens.SUMMARY;
-  const aiGroups = aiMenuGroups(me, agents, !!reviewMode && reviewMode !== "OFF");
+  // AI 쪽: 메뉴 하나(SYS_AI)에 화면이 셋이고, 설계 문서는 도우미 목록에 있을 때만 보여 MENUS에 넣지 않는다
+  type AiPage = { path: string; label: string; also?: string };
+  // AI Control Center (센터-3 A): 흩어져 있던 AI 화면을 맨 위 한 묶음으로. 볼 수 있는 것만 보인다
+  const ai = can(me, AI_MENU);
+  const centerPages: AiPage[] = [
+    ...(ai ? [{ path: "/ai", label: "통합 대시보드" }] : []),
+    ...(agents.some((a) => a.agentCd === AGENT.MEETING) ? [{ path: "/ai/meeting", label: "HACDS 운영 회의실" }] : []),
+    ...(canOps(me) ? [{ path: "/ops-center/ai", label: "AI 실행 관제", also: "/ops-center/ai/" }] : []),
+    ...(ai ? [{ path: "/ai/services", label: "AI 서비스" }, { path: "/ai/usage", label: "모델·비용" }, { path: "/ai/test-runs", label: "품질 검증", also: "/ai/test-runs/" }, { path: "/ai/runs", label: "실행 이력" }] : []),
+  ];
+  const aiPages: AiPage[] = [
+    ...(agents.length > 0 ? [{ path: "/ai/agents", label: "AI 업무 도우미 안내" }] : []),
+    ...(agents.some((a) => a.agentCd === AGENT.DESIGN_DOC) ? [{ path: "/ai/docs", label: "설계 문서 도우미" }] : []),
+    ...(canOps(me) ? [{ path: "/ops-center/system", label: "관제센터", also: "/ops-center/" }] : []),
+    ...(review.data?.screens.SUMMARY && review.data.screens.SUMMARY !== "OFF" ? [{ path: "/design-review", label: "설계·아키텍처 검토", also: "/design-review" }] : []),
+  ];
+
+  const aiLink = (p: AiPage) => {
+    const at = location.pathname, on = at === p.path || (at === "/ai/contests" || at.startsWith("/ai/contests/") ? p.path === "/ai/test-runs" : !!p.also && at.startsWith(p.also) && !(p.label === "관제센터" && (at === "/ops-center/ai" || at.startsWith("/ops-center/ai/"))));
+    return <li key={p.path}><Link to={p.path} className={on ? styles.active : undefined} aria-current={on ? "page" : undefined} onClick={() => setMenuOpen(false)}>{p.label}</Link></li>;
+  };
 
   // 그룹 맨 위 대시보드 (관리자 33): 그 대시보드 메뉴 READ 중 하나라도 있으면
   const groups = MENU_GROUPS.map((g) => ({
@@ -109,6 +126,12 @@ export function AdminShell() {
         </button>
       </header>
       <nav id="admin-nav" className={`${styles.side} ${menuOpen ? styles.sideOpen : ""}`} aria-label="관리자 메뉴">
+        {centerPages.length > 0 && (
+          <section className={`${styles.group} ${styles.center}`}>
+            <h2><button type="button" aria-expanded={!closed.AI} onClick={() => setClosed((c) => ({ ...c, AI: !c.AI }))}>AI Control Center</button></h2>
+            {!closed.AI && <ul>{centerPages.map(aiLink)}</ul>}
+          </section>
+        )}
         {groups.map((g) => {
           const isClosed = !!closed[g.name];
           return (
@@ -128,6 +151,7 @@ export function AdminShell() {
                       </Link>
                     </li>
                   ))}
+                  {g.name === "운영" && aiPages.map(aiLink)}
                   {g.items.map((m) => (
                     <Fragment key={m.code}>
                     <li>
@@ -149,20 +173,7 @@ export function AdminShell() {
             </section>
           );
         })}
-        {aiGroups.map((g) => (
-          <section key={g.name} className={styles.group}>
-            {head(g.name)}
-            {!closed[g.name] && (
-              <ul>
-                {g.pages.map((p) => {
-                  const on = aiPageOn(p, location.pathname);
-                  return <li key={p.path}><Link to={p.path} className={on ? styles.active : undefined} aria-current={on ? "page" : undefined} onClick={() => setMenuOpen(false)}>{p.label}</Link></li>;
-                })}
-              </ul>
-            )}
-          </section>
-        ))}
-        {groups.length === 0 && aiGroups.length === 0 && <p className={styles.empty}>쓸 수 있는 메뉴가 없습니다. 계정·권한 관리자에게 역할을 요청하세요.</p>}
+        {groups.length === 0 && centerPages.length === 0 && <p className={styles.empty}>쓸 수 있는 메뉴가 없습니다. 계정·권한 관리자에게 역할을 요청하세요.</p>}
       </nav>
       <main className={styles.content}>
         <Outlet />

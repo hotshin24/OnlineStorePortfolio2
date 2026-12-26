@@ -46,7 +46,7 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
   const domain = v.domains.find((x) => x.domain === sp.get("domain")), status = sp.get("status");
   const rules = (domain ? [domain] : v.domains).flatMap((x) => x.rules).filter((r) => !status || shown(r) === status);
   const pick = (k: string, to: string | null) => setSp((p) => {
-    if (to === null || p.get(k) === to) p.delete(k);
+    if (to == null || p.get(k) === to) p.delete(k);
     else p.set(k, to);
     return p;
   }, { replace: true });
@@ -117,9 +117,9 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
             <tbody>{v.jobs.map((j) => (
               <tr key={j.jobCd}>
                 <td>{j.jobNm}<div className={page.muted}>{j.jobCd}</div></td><td>{j.schedule}</td>
-                <td>{j.lastRunId === null ? "한 번도 돌지 않음" : <>{label(BATCH_RUN_STATUS, j.lastStatus)} · {shortDateTime(j.lastEndedAt ?? j.lastStartedAt)}</>} {j.running && <span className={table.badge}>도는 중</span>}{j.outdated && <span className={table.badgeStrong}>오래됨</span>}{j.stopped && <span className={table.badgeStrong}>사용 중지</span>}</td>
+                <td>{j.lastRunId == null ? "한 번도 돌지 않음" : <>{label(BATCH_RUN_STATUS, j.lastStatus)} · {shortDateTime(j.lastEndedAt ?? j.lastStartedAt)}</>} {j.running && <span className={table.badge}>도는 중</span>}{j.outdated && <span className={table.badgeStrong}>오래됨</span>}{j.stopped && <span className={table.badgeStrong}>사용 중지</span>}</td>
                 <td className={table.nowrap}>{j.lastSuccessAt ? <>{shortDateTime(j.lastSuccessAt)}<div className={page.muted}>{ago(j.lastSuccessAt, now)}</div></> : "없음"}</td>
-                <td>{j.lastRunId !== null && <Link to={`/batches/runs/${j.lastRunId}`}>실행 상세에서 도우미에게 묻기 ›</Link>}</td>
+                <td>{j.lastRunId != null && <Link to={`/batches/runs/${j.lastRunId}`}>실행 상세에서 도우미에게 묻기 ›</Link>}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -145,7 +145,7 @@ function Body({ v, now }: { v: OpsIntegrity; now: string }) {
 /** 어디까지 보았는지. 검증이 남긴 칸만 */
 function Extent({ e }: { e: NonNullable<Rule["extent"]> }) {
   const parts = [
-    e.baseAt && `기준 시각 ${shortDateTime(e.baseAt)}`, e.rowsTotal === 0 ? "검사할 행이 없었음" : e.rowsTotal !== null && `${num(e.rowsTotal)}행 가운데 ${num(e.rowsSeen)}행을 봄`,
+    e.baseAt && `기준 시각 ${shortDateTime(e.baseAt)}`, e.rowsTotal === 0 ? "검사할 행이 없었음" : e.rowsTotal != null && `${num(e.rowsTotal)}행 가운데 ${num(e.rowsSeen)}행을 봄`,
     e.failedSlices && `읽지 못한 구간 ${e.failedSlices}`, !!e.notCompared && `대조하지 못함 ${num(e.notCompared)}건 (위반도 통과도 아님)`,
   ].filter(Boolean);
   return parts.length > 0 && <div className={page.muted}>{parts.join(" · ")}</div>;
@@ -162,7 +162,7 @@ function Rules({ rules, now, empty }: { rules: Rule[]; now: string; empty: strin
             <tr key={`${r.jobCd}${r.ruleCd}`}>
               <td className={table.nowrap}><span className={shown(r) === "VIOLATION" ? table.badgeStrong : table.badge}><span aria-hidden="true">{SHOWN_MARK[shown(r)]} </span>{label(SHOWN, shown(r))}</span>{r.why && r.why !== "NOT_BUILT" && <div className={page.muted}>{label(WHY, r.why)}</div>}</td>
               <td>{r.meaning ?? "설명이 없는 규칙"}<div className={page.muted}>{r.ruleCd}</div>{r.extent && <Extent e={r.extent} />}{r.knownReason && <div className={page.muted}>예외로 둔 까닭: {r.knownReason} (근거 {r.knownEvidence})</div>}</td>
-              <td className={table.num}>{num(r.violations)}{r.extent?.violationsAtLeast && "건 이상"}{r.why && r.violations !== null && <div className={page.muted}>{r.previous ? "마지막 성공 때" : r.why === "INCOMPLETE" ? "본 데까지" : "옛 결과"}</div>}</td>
+              <td className={table.num}>{num(r.violations)}{r.extent?.violationsAtLeast && "건 이상"}{r.why && r.violations != null && <div className={page.muted}>{r.previous ? "마지막 성공 때" : r.why === "INCOMPLETE" ? "본 데까지" : "옛 결과"}</div>}</td>
               <td className={table.nowrap}>{r.checkedAt ? <>{shortDateTime(r.checkedAt)}<div className={page.muted}>{ago(r.checkedAt, now)}</div></> : "-"}</td>
               <td>{r.status === "DEFECT" ? r.todo ?? "-" : "-"}</td>
               <td className={table.nowrap}>{r.screen && SCREEN[r.screen] ? <Link to={SCREEN[r.screen][1]}>{SCREEN[r.screen][0]} ›</Link> : "-"}</td>

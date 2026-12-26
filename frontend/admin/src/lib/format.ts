@@ -29,12 +29,11 @@ export function date(s: unknown): string {
   return typeof s === "string" && s.length >= 10 ? s.slice(0, 10) : "-";
 }
 
-/** 오늘(브라우저 시각) 기준 n일 전 "yyyy-MM-dd" */
-export function daysAgo(n: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+const KST = 9 * 3_600_000;
+/** 한국 시각의 오늘 기준 n일 전 "yyyy-MM-dd". 브라우저의 시간대와 상관없이 서버의 날짜와 같다 */
+export const daysAgo = (n: number): string => new Date(Date.now() + KST - n * 86_400_000).toISOString().slice(0, 10);
+/** 이 화면이 받은 때(밀리초)를 한국 시각 "14:20:31"로 */
+export const kstClock = (ms: number): string => new Date(ms + KST).toISOString().slice(11, 19);
 
 /** 휴대폰 "01023456789" → "010-2345-6789" (모양이 다르면 그대로) */
 export function phone(s: unknown): string {

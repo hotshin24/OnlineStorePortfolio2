@@ -179,9 +179,11 @@
 }
 
 /* 가로 막대 순위 */
+/* 값의 글은 따로 한 줄로 세운다: 막대와 같은 칸에 두면 긴 막대만 눌려 길이가 값과 어긋난다 */
 .hbars {
   display: grid;
-  gap: var(--sp05);
+  grid-template-columns: minmax(80px, 30%) minmax(0, 1fr) auto;
+  gap: var(--sp05) var(--sp10);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -190,8 +192,8 @@
 
 .hbars li {
   display: grid;
-  grid-template-columns: minmax(80px, 30%) minmax(0, 1fr);
-  gap: var(--sp10);
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   align-items: center;
 }
 
@@ -202,19 +204,18 @@
 }
 
 .hTrack {
-  display: flex;
-  align-items: center;
-  gap: var(--sp05);
   min-width: 0;
 }
 
 .hBar {
+  display: block;
   height: 14px;
   min-width: 2px;
   border-radius: 0 4px 4px 0;
 }
 
 .hValue {
+  text-align: right;
   font-size: var(--fs12);
   color: var(--c-text-sub);
   white-space: nowrap;

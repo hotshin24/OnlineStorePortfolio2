@@ -105,7 +105,7 @@ public class AdminDashboardService {
 
     public record Dashboard(String name, LocalDateTime baseAt, Map<String, Object> sections) {}
 
-    /** 대시보드 하나. name은 NAMES 중 하나, days는 애널리틱스 기간(7·14·30, 기본 7) */
+    /** 대시보드 하나. name은 NAMES 중 하나, days는 애널리틱스(기본 7)와 재고·물류의 출고 추이(기본 14)의 기간: 7·14·30 */
     @Transactional
     public Dashboard dashboard(long adminUserId, String name, Integer days) {
         if (!MENUS.containsKey(name)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "대시보드 이름이 없습니다: " + name);
@@ -119,7 +119,7 @@ public class AdminDashboardService {
             case "notifications" -> notifications(c);
             case "stats" -> statsToday(c);
             case "analytics" -> analytics(c, days == null ? 7 : days);
-            case "inventory" -> inventory(c);
+            case "inventory" -> inventory(c, days == null ? TREND_DAYS : days);
             default -> security(c);
         };
         return new Dashboard(name, c.now, s);
@@ -519,7 +519,8 @@ public class AdminDashboardService {
 
     // ================================================================== 7. 재고·물류
 
-    private Map<String, Object> inventory(Ctx c) {
+    private Map<String, Object> inventory(Ctx c, int days) {
+        if (!ANALYTICS_DAYS.contains(days)) throw new BusinessException(ErrorCode.INVALID_REQUEST, "기간은 7, 14, 30일 중 하나입니다.");
         Map<String, Object> out = new LinkedHashMap<>();
         List<Long> ws = c.warehouses(authz);
         boolean none = ws != null && ws.isEmpty();
@@ -527,6 +528,10 @@ public class AdminDashboardService {
         if (c.can("INV_STOCK")) {
             List<Long> raw = authz.warehouseScopes(c.adminUserId);   // 창고 이동 조회는 -1(전체)이 든 목록을 그대로 받는다
             out.put("stocks", none ? List.of() : mapper.stockByWarehouse(ws).stream().map(AdminDashboardService::nums).toList());
+            out.put("stockShare", Map.of("byCategory", none ? List.of() : mapper.stockShare("CATEGORY", ws).stream().map(AdminDashboardService::nums).toList(),
+                    "byBrand", none ? List.of() : mapper.stockShare("BRAND", ws).stream().map(AdminDashboardService::nums).toList()));
+            out.put("shortage", none ? List.of() : mapper.shortage(ws).stream().map(AdminDashboardService::nums).toList());
+            out.put("shortageCnt", none ? 0L : mapper.countShortage(ws));
             todo.put("EXCEPTION_CHECKING", none ? 0L : (long) stockExceptions.list(null, "CHECKING", ws, null, null).size());
             todo.put("TRANSFER_OVERDUE", none ? 0L : moves.transfers(new AdminStockMoveQueryService.TransferSearch(null, null, null, null, null, null, null, true, false), 1, 1, raw).totalCnt());
             todo.put("TRANSFER_PLANNED", none ? 0L : moves.transfers(new AdminStockMoveQueryService.TransferSearch("PLANNED", null, null, null, null, null, null, false, false), 1, 1, raw).totalCnt());
@@ -550,6 +555,10 @@ public class AdminDashboardService {
             for (String st : List.of("READY", "WAREHOUSE_WORKING"))
                 todo.put("SHIPMENT_" + st, none ? 0L : queries.shipments(new ShipmentSearch(null, null, st, null, null, null, null, null, null,
                         false, true, false, false, false, false, false, null), new Paging(1, 1), ws).totalCnt());
+            long working = (long) todo.get("SHIPMENT_WAREHOUSE_WORKING"), awaiting = none ? 0L : mapper.countAwaitingDispatch(ws);
+            out.put("stages", Map.of("ready", todo.get("SHIPMENT_READY"), "working", Math.max(0, working - awaiting), "awaitingDispatch", awaiting));   // 출고 요청 하나는 한 칸에만
+            todo.put("OVERDUE", none ? 0L : queries.shipments(new ShipmentSearch(null, null, null, null, null, null, null, null, null,
+                    false, false, true, false, false, false, false, null), new Paging(1, 1), ws).totalCnt());
             AdminQueryService.StallCounts stall = queries.shipmentStallCounts(ws);
             todo.put("DISPATCH_STALLED", stall.dispatchStalledCnt());
             todo.put("CANCEL_STALLED", stall.cancelStalledCnt());
@@ -560,7 +569,8 @@ public class AdminDashboardService {
             out.put("stallHours", Map.of("dispatch", stall.dispatchStalledHours(), "cancel", stall.cancelStalledHours()));
             out.put("dueSoonHours", stall.dueSoonHours());
             out.put("shipCutoff", stall.cutoff());
-            LocalDate from = c.today().minusDays(TREND_DAYS - 1);
+            LocalDate from = c.today().minusDays(days - 1);
+            out.put("trendDays", days);
             out.put("trend", fillDays(from, c.today(), none ? List.of() : mapper.logisticsTrend(from.atStartOfDay(), c.tomorrow(), ws), List.of("shippedCnt", "deliveredCnt")));
         }
         out.put("todo", todo);
