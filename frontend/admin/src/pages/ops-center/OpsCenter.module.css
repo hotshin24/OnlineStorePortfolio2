@@ -1,4 +1,8 @@
 /* 관제센터 배치 (13번). 글자·간격·색은 공용 토큰, 표·카드·단추는 공용 모듈 */
+.stale:empty {
+  display: none;
+}
+
 .refresh {
   display: flex;
   flex-wrap: wrap;
