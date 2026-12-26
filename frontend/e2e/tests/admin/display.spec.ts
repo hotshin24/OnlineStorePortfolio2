@@ -1,5 +1,5 @@
-import { expect, letMdWrite, test, choose, dialog } from "../../lib/adminFixtures";
-import { MD_STATE } from "../../lib/env";
+import { expect, assertDisplayActors, test, choose, dialog } from "../../lib/adminFixtures";
+import { SECOND_STATE } from "../../lib/env";
 import { H } from "../../lib/member";
 import type { APIRequestContext, Page } from "@playwright/test";
 
@@ -24,12 +24,12 @@ async function handle(page: Page, action: string, fill?: (d: ReturnType<typeof d
   await expect(d).toHaveCount(0);
 }
 
-test("기획전: MD가 쓰고, 다른 사람이 승인해야 고객에게 보이고, 고친 내용은 다시 승인하기 전까지 새지 않는다", async ({ page, browser, shop, admin, baseURL }) => {
+test("기획전: 두 번째 최고 관리자가 쓰고, 다른 사람이 승인해야 고객에게 보이고, 고친 내용은 다시 승인하기 전까지 새지 않는다", async ({ page, browser, shop, admin, baseURL }) => {
   test.setTimeout(240_000);
   const c = shop.customer, name = `E2E ${Math.random().toString(36).slice(2, 8)}`, next = `${name} v2`;
-  await letMdWrite(admin, ["PRM_EXHIBITION", "PRM_NOTICE"]);
+  await assertDisplayActors(admin, ["PRM_EXHIBITION", "PRM_NOTICE"]);
   const style = (await (await c.get("/api/products?size=1", { headers: H })).json()).items[0];
-  const md = await (await browser.newContext({ storageState: MD_STATE, baseURL })).newPage();
+  const md = await (await browser.newContext({ storageState: SECOND_STATE, baseURL })).newPage();
   await md.goto("/exhibitions/new");
   await md.getByRole("textbox", { name: /^관리 이름/ }).fill(`관리 ${name}`);
   await md.getByRole("textbox", { name: /^고객에게 보일 이름/ }).fill(name);
@@ -46,7 +46,7 @@ test("기획전: MD가 쓰고, 다른 사람이 승인해야 고객에게 보이
   const no = (await admin.call<{ exhibitionNo: string }>("GET", `/api/admin/exhibitions/${id}`)).exhibitionNo;
   expect(await seen(c, "exhibitions", no, name)).toEqual([404, false]);
   await handle(md, "검수 요청");
-  await expect(md.getByRole("button", { name: "승인", exact: true })).toHaveCount(0);   // MD에게는 승인 권한이 없다
+  await expect(md.getByRole("button", { name: "승인", exact: true })).toHaveCount(0);   // 작성자는 자기 자료를 승인할 수 없다
   expect(await seen(c, "exhibitions", no, name)).toEqual([404, false]);
 
   await page.goto(`/exhibitions/${id}`);
@@ -98,8 +98,8 @@ test("기획전: 최고 관리자도 자기가 쓴 것은 승인할 수 없고, 
 test("공지: 반려하면 까닭이 보이고, 고쳐 승인하면 고객에게 보이고, 지금 보이지 않는 것은 주소로도 열리지 않는다", async ({ page, browser, shop, admin, baseURL }) => {
   test.setTimeout(180_000);
   const c = shop.customer, title = `공지 ${Math.random().toString(36).slice(2, 8)}`;
-  await letMdWrite(admin, ["PRM_EXHIBITION", "PRM_NOTICE"]);
-  const md = await (await browser.newContext({ storageState: MD_STATE, baseURL })).newPage();
+  await assertDisplayActors(admin, ["PRM_EXHIBITION", "PRM_NOTICE"]);
+  const md = await (await browser.newContext({ storageState: SECOND_STATE, baseURL })).newPage();
   await md.goto("/notices/new");
   await md.getByRole("textbox", { name: /^제목/ }).fill(title);
   await md.getByRole("textbox", { name: /^본문/ }).fill("첫 줄\n<b>둘째 줄</b>");
