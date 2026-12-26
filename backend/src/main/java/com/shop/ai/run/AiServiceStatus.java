@@ -30,7 +30,7 @@ public class AiServiceStatus {
     public AiServiceStatus(AiEngine engine, AiVersionService versions, AiProperties props, AiMapper mapper, Clock clock) {
         this.engine = engine;
         this.versions = versions;
-        this.props = props;
+        this.props = props.closed(engine.definitions().keySet());   // 접수가 실제로 쓰는 숨김과 같게. 설정이 비면 닫힌 것을 운영 중이라고 하지 않는다
         this.mapper = mapper;
         this.clock = clock;
     }
