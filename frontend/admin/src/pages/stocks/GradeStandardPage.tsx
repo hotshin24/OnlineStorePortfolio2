@@ -43,7 +43,7 @@ export function GradeStandardPage() {
   return (
     <>
       <div className={styles.pageHead}><h1 className={styles.title}>재고 등급 기준</h1></div>
-      <p className={form.small}>1차에는 등급 없음(NONE) 기본값만 발행합니다. A·B·C 발행은 2차 월 등급 배치와 함께 합니다 (IM-632 A). 발행·취소는 승인 권한자가 합니다.</p>
+      <p className={form.small}>현재는 ‘등급 없음’의 기본값만 발행할 수 있습니다. A·B·C 등급의 기준 발행은 제공하지 않습니다. 발행과 취소에는 승인 권한이 필요합니다.</p>
       {notice && <p className={form.notice} role="status">{notice}</p>}
       <div className={m.grid}>
         <section aria-label="목록">

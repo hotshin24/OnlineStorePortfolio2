@@ -104,7 +104,7 @@ export function SalesStatPage() {
               </tbody>
             </table>
           </div>
-          <p className={form.small}>할인·결제 칸에 마우스를 올리면 나눈 값(할인 5개, PG·예치금·적립금)이 보입니다. 유입 경로(UTM)·집계 시각은 다음 작업(IM-739 A).</p>
+          <p className={form.small}>할인·결제 금액에 마우스를 올리면 할인 5개 항목과 결제 수단별 금액(카드 등 외부 결제·예치금·적립금)을 볼 수 있습니다. 이 화면에서는 유입 경로와 집계 시각을 제공하지 않습니다.</p>
         </>
       )}
     </>

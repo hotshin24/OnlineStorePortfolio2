@@ -601,7 +601,7 @@ export function SkuDialog({ options: o, style: s, color: c, sku: k, sizeSystem, 
         <HideNote />
         <MemoField label="사이즈 안내 문구" value={notice} onChange={setNotice} maxLength={167} disabled={!full} />
         <p className={form.small}>고객이 이 사이즈를 고르면 상품 상세에 적힌 그대로 보입니다. 고객 화면은 영문입니다. 영문으로 적어 주세요.</p>
-        {adding && <p className={form.small}>SKU 코드는 품번-컬러-사이즈로 서버가 만듭니다. 추가 금액은 가격 변경 요청으로만 바뀝니다.</p>}
+        {adding && <p className={form.small}>SKU 코드는 품번·컬러·사이즈를 조합해 자동으로 생성됩니다. 추가 금액은 가격 변경 요청으로만 바꿀 수 있습니다.</p>}
       </form>
     </Dialog>
   );

@@ -45,7 +45,7 @@ export function OpeningStockNewPage() {
     <>
       <Link className={styles.back} to="/opening-stocks">← 기초 재고 목록</Link>
       <h1 className={styles.title}>기초 재고 입력</h1>
-      <p className={form.small}>현재고마다 한 번만 넣습니다. 원장이 이미 있거나 원장 없이 수량만 있는 행은 넣을 수 없습니다. 승인 단계는 없고 작업 로그가 남습니다 (IM-622 A).</p>
+      <p className={form.small}>기초 재고는 현재고 항목마다 한 번만 등록할 수 있습니다. 원장 기록이 있거나 원장 없이 수량만 등록된 항목에는 추가할 수 없습니다. 별도 승인 없이 등록되며 작업 기록이 남습니다.</p>
       <section className={styles.card}>
         <h2>기준</h2>
         <div className={styles.filterRow}>

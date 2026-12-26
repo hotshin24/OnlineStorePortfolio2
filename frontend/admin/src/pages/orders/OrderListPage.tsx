@@ -217,7 +217,7 @@ export function OrderListPage() {
       )}
       {dl && data && (
         <PiiDownloadDialog title="주문 개인정보 다운로드" groups={ORDER_DOWNLOAD_GROUPS} totalCnt={data.totalCnt} condition={data.condition}
-          marketingNote="주문 개인정보는 마케팅 사유로 받을 수 없습니다. 회원 명단에서 받아 주세요 (IM-694 A)." marketingBlocked
+          marketingNote="마케팅 목적의 주문 개인정보 내보내기는 허용되지 않습니다. 회원 명단의 내보내기를 이용해 주세요." marketingBlocked
           onDownload={(g, r, pw) => downloadOrders(query, g, r, pw)} onClose={() => setDl(false)} onDone={setDlDone} />
       )}
     </>
