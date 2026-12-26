@@ -1,3 +1,4 @@
+import { notifyAdminSessionChanged } from "../lib/adminTabs";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -59,9 +60,11 @@ export function LoginPage({ onAuthenticated }: { onAuthenticated?: (me: Me) => v
 
   async function done() {
     sessionStorage.setItem(SIGNED_IN, "1");
-    if (onAuthenticated) { onAuthenticated(await fetchMe()); return; }
+    const me = await fetchMe();
+    notifyAdminSessionChanged();
+    if (onAuthenticated) { onAuthenticated(me); return; }
     qc.removeQueries();
-    await qc.fetchQuery({ queryKey: ME_KEY, queryFn: fetchMe });
+    qc.setQueryData(ME_KEY, me);
     navigate(next, { replace: true });
   }
 

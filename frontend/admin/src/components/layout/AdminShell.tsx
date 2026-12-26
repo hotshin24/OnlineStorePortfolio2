@@ -1,5 +1,6 @@
+import { ADMIN_SESSION_SIGNAL, notifyAdminSessionChanged } from "../../lib/adminTabs";
 import { LoginPage } from "../../pages/LoginPage";
-import { ME_KEY, type Me } from "../../lib/session";
+import { ME_KEY, fetchMe, type Me } from "../../lib/session";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -62,6 +63,38 @@ export function AdminShell() {
     setExpired(false);
   }, [me?.adminUserId, qc]);
 
+  useEffect(() => {
+    if (!me) return;
+    let checking = false, pending = false, disposed = false;
+    const check = async () => {
+      if (document.visibilityState === "hidden" || disposed) return;
+      if (checking) { pending = true; return; }
+      checking = true;
+      try {
+        const current = await fetchMe();
+        if (!disposed) authenticated(current);
+      } catch {
+        // 401은 공통 API 처리에서 재로그인을 연다. 통신 실패만으로 기존 글을 버리지 않는다.
+      } finally {
+        checking = false;
+        if (pending && !disposed) { pending = false; void check(); }
+      }
+    };
+    const signal = (event: StorageEvent) => { if (event.key === ADMIN_SESSION_SIGNAL || event.key === null) void check(); };
+    const visible = () => { if (document.visibilityState === "visible") void check(); };
+    window.addEventListener("storage", signal);
+    window.addEventListener("focus", visible);
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pageshow", visible);
+    return () => {
+      disposed = true;
+      window.removeEventListener("storage", signal);
+      window.removeEventListener("focus", visible);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pageshow", visible);
+    };
+  }, [authenticated, !!me]);
+
   if (isPending) return <Loading />;
   // 한 번 읽은 뒤에는 다시 확인하다 실패해도 쓰던 화면을 지우지 않는다. 401은 lib/queryClient가 로그인 쪽으로 보낸다
   if (!me) {
@@ -83,6 +116,7 @@ export function AdminShell() {
     try {
       await adminCall("/api/admin/auth/logout", { method: "POST" });
     } finally {
+      notifyAdminSessionChanged();
       sessionStorage.removeItem(SIGNED_IN);
       clearAiStorage();
       qc.clear();   // 다른 관리자가 같은 창으로 로그인할 때 앞사람 데이터가 남지 않게
