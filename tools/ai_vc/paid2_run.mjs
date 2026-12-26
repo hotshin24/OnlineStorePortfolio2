@@ -36,11 +36,13 @@ export function used(all, log, gate) {
     if (d?.rejected) continue;   // 서버가 받지 않아 실행이 생기지 않음
     t.runs++; t.children += d?.children ?? 0; t.calls += d?.calls ?? w.calls; t.usd += d?.usd ?? w.usd;
   }
-  return gate ? { ...t, calls: Math.max(t.calls, gate.calls ?? 0), usd: Math.max(t.usd, gate.usd ?? 0) } : t;
+  const v = gate?.screen ?? { runs: 0, calls: 0, usd: 0 };   // 사람이 화면에서 직접 물은 것. 실행기의 기록에는 없고 문만 안다
+  return gate ? { ...t, runs: t.runs + v.runs, calls: Math.max(t.calls + v.calls, gate.calls ?? 0), usd: Math.max(t.usd + v.usd, gate.usd ?? 0) } : t;
 }
 /** 기록만 보고 다음을 정한다. 돌려주는 것: {stop: 까닭, all: 다시 이을 수 없음, need: confirm|choose|lost} 또는 {next} */
 export function decide(all, log, { paid = false, stage = false, gate = null } = {}) {
   const at = (st, id) => log.find((x) => x.state === st && x.id === id), done = log.filter((x) => x.state === "DONE"), last = done.at(-1), u = used(all, log, gate), stop = (why, more = {}) => ({ stop: why, used: u, ...more });
+  if (gate?.seat) return stop(`문이 화면의 자리(${gate.seat.name})로 열려 있음. 자리를 끝내고 문을 다시 켤 것`, { need: "seat" });
   if (gate?.closed) return stop(`문이 닫힘: ${gate.closed}`, { all: true });
   if (gate?.models?.some((m) => m !== MODEL)) return stop(`업체가 답한 모델이 다름: ${gate.models}`, { all: true });
   for (const x of done.filter((x) => !x.rejected)) {
