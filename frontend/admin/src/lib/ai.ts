@@ -72,6 +72,7 @@ const FAILURE: Record<string, string> = {
   BAD_REPLY: "답의 형식이 맞지 않아 보여 드리지 않습니다.",
   MODEL_REFUSED: "이 질문에는 답할 수 없습니다.",
   SUBJECT_REVOKED: "로그인이나 권한이 바뀌어 멈췄습니다.",
+  // SPEND_LIMIT는 서버의 말을 그대로 보인다: 한도를 정해 둔 자리에서는 서버가 까닭을 적는다
 };
 export const failureText = (f?: { code?: string; message?: string } | null) => FAILURE[f?.code ?? ""] ?? f?.message ?? "답을 만들지 못했습니다.";
 /** 다시 눌러도 결과가 같은 오류에는 단추를 두지 않는다 */
