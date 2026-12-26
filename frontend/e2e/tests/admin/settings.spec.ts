@@ -37,23 +37,30 @@ test("정책값: 수정 → 되돌림, 까닭 필수, 삭제 기간·승인 기�
   await expect(row("STOCKTAKE_APPROVAL_QTY").getByRole("button", { name: "수정" })).toHaveCount(0);
 });
 
+// 근거: 시스템 정책명세 sys_content.py 영업일 달력(SY-21 A, SY-32 A) — 회사 휴무에도 법정 영업일은 보존하고 평일 복원이 저장된다.
 test("영업일 달력: 평일 하루를 회사 휴무로 → 평일로 되돌리기", async ({ page, browserName }) => {
   const d = new Date(Date.now() + 9 * 3600_000);
   const month = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 3, 1)).toISOString().slice(0, 7);
   await page.goto(`/business-calendar?month=${month}`);
   const day = page.locator("button[title*='평일 · 법정 Y']").nth(browserNo(browserName) * 3);
-  const date = (await day.getAttribute("title"))!.slice(0, 10);
+  const originalTitle = (await day.getAttribute("title"))!;
+  const date = originalTitle.slice(0, 10);
   await day.click();
   let w = dialog(page, new RegExp(`^${date}`));
   await w.getByRole("radio", { name: /^회사 휴무/ }).check();
   await w.getByRole("textbox", { name: "휴일 이름 (30자)" }).fill("E2E 휴무");
   await ok(page, new RegExp(`^${date}`), "저장");
   await expect(page.getByRole("status")).toContainText(`${date}을 회사 휴무(으)로 저장했습니다`);
-  await page.locator(`button[title^='${date} E2E 휴무']`).click();
+  await page.reload();
+  const holiday = page.locator(`button[title^='${date} E2E 휴무']`);
+  await expect(holiday).toHaveAttribute("title", /법정 Y/);
+  await holiday.click();
   w = dialog(page, new RegExp(`^${date}`));
   await w.getByRole("radio", { name: /^평일로 되돌리기/ }).check();
   await ok(page, new RegExp(`^${date}`), "저장");
   await expect(page.getByRole("status")).toContainText(`${date}을 평일로 되돌렸습니다`);
+  await page.reload();
+  await expect(page.getByTitle(originalTitle, { exact: true })).toBeVisible();
 });
 
 test("외부 업체: 등록 → 편집 → 사용 중지 → 다시 사용", async ({ page }) => {
