@@ -100,11 +100,11 @@
 .main > section, .side > section { border-radius: 16px; box-shadow: 0 10px 28px rgb(20 35 65 / 7%); min-width: 0; }
 
 .fit { display: grid; gap: var(--sp20); }
-.charts { display: grid; gap: var(--sp20); min-width: 0; }
+.charts { display: grid; gap: var(--sp20); min-width: 0; align-items: start; }
 .charts > * { min-width: 0; }
-@container (min-width: 900px) { .charts { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; } }
+@container (min-width: 900px) { .charts { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 .fit > section > ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 767px) { .fit > section > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* 카드 아래 빈 여백을 만들던 그래프 자체의 바깥 여백 제거. */
-.charts > figure { margin-bottom: 0; }
+.charts > figure { margin-bottom: 0; align-self: start; }
