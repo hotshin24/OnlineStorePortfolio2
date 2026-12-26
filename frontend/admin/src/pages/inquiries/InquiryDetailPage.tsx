@@ -90,7 +90,7 @@ function Body({ d, queryKey, reason }: { d: InquiryDetail; queryKey: unknown[]; 
             {d.abuse ? button("ABUSE_UNMARK", "악성 표시 거두기", "abuseRemove") : button("ABUSE_MARK", "악성 표시", "abuse")}</>}>
             {blocked && <p className={form.small}>{blocked.why}</p>}
             <InfoList rows={[
-              ["문의 번호", d.inquiryNo], ["유형", `${label(INQUIRY_TYPE, d.type)}${d.kind === "GENERAL" ? "" : ` · ${label(INQUIRY_KIND, d.kind)}`}`], ["접수", dateTime(d.receivedAt)], ["답변 목표", dateTime(d.dueAt)], ["첫 답변", d.firstRespondedAt ? dateTime(d.firstRespondedAt) : "아직 없음"],
+              ["문의 번호", d.inquiryNo], ["유형", `${label(INQUIRY_TYPE, d.type)}${d.kind === "GENERAL" ? "" : ` · ${label(INQUIRY_KIND, d.kind)}`}`], ["접수", dateTime(d.receivedAt)], [d.legalRequest ? "법정 답변 기한" : "답변 목표", dateTime(d.legalRequest ? d.legalRequest.legalDueAt : d.dueAt)], ["첫 답변", d.firstRespondedAt ? dateTime(d.firstRespondedAt) : "아직 없음"],
               ["담당", d.assignedAdminName ? `${d.assignedAdminName}${d.assignedAt ? ` (${dateTime(d.assignedAt)})` : ""}` : "없음"],
               ...(d.closedAt ? [["끝난 때", `${dateTime(d.closedAt)}${d.closeReason ? ` · ${label(INQUIRY_CLOSE_REASON, d.closeReason)}` : ""}`] as [string, string]] : []),
               ...(d.autoCloseHoldReason ? [["자동 종료", `보류: ${d.autoCloseHoldReason}`] as [string, string]] : []),
