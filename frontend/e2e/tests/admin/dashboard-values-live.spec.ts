@@ -1,6 +1,7 @@
 import { expect, test, mdAdmin } from "../../lib/adminFixtures";
 import { Admin } from "../../lib/admin";
 import { ADMIN_STATE, MD_STATE } from "../../lib/env";
+import { randomUUID } from "node:crypto";
 
 type Dashboard = { baseAt: string; sections: Record<string, unknown> };
 type Row = Record<string, number>;
@@ -19,7 +20,8 @@ for (const name of ["orders", "products", "members", "notifications", "stats", "
       const day = d.baseAt.slice(0, 10);
       if (name === "products") return total(admin, "/api/admin/styles?page=1&size=1");
       if (name === "orders") return total(admin, `/api/admin/orders?status=PAYMENT_PENDING&from=${d.sections.listFrom}&to=${day}&page=1&size=1`);
-      if (name === "members") return total(admin, `/api/admin/members?from=${day}&to=${day}&page=1&size=1`);
+      // 근거: stat_content.py ST-25 A·ST-18 A — 오늘 회원 집계도 테스트 계정을 제외한다.
+      if (name === "members") return total(admin, `/api/admin/members?from=${day}&to=${day}&excludeTest=true&page=1&size=1`);
       if (name === "inventory") return total(admin, "/api/admin/shipments?overdue=true&page=1&size=1");
       if (name === "security") {
         const list = await admin.call<unknown[]>("GET", "/api/admin/admin-users?status=ACTIVE&limit=200");
@@ -77,11 +79,40 @@ for (const name of ["orders", "products", "members", "notifications", "stats", "
   });
 }
 
-// 근거: C34-017 1항 — 담당 브랜드·창고 관리자는 전체 관리자보다 범위가 작고 각자 목록 합계와 같아야 한다.
+type Options = { brands: Record<string, unknown>[]; seasons: Record<string, unknown>[]; categories: Record<string, unknown>[] };
+
+// 근거: adm_content.py AD-13 A·AD-44 B, C34-037 — 담당 밖 브랜드 상품을 직접 등록하고 전체에만 보이는지 재조회한다.
+async function createOutsideBrandStyle(admin: Admin, limited: Admin): Promise<void> {
+  const all = await admin.call<Options>("GET", "/api/admin/styles/options");
+  const mine = await limited.call<Options>("GET", "/api/admin/styles/options");
+  const mineIds = new Set(mine.brands.map(b => Number(b.BRAND_ID)));
+  const brand = all.brands.find(b => b.USE_YN === "Y" && !mineIds.has(Number(b.BRAND_ID)));
+  expect(brand, "자료: 담당 밖 사용 중 브랜드가 필요함. 계정 범위를 넓혀 숨기지 않는다").toBeDefined();
+  const day = (await admin.call<Dashboard>("GET", "/api/admin/dashboards/products")).baseAt.slice(0, 10);
+  const season = all.seasons.find(s => s.USE_YN === "Y" && (!s.STYLE_NO_ISSUE_UNTIL_DT || String(s.STYLE_NO_ISSUE_UNTIL_DT) >= day));
+  const category = all.categories.find(c => c.USE_YN === "Y" && Number(c.CATEGORY_LEVEL_VAL) === 3);
+  expect(season, "자료: 품번 발급 가능한 시즌 필요").toBeDefined();
+  expect(category, "자료: 사용 중 소분류 필요").toBeDefined();
+  const styleNm = `C34-037 범위 ${randomUUID()}`;
+  const created = await admin.call<{ styleId: number }>("POST", "/api/admin/styles", {
+    brandId: Number(brand!.BRAND_ID), seasonId: Number(season!.SEASON_ID),
+    basic: { styleNm, categoryId: Number(category!.CATEGORY_ID), targetGenderCd: "UNISEX",
+      pcExposureYn: "N", mobileWebExposureYn: "N", appExposureYn: "N" },
+  });
+  const saved = await admin.call<{ style: { STYLE_NM: string; BRAND_ID: number } }>("GET", `/api/admin/styles/${created.styleId}`);
+  expect(saved.style.STYLE_NM).toBe(styleNm);
+  expect(Number(saved.style.BRAND_ID)).toBe(Number(brand!.BRAND_ID));
+  const path = `/api/admin/styles?keyword=${encodeURIComponent(styleNm)}&page=1&size=1`;
+  expect(await total(admin, path), "등록 자료를 전체 목록에서 다시 읽음").toBe(1);
+  expect(await total(limited, path), "담당 밖 신규 자료는 담당 목록에 없어야 함").toBe(0);
+}
+
+// 근거: C34-017 1항·adm_content.py AD-44 B — 담당 브랜드·창고 관리자는 전체 관리자보다 범위가 작고 각자 목록 합계와 같아야 한다.
 for (const kind of ["brand", "warehouse"] as const) {
   test(`대시보드 담당 ${kind}: 범위 축소와 목록 합계`, async ({ admin, browser, baseURL }) => {
     const limited = kind === "brand" ? await mdAdmin() : await Admin.as("wh.ich");
     try {
+      if (kind === "brand") await createOutsideBrandStyle(admin, limited);
       const name = kind === "brand" ? "products" : "inventory";
       const listPath = kind === "brand" ? "/api/admin/styles?page=1&size=1" : "/api/admin/shipments?overdue=true&page=1&size=1";
       const full = await total(admin, listPath), scoped = await total(limited, listPath);
