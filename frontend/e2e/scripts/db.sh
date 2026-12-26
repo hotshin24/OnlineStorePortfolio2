@@ -26,7 +26,7 @@ up() {
   down
   mkdir -p "$E2E_DIR/.logs"
   rm -rf "$SHOP_MEDIA_ROOT"
-  docker run -d --name "$E2E_DB_CONTAINER" -p "127.0.0.1:$MYSQL_PORT:3306" \
+  docker run -d --label com.monowave.e2e=fresh --name "$E2E_DB_CONTAINER" -p "127.0.0.1:$MYSQL_PORT:3306" \
     -e MYSQL_ROOT_PASSWORD -e MYSQL_DATABASE -e MYSQL_USER="$MYSQL_OWNER_USER" -e MYSQL_PASSWORD="$MYSQL_OWNER_PASSWORD" \
     -e SHOP_APP_USER="$MYSQL_USER" -e SHOP_APP_PASSWORD="$MYSQL_PASSWORD" -e TZ=Asia/Seoul \
     -v "$REPO/db/conf/my.cnf:/etc/mysql/conf.d/shop.cnf:ro" -v "$E2E_DIR/scripts/initdb:/docker-entrypoint-initdb.d:ro" \

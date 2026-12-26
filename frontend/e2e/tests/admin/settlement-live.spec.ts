@@ -5,6 +5,10 @@ test("정산 마감: 미제공 서버는 처리 단추가 없고, 제공 서버�
     if (/: 404\b/.test(e.message)) return null;
     throw e;
   });
+  if (process.env.E2E_PREPARE_ACCEPT_FIXTURES === "true") {
+    expect(data, "accept는 실제 정산 API가 필요합니다").not.toBeNull();
+    expect(data?.items.some(x => x.closingYm === "2000-01" && x.settlementClosingStatusCd === "OPEN"), "accept 합성 월은 미마감이어야 합니다").toBe(true);
+  }
   await page.goto("/settlement-closings");
   if (data === null) {
     await expect(page.getByRole("alert")).toBeVisible();

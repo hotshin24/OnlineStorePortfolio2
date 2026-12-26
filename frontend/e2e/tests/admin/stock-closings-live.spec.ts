@@ -6,7 +6,7 @@ test("재고 월 마감: 실제 연월 찾기 → 가마감 취소 → 서버 �
   const months = await admin.call<{ closingYm: string; monthlyClosingStatusCd: string }[]>("GET", "/api/admin/stock-closings");
   const current = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 7).replace("-", "");
   const ordered = [...months].sort((a, b) => a.closingYm.localeCompare(b.closingYm));
-  const selected = ordered.find(m => m.monthlyClosingStatusCd === "PRE_CLOSED") ?? ordered.find((m, index) =>
+  const selected = process.env.E2E_PREPARE_ACCEPT_FIXTURES === "true" ? ordered.find(m => m.closingYm === "200001") : ordered.find(m => m.monthlyClosingStatusCd === "PRE_CLOSED") ?? ordered.find((m, index) =>
     m.monthlyClosingStatusCd === "OPEN" && m.closingYm < current && (index === 0 || ["CLOSED", "FINALIZED"].includes(ordered[index - 1].monthlyClosingStatusCd)));
   expect(selected, "검수 DB에 지난 월의 가마감 가능한 기록이 필요합니다.").toBeTruthy();
   const ym = selected!.closingYm;
