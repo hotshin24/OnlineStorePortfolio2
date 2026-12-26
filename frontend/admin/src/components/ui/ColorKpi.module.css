@@ -9,6 +9,8 @@
 }
 
 .kpi li > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
   position: relative;
   display: grid;
   gap: var(--sp05);
