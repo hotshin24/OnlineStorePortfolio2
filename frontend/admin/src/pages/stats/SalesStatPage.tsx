@@ -1,3 +1,4 @@
+import { StatCoverage } from "./StatCoverage";
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LineChart } from "../../components/ui/LineChart";
@@ -8,7 +9,7 @@ import { SelectField } from "../../components/ui/DialogParts";
 import { can, useMe } from "../../lib/session";
 import { errorText } from "../../lib/errors";
 import { num, shortWon, won } from "../../lib/format";
-import { DISCOUNT_KEYS, SALES_SUM_KEYS, byDate, fetchSales, n0, sum, thisMonth, type Row, useStatQuery } from "../../lib/stats";
+import { DISCOUNT_KEYS, SALES_SUM_KEYS, byDate, fetchSalesResult, n0, sum, thisMonth, type Row, useStatQuery } from "../../lib/stats";
 import { SALES_CHANNEL, label } from "../../config/codes";
 import { StatForm } from "./StatForm";
 import table from "../../components/ui/Table.module.css";
@@ -42,10 +43,10 @@ export function SalesStatPage() {
   const defaults = thisMonth();
   const query = useStatQuery(KEYS, defaults);
   const { data: me } = useMe();
-  const q = useQuery({ queryKey: ["statSales", query.toString()], queryFn: () => fetchSales(query) });
+  const q = useQuery({ queryKey: ["statSales", query.toString()], queryFn: () => fetchSalesResult(query) });
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [dir, setDir] = useState<SortDir>("desc");   // 날짜 표는 최신이 위 (IM-935 B), 막대그래프는 시간 순 그대로
-  const rows = q.data ?? [];
+  const rows = q.data?.rows ?? [];
   const days = byDate(rows, "salesDt", SALES_SUM_KEYS);
   const total = sum(rows, SALES_SUM_KEYS);
   const oneChannel = !!query.get("channel");
@@ -67,6 +68,7 @@ export function SalesStatPage() {
             · 결제 {won(n0(total.paidAmt))} (PG {won(n0(total.pgPaidAmt))}, 예치금 {won(n0(total.depositUsedAmt))}, 적립금 {won(n0(total.pointUsedAmt))})
             · 비회원 {num(n0(total.guestPaidOrderCnt))}건 {won(n0(total.guestNetSalesAmt))}
           </p>
+          <StatCoverage coverage={q.data.coverage} />
           {/* 그래프 (관리자 30 IM-946): 일별 금액은 꺾은선, 채널 몫은 원, 할인 출처는 가로 막대. 같은 숫자는 아래 표에 */}
           <LineChart title="일별 순매출·결제·환불 (원)" format={won} tick={shortWon} labels={days.map((d) => d.date.slice(5))}
             series={[["netSalesAmt", "순매출"], ["paidAmt", "결제 금액"], ["refundTotalAmt", "취소·환불"]].map(([k, n]) => ({ name: n, values: days.map((d) => n0(d.total[k])) }))} />

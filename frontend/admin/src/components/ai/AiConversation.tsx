@@ -83,6 +83,7 @@ function TurnState({ turn: t, busy, onRetry, onCancel, drafts, agentCd }: {
   if (t.stalled) return fail("답이 늦어지고 있습니다. 실행이 아직 끝나지 않았습니다.", "계속 확인");
   const r = t.run;
   if (r && isDone(r)) {
+    if (r.failure?.code === "NOT_PERMITTED" || r.failure?.code === "CHAT_CLOSED") return fail(r.failure.message ?? "이 답을 볼 수 없습니다.");
     if (r.status === "FAILED") return fail(failureText(r.failure), "다시 묻기");
     if (r.status === "CANCELED") return <p className={form.small}>취소했습니다. <button type="button" className={form.textLink} disabled={busy} onClick={onRetry}>다시 묻기</button></p>;
     const answer = readAnswer(r.answer);
