@@ -60,6 +60,8 @@ class InquiryPdfTest {
         files = files(url);
     }
 
+    InquiryPolicy policy;
+
     private InquiryFiles files(String at) {
         MediaStorage storage = mock(MediaStorage.class);
         when(storage.put(anyString(), any(byte[].class))).thenAnswer(i -> {
@@ -67,8 +69,10 @@ class InquiryPdfTest {
             return new MediaStorage.Stored(i.getArgument(0), "/media/" + i.getArgument(0));
         });
         doAnswer(i -> stored.remove(i.<String>getArgument(0))).when(storage).delete(anyString());
-        InquiryPolicy policy = mock(InquiryPolicy.class);
+        policy = mock(InquiryPolicy.class);
         when(policy.photoMax()).thenReturn(5);
+        when(policy.pdfEnabled()).thenReturn(true);
+        when(policy.pdfPageMax()).thenReturn(20);
         when(policy.photoMaxBytes()).thenReturn(10 * 1024 * 1024);
         return new InquiryFiles(new PhotoSanitizer(), new PdfRenderer(at), storage, policy);
     }
@@ -213,6 +217,9 @@ class InquiryPdfTest {
     @Test
     @DisplayName("변환 컨테이너를 켜지 않았으면 PDF를 받지 않는다. 켰는데 답이 없으면 고객의 파일 탓으로 돌리지 않고 다시 해 달라고 한다")
     void offOrDown() {
+        when(policy.pdfEnabled()).thenReturn(false);   // 변환기가 있어도 스위치가 꺼져 있으면 받지 않는다
+        assertThat(files.pdfAllowed()).isFalse();
+        refused("TYPE", file("a.pdf", pdf(1, 300, "", "")));
         files = files("");
         assertThat(files.pdfAllowed()).isFalse();
         refused("TYPE", file("a.pdf", pdf(1, 300, "", "")));

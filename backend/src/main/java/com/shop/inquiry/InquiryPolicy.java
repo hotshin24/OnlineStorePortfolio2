@@ -26,6 +26,12 @@ public class InquiryPolicy {
     public int reopenDays() { return number("INQUIRY_REOPEN_PERIOD"); }
     public int noResponseDays() { return number("INQUIRY_NO_RESPONSE_CLOSE_PERIOD"); }
     public int alertHours() { return number("INQUIRY_DEADLINE_ALERT_HOURS"); }
+    /** PDF를 받는가. 격리 변환의 보안 검증이 끝나기 전에는 N이고 화면에서 바꾸지 못한다 (CL-225 조건부 B) */
+    public boolean pdfEnabled() {
+        CodeRows.Value v = cache.find("INQUIRY_POLICY", "INQUIRY_PDF_ENABLED_YN");
+        return v != null && "Y".equals(v.attr1Val);
+    }
+    public int pdfPageMax() { return number("INQUIRY_PDF_MAX_PAGE_CNT"); }
     public int photoMax() { return number("INQUIRY_ATTACHMENT_MAX_CNT"); }
     public int photoMaxBytes() { return number("INQUIRY_ATTACHMENT_MAX_SIZE") * 1024 * 1024; }
     /** 사진을 모두 담은 요청 하나의 크기 (글과 머리글 몫 256KB) */
