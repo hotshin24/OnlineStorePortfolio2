@@ -38,7 +38,9 @@ public class FreebieReturnService {
         return new Plan(left, n, d, Math.multiplyExact((long) left - n - d, gift.freebieUnitValueAmt));
     }
     public WithdrawalQuote deduct(WithdrawalQuote q, Plan p) {
-        if (p.deduction > q.refundAmt()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "사은품 미반환 가액이 남은 환불액을 넘습니다. 추가 정산 정책 결정이 필요합니다.");
+        if (p.deduction > q.refundAmt()) throw new BusinessException(ErrorCode.INVALID_REQUEST, "사은품 미반환 가액 " + p.deduction + "원이 남은 환불액 " + q.refundAmt()
+                + "원을 넘어 부족분 " + (p.deduction - q.refundAmt())
+                + "원의 추가 결제가 필요합니다. 현재 추가 결제 접수가 연결되지 않아 반품 확인을 저장할 수 없습니다.");
         return new WithdrawalQuote(q.productRefundAmt(), q.waivedDeliveryFeeDeductedAmt(), q.deliveryFeeRefundedAmt(), q.refundAmt() - p.deduction,
                 q.paidAmt(), q.alreadyRefundedAmt(), q.returnShippingFeeDeductedAmt(), q.points(), q.pointShortageDeductedAmt(), q.qty(), p.deduction);
     }

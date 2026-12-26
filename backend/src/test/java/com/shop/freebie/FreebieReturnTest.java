@@ -25,4 +25,13 @@ class FreebieReturnTest {
         service.releaseIfAllEnded(1, java.time.LocalDateTime.now());
         verify(mapper, never()).findGift(anyLong()); verifyNoInteractions(stocks);
     }
+    @Test void insufficientRefundExplainsValueRefundAndAdditionalAmount() {
+        var service = new FreebieReturnService(null, null, null, null, null);
+        var q = new com.shop.payment.service.RefundRequestService.WithdrawalQuote(
+                3000, 0, 0, 3000, 203000, 200000, 0, null, 0, 1);
+        assertThatThrownBy(() -> service.deduct(q, new FreebieReturnService.Plan(1, 0, 0, 10000)))
+                .isInstanceOf(com.shop.common.web.BusinessException.class)
+                .hasMessageContaining("10000원").hasMessageContaining("3000원").hasMessageContaining("7000원");
+    }
+
 }
