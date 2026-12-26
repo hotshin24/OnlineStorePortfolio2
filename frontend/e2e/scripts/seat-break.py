@@ -13,7 +13,9 @@ def row(ok, text):
 def fresh(name, since): p = os.path.join(L, name); return os.path.exists(p) and os.path.getmtime(p) >= since
 def on():
     pid, fd = pty.fork()
-    if pid == 0: os.execvp("bash", ["bash", SEAT, "on", "--rehearsal"])
+    if pid == 0:   # 뒤에서 돌리면 신호를 무시하게 물려받아 터미널에서 하는 것과 달라진다
+        for s in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM): signal.signal(s, signal.SIG_DFL)
+        os.execvp("bash", ["bash", SEAT, "on", "--rehearsal"])
     os.set_blocking(fd, False); return pid, fd
 def drain(fd):
     try:
@@ -35,7 +37,7 @@ for k in sys.argv[1:] or [*WHEN, "stuck"]:
     if k == "ctrlc": os.write(fd, b"\x03")
     elif k == "close": os.close(fd)
     else: os.kill(pid, signal.SIGKILL)
-    shut = wait(name + ": 문 닫힘", 60, lambda: not ports(8398)); again = wait(name + ": 되돌림", 300, lambda: not os.path.exists(os.path.join(L, "seat.starting")) and ports(8199))
+    shut = wait(name + ": 문 닫힘", 60, lambda: (drain(fd) if k != "close" else None) or not ports(8398) and (time.sleep(.5) or not ports(8398))); again = wait(name + ": 되돌림", 300, lambda: (drain(fd) if k != "close" else None) or not os.path.exists(os.path.join(L, "seat.starting")) and ports(8199))
     # 읽지 않은 글이 남으면 터미널의 프로그램이 끝나지 못한다
     def gone():
         if k != "close": drain(fd)
@@ -46,5 +48,6 @@ for k in sys.argv[1:] or [*WHEN, "stuck"]:
     left = ports(8397, 8398, 5197); marks = [f for f in ("seat.pids", "seat.gate.pid", "seat.starting") if os.path.exists(os.path.join(L, f))]; bar = os.path.exists(os.path.join(D, "../../admin/dist-show/index.html.fake"))
     # 되돌린 서버가 보통의 끄기 신호를 듣는가: 무시하게 물려받으면 그 뒤로 켜지도 끄지도 못한다
     r = subprocess.run(["bash", SEAT, "fake"], capture_output=True, text=True); row(r.returncode == 0 and bool(ports(8199)), f"{name}: 그 뒤에도 서버를 끄고 다시 띄울 수 있음 (끝값 {r.returncode}) {r.stderr.strip()[-120:]}")
+    if k != "kill9": row(fresh("seat-undo.log", t), f"{name}: 되돌리는 길을 지남")
     row(shut < 15 and not left and not marks and not bar, f"{name}: 문이 닫히기까지 {shut:.1f}초, 테스트 모델로 돌아오기까지 {again:.0f}초, 남은 포트 {left}, 남은 표식 {marks}")
 sys.exit(bool(bad))

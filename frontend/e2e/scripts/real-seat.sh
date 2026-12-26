@@ -30,9 +30,9 @@ serve() { # <방식>
     else unset SHOP_AI_ANTHROPIC_API_KEY SHOP_AI_PAID_ENABLED; export SHOP_AI_MODEL_MODE=FAKE SHOP_AI_FAKE_SCRIPT="$L/show-script.json"; fi
     exec nohup "$(cat "$L/seat.java")" -Xmx768m -jar "$JAR" --server.port=8199 --shop.batch.scheduling.enabled=false >"$L/seat-server.log" 2>&1 ) &
   for _ in $(seq 1 120); do curl -s -o /dev/null -m 2 http://127.0.0.1:8199/ && return 0; sleep 1; done; return 1; }
-agents() { (cd "$E" && CI= SEAT_VENDOR="$1" AI_L2=HACDSREAL npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line >"$L/seat-agents.log" 2>&1); }
+agents() { (cd "$E" && CI= SEAT_VENDOR="$1" AI_L2=HACDSREAL npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line </dev/null >"$L/seat-agents.log" 2>&1); }
 # 회의실 말고는 관리자도 고객도 부를 수 없는지 이 서버를 불러 본다. 하나라도 열려 있거나 확인하지 못하면 켜지 않는다. 돈이 들지 않는 글로만 부른다
-hidden_ok() { (cd "$E" && CI= SEAT_REHEARSAL="$REH" AI_L2=HACDSHIDDEN npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line >"$L/seat-hidden.log" 2>&1) && grep -q "1 passed" "$L/seat-hidden.log"; }
+hidden_ok() { (cd "$E" && CI= SEAT_REHEARSAL="$REH" AI_L2=HACDSHIDDEN npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line </dev/null >"$L/seat-hidden.log" 2>&1) && grep -q "1 passed" "$L/seat-hidden.log"; }
 # 12번의 판정에 줄 기록 (읽기만). 시작 직전과 끝난 뒤에 같은 SQL을 돌리고, 질문한 차례대로 회의의 응답을 남긴다. 저장소 밖
 OUT() { [ -f "$L/seat.rehearsal" ] && echo "$L/evidence" || echo "${SEAT_OUT:-$HOME/OnlineStorePortfolio2-data/s12/room_pm/오후}"; }
 SQL_FILE="${SEAT_SQL:-$HOME/OnlineStorePortfolio2-data/s12/room_pm/기록.sql}"
@@ -43,7 +43,7 @@ record() { # before | after
   [ -f "$SQL_FILE" ] || { echo "기록: SQL이 없음 ($SQL_FILE)" >&2; return 1; }
   { echo "SET @T0='$(cat "$o/T0.txt")';"; cat "$SQL_FILE"; } | db >"$o/$1.tsv" && [ -s "$o/$1.tsv" ] || { echo "기록: $1.tsv를 만들지 못함" >&2; return 1; }
   [ "$1" = before ] && return 0
-  (cd "$E" && CI= AI_L2=HACDSRUNS SEAT_OUT_DIR="$o" SEAT_T0="$(cat "$o/T0.txt")" npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line >"$L/seat-runs.log" 2>&1) || { echo "기록: 회의의 응답을 남기지 못함 ($L/seat-runs.log)" >&2; return 1; }
+  (cd "$E" && CI= AI_L2=HACDSRUNS SEAT_OUT_DIR="$o" SEAT_T0="$(cat "$o/T0.txt")" npx playwright test hacds-voice-l2 -c show.config.ts --project=admin-chromium --reporter=line </dev/null >"$L/seat-runs.log" 2>&1) || { echo "기록: 회의의 응답을 남기지 못함 ($L/seat-runs.log)" >&2; return 1; }
   cp "$L/seat-times.jsonl" "$o/때.jsonl" 2>/dev/null; echo "기록을 남겼습니다: $o ($(ls "$o" | grep -c json$)개의 응답)"; }
 page() { python3 - "$HTML" "$1" "$DIR/seat-page.js" <<'P'
 import os, re, sys
@@ -96,7 +96,8 @@ seal() { { shasum -a 256 "$JAR" "$DIR/real-seat.sh" "$DIR/seat-side.mjs" "$DIR/s
 trap undo EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP
 case "${1:-}" in
   guard)   # <켜는 프로그램의 번호>
-    trap : INT TERM HUP; trap - EXIT; while kill -0 "$2" 2>/dev/null; do [ -f "$L/seat.starting" ] || exit 0; sleep 1; done
+    trap : INT TERM HUP; trap - EXIT; N=0
+    while kill -0 "$2" 2>/dev/null; do [ -f "$L/seat.starting" ] || exit 0; N=$((N + 1)); [ $N -gt "${SEAT_START_MAX:-300}" ] && { echo "$(date +%T) 켜기가 너무 오래 걸려 멈춤"; close_door; kill -9 "$2"; }; sleep 1; done
     sleep 1; [ "$(cat "$L/seat.starting" 2>/dev/null)" = "$2" ] || exit 0; echo "$(date '+%F %T') 켜던 프로그램이 없어져 guard가 되돌림"
     if close_door; then echo "$(date +%T) 문 닫힘"; else echo "$(date +%T) $STUCK"; fi; back; echo "$(date +%T) 되돌림 $? 8398=[$(listen 8398)]" ;;
   seal)    # 13번만: 준비한 뒤 통과한 문의 번호를 적었을 때. 실행 파일과 코드는 그대로여야 한다
