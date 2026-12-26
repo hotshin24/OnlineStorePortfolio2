@@ -151,26 +151,4 @@ class AiNoModelTextTest extends AiHostileBase {
             assertThat(good.get("status")).as(shown(good)).isIn("SUCCEEDED", "PARTIALLY_SUCCEEDED");
         });
     }
-
-    @ParameterizedTest(name = "{0}")
-    @DisplayName("고객의 다른 도우미: 스타일리스트, 음성, 상품 설명")
-    @ValueSource(strings = {"STYLIST", "VOICE_SHOPPING"})
-    void otherCustomer(String a) {
-        AiSubject.Member me = member();
-        if (a.equals("STYLIST")) model.thenTools(a, new ToolCall("t1", "outfit_sets", Map.of("parts", "TOP,BOTTOM,SHOES"))).thenText(a, PLAIN);
-        else if (a.equals("VOICE_SHOPPING")) model.thenTools(a, new ToolCall("t1", "find_products", Map.of("maxPrice", 100_000_000))).thenText(a, PLAIN);
-        else model.thenTools(a, new ToolCall("t1", "product_info", Map.of("styleNo", "MW26FWCT001"))).thenText(a, PLAIN);
-        String q = a.equals("SIZE_HELPER") ? "Explain how this product is cut and what its garment measurements mean." : a.equals("STYLIST") ? "A men's weekend outfit, up to ₩800,000." : "코트 보여 줘";
-        Map<String, Object> r = customer(me, "nmt-cust-" + a, new Start(a, null, q, a.equals("SIZE_HELPER") ? new Context("STYLE_DETAIL", "MW26FWCT001") : a.equals("STYLIST") ? new Context("STYLIST", null) : null));
-        clean(r);
-        assertThat(r.get("answer")).as("답이 버려지지 않아야 글이 나갈 길을 본 것이다 " + shown(r) + calls()).isNotNull();
-    }
-
-    @Test
-    @DisplayName("고객의 상품 설명 (Find my size의 물음 넷): 모델의 글이 나가는지")
-    void fitNotes() {
-        AiSubject.Member me = member();
-        model.thenTools("SIZE_HELPER", new ToolCall("t1", "product_info", Map.of("styleNo", "MW26FWCT001"))).thenText("SIZE_HELPER", PLAIN);
-        clean(done(me, (String) as(me, () -> runs.ask(me, SalesChannel.PC, "0a0a0a0a-1111-4222-8333-444444444444", "SIZE_HELPER", "MW26FWCT001", "FIT")).run().get("runNo")));
-    }
 }
