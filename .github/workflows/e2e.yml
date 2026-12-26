@@ -53,6 +53,9 @@ jobs:
           npm ci --prefix frontend/admin
           npm ci --prefix frontend/e2e
 
+      - name: 전체 시험 읽기 검사 (DB 준비 전)
+        run: node frontend/e2e/scripts/preflight.mjs
+
       - name: 브라우저 설치
         working-directory: frontend/e2e
         run: npx playwright install --with-deps ${{ matrix.browser == 'chromium' && 'chromium' || format('chromium {0}', matrix.browser) }}
