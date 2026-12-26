@@ -53,6 +53,7 @@ export function OrderComplete() {
         .then((o) => {
           try { setFreebieNotice(sessionStorage.getItem(`monowave.freebie-notice:${orderNo}`)); } catch { setFreebieNotice(null); }
           setTestPayment(readTossAttempt()?.orderNo === orderNo);
+          setFailed(false);
           setOrder(o);
           if (isPaid(o)) takeOrdered(takePlaced(orderNo)); // 결제가 확정된 주문만 장바구니에서 뺀다 (OC-367 A)
         })
@@ -104,7 +105,7 @@ export function OrderComplete() {
   if (failed || !orderNo)
     return (
       <div className={styles.state}>
-        <p>We couldn&apos;t find this order.</p>
+        <p role="alert">We couldn&apos;t find this order. {orderNo && <button type="button" className={styles.textLink} onClick={() => void readOrder()}>Reload</button>}</p>
         <Link href="/" className={styles.btnLine}>
           Continue shopping
         </Link>

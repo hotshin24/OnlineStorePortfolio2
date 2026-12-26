@@ -324,10 +324,21 @@
   .payDock { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp20); }
   .dockTotal { display: grid; gap: var(--sp05); margin: 0; font-size: var(--fs13); }
   .dockTotal strong { font-size: var(--fs20); }
-  .dockHint { display: none; }
+  .dockHint { order: -1; grid-column: 1 / -1; margin: 0; }
 }
 
 .miniItems { list-style: none; padding: 0; margin: 0 0 var(--sp20); display: grid; gap: var(--sp15); }
 .miniItems li { display: flex; align-items: center; gap: var(--sp15); font-size: var(--fs14); }
 .miniItems img { object-fit: cover; flex-shrink: 0; }
 .miniItems small { display: block; color: var(--c-text-sub); margin-top: var(--sp05); }
+
+/* Long server-provided names and addresses must fit all checkout widths. */
+.orderer, .summaryAddress p, .small, .facts p, .meta, .lead { overflow-wrap: anywhere; min-width: 0; }
+.itemInfo, .miniItems li > span { min-width: 0; overflow-wrap: anywhere; }
+.panelHead { flex-wrap: wrap; }
+.totals { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+.totals > *, .itemPrice { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .doneItems li { grid-template-columns: 70px minmax(0, 1fr); gap: var(--sp15); }
+  .payDock > button { white-space: normal; height: auto; min-height: var(--sp60); line-height: 1.4; }
+}
