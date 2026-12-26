@@ -47,10 +47,12 @@ function materialOf(product: ProductDetailData): string | null {
 // 컬러를 바꾸면 같은 쪽 안에서 사진·가격·사이즈가 바뀌고 주소의 ?color=만 바꾼다 (IM-414 A, 뒤로 가기 기록은 쌓지 않음).
 
 const DAY = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Seoul",
   day: "numeric",
   month: "short",
 });
 const DAY_TIME = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Seoul",
   day: "numeric",
   month: "short",
   hour: "2-digit",
@@ -213,12 +215,12 @@ export function ProductView({
             {discount > 0 && color?.compareBaseFromAt && (
               <small>
                 Compared with the lowest price in the 20 days before{" "}
-                {DAY.format(new Date(color.compareBaseFromAt))}
+                {DAY.format(new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(color.compareBaseFromAt) ? color.compareBaseFromAt : `${color.compareBaseFromAt}+09:00`))}
               </small>
             )}
             {color?.priceApplyEndAt && (
               <small>
-                Until {DAY_TIME.format(new Date(color.priceApplyEndAt))}
+                Until {DAY_TIME.format(new Date(/(?:Z|[+-]\d{2}:?\d{2})$/.test(color.priceApplyEndAt) ? color.priceApplyEndAt : `${color.priceApplyEndAt}+09:00`))}
                 {color.nextSalePriceAmt != null && (
                   <> · then {formatPrice(color.nextSalePriceAmt)}</>
                 )}
