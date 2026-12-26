@@ -21,7 +21,7 @@ case "${1:-}" in
     for p in 3327 8199 5199; do lsof -nP -t -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1 && { echo "포트 $p을 다른 프로그램이 쓰고 있습니다. 끄지 않고 멈춥니다" >&2; exit 1; }; done
     [ -f "$E/../../db/conf/my.cnf" ] && [ -d "$E/../../db/callback" ] || { echo "db/conf/my.cnf나 db/callback이 없습니다 (sparse 작업 트리면 git sparse-checkout add db)" >&2; exit 1; }
     docker info >/dev/null 2>&1 || { echo "Docker가 켜져 있지 않습니다" >&2; exit 1; }
-    docker ps -a --format '{{.Names}}' | grep -qx shop-l2 && { echo "shop-l2 컨테이너가 이미 있습니다. 다른 세션의 것일 수 있어 지우지 않고 멈춥니다" >&2; exit 1; }
+    docker ps -a --format '{{.Names}}' | grep -qx "${SEAT_DB:-shop-l2}" && { echo "${SEAT_DB:-shop-l2} 컨테이너가 이미 있습니다. 다른 세션의 것일 수 있어 지우지 않고 멈춥니다" >&2; exit 1; }
     mkdir -p "$E/.logs"; touch "$MINE"; cp "$DIR/fake-l2.json" "$SHOP_AI_FAKE_SCRIPT"
     [ -d "$I" ] && export SHOP_DEMO_IMAGE_SOURCE="$I"
     [ -d "$T" ] && [ ! -e "$E/../../db/demo/thumbs" ] && ln -s "$T" "$E/../../db/demo/thumbs"
@@ -34,8 +34,9 @@ case "${1:-}" in
     CI= L2_FILES=hacds-voice-l2 bash "$DIR/l2.sh" test HACDSREADY -c show.config.ts --project=admin-chromium --reporter=line || exit 1
     echo; cat "$E/.logs/show-hacds.txt" ;;
   mem)
-    docker stats --no-stream --format 'DB {{.MemUsage}}' shop-l2; for x in 서버:8199 관리자앱:5199; do for p in $(lsof -nP -t -iTCP:"${x##*:}" -sTCP:LISTEN); do echo "${x%%:*} $(($(ps -o rss= -p "$p") / 1024))MB"; done; done ;;
+    docker stats --no-stream --format 'DB {{.MemUsage}}' "${SEAT_DB:-shop-l2}"; for x in 서버:8199 관리자앱:5199; do for p in $(lsof -nP -t -iTCP:"${x##*:}" -sTCP:LISTEN); do echo "${x%%:*} $(($(ps -o rss= -p "$p") / 1024))MB"; done; done ;;
   down)
+    docker ps -a --format '{{.Names}}' | grep -qx shop-ai-seat && [ "$(docker port shop-ai-seat 2>/dev/null)" ] && { echo "실제 모델 자리가 떠 있습니다. real-seat.sh off로 끄세요 (그 DB는 지우지 않습니다)" >&2; exit 1; }
     [ -f "$MINE" ] || { echo "이 명령이 띄운 것이 없습니다. 아무것도 끄지 않았습니다"; exit 0; }
     if [ -f "$E/.logs/admin.pid" ]; then kill $(cat "$E/.logs/admin.pid") $(admin_pid) 2>/dev/null; rm -f "$E/.logs/admin.pid"; fi
     bash "$DIR/l2.sh" down; [ -L "$E/../../db/demo/thumbs" ] && rm "$E/../../db/demo/thumbs"; rm -rf "$E/../admin/dist-show"; rm -f "$MINE"; echo "껐습니다" ;;
