@@ -315,8 +315,10 @@ function Reply({ q, desk, onLost, onSent, onClosed }: { q: Inquiry; desk: Desk; 
         </h2>
         {q.replyUntil && <p className={styles.sub}>You can reply here until {day(q.replyUntil)}.</p>}
       </div>
-      <TextArea id="iq-reply" label="Your reply" max={limits.bodyMax} value={body} onChange={setBody} error={empty ? "Enter your reply." : undefined} />
-      <Photos pics={pics} max={limits.photoMax} />
+      <fieldset disabled={busy} className={form.fieldset} aria-label="Reply contents">
+        <TextArea id="iq-reply" label="Your reply" max={limits.bodyMax} value={body} onChange={setBody} error={empty ? "Enter your reply." : undefined} />
+        <Photos pics={pics} max={limits.photoMax} />
+      </fieldset>
       {error && <SendError e={error} />}
       {/* 닫힌 문의: 쓴 글을 옮겨 적을 수 있게 칸은 그대로 두고, 새로 읽는 것은 고객이 누를 때 */}
       {error?.code === "INQUIRY_CLOSED" && (
